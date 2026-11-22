@@ -1,0 +1,162 @@
+{
+  "date": "2026-11-15",
+  "scope": "Whole 24-NOR decoder. Logical connections constrained, physical coordinates free. No new NBT found.",
+  "tests": {
+    "release_topology_tests_passed": 3,
+    "release_example_check": true
+  },
+  "attempts": [
+    {
+      "status": "unknown",
+      "dim": [
+        8,
+        10,
+        6
+      ],
+      "connectivity": "direct",
+      "output_mode": "observable",
+      "nor_gates": 24,
+      "fixed_cells": 0,
+      "removable_cells": 0,
+      "given_signals": 0,
+      "variables": 1015691,
+      "clauses": 6584086,
+      "encode_ms": 56933,
+      "solve_ms": 120068,
+      "refinements": 0,
+      "cost": null,
+      "last_rejection": null,
+      "topology_rank_levels": 24,
+      "name": "direct-8x10x6",
+      "settings": {
+        "WHOLE_CONNECTIVITY": "direct",
+        "WHOLE_FLATTEN": "1",
+        "WHOLE_OPTIMIZE": "0",
+        "WHOLE_WORKERS": "4",
+        "WHOLE_SEED": "1",
+        "WHOLE_DELAY": "0",
+        "WHOLE_STAGE_LEVELS": "24",
+        "WHOLE_RANK_LEVELS": "24",
+        "WHOLE_CASE_RANK": "0",
+        "WHOLE_TOPOLOGY_RANK": "24",
+        "WHOLE_CANONICAL": "1",
+        "WHOLE_SYMMETRY": "0",
+        "WHOLE_PIN_CONTRACT": "free",
+        "WHOLE_OUTPUT_MODE": "observable"
+      },
+      "exit_code": 0,
+      "wall_timeout": false,
+      "process_seconds": 177.392389042,
+      "model_sha256": "a21b9a1e8a5b48c7ddc6be8f4588d1f09133f39372659fa317378a15b75d032a",
+      "artifacts": "target/alu-display/whole-topology-20261115/direct-8x10x6"
+    },
+    {
+      "status": "unknown",
+      "dim": [
+        8,
+        10,
+        6
+      ],
+      "connectivity": "merged",
+      "output_mode": "observable",
+      "nor_gates": 24,
+      "fixed_cells": 0,
+      "removable_cells": 0,
+      "given_signals": 0,
+      "variables": 6633135,
+      "clauses": 33474342,
+      "encode_ms": 25294,
+      "solve_ms": 181444,
+      "refinements": 0,
+      "cost": null,
+      "last_rejection": null,
+      "topology_rank_levels": 24,
+      "workers": 4,
+      "name": "merged-8x10x6",
+      "settings": {
+        "WHOLE_CONNECTIVITY": "merged",
+        "WHOLE_FLATTEN": "1",
+        "WHOLE_OPTIMIZE": "0",
+        "WHOLE_WORKERS": "4",
+        "WHOLE_SEED": "1",
+        "WHOLE_DELAY": "0",
+        "WHOLE_STAGE_LEVELS": "24",
+        "WHOLE_RANK_LEVELS": "24",
+        "WHOLE_CASE_RANK": "8",
+        "WHOLE_TOPOLOGY_RANK": "24",
+        "WHOLE_CANONICAL": "1",
+        "WHOLE_SYMMETRY": "0",
+        "WHOLE_PIN_CONTRACT": "free",
+        "WHOLE_OUTPUT_MODE": "observable"
+      },
+      "model_sha256": "7996a8a1a348381e1aaa18cff0448b0cd4ce6b7c2e02298e6061a49e97daf2ce",
+      "note": "SAT completed normally; paused parent sweep then closed to launch larger model with one worker. Process wall not recorded.",
+      "artifacts": "target/alu-display/whole-topology-cached-20261115/merged-8x10x6"
+    },
+    {
+      "status": "unknown",
+      "dim": [
+        10,
+        12,
+        6
+      ],
+      "connectivity": "merged",
+      "output_mode": "observable",
+      "nor_gates": 24,
+      "fixed_cells": 0,
+      "removable_cells": 0,
+      "given_signals": 0,
+      "variables": 12287619,
+      "clauses": 61106874,
+      "encode_ms": 45722,
+      "solve_ms": 300166,
+      "refinements": 0,
+      "cost": null,
+      "last_rejection": null,
+      "topology_rank_levels": 32,
+      "name": "merged-10x12x6",
+      "settings": {
+        "WHOLE_CONNECTIVITY": "merged",
+        "WHOLE_FLATTEN": "1",
+        "WHOLE_OPTIMIZE": "0",
+        "WHOLE_WORKERS": "1",
+        "WHOLE_SEED": "1",
+        "WHOLE_DELAY": "0",
+        "WHOLE_STAGE_LEVELS": "24",
+        "WHOLE_RANK_LEVELS": "24",
+        "WHOLE_CASE_RANK": "12",
+        "WHOLE_TOPOLOGY_RANK": "32",
+        "WHOLE_CANONICAL": "1",
+        "WHOLE_SYMMETRY": "0",
+        "WHOLE_PIN_CONTRACT": "free",
+        "WHOLE_OUTPUT_MODE": "observable"
+      },
+      "exit_code": 0,
+      "wall_timeout": false,
+      "process_seconds": 346.544904375,
+      "model_sha256": "5ea3062819baf222a4677b14d4d64747da6afdfa07bbcbd7abd6ad1a59b8743c",
+      "artifacts": "target/alu-display/whole-topology-large-20261115/merged-10x12x6"
+    }
+  ],
+  "interrupted_attempts": [
+    {
+      "name": "merged-8x10x6",
+      "status": "interrupted-for-encoding-optimization",
+      "completed_sat_result": false,
+      "model_sha256": "2cd08d469381118567cb203a8042867f3bf9ee82b6f1c5d5c5f3fe15fc90e005",
+      "note": "Stopped before completion after profiling repeated inline complement checks; rerun with cached fact in whole-topology-cached-20261115.",
+      "artifacts": "target/alu-display/whole-topology-20261115/merged-8x10x6"
+    }
+  ],
+  "observed_memory": {
+    "merged_8x10x6_4_workers": {
+      "footprint_gib_approx": 34.3,
+      "peak_gib_approx": 43.5
+    },
+    "merged_10x12x6_1_worker": {
+      "footprint_gib_approx": 11.6,
+      "peak_gib_approx": 30.2
+    }
+  },
+  "interpretation": "UNKNOWN is not UNSAT. All completed attempts had zero simulator refinements. Geometry, output contract, rank bounds, workers and timing differ from older runs; not a controlled speedup comparison."
+}

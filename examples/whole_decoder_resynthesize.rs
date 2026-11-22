@@ -17,6 +17,18 @@ fn main() -> eyre::Result<()> {
             .unwrap_or("target/alu-display/decoder-resynthesis".into()),
     );
     std::fs::create_dir_all(&directory)?;
+    let number = |name: &str, default: usize| -> eyre::Result<usize> {
+        Ok(std::env::var(name)
+            .ok()
+            .map(|s| s.parse())
+            .transpose()?
+            .unwrap_or(default))
+    };
+    let max_live = number("SYNTH_LIVE", 4)?;
+    let seconds = number("SYNTH_SECONDS", 15)?;
+    let preserve_inputs = std::env::var("SYNTH_PRESERVE_INPUTS").as_deref() == Ok("1");
+    let first_steps = number("SYNTH_MIN_STEPS", 3)?;
+    let last_steps = number("SYNTH_MAX_STEPS", 18)?;
     let source = format!(
         "{}\n{}",
         include_str!("../test/alu_display/bcd_to_7seg_minimized.v"),
@@ -44,7 +56,37 @@ fn main() -> eyre::Result<()> {
         state: Vec::new(),
     };
     let mut reports = Vec::new();
-    for (name, table) in &truth.output_tables {
+    let names = if let Ok(order) = std::env::var("SYNTH_OUTPUT_ORDER") {
+        let names = order.split(',').map(str::to_owned).collect::<Vec<_>>();
+        ensure!(
+            names.len() == truth.output_tables.len()
+                && names.iter().collect::<std::collections::BTreeSet<_>>()
+                    == truth.output_tables.keys().collect(),
+            "output order must name every output exactly once"
+        );
+        names
+    } else {
+        truth.output_tables.keys().cloned().collect()
+    };
+    let settings = serde_json::json!({"max_live":max_live,"preserve_inputs":preserve_inputs,"seconds":seconds,"first_steps":first_steps,"last_steps":last_steps,"outputs":names});
+    let settings_path = directory.join("settings.json");
+    if settings_path.exists() {
+        let old: serde_json::Value = serde_json::from_slice(&std::fs::read(&settings_path)?)?;
+        ensure!(
+            old == settings,
+            "synthesis settings differ; use a fresh directory"
+        );
+    } else {
+        ensure!(
+            !names
+                .iter()
+                .any(|name| directory.join(format!("{name}.nor")).exists()),
+            "unversioned synthesis cache; use a fresh directory"
+        );
+        std::fs::write(&settings_path, serde_json::to_vec_pretty(&settings)?)?;
+    }
+    for name in &names {
+        let table = &truth.output_tables[name];
         let expression = table
             .iter()
             .enumerate()
@@ -67,12 +109,13 @@ fn main() -> eyre::Result<()> {
             NorNetlist::from_text(&std::fs::read_to_string(&cache)?)?
         } else {
             let mut found = None;
-            for steps in [5, 6, 7, 8, 10, 12, 14, 16, 18] {
+            for steps in first_steps..=last_steps {
                 let options = SynthesisOptions {
                     steps,
-                    max_live: 4,
+                    max_live,
+                    preserve_inputs,
                     max_depth: None,
-                    time_limit: Duration::from_secs(15),
+                    time_limit: Duration::from_secs(seconds as u64),
                 };
                 let started = std::time::Instant::now();
                 let outcome = synthesize(&inputs, &[(name, &expression)], &options)?;

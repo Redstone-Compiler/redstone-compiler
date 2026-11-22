@@ -1,100 +1,18 @@
 //! Whole decoder construction followed by separately saved/verified compaction.
 //! Uses one flattened RTL graph; no cell mapper or global router.
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eyre::{ensure, ContextCompat};
 use redstone_compiler::ir::LogicalDesign;
-use redstone_compiler::nbt::{NBTRoot, ToNBT};
+use redstone_compiler::nbt::NBTRoot;
 use redstone_compiler::output::PlacedWorld;
 use redstone_compiler::transform::place_and_route::local_placer::exact::{
-    CompactionConfig, ConstructionConfig, ExactLocalPlacer, GateOrder,
+    CellKind, CompactionConfig, ConstructionConfig, ExactLocalPlacer, GateOrder,
 };
-use redstone_compiler::world::simulator::Simulator;
-const MASKS: [u8; 16] = [
-    0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0, 0, 0, 0, 0, 0,
-];
-fn index(name: &str, prefix: &str) -> eyre::Result<usize> {
-    Ok(name
-        .strip_prefix(prefix)
-        .and_then(|s| s.strip_prefix('_'))
-        .context("unexpected endpoint name")?
-        .parse()?)
-}
-fn check(sim: &mut Simulator, placed: &PlacedWorld, value: usize) -> eyre::Result<()> {
-    sim.advance_idle_cycles(61)?;
-    let inputs = placed
-        .inputs
-        .iter()
-        .map(|p| Ok((p.position(), value & (1 << index(&p.name, "digit")?) != 0)))
-        .collect::<eyre::Result<Vec<_>>>()?;
-    sim.drive_inputs_with_limits(inputs, 4096, 2_000_000)?;
-    for output in &placed.outputs {
-        let bit = index(&output.name, "seg")?;
-        ensure!(
-            sim.world()[output.position()].kind.is_powered() == (MASKS[value] & (1 << bit) != 0),
-            "input {value}, output {} mismatch",
-            output.name
-        );
-    }
-    ensure!(
-        !sim.world()
-            .iter_block()
-            .iter()
-            .any(|(p, _)| sim.is_torch_burned_out(*p)),
-        "torch burnout"
-    );
-    Ok(())
-}
-
-fn save_verify(directory: &Path, placed: &PlacedWorld) -> eyre::Result<serde_json::Value> {
-    std::fs::create_dir_all(directory)?;
-    placed.world.to_nbt().save(directory.join("decoder.nbt"));
-    std::fs::write(
-        directory.join("interface.json"),
-        serde_json::to_vec_pretty(
-            &serde_json::json!({"inputs":placed.inputs,"outputs":placed.outputs}),
-        )?,
-    )?;
-    let world = NBTRoot::from_nbt_bytes(&std::fs::read(directory.join("decoder.nbt"))?)?.to_world();
-    ensure!(
-        placed.inputs.len() == 4 && placed.outputs.len() == 7,
-        "unexpected physical interface"
-    );
-    ensure!(
-        placed
-            .inputs
-            .iter()
-            .map(|p| p.name.clone())
-            .collect::<std::collections::BTreeSet<_>>()
-            == (0..4).map(|i| format!("digit_{i}")).collect()
-            && placed
-                .outputs
-                .iter()
-                .map(|p| p.name.clone())
-                .collect::<std::collections::BTreeSet<_>>()
-                == (0..7).map(|i| format!("seg_{i}")).collect(),
-        "physical endpoint names must cover every input and segment exactly once"
-    );
-    for value in 0..16 {
-        let mut sim = Simulator::from_settled_with_limits_and_trace(&world, 4096, 2_000_000, 0)?;
-        check(&mut sim, placed, value)?;
-    }
-    let mut sim = Simulator::from_settled_with_limits_and_trace(&world, 4096, 2_000_000, 0)?;
-    for from in 0..16 {
-        for to in 0..16 {
-            check(&mut sim, placed, from)?;
-            check(&mut sim, placed, to)?;
-        }
-    }
-    let size = placed.world.size;
-    let result = serde_json::json!({"status":"verified","static_cases":16,"ordered_transitions":256,"transition_drives":512,"nbt_roundtrip":true,"blocks":placed.world.iter_block().len(),"dim":[size.0,size.1,size.2]});
-    std::fs::write(
-        directory.join("verification.json"),
-        serde_json::to_vec_pretty(&result)?,
-    )?;
-    Ok(result)
-}
+#[path = "support/decoder_verify.rs"]
+mod decoder_verify;
+use decoder_verify::{index, save_verify, MASKS};
 fn main() -> eyre::Result<()> {
     tracing_subscriber::fmt()
         .with_ansi(false)
@@ -301,6 +219,16 @@ fn main() -> eyre::Result<()> {
         "net-index" => GateOrder::NetIndex,
         value => eyre::bail!("unknown construction order {value}"),
     };
+    let input_mode = std::env::var("CONSTRUCT_INPUT_MODE").unwrap_or("anywhere".into());
+    ensure!(
+        input_mode == "anywhere" || input_mode == "min-y",
+        "unknown input mode"
+    );
+    if input_mode == "min-y" {
+        for name in &truth.input_names {
+            config.input_policies.insert(name.clone(), redstone_compiler::transform::place_and_route::local_placer::exact::InputPolicy::MinYFace);
+        }
+    }
     let output_mode = std::env::var("CONSTRUCT_OUTPUT_MODE").unwrap_or("anywhere".into());
     ensure!(
         output_mode == "anywhere" || output_mode == "max-y",
@@ -318,6 +246,7 @@ fn main() -> eyre::Result<()> {
     let mut report = serde_json::json!({"mode":"whole-decoder-construct-compact","output_contract":if output_mode == "anywhere" {"anywhere-observable"} else {"max-y-driving"},"status":"constructing","logical_static_cases":16,"inputs":4,"outputs":7,"nor_gates":nor_gates,"or_nets":or_nets,"construction_steps":nor_gates+or_nets,"max_fanin":max_fanin,"netlist_static_cases":16,"overlap":config.overlap,"width":config.width,"height":config.height,"window":config.window,"max_window":config.max_window,"gate_order":format!("{:?}",config.gate_order),"early_outputs":true,"workers":config.workers,"seed":1,"step_seconds":config.step_time_limit.as_secs(),"construction_budget_seconds":config.restart_after.unwrap().as_secs(),"max_restarts":config.max_restarts,"restart_seed_stride":config.restart_seed_stride,"step_optimize_ms":optimize_ms});
     report["strategy"] = serde_json::json!({"isolate_outputs":isolate,"flatten_positive":std::env::var("CONSTRUCT_FLATTEN_POSITIVE").as_deref()==Ok("1"),"netlist_override":std::env::var("CONSTRUCT_NETLIST").ok(),"resume":config.resume.as_ref().map(|p|p.display().to_string()),"gate_batch":config.gate_batch,"step_vocabulary":config.step_vocabulary,"partial_ors":config.partial_or_vocabulary,"compress_complements":config.compress_complements,"driving_seams":config.driving_seams,"scaffold_seams":config.scaffold_seams,"given_frozen_signals":config.given_frozen_signals,"delete_ms":delete_ms,"rank_levels":config.rank_levels,"stage_levels":config.stage_levels,"model_params":format!("{:?}",config.model_params)});
     report["strategy"]["gate_scaffold"] = config.gate_scaffold.into();
+    report["input_contract"] = input_mode.into();
     report["strategy"]["seam_pitch"] = config.seam_pitch.into();
     report["strategy"]["primary_stride"] = config.seam_primary_stride.into();
     report["strategy"]["sim_max_cycles"] = config.tuning.sim_max_cycles.into();
@@ -410,19 +339,37 @@ fn main() -> eyre::Result<()> {
             return Ok(());
         }
     }
+    report["constructed"]["output_delays"] = serde_json::to_value(&baseline.delays)?;
+    report["constructed"]["repeaters"] = baseline
+        .cells
+        .iter()
+        .filter(|(_, kind)| matches!(kind, CellKind::Repeater(_)))
+        .count()
+        .into();
     report["status"] = "compacting".into();
     write_report(&report)?;
+    let repair_ms = number("CONSTRUCT_REPAIR_OPT_MS", 0)?;
+    let select_compacted = number("CONSTRUCT_SELECT_COMPACTED", 0)? != 0;
+    report["selection_policy"] = if select_compacted {
+        "latest-compacted"
+    } else {
+        "blocks-then-volume"
+    }
+    .into();
     let compact = CompactionConfig {
-        minimize_blocks: false,
-        repair_optimize: None,
+        minimize_blocks: number("CONSTRUCT_COMPACT_MINIMIZE", 0)? != 0,
+        repair_optimize: (repair_ms > 0).then(|| Duration::from_millis(repair_ms)),
         tuning: config.tuning.clone(),
         rank_levels: config.rank_levels,
         stage_levels: config.stage_levels,
         model_params: config.model_params.clone(),
         extra_signal_functions: layout.signals.values().copied().collect(),
         output_policies: config.output_policies.clone(),
-        time_limit: Some(Duration::from_secs(60)),
-        attempt_time_limit: Duration::from_secs(5),
+        time_limit: Some(Duration::from_secs(number(
+            "CONSTRUCT_COMPACT_SECONDS",
+            60,
+        )?)),
+        attempt_time_limit: Duration::from_secs(number("CONSTRUCT_COMPACT_STEP_SECONDS", 5)?),
         workers: config.workers,
         seed: 1,
         progress: Some(directory.join("compaction-progress")),
@@ -440,7 +387,8 @@ fn main() -> eyre::Result<()> {
                 format!("{details:#?}"),
             )?;
             let improved = best.as_ref().filter(|candidate| {
-                candidate.cells.len() < baseline.cells.len()
+                select_compacted
+                    || candidate.cells.len() < baseline.cells.len()
                     || (candidate.cells.len() == baseline.cells.len()
                         && candidate.placed.world.size.0
                             * candidate.placed.world.size.1
@@ -458,6 +406,13 @@ fn main() -> eyre::Result<()> {
             match save_verify(&directory.join("compacted"), &selected.placed) {
                 Ok(result) => {
                     report["compacted"] = result;
+                    report["compacted"]["output_delays"] = serde_json::to_value(&selected.delays)?;
+                    report["compacted"]["repeaters"] = selected
+                        .cells
+                        .iter()
+                        .filter(|(_, kind)| matches!(kind, CellKind::Repeater(_)))
+                        .count()
+                        .into();
                     report["status"] = "verified".into();
                     report["compaction_produced_new_placement"] = improved.is_some().into();
                 }

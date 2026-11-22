@@ -1,0 +1,175 @@
+rcell 1;
+cell "exact-local-cell" size [16, 17, 9] {
+  start settled;
+  glyph "P" = repeater toward x- delay 1;
+  glyph "Q" = torch on x-;
+  glyph "R" = repeater toward x+ delay 1;
+  glyph "T" = torch on y+;
+  glyph "U" = torch on y-;
+  glyph "V" = torch on x+;
+  glyph "W" = repeater toward y- delay 1;
+  glyph "X" = repeater toward y+ delay 1;
+  glyph "Y" = torch on z-;
+
+  input "digit_0" at [2, 6, 5] on z-;
+  input "digit_1" at [5, 7, 4] on x-;
+  input "digit_2" at [1, 7, 4] on z-;
+  input "digit_3" at [6, 10, 4] on y-;
+  output "seg_0" at [4, 5, 2];
+  output "seg_1" at [0, 10, 3];
+  output "seg_2" at [2, 9, 6];
+  output "seg_3" at [1, 6, 1];
+  output "seg_4" at [4, 7, 1];
+  output "seg_5" at [9, 8, 2];
+  output "seg_6" at [3, 13, 0];
+
+  plane yz at x=0 {
+    z=4 "..........T#.....";
+    z=3 ".........VV##....";
+    z=2 ".........r..#....";
+    z=1 "......#rT#U#.....";
+    z=0 ".......#.........";
+  }
+
+  plane yz at x=1 {
+    z=6 ".....#rWW#Xr.....";
+    z=5 "....#Y######.....";
+    z=4 "...#r#U.##.#.....";
+    z=3 "....#XX#W##Xrr...";
+    z=2 ".....#####U###...";
+    z=1 ".....#UW#U#.#....";
+    z=0 ".......###.......";
+  }
+
+  plane yz at x=2 {
+    z=8 "......r..#r......";
+    z=7 ".....T#Y#U#......";
+    z=6 "....####UQ#......";
+    z=5 "....#..T#.#r.....";
+    z=4 "...##r#PY.##r....";
+    z=3 ".....####r.##....";
+    z=2 "...#W#XT##Ur.....";
+    z=1 "....#r#UV.T#UrV..";
+    z=0 ".....#....#####..";
+  }
+
+  plane yz at x=3 {
+    z=8 "......T#XrP.#....";
+    z=7 ".....r..###U.#...";
+    z=6 "....r#.r..r.Y....";
+    z=5 "...T#rT#Ur#U##...";
+    z=4 "...r.#P.T#...V...";
+    z=3 "...#rW#XXXr.r....";
+    z=2 "...r##r####.#UY..";
+    z=1 "...#.##.#XrRrT#..";
+    z=0 "....#....####U#..";
+  }
+
+  plane yz at x=4 {
+    z=8 "......PQ..r......";
+    z=7 "......#.#R#..##..";
+    z=6 ".....Y..T#..Yr...";
+    z=5 ".....#.r.RV.##...";
+    z=4 "......##P#r.Y#...";
+    z=3 "......r.#.#.#r...";
+    z=2 "...r.Q#U...VW#...";
+    z=1 "...#T#Pr...V##r..";
+    z=0 "......##..#U#.#..";
+  }
+
+  plane yz at x=5 {
+    z=8 "......rP.........";
+    z=7 "......##QVQ.V....";
+    z=6 "........#Rr......";
+    z=5 ".....r#..##.Vr...";
+    z=4 ".....#r.PV...#U..";
+    z=3 "....rr#W#..rr.r..";
+    z=2 "....##.#rrW##.#..";
+    z=1 "...r#X######.R...";
+    z=0 "...#.#.......#...";
+  }
+
+  plane yz at x=6 {
+    z=8 ".......#UWr......";
+    z=7 "......r..##W#....";
+    z=6 "......#UQVr#r....";
+    z=5 ".....V....#.#....";
+    z=4 "....rQPPP#.r.....";
+    z=3 "....#V###.r#r....";
+    z=2 "......r...#.#.r..";
+    z=1 "......#Q...R.r#..";
+    z=0 "...........#.#...";
+  }
+
+  plane yz at x=7 {
+    z=7 ".........Q.......";
+    z=6 "......rW##.......";
+    z=5 ".....###r#r......";
+    z=4 "......#P#P#......";
+    z=3 "....Q#R#r#.......";
+    z=2 ".....T#.#........";
+    z=1 ".......P..Vr.....";
+    z=0 ".......#...#.....";
+  }
+
+  plane yz at x=8 {
+    z=7 "........#........";
+    z=6 "........YR.......";
+    z=5 ".....r.r##.......";
+    z=4 ".....#Q#.P.......";
+    z=3 "......#X###......";
+    z=2 ".......#.#.#.....";
+    z=1 ".......#Ur#......";
+    z=0 ".........#.......";
+  }
+
+  plane yz at x=9 {
+    z=7 "........Q........";
+    z=6 "......rY.#r......";
+    z=5 ".....r##r.#r.....";
+    z=4 ".....#rW#rW#.....";
+    z=3 "......##.##......";
+    z=2 "........RRT#.....";
+    z=1 "........##.......";
+  }
+
+  plane yz at x=10 {
+    z=7 "........r........";
+    z=6 "........#........";
+    z=5 ".......r.........";
+    z=4 ".......#.........";
+    z=3 ".......r.........";
+    z=2 ".......#rr.......";
+    z=1 "........##.......";
+  }
+
+  plane yz at x=11 {
+    z=6 "........r........";
+    z=5 ".......r#........";
+    z=4 ".......#.........";
+    z=3 "........r........";
+    z=2 "........#........";
+  }
+
+  plane yz at x=12 {
+    z=4 ".......Qr........";
+    z=3 "........#........";
+  }
+
+  plane yz at x=13 {
+  }
+
+  plane yz at x=14 {
+  }
+
+  plane yz at x=15 {
+  }
+
+  expect "seg_0" = (~(digit_3|~(digit_0)|~(~(digit_2)|~(digit_1|digit_3|~(digit_2)))|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2))))|~(digit_0|digit_3|~(digit_1))|~(digit_3|~(digit_0)|~(digit_1))|~(digit_0|digit_1|digit_2)|~(digit_1|digit_2|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2)))));
+  expect "seg_1" = ~(~(~(digit_2)|~(~(digit_3|~(digit_0)|~(~(digit_2)|~(digit_1|digit_3|~(digit_2)))|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2))))|~(digit_0|digit_3|~(digit_1))|~(digit_0|digit_1|digit_2)|~(digit_1|digit_2|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2))))))|~(~(digit_1|digit_2)|~(digit_3)));
+  expect "seg_2" = (~(digit_3|~(digit_0|digit_2))|~(digit_1|digit_2));
+  expect "seg_3" = (~(digit_3|~(digit_0)|~(~(digit_2)|~(digit_1|digit_3|~(digit_2)))|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2))))|~(digit_0|digit_3|~(digit_1))|~(digit_0|digit_1|digit_2)|~(digit_1|digit_2|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2)))));
+  expect "seg_4" = (~(digit_0|digit_3|~(digit_1))|~(digit_0|digit_1|digit_2));
+  expect "seg_5" = ((~digit_0&~digit_1&~digit_2&~digit_3)|(~digit_0&~digit_1&digit_2&~digit_3)|(digit_0&~digit_1&digit_2&~digit_3)|(~digit_0&~digit_1&~digit_2&digit_3)|(digit_0&~digit_1&~digit_2&digit_3));
+  expect "seg_6" = (~(digit_1|digit_3|~(digit_2))|~(digit_3|~(digit_0)|~(~(digit_2)|~(digit_1|digit_3|~(digit_2)))|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2))))|~(digit_0|digit_3|~(digit_1))|~(digit_1|digit_2|~(digit_1|digit_3|~(digit_1|digit_3|~(digit_2)))));
+}

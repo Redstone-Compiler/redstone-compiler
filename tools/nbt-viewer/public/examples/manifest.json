@@ -49,6 +49,22 @@
   },
   {
     "kind": "nbt",
+    "name": "alu-display-decoder-coordinates-24x24-seed4.nbt",
+    "file": "alu-display-decoder-coordinates-24x24-seed4.nbt",
+    "path": "examples/alu-display-decoder-coordinates-24x24-seed4.nbt",
+    "size": 19030,
+    "outputsPath": "examples/alu-display-decoder-coordinates-24x24-seed4.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "alu-display-decoder-coordinates-4537.nbt",
+    "file": "alu-display-decoder-coordinates-4537.nbt",
+    "path": "examples/alu-display-decoder-coordinates-4537.nbt",
+    "size": 13875,
+    "outputsPath": "examples/alu-display-decoder-coordinates-4537.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "alu-display-decoder-digit-verified.nbt",
     "file": "alu-display-decoder-digit-verified.nbt",
     "path": "examples/alu-display-decoder-digit-verified.nbt",
@@ -73,11 +89,35 @@
   },
   {
     "kind": "nbt",
+    "name": "alu-display-decoder-matrix.nbt",
+    "file": "alu-display-decoder-matrix.nbt",
+    "path": "examples/alu-display-decoder-matrix.nbt",
+    "size": 8239,
+    "outputsPath": "examples/alu-display-decoder-matrix.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "alu-display-decoder-native-exact.nbt",
+    "file": "alu-display-decoder-native-exact.nbt",
+    "path": "examples/alu-display-decoder-native-exact.nbt",
+    "size": 2281,
+    "outputsPath": "examples/alu-display-decoder-native-exact.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "alu-display-decoder-whole-exact.nbt",
     "file": "alu-display-decoder-whole-exact.nbt",
     "path": "examples/alu-display-decoder-whole-exact.nbt",
     "size": 13303,
     "outputsPath": "examples/alu-display-decoder-whole-exact.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "alu-display-decoder-whole-voxel-sat.nbt",
+    "file": "alu-display-decoder-whole-voxel-sat.nbt",
+    "path": "examples/alu-display-decoder-whole-voxel-sat.nbt",
+    "size": 13874,
+    "outputsPath": "examples/alu-display-decoder-whole-voxel-sat.outputs.json"
   },
   {
     "kind": "nbt",

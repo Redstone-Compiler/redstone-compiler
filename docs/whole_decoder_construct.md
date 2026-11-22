@@ -1,5 +1,7 @@
 # 전체 decoder의 construct → compact 실험
 
+2026-11-15 추가 진단과 새2,785블록·172리피터 decoder는 [decoder_recovery.md](decoder_recovery.md)에 기록했다. 새 결과는 결정적 두 단계 배선 구성으로, 아래 기존 Exact 템플릿 결과 및 자유 배치 탐색과 구분한다.
+
 ## 현재 성공한 결과
 
 일반 Verilog에서 시작해 전체 7seg decoder의 초기 NBT를 생성했다. **4,132블록, Minecraft 크기220×7×33**, 입력4개·출력7개다. `blank=0`인 decoder이며10~15는 모두 꺼진다. 새 출력 fixture는 `test/alu_display/nbt/alu-display-decoder-whole-exact.nbt`, 독립 검증 요약은 `test/alu_display/whole_decoder_exact_verification.json`이다.
@@ -83,3 +85,40 @@ CONSTRUCT_STEP_SECONDS=15 CONSTRUCT_WORKERS=4 CONSTRUCT_BUDGET_SECONDS=360 \
 ```
 
 새 디렉터리를 사용한다. 초기 회로가 검증되면 compact는60초/창당5초의 탐색 예산으로 실행하며 모델 생성 때문에 실제 벽시계 시간은 더 길 수 있다. 기존4,187블록의 회로는 별도의 개별 Exact 후보+Global PnR 결과로 유지한다.
+
+## Full-adder 설정 재실행 (2026-11-15)
+
+과거 `diagnose_full_adder_construct_and_compact`의 탐색 설정을 원래28-NOR decoder에 적용했다. **2,075.820초(34분36초), 총8회 시도 모두7/28단계에서 멈췄다. 완성 NBT가 없고 압축도 시작하지 못했다.** 프로세스 종료 코드는0이지만 runner가 실패를 JSON으로 반환하는 방식이므로 성공 여부는 `attempt.json`의 `status: construction-failed`로 판단한다.
+
+재현 runner는 `tools/alu_display/whole_decoder_full_adder_settings.py`, 측정 요약은 `tools/alu_display/whole_decoder_full_adder_results.json`이다. 기존 `CONSTRUCT_*` 환경 변수를 지우고 다음 설정으로 release 실행한다.
+
+- 폭2·높이10, 창2~4칸, overlap1칸, backtrack0.
+- 창당60초, 단계별 블록 최소화5초,8 workers, rank/stage24.
+- seed1부터104729씩 증가, 재시작7회(총8회), 시도별600초 예산.
+- `SmallestConeFirst`, early outputs 및 given frozen signals 사용.
+- 템플릿, scaffold, 초기 배치, 논리 flatten/chain, 상보 압축 없이 원래28-NOR를 구성한다.
+- 완성 시 압축1,800초, 창당20초, 블록 최소화 및 repair 최적화5초, 반환된 마지막 압축 배치 선택으로 계획했으나 해당 단계에는 도달하지 않았다.
+
+full-adder 전용 `a/b` 입력·`s` 출력의 면 제약은 decoder에 임의로 옮기지 않았다. decoder의 기존 `anywhere-observable` 출력 계약과 simulator 한도4,096 cycles/2,000,000 events를 유지했다. 과거 full-adder 실행처럼 지연 제한은 없으며, 성공 시 출력별 지연과 repeater 수를 보고하도록 runner를 확장했다. 따라서 동일한 **탐색 설정**의 재사용이며 회로별 입출력 계약까지 동일한 비교는 아니다.
+
+| 시도 | base seed | 완료 단계 | 마지막 부분 배치 블록 수 | 중단 게이트 |
+| ---: | ---: | ---: | ---: | --- |
+|1|1|7/28|142|seg_4|
+|2|104730|7/28|166|seg_4|
+|3|209459|7/28|168|seg_4|
+|4|314188|7/28|151|seg_4|
+|5|418917|7/28|154|seg_4|
+|6|523646|7/28|159|seg_4|
+|7|628375|7/28|164|seg_4|
+|8|733104|7/28|153|seg_4|
+
+전부 `g5, g79, g19, g83, g6, g11, g103`을 구성한 뒤 `seg_4 = NOR(g79, g83, g103)`에서 멈췄다. 이 게이트의 창2/3/4 각각에서 약60초를 쓰고 `Unknown { last_rejection: None }`, refinement0을 기록했다. 총24개 창 실패이며, 시도2에서는 앞선 `g103`의 창2도 Unknown이었으나 창3에서 통과했다. 위 블록 수는 **7단계 부분 배치**의 크기이며 완성 decoder의 크기나 검증된 출력이 아니다.
+
+이 실패 창의 모델은 변수 약3.8만~5.9만 개였고 생성 시간은 초 단위 미만이었다. 이번 병목은 큰 전역 모델의 생성이 아니라, 앞부분이 고정된 작은 창에서 다음 NOR와 경계 신호 배선을 찾는 SAT 탐색이다. 3입력 NOR 합류와 경계 배치가 진단 후보이며, 과거 full-adder의 넓은 NOR도 구성에서 지연된 기록이 있다(`docs/egraph_netlists.md`). 그러나 이번 실행만으로 특정 원인이나 불가능을 증명하지는 못한다. 모든 실패는 시간 제한 내 미발견이고 UNSAT 판정이 아니다.
+
+```sh
+python3 tools/alu_display/whole_decoder_full_adder_settings.py \
+  target/alu-display/whole-decoder-full-adder-settings-new
+```
+
+이번 원본 로그·설정·부분 checkpoint는 `target/alu-display/whole-decoder-full-adder-settings-20261115/`에 있다. viewer의 기존4,132블록 NBT는 이번 실행 결과가 아니며 교체하지 않았다.

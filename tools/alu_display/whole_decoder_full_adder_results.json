@@ -1,0 +1,509 @@
+{
+  "experiment": "ordinary-full-adder-settings-on-original28-decoder",
+  "date": "2026-11-15",
+  "artifact_directory": "target/alu-display/whole-decoder-full-adder-settings-20261115",
+  "process": {
+    "exit_code": 0,
+    "wall_timeout": false,
+    "wall_seconds": 2075.820011625
+  },
+  "report": {
+    "construct_ms": 2075403,
+    "construction_budget_seconds": 600,
+    "construction_steps": 28,
+    "early_outputs": true,
+    "error": "construction could not place gate seg_4 within 4 slices",
+    "gate_order": "SmallestConeFirst",
+    "height": 10,
+    "inputs": 4,
+    "logical_static_cases": 16,
+    "max_fanin": 0,
+    "max_restarts": 7,
+    "max_window": 4,
+    "mode": "whole-decoder-construct-compact",
+    "netlist_static_cases": 16,
+    "nor_gates": 28,
+    "or_nets": 0,
+    "output_contract": "anywhere-observable",
+    "outputs": 7,
+    "overlap": 1,
+    "restart_seed_stride": 104729,
+    "seed": 1,
+    "status": "construction-failed",
+    "step_optimize_ms": 5000,
+    "step_seconds": 60,
+    "strategy": {
+      "compress_complements": false,
+      "delete_ms": 0,
+      "driving_seams": false,
+      "flatten_positive": false,
+      "gate_batch": 1,
+      "gate_scaffold": false,
+      "given_frozen_signals": true,
+      "isolate_outputs": false,
+      "model_params": "{}",
+      "netlist_override": null,
+      "partial_ors": false,
+      "primary_stride": 1,
+      "rank_levels": 24,
+      "resume": null,
+      "scaffold_seams": false,
+      "seam_pitch": 0,
+      "sim_max_cycles": 4096,
+      "stage_levels": 24,
+      "step_vocabulary": false
+    },
+    "width": 2,
+    "window": 2,
+    "workers": 8
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "base_seed": 1,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 142,
+      "logged_step_seconds": 233.308,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.164,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.19,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.222,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.148335,
+          "solve_seconds": 60.014921,
+          "variables": 38174,
+          "clauses": 190245
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.184129,
+          "solve_seconds": 60.004831,
+          "variables": 48021,
+          "clauses": 265118
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.215976,
+          "solve_seconds": 60.004519,
+          "variables": 57868,
+          "clauses": 339991
+        }
+      ]
+    },
+    {
+      "attempt": 2,
+      "base_seed": 104730,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 166,
+      "logged_step_seconds": 311.19,
+      "failed_windows": [
+        {
+          "gate": "g103",
+          "window": 2,
+          "seconds": 60.146,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.175,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.196,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.272,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.160292,
+          "solve_seconds": 60.013338,
+          "variables": 39291,
+          "clauses": 186579
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.191151,
+          "solve_seconds": 60.00379,
+          "variables": 49138,
+          "clauses": 261452
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.227945,
+          "solve_seconds": 60.042829,
+          "variables": 58985,
+          "clauses": 336325
+        }
+      ]
+    },
+    {
+      "attempt": 3,
+      "base_seed": 209459,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 168,
+      "logged_step_seconds": 269.725,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.159,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.203,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.227,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.154536,
+          "solve_seconds": 60.003289,
+          "variables": 38091,
+          "clauses": 190238
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.195038,
+          "solve_seconds": 60.007287,
+          "variables": 47938,
+          "clauses": 265111
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.220859,
+          "solve_seconds": 60.004783,
+          "variables": 57785,
+          "clauses": 339984
+        }
+      ]
+    },
+    {
+      "attempt": 4,
+      "base_seed": 314188,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 151,
+      "logged_step_seconds": 233.201,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.166,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.189,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.251,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.16147,
+          "solve_seconds": 60.003258,
+          "variables": 38138,
+          "clauses": 190163
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.185418,
+          "solve_seconds": 60.002994,
+          "variables": 47985,
+          "clauses": 265036
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.222839,
+          "solve_seconds": 60.027258,
+          "variables": 57832,
+          "clauses": 339909
+        }
+      ]
+    },
+    {
+      "attempt": 5,
+      "base_seed": 418917,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 154,
+      "logged_step_seconds": 247.739,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.162,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.192,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.239,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.157914,
+          "solve_seconds": 60.003158,
+          "variables": 38202,
+          "clauses": 190085
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.184541,
+          "solve_seconds": 60.006205,
+          "variables": 48049,
+          "clauses": 264958
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.221053,
+          "solve_seconds": 60.01704,
+          "variables": 57896,
+          "clauses": 339831
+        }
+      ]
+    },
+    {
+      "attempt": 6,
+      "base_seed": 523646,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 159,
+      "logged_step_seconds": 292.371,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.168,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.208,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.229,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.155234,
+          "solve_seconds": 60.011948,
+          "variables": 38197,
+          "clauses": 190063
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.186583,
+          "solve_seconds": 60.019985,
+          "variables": 48044,
+          "clauses": 264936
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.221394,
+          "solve_seconds": 60.0058,
+          "variables": 57891,
+          "clauses": 339809
+        }
+      ]
+    },
+    {
+      "attempt": 7,
+      "base_seed": 628375,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 164,
+      "logged_step_seconds": 244.832,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.159,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.197,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.243,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.153027,
+          "solve_seconds": 60.004876,
+          "variables": 38207,
+          "clauses": 190322
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.190602,
+          "solve_seconds": 60.004821,
+          "variables": 48054,
+          "clauses": 265195
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.236888,
+          "solve_seconds": 60.004385,
+          "variables": 57901,
+          "clauses": 340068
+        }
+      ]
+    },
+    {
+      "attempt": 8,
+      "base_seed": 733104,
+      "completed_gates": 7,
+      "last_completed_gate": "g103",
+      "partial_blocks": 153,
+      "logged_step_seconds": 243.002,
+      "failed_windows": [
+        {
+          "gate": "seg_4",
+          "window": 2,
+          "seconds": 60.156,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 3,
+          "seconds": 60.2,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        },
+        {
+          "gate": "seg_4",
+          "window": 4,
+          "seconds": 60.231,
+          "refinements": 0,
+          "outcome": "Unknown { last_rejection: None }"
+        }
+      ],
+      "seg_4_models": [
+        {
+          "window": 2,
+          "encode_seconds": 0.151596,
+          "solve_seconds": 60.003094,
+          "variables": 38130,
+          "clauses": 189966
+        },
+        {
+          "window": 3,
+          "encode_seconds": 0.190841,
+          "solve_seconds": 60.008198,
+          "variables": 47977,
+          "clauses": 264839
+        },
+        {
+          "window": 4,
+          "encode_seconds": 0.221831,
+          "solve_seconds": 60.007783,
+          "variables": 57824,
+          "clauses": 339712
+        }
+      ]
+    }
+  ],
+  "interpretation": {
+    "verified_complete_nbt": false,
+    "compaction_started": false,
+    "all_failed_seg_4_windows_unknown": true,
+    "unsat_proof": false,
+    "partial_block_counts_are_not_complete_decoder_sizes": true,
+    "per_attempt_times_are_sums_of_logged_steps_not_wall_clock": true
+  }
+}

@@ -2,10 +2,20 @@
 
 ## Documentation
 
+- Native Exact public waveform and partial truth-row experiments, including independent NBT transition replay: `docs/whole_decoder_public_rows.md`
+
+- Whole-box block-level decoder SAT, reversible routing hints and verified NBT: `docs/whole_decoder_voxels.md`
+
+- Whole-decoder simultaneous channel-coordinate placement and paired space-bound experiment: `docs/whole_decoder_coordinates.md`
+
+- Whole-decoder SAT with explicit logical fan-ins, direct DFF-style and merged-OR provenance constraints: `docs/whole_decoder_topology.md`
+
+- Decoder construction stalls, continuation-port experiments, and verified two-level matrix fallback (not unrestricted Exact): `docs/decoder_recovery.md`
+
 - 8-bit ALU and binary/BCD/7-segment compiler roadmap, module contracts, verification, and parallel ownership: `docs/alu_display_compiler_plan.md`
 - ALU/display implementation, physical-port regressions and row-COW profiling: `docs/alu_display_compiler_progress.md`
 - SAT Exact candidates in Global PnR, verified external interfaces, provenance and controlled whole-decoder compaction measurements: `docs/exact_global_candidates.md`
-- One monolithic Exact model for the full four-input/seven-output decoder, flattened RTL graph, bounded attempts and UNKNOWN interpretation: `docs/whole_decoder_exact.md`
+- Verified native Exact BCD decoder (112 bits, 256 transitions), reproducible warm search, flattened RTL graph and earlier bounded attempts: `docs/whole_decoder_exact.md`
 - Whole-decoder window construction/compaction runner, live-frontier measurements, interface contracts and failed construction checkpoints: `docs/whole_decoder_construct.md`
 - Verilog RTL interface design notes: `docs/verilog_rtl_interface_design.md`
 - RCIR language and lowering design: `docs/intermediate_representation_design.md`

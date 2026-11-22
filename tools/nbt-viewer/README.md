@@ -49,6 +49,17 @@ npm.cmd run dev
 Vite prints the local URL, usually `http://127.0.0.1:5173/` or the next free
 port.
 
+For an existing Tailscale/reverse-proxy route, allow its specific hostname with
+`VITE_ALLOWED_HOSTS` (comma-separated). For example, when the proxy targets5175:
+
+```sh
+VITE_ALLOWED_HOSTS=rollrat-macstudio.tail74f810.ts.net \
+  ./node_modules/.bin/vite --host 127.0.0.1 --port 5175 --strictPort
+```
+
+The verified two-level decoder experiment is `alu-display-decoder-matrix.nbt`;
+its construction method and limitations are in `../../docs/decoder_recovery.md`.
+
 ## Minecraft Asset Cache
 
 The viewer does not download Minecraft block assets automatically. It serves
