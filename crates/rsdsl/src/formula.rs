@@ -798,6 +798,26 @@ impl ClauseSink for Encoder {
     }
 }
 
+/// Positive witness for an unsigned order comparison, least-significant bit
+/// first. Two equal operands are accepted exactly when `allow_equal` is true.
+pub fn unsigned_order_witness(
+    sink: &mut impl ClauseSink,
+    left: &[Lit],
+    right: &[Lit],
+    allow_equal: Lit,
+) -> Lit {
+    assert_eq!(left.len(), right.len());
+    let mut lower = allow_equal;
+    for (&a, &b) in left.iter().zip(right) {
+        let lt = sink.fresh();
+        sink.add(&[-lt, -a, b]);
+        sink.add(&[-lt, a, b, lower]);
+        sink.add(&[-lt, -a, -b, lower]);
+        lower = lt;
+    }
+    lower
+}
+
 /// Totalizer (Bailleux & Boufkhad 2003) over `inputs`, truncated at
 /// `cap + 1`: `outputs[j]` is implied by "at least j + 1 inputs are true".
 /// Only that direction is encoded, which is what upper bounds need:

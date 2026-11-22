@@ -165,6 +165,15 @@ pub enum Comments {
     Explained,
 }
 
+impl crate::formula::ClauseSink for Program {
+    fn fresh(&mut self) -> Lit {
+        self.encoder.fresh()
+    }
+    fn add(&mut self, clause: &[Lit]) {
+        self.encoder.add(clause)
+    }
+}
+
 impl Program {
     pub fn num_vars(&self) -> i32 {
         self.encoder.num_vars
@@ -177,6 +186,19 @@ impl Program {
     /// Zero-terminated clauses, flattened.
     pub fn literals(&self) -> &[Lit] {
         &self.encoder.literals
+    }
+
+    /// An equivalent literal for a disjunction of grounded literals, shared
+    /// by the same formula cache as expressions in the model.
+    pub fn any_literal(&mut self, lits: &[Lit]) -> Lit {
+        let formula = F::or(lits.iter().map(|&lit| self.encoder.lit_f(lit)).collect());
+        self.encoder.lit_of(&formula, crate::formula::Pol::Both)
+    }
+
+    /// An equivalent literal for a conjunction of grounded literals.
+    pub fn all_literal(&mut self, lits: &[Lit]) -> Lit {
+        let formula = F::and(lits.iter().map(|&lit| self.encoder.lit_f(lit)).collect());
+        self.encoder.lit_of(&formula, crate::formula::Pol::Both)
     }
 
     /// Adds a clause from outside the model (for example a blocked layout).

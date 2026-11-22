@@ -38,6 +38,9 @@ pub struct SynthesisOptions {
     pub steps: usize,
     /// Nets alive between two steps, at most.
     pub max_live: usize,
+    /// Count every primary input in every frontier, for cones whose inputs
+    /// must remain available to later cones in a larger construction.
+    pub preserve_inputs: bool,
     /// Torches on the slowest path to an output, at most.
     pub max_depth: Option<usize>,
     pub time_limit: Duration,
@@ -48,6 +51,7 @@ impl Default for SynthesisOptions {
         Self {
             steps: 11,
             max_live: 4,
+            preserve_inputs: false,
             max_depth: None,
             time_limit: Duration::from_secs(60),
         }
@@ -96,6 +100,7 @@ pub fn synthesize(
         .domain("Output", targets.iter().map(|(name, _)| IValue::sym(*name)))
         .domain("Tick", (0..=options.steps).map(IValue::from))
         .param("max_live", options.max_live)
+        .param("preserve_inputs", options.preserve_inputs)
         .param("levels", options.steps);
     if let Some(depth) = options.max_depth {
         instance.param("max_depth", depth);

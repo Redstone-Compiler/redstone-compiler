@@ -16,26 +16,44 @@
 //! Design notes: `docs/exact_local_placer.md`.
 
 mod acyclic;
+mod bus_origins;
+mod bus_power;
 mod cnf;
 mod compact;
+mod checkpoint_routing;
+mod checkpoint_junctions;
 mod construct;
 mod dimacs;
 mod dsl;
 mod encode;
 mod frat;
+mod graph_corridors;
+mod graph_paths;
+mod graph_pack;
+mod graph_regions;
+mod influence;
 mod layout;
 mod netlist;
 mod nor_scaffold;
+mod origin_sets;
+mod port_audit;
+mod port_functions;
+mod port_paths;
+mod port_replay;
+mod power_certificate;
 mod progress;
+mod routing_order;
 #[cfg(test)]
 mod search_benchmark;
 mod solver;
+mod sweep_power;
 mod synthesis;
 #[cfg(test)]
 mod tests;
 mod tiling;
 mod timing;
 mod verify;
+mod working_set;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,6 +66,7 @@ pub use dimacs::DimacsComments;
 pub use encode::CellKind;
 pub use layout::{ExactLayout, InputPolicy, OutputPolicy};
 pub use netlist::{Net, NetDriver, NetId, NorNetlist};
+pub use nor_scaffold::nor_template;
 pub use synthesis::{synthesize, Synthesis, SynthesisOptions, SynthesisOutcome};
 pub use tiling::assemble_chain;
 pub use timing::{
@@ -70,8 +89,19 @@ pub struct ExactPlacerConfig {
     /// Candidate `(switch position, attach direction)` per input. Inputs not
     /// listed may use any boundary cell.
     pub input_sites: BTreeMap<String, Vec<(Position, Direction)>>,
+    /// Optional logical contract. Each of these truth functions must be
+    /// produced by a torch somewhere in the box.
+    pub required_torch_functions: std::collections::BTreeSet<u64>,
     /// Candidate observation cells per output. Outputs not listed may use any cell.
     pub output_sites: BTreeMap<String, Vec<Position>>,
+    /// Rows on which each combinational observation must agree with its net.
+    /// Absent entries require the entire table. Unspecified bits still obey
+    /// the physical model and are checked against the simulator.
+    pub output_care: BTreeMap<String, u64>,
+    /// In a partial raw combinational search, ground electrical propagation
+    /// only for the union of the observed rows. Inactive rows are simulated
+    /// before returning any placement.
+    pub project_cared_electrical_rows: bool,
     /// Outputs that must drive the cell beyond the box: a torch, or a repeater
     /// whose output side is outside, on one of the output's sites.
     pub driving_outputs: std::collections::BTreeSet<String>,
@@ -137,6 +167,10 @@ pub struct ExactPlacerConfig {
     /// is an assumption on one incremental solver per worker, and workers
     /// share the best layout found so far.
     pub optimize: bool,
+    /// Save every improving whole-model solution, without fixing any cells.
+    /// These frames have passed the placer verifier; callers may require
+    /// stronger application-specific transition checks before publishing them.
+    pub solution_progress: Option<std::path::PathBuf>,
     /// With `optimize`, the last worker raises a proven lower bound with
     /// core-guided search (OLL) instead of lowering the best cost; optimality
     /// is proven once the two meet. With one worker the search is pure OLL.
@@ -209,6 +243,198 @@ impl CarryTiling {
 pub struct ExactTuning {
     /// Seed spacing between portfolio workers (`seed + worker * stride`).
     pub worker_seed_stride: u32,
+    /// Try progressively more logical functions on the same incremental solver.
+    /// Preliminary calls have no physical assumptions and cannot return a placement.
+    pub logical_stage_budget: Option<Duration>,
+    /// During preliminary calls, try synthesizing just the active functions.
+    pub isolate_logical_stages: bool,
+    /// Stage electrical truth-table rows while requiring every output from the start.
+    pub stage_input_cases: bool,
+    /// Keep the complete electrical model while adding truth rows only at ports.
+    pub project_port_rows: bool,
+    /// Enable electrical truth rows when their first public bit is requested.
+    pub project_electrical_rows: bool,
+    /// Choose a public site and its arbitrary truth bits in native raw mode.
+    pub raw_port_waveforms: bool,
+    /// An approximate public port must still depend on each input its final function reads.
+    pub project_port_support: bool,
+    /// Region side length for same-transition paths rooted at the one changing switch.
+    pub port_path_region_side: usize,
+    /// Learn a switch-transition boundary when the selected wires cannot explain it.
+    pub lazy_port_paths: bool,
+    /// Prefer row prefixes whose public functions have small implicant covers.
+    pub easy_port_rows: bool,
+    /// Match different target functions to different physical signal classes
+    /// from the first row, optionally limiting each tentative class's errors.
+    pub distinct_port_functions: bool,
+    pub simulate_ports_first: bool,
+    /// Public truth rows already required during every projected milestone.
+    pub starting_port_rows: u64,
+    pub next_port_row: Option<usize>,
+    pub next_row_matching_ports: Vec<String>,
+    /// A previously simulated partial world's non-air kinds, used only in
+    /// the first reversible local branch. The base CNF never fixes these.
+    pub starting_cells: BTreeMap<Position, CellKind>,
+    pub starting_inputs: BTreeMap<String, Position>,
+    /// Measured signals used only to prefer an earlier movable layout.
+    pub starting_wire_functions: BTreeMap<Position, u64>,
+    /// Prefer the measured signal bits of a partial layout before the first SAT solve.
+    pub checkpoint_phases: bool,
+    /// Additional block and waveform polarities only. These do not enter edit
+    /// counts, candidate domains or other feasibility constraints.
+    pub device_phases: Vec<(Position,CellKind,Option<u64>)>,
+    /// Try the incomplete operand path as one removable search assumption.
+    pub prefer_device_path: bool,
+    /// An initial SAT neighborhood. Outside a proposed join each site may
+    /// be air or the suggested kind. Releasing the guard restores every kind.
+    pub checkpoint_optional_kinds: BTreeMap<Position, CellKind>,
+    /// Try retaining existing outer devices before relaxing to keep-or-delete.
+    pub checkpoint_keep_outer: bool,
+    /// Try optional checkpoint domains as root clauses in a private SAT solver.
+    /// On failure, discard that solver and search the original CNF.
+    pub checkpoint_root_slice: Option<Duration>,
+    /// In a temporary neighborhood, look for new endpoints close to their
+    /// previously simulated operands. No constraint survives that assumption.
+    pub checkpoint_route_slack: Option<usize>,
+    /// Let a physical repeater read a measured powered solid in routing preferences.
+    pub checkpoint_solid_taps: bool,
+    /// Try independently driven ingress faces on each new passive OR output.
+    pub checkpoint_junctions: bool,
+    /// Also let two connected dust cells gather near parallel source faces.
+    pub checkpoint_paired_junctions: bool,
+    /// In a temporary cone, reserve a free, supported next cell for these outputs.
+    pub continuation_ports: std::collections::BTreeSet<String>,
+    /// Preserve measured wire, repeater and torch waveforms on surviving
+    /// removable devices in a repair box.
+    pub retain_removable_signals: bool,
+    /// Initially retain only the available logical torch functions and copy counts.
+    pub checkpoint_source_limits: bool,
+    /// Within that reversible branch, trace passive routes from measured operands.
+    pub checkpoint_route_hops: usize,
+    /// Require every intermediate on a suggested route to carry all high
+    /// rows of the operand. Applies only to reversible checkpoint hints.
+    pub checkpoint_powered_paths: bool,
+    /// Extra routing distance assigned to a measured tap without room for a
+    /// first wire or repeater. Zero retains the original shortest-cover policy.
+    pub checkpoint_escape_penalty: usize,
+    /// Independently bound additions in the first reversible repair attempt.
+    pub checkpoint_new_blocks: Option<usize>,
+    /// Keep cells beyond the proposed routes at their old kinds during a repair branch.
+    pub checkpoint_route_window: Option<usize>,
+    /// Count changes to device geometry alone on the initial edit-radius branch.
+    pub checkpoint_geometry_only: bool,
+    /// Try repairs for individual public bits near the previous native layout.
+    pub repair_port_bits: bool,
+    /// Share an observation only while both projected truth columns agree.
+    pub share_partial_outputs: bool,
+    /// Find the largest transition-safe subset after freely choosing physical output sites.
+    pub audit_public_pins: bool,
+    pub port_error_limit: Option<usize>,
+    /// Refine individual output bits when a complete next input row is difficult.
+    pub incremental_port_bits: bool,
+    /// Target the distinguishing input bits of each output cone in succession.
+    pub focus_port_functions: bool,
+    /// Learn reachability cuts during input-case stages and translate small islands.
+    pub stage_reachability: bool,
+    /// Give cells in an unfounded island per-case shortest-path certificates.
+    pub lazy_power_ranks: bool,
+    /// Side of each region used to propagate necessary input-to-signal paths.
+    /// Zero skips this additional combinational reachability encoding.
+    pub influence_region_side: usize,
+    /// Require paths from a source of each OR-irreducible passive signal.
+    pub source_region_side: usize,
+    /// Share a single driver-rooted spanning forest across all nonzero signals.
+    pub driver_region_side: usize,
+    /// Encode the absence of torch feedback eagerly via inversion depth.
+    pub eager_feedback: bool,
+    /// Require the physically present torch functions to suffice for the observed signals.
+    pub source_derivation: bool,
+    /// Prefer a topology with a tap for an inverted primary directly on its lever support.
+    pub direct_input_inverters: bool,
+    /// Prove a representative on-row per signal with shared path ranks.
+    pub signal_forest: bool,
+    /// Original topology, with singletons, bounded partial fan-in unions and full supports.
+    pub origin_subset_limit: usize,
+    /// Allow several physical torches to implement the same original logical gate.
+    pub duplicate_origin_torches: bool,
+    pub origin_rank_layers: usize,
+    /// Prove that original sources traverse each separating grid plane they need.
+    pub origin_plane_cuts: bool,
+    /// Share two acyclic path orders across every static input combination.
+    pub gather_power: bool,
+    /// Number of alternating monotone passes allowed along a passive power path.
+    pub power_sweeps: usize,
+    pub power_sweep_rows: u64,
+    /// Limit active devices to routes leading to a selected output.
+    pub output_cone_sweeps: usize,
+    /// Collect power from actual non-dust drivers throughout each connected dust bus.
+    pub bus_power: bool,
+    /// Require locally closed dust buses to have a source, over this many partition levels.
+    pub bus_power_partitions: usize,
+    /// Bound dust propagation to its physical strength on selected truth rows.
+    pub bus_strength_rows: usize,
+    /// Prove each observed on-row can enter its region without powering any off-row.
+    pub output_supply_partitions: usize,
+    /// Try routing equal truth functions toward solver-selected centers.
+    pub prefer_wire_centers: bool,
+    /// Temporary maximum Manhattan distance from a logical parent to its gate.
+    pub prefer_fanin_distance: usize,
+    /// Radius of temporary source and wire regions derived from graph wire length.
+    pub graph_region_radius: usize,
+    /// Negotiate three-dimensional routing corridors for a regional presolve.
+    pub graph_routing_guides: bool,
+    /// Reversible SAT decision polarities from a graph-only coarse route.
+    pub graph_phase_guidance: bool,
+    /// Use provisional route-distance bands for per-source predecessor proofs.
+    pub graph_distance_band: usize,
+    /// Alternative whole native Feeds paths per movable pair of endpoints.
+    pub graph_path_variants: usize,
+    /// Require every carried original signal to have a rooted physical path prefix.
+    pub graph_path_cover: bool,
+    /// Select a common physical terminal for all routes entering each receiver.
+    pub graph_joint_paths: bool,
+    /// Budget for picking compatible whole-route phases in a packing relaxation.
+    pub graph_pack_ms: usize,
+    /// Inside this distance, paths feeding one sink may share its OR trunk in coarse packing.
+    pub graph_pack_merge_distance: usize,
+    /// Temporarily try all jointly packed routes; failed cores release them individually.
+    pub graph_pack_trial: bool,
+    /// Time before expanding additional narrow routes in a regional presolve.
+    pub graph_core_slice: Option<Duration>,
+    /// Optional size of tiles for original-source path proofs during that preference.
+    pub graph_source_tiles: usize,
+    /// Search short forward routes using movable source-coordinate slices.
+    pub prefer_forward_slices: bool,
+    /// Install a complete source-distance proof for a failed input row.
+    pub ground_whole_cases: bool,
+    /// Generalize a floating component’s boundary to all static input rows.
+    pub all_row_islands: bool,
+    /// Learn missing raw source waveforms globally after a floating model.
+    pub learn_source_masks: usize,
+    /// Temporary additional live blocks per logical source during warm-up.
+    pub stage_block_allowance: usize,
+    /// Grow the warm-up search volume with each temporary source goal.
+    pub stage_volume_per_source: usize,
+    /// First try changing a few blocks of the last simulated partial assignment.
+    pub stage_local_branch: bool,
+    /// Number of checkpoint blocks that can change in the temporary repair branch.
+    pub stage_edit_radius: Option<usize>,
+    /// Count changed occupied voxels while allowing new routes through all previous air.
+    pub stage_free_new_blocks: bool,
+    /// Keep some simulated logical sources near their last positions; rebuild all wires.
+    pub source_neighborhood: usize,
+    /// Warm a NOR by routing passive unions of its operands to a movable base.
+    pub stage_passive_joins: bool,
+    /// Grow the set of observed public ports in a single movable world.
+    pub stage_output_cones: bool,
+    /// Exclude passive truth functions that the current isolated sources cannot generate.
+    pub stage_passive_closure: bool,
+    /// Incrementally apply the violated torch truth functions in one whole circuit.
+    pub refine_torch_functions: bool,
+    /// Budget for preferring the NOR graph’s inversion levels before freeing them.
+    pub prefer_logical_order: Option<Duration>,
+    /// Maximum rounds of electrical clause generation before loading the full CNF.
+    pub physical_cut_rounds: usize,
     /// CaDiCaL heuristic overrides; do not change the encoded constraints.
     pub solver_options: BTreeMap<String, i32>,
     /// Simulator cycle limit for each settle during verification.
@@ -227,6 +453,100 @@ impl Default for ExactTuning {
     fn default() -> Self {
         Self {
             worker_seed_stride: 7919,
+            logical_stage_budget: None,
+            isolate_logical_stages: false,
+            stage_input_cases: false,
+            project_port_rows: false,
+            raw_port_waveforms: false,
+            project_electrical_rows: false,
+            project_port_support: false,
+            port_path_region_side: 0,
+            lazy_port_paths: false,
+            easy_port_rows: false,
+            distinct_port_functions: false,
+            simulate_ports_first: false,
+            starting_port_rows: 0,
+            next_port_row: None,
+            next_row_matching_ports: Vec::new(),
+            starting_cells: BTreeMap::new(),
+            starting_inputs: BTreeMap::new(),
+            starting_wire_functions: BTreeMap::new(),
+            checkpoint_phases: false,
+            device_phases: Vec::new(),
+            prefer_device_path: false,
+            checkpoint_optional_kinds: BTreeMap::new(),
+            checkpoint_keep_outer: false,
+            checkpoint_root_slice: None,
+            checkpoint_route_slack: None,
+            checkpoint_solid_taps: false,
+            checkpoint_junctions: false,
+            checkpoint_paired_junctions: false,
+            continuation_ports: Default::default(),
+            retain_removable_signals: false,
+            checkpoint_source_limits: false,
+            checkpoint_route_hops: 0,
+            checkpoint_powered_paths: false,
+            checkpoint_escape_penalty: 0,
+            checkpoint_new_blocks: None,
+            checkpoint_route_window: None,
+            checkpoint_geometry_only: false,
+            repair_port_bits: false,
+            share_partial_outputs: false,
+            audit_public_pins: false,
+            port_error_limit: None,
+            incremental_port_bits: false,
+            focus_port_functions: false,
+            stage_reachability: false,
+            lazy_power_ranks: false,
+            influence_region_side: 0,
+            source_region_side: 0,
+            driver_region_side: 0,
+            eager_feedback: false,
+            source_derivation: false,
+            direct_input_inverters: false,
+            signal_forest: false,
+            origin_subset_limit: 0,
+            duplicate_origin_torches: false,
+            origin_rank_layers: 0,
+            origin_plane_cuts: false,
+            gather_power: false,
+            power_sweeps: 0,
+            power_sweep_rows: u64::MAX,
+            output_cone_sweeps: 0,
+            bus_power: false,
+            bus_power_partitions: 0,
+            bus_strength_rows: 0,
+            output_supply_partitions: 0,
+            prefer_wire_centers: false,
+            prefer_fanin_distance: 0,
+            graph_region_radius: 0,
+            graph_routing_guides: false,
+            graph_phase_guidance: false,
+            graph_distance_band: 0,
+            graph_path_variants: 0,
+            graph_path_cover: false,
+            graph_joint_paths: false,
+            graph_pack_ms: 0,
+            graph_pack_merge_distance: 0,
+            graph_pack_trial: false,
+            graph_core_slice: None,
+            graph_source_tiles: 0,
+            prefer_forward_slices: false,
+            ground_whole_cases: false,
+            all_row_islands: false,
+            learn_source_masks: 0,
+            stage_block_allowance: 0,
+            stage_volume_per_source: 0,
+            stage_local_branch: false,
+            stage_edit_radius: None,
+            stage_free_new_blocks: false,
+            source_neighborhood: 0,
+            stage_passive_joins: false,
+            stage_output_cones: false,
+            stage_passive_closure: false,
+            refine_torch_functions: false,
+            prefer_logical_order: None,
+            physical_cut_rounds: 0,
             solver_options: BTreeMap::new(),
             sim_max_cycles: 256,
             sim_max_events: 50_000,
@@ -241,7 +561,10 @@ impl ExactPlacerConfig {
         Self {
             dim,
             input_sites: BTreeMap::new(),
+            required_torch_functions: Default::default(),
             output_sites: BTreeMap::new(),
+            output_care: BTreeMap::new(),
+            project_cared_electrical_rows: false,
             driving_outputs: Default::default(),
             observations: None,
             absent_inputs: Default::default(),
@@ -263,6 +586,7 @@ impl ExactPlacerConfig {
             soft_fixed_cells: Default::default(),
             no_fold: false,
             optimize: false,
+            solution_progress: None,
             core_guided: false,
             model_file: None,
             model_params: BTreeMap::new(),
@@ -310,13 +634,33 @@ impl ExactPlacerConfig {
 pub struct ExactPlacerStats {
     pub variables: i32,
     pub clauses: usize,
+    /// Rows for which the grounded raw model includes electrical propagation.
+    pub electrical_case_mask: u64,
     pub encode_time: Duration,
     pub solve_time: Duration,
+    /// SAT models of the full CNF, before loop and simulator checks.
+    pub full_sat_candidates: usize,
+    /// Wall time from the start of the worker portfolio, including warm-up.
+    pub first_full_sat: Option<Duration>,
     /// Simulator rejections across all workers.
     pub refinements: usize,
     /// Lazy loop formulas and feedback cuts added across all workers.
     pub loop_formulas: usize,
     pub feedback_cuts: usize,
+    pub input_path_cuts: usize,
+    pub verified_source_prefix: Vec<String>,
+    /// One independently simulated set of jointly correct public truth rows.
+    pub simulated_case_mask: u64,
+    pub verified_next_port_bits: usize,
+    pub audited_layouts: usize,
+    pub audited_case_mask: u64,
+    pub audited_case_rcell: Option<String>,
+    pub distinguishing_rows: Vec<usize>,
+    /// Physical witness for those rows, with explicit input and output ports.
+    pub simulated_case_rcell: Option<String>,
+    pub verified_segment_functions: Vec<String>,
+    pub segment_witness: Option<String>,
+    pub verified_prefix_outputs: Vec<String>,
     pub winning_seed: Option<u32>,
     pub relations: usize,
     /// Cumulative `(section, variables, clauses)` after each encoding step.
@@ -393,11 +737,27 @@ struct WorkerShared<'a> {
     deadline: Option<Instant>,
     refinements: &'a Mutex<usize>,
     lazy: &'a Mutex<acyclic::LazyStats>,
+    solve_started: Instant,
+    candidates: &'a Mutex<(usize, Option<Duration>)>,
+    verified_prefix: Mutex<(Vec<String>, Vec<String>)>,
+    simulated_cases: Mutex<(u64, Option<String>, usize)>,
+    audited: Mutex<port_audit::Best>,
+    complete_segments: Mutex<(Vec<String>, Option<String>)>,
     incumbent: Option<&'a Incumbent>,
+}
+
+impl WorkerShared<'_> {
+    fn record_full_candidate(&self) -> bool {
+        let mut counts = self.candidates.lock().unwrap();
+        counts.0 += 1;
+        counts.1.get_or_insert_with(|| self.solve_started.elapsed());
+        counts.0 == 1
+    }
 }
 
 /// The best verified layout found by any worker (with `optimize`).
 struct Incumbent {
+    progress: Option<std::path::PathBuf>,
     best: Mutex<Option<(i64, Box<ExactPlacement>, u32)>>,
     cost: std::sync::atomic::AtomicI64,
     proven: AtomicBool,
@@ -407,8 +767,9 @@ struct Incumbent {
 }
 
 impl Incumbent {
-    fn new() -> Self {
+    fn new(progress: Option<std::path::PathBuf>) -> Self {
         Self {
+            progress,
             best: Mutex::new(None),
             cost: std::sync::atomic::AtomicI64::new(i64::MAX),
             proven: AtomicBool::new(false),
@@ -436,6 +797,14 @@ impl Incumbent {
             return;
         }
         tracing::info!(cost, seed, "exact placer found a cheaper layout");
+        if self.progress.is_some() {
+            progress::record_frame(
+                self.progress.as_deref(),
+                "whole-exact",
+                &format!("cost-{cost}"),
+                &placement,
+            );
+        }
         *best = Some((cost, Box::new(placement), seed));
         self.cost.store(cost, Ordering::Relaxed);
         self.improvements.fetch_add(1, Ordering::Relaxed);
@@ -448,6 +817,15 @@ impl ExactLocalPlacer {
             netlist: NorNetlist::from_logic_graph(graph)?,
             name: "exact-local-cell".to_owned(),
         })
+    }
+
+    /// Torch functions without which even ideal, unlimited OR wiring cannot
+    /// produce the requested outputs using this combinational vocabulary.
+    pub fn necessary_torch_functions(
+        &self,
+        config: &ExactPlacerConfig,
+    ) -> eyre::Result<std::collections::BTreeSet<u64>> {
+        dsl::necessary_torches(&self.netlist, config)
     }
 
     /// A placer for a netlist built elsewhere (an e-graph extraction, say).
@@ -584,14 +962,20 @@ impl ExactLocalPlacer {
         config: &ExactPlacerConfig,
         inline_single_worker: bool,
     ) -> eyre::Result<(ExactOutcome, ExactPlacerStats)> {
+        eyre::ensure!(
+            config.tuning.checkpoint_optional_kinds.keys().all(|p| config.dim.bound_on(*p)),
+            "optional checkpoint site outside the search box"
+        );
         let encode_started = Instant::now();
         let encoding = Encoding::build(&self.netlist, config)?;
         let mut stats = ExactPlacerStats {
             variables: encoding.cnf.num_vars(),
             clauses: encoding.cnf.clause_count(),
+            electrical_case_mask: encoding.electrical_rows & (u64::MAX >> (64 - encoding.cases)),
             encode_time: encode_started.elapsed(),
             relations: encoding.relations.len(),
             sections: encoding.sections.clone(),
+            distinguishing_rows: encoding.distinguishing_rows.clone(),
             ..Default::default()
         };
         let solve_started = Instant::now();
@@ -599,8 +983,18 @@ impl ExactLocalPlacer {
         let stop = AtomicBool::new(false);
         let refinements = Mutex::new(0usize);
         let lazy = Mutex::new(acyclic::LazyStats::default());
-        let incumbent = encoding.objective.as_ref().map(|_| Incumbent::new());
+        let incumbent = encoding
+            .objective
+            .as_ref()
+            .map(|_| Incumbent::new(config.solution_progress.clone()));
+        let candidates = Mutex::new((0, None));
         let shared = WorkerShared {
+            candidates: &candidates,
+            verified_prefix: Mutex::new(Default::default()),
+            simulated_cases: Mutex::new((0, None, 0)),
+            audited: Mutex::new(Default::default()),
+            complete_segments: Mutex::new(Default::default()),
+            solve_started,
             stop: &stop,
             deadline,
             refinements: &refinements,
@@ -638,10 +1032,22 @@ impl ExactLocalPlacer {
             })
         };
         stats.solve_time = solve_started.elapsed();
+        (stats.full_sat_candidates, stats.first_full_sat) = *candidates.lock().unwrap();
         stats.refinements = *refinements.lock().unwrap();
         let lazy = *lazy.lock().unwrap();
         stats.loop_formulas = lazy.loop_formulas;
         stats.feedback_cuts = lazy.feedback_cuts;
+        stats.input_path_cuts = lazy.input_path_cuts;
+        (stats.verified_segment_functions, stats.segment_witness) =
+            shared.complete_segments.into_inner().unwrap();
+        (stats.simulated_case_mask, stats.simulated_case_rcell, stats.verified_next_port_bits) =
+            shared.simulated_cases.into_inner().unwrap();
+        let audit = shared.audited.into_inner().unwrap();
+        stats.audited_layouts = audit.checked;
+        stats.audited_case_mask = audit.rows;
+        stats.audited_case_rcell = audit.rcell;
+        (stats.verified_source_prefix, stats.verified_prefix_outputs) =
+            shared.verified_prefix.into_inner().unwrap();
 
         if let Some(incumbent) = incumbent {
             stats.optimal = incumbent.proven.load(Ordering::Relaxed);
@@ -687,23 +1093,95 @@ impl ExactLocalPlacer {
         if config.core_guided && worker + 1 == config.workers.max(1) && shared.incumbent.is_some() {
             return self.run_core_guided(encoding, config, worker, shared);
         }
+        if shared.incumbent.is_none() && !config.tuning.checkpoint_optional_kinds.is_empty() {
+            if let Some(slice) = config.tuning.checkpoint_root_slice {
+                let until = Instant::now() + slice;
+                let deadline = shared.deadline.map_or(until, |end| end.min(until));
+                let result = self.search_branch(encoding, config, worker, shared, Some(deadline));
+                if matches!(result, WorkerResult::Placed(_, _)) {
+                    return result;
+                }
+                tracing::info!(worker, "released private checkpoint domain clauses");
+            }
+        }
+        self.search_branch(encoding, config, worker, shared, None)
+    }
+
+    fn search_branch(
+        &self,
+        encoding: &Encoding,
+        config: &ExactPlacerConfig,
+        worker: usize,
+        shared: &WorkerShared,
+        root_until: Option<Instant>,
+    ) -> WorkerResult {
+        let deadline = root_until.or(shared.deadline);
         let seed = worker_seed(config, worker);
         let mut profile = SearchProfile::new(worker, seed);
         let mut solver = SatSolver::new(seed);
         // Diversify the portfolio: sparse-first (phase 0) and stable-mode variants.
         solver.set_option("phase", i32::from(worker % 2 == 1));
+        if worker % 2 == 0 && !encoding.graph_phase_hints.is_empty() {
+            solver.prefer_true(&encoding.graph_phase_hints);
+        }
+        if config.tuning.checkpoint_phases
+            && config.tuning.solver_options.get("phase").copied().unwrap_or((worker % 2) as i32) == 0
+            && !config.tuning.starting_cells.is_empty()
+        {
+            let hints = working_set::checkpoint_phases(encoding, &self.netlist, &config.tuning);
+            solver.prefer_true(&hints);
+            tracing::info!(worker, preferred=hints.len(), "preferred measured checkpoint signal bits and movable blocks");
+        }
         solver.set_option("stabilizeonly", i32::from(worker % 4 >= 2));
         for (name, &value) in &config.tuning.solver_options {
             solver.set_option(name, value);
         }
-        solver.add_cnf(&encoding.cnf);
-        let mut signal = StopSignal {
-            stop: shared.stop,
-            deadline: shared.deadline,
-            restart: None,
-        };
         let index = acyclic::LazyIndex::new(encoding);
         let mut aux = acyclic::AuxVars::new(encoding);
+        aux.explain_output_inputs = self.netlist.state.is_empty()
+            && config.given_signals.is_empty()
+            && config.carry.is_none()
+            && !config.relax_soundness
+            && config.absent_inputs.is_empty();
+        if config.tuning.lazy_port_paths && aux.explain_output_inputs {
+            aux.transition_paths = Some(port_paths::LazyPaths::new(encoding, &self.netlist));
+        }
+        aux.translate_small_regions = config.tuning.stage_reachability;
+        if aux.explain_output_inputs && (!config.tuning.stage_input_cases || config.tuning.project_port_rows) {
+            aux.learn_source_masks = config.tuning.learn_source_masks;
+        }
+        if config.tuning.all_row_islands && aux.explain_output_inputs
+            && (!config.tuning.stage_input_cases || config.tuning.project_port_rows)
+        {
+            aux.all_row_islands = Some(Default::default());
+        }
+        aux.lazy_power_ranks = config.tuning.lazy_power_ranks;
+        aux.ground_whole_cases = config.tuning.ground_whole_cases && aux.explain_output_inputs;
+        // Without eager stages, feedback counterexamples introduce inversion
+        // depths only on arcs that participated in an actual candidate cycle.
+        aux.learn_feedback_order =
+            config.stage_levels == 0 && encoding.cuts.is_empty() && !config.tuning.eager_feedback;
+        let candidate_suffix = if root_until.is_some() {
+            working_set::add_checkpoint_root_clauses(&mut solver, encoding, &self.netlist, config);
+            solver.add_stream(encoding.cnf.literals());
+            tracing::info!(worker, domains=config.tuning.checkpoint_optional_kinds.len(),
+                "searched the original CNF under private root clauses");
+            None
+        } else {
+            working_set::prepare(&mut solver, encoding, &self.netlist, config, worker, shared, &index, &mut aux)
+        };
+        let mut pending_candidate = candidate_suffix.is_some();
+        let mut remaining_suffix = candidate_suffix;
+        let mut corridor_search = graph_regions::NarrowSearch::new(encoding, config.tuning.graph_core_slice);
+        let mut preference = encoding
+            .prefer_logical_order
+            .zip(config.tuning.prefer_logical_order)
+            .map(|(lit, budget)| (lit, Instant::now() + budget));
+        let mut signal = StopSignal {
+            stop: shared.stop,
+            deadline: deadline,
+            restart: None,
+        };
         let mut last_rejection = None;
         let mut rejections = 0;
         while rejections <= config.max_refinements {
@@ -730,19 +1208,60 @@ impl ExactLocalPlacer {
                     }
                 }
             }
+            signal.deadline = deadline;
+            if let Some((lit, until)) = preference {
+                if Instant::now() < until {
+                    assumptions.push(lit);
+                    signal.deadline = Some(deadline.map_or(until, |end| end.min(until)));
+                } else {
+                    preference = None;
+                    tracing::info!(worker, "released logical-level preference");
+                }
+            }
+            let local_until = if pending_candidate || root_until.is_some() { None } else {
+                corridor_search.assume(&mut assumptions, &mut signal)
+            };
             let phase_started = profile.enabled.then(Instant::now);
-            let result = solver.solve(&assumptions, &signal);
+            let result = if pending_candidate {
+                pending_candidate = false;
+                SolveResult::Sat
+            } else {
+                if let Some(offset) = remaining_suffix.take() {
+                    solver.add_stream(&encoding.cnf.literals()[offset..]);
+                }
+                solver.solve(&assumptions, &signal)
+            };
             if let Some(started) = phase_started {
                 profile.sat += started.elapsed();
             }
             profile.calls += 1;
             if profile.enabled && result == SolveResult::Sat && profile.calls == 1 {
                 eprintln!(
-                    "SEARCH_FIRST_SAT worker={worker} seed={seed} elapsed={:?}",
-                    profile.sat
+                    "SEARCH_FIRST_SAT worker={worker} seed={seed} elapsed={:?} final_solve_time={:?}",
+                    shared.solve_started.elapsed(),profile.sat
                 );
             }
+            if corridor_search.retry(result, &solver, deadline, local_until, &shared.stop, worker) {
+                continue;
+            }
             match result {
+                SolveResult::Unsat if preference.is_some() => {
+                    preference = None;
+                    tracing::info!(
+                        worker,
+                        "logical-level preference exhausted; all orders free"
+                    );
+                    continue;
+                }
+                SolveResult::Interrupted
+                    if preference.is_some_and(|(_, until)| Instant::now() >= until)
+                        && !shared.stop.load(Ordering::Relaxed)
+                        && deadline.is_none_or(|end| Instant::now() < end) =>
+                {
+                    preference = None;
+                    tracing::info!(worker, "released logical-level preference");
+                    continue;
+                }
                 SolveResult::Unsat => {
                     if let Some(incumbent) = shared.incumbent {
                         if incumbent.cost.load(Ordering::Relaxed) != i64::MAX {
@@ -766,24 +1285,57 @@ impl ExactLocalPlacer {
                     }
                     return WorkerResult::Unknown(last_rejection);
                 }
-                SolveResult::Sat => {}
+                SolveResult::Sat => {
+                    let first = shared.record_full_candidate();
+                    port_audit::audit(encoding, &self.netlist, config, &solver, shared, worker);
+                    if first && profile.enabled {
+                        let (kinds, _) = verify::decode_kinds(encoding, &solver);
+                        let torches = kinds
+                            .iter()
+                            .filter(|k| matches!(k, CellKind::Torch(_)))
+                            .count();
+                        let repeaters = kinds
+                            .iter()
+                            .filter(|k| matches!(k, CellKind::Repeater(_)))
+                            .count();
+                        let dust = kinds.iter().filter(|k| **k == CellKind::Dust).count();
+                        tracing::info!(
+                            worker,
+                            torches,
+                            repeaters,
+                            dust,
+                            "first full CNF model before physical verification"
+                        );
+                    }
+                }
             }
             let mut worker_lazy = acyclic::LazyStats::default();
             let added = acyclic::refine(encoding, &index, &mut solver, &mut aux, &mut worker_lazy);
             if added > 0 {
+                if profile.enabled && profile.calls <= 3 {
+                    tracing::info!(
+                        worker,
+                        calls = profile.calls,
+                        loops = worker_lazy.loop_formulas,
+                        feedback = worker_lazy.feedback_cuts,
+                        missing_input_paths = worker_lazy.input_path_cuts,
+                        "full CNF candidate rejected by physical reachability"
+                    );
+                }
                 let mut total = shared.lazy.lock().unwrap();
                 total.loop_formulas += worker_lazy.loop_formulas;
                 total.feedback_cuts += worker_lazy.feedback_cuts;
+                total.input_path_cuts += worker_lazy.input_path_cuts;
                 continue;
             }
             let phase_started = profile.enabled.then(Instant::now);
-            let decoded = verify::decode(encoding, &solver, &self.netlist);
+            let mut decoded = verify::decode(encoding, &solver, &self.netlist);
             let world = verify::build_world(config.dim, &decoded.kinds);
             if let Some(started) = phase_started {
                 profile.decode += started.elapsed();
             }
             let phase_started = profile.enabled.then(Instant::now);
-            let verified = verify::verify(&self.netlist, &decoded, &world, &config.tuning);
+            let verified = verify::verify_candidate(encoding, &self.netlist, &mut decoded, &world, &config.tuning);
             if let Some(started) = phase_started {
                 profile.verify += started.elapsed();
             }
@@ -856,19 +1408,6 @@ impl ExactLocalPlacer {
             /// The totalizer and output index this soft bounds, if any.
             sum: Option<(usize, usize)>,
         }
-        struct Sink<'a> {
-            solver: &'a mut SatSolver,
-            aux: &'a mut acyclic::AuxVars,
-        }
-        impl rsdsl::formula::ClauseSink for Sink<'_> {
-            fn fresh(&mut self) -> Lit {
-                self.aux.fresh()
-            }
-            fn add(&mut self, clause: &[Lit]) {
-                self.solver.add_clause(clause);
-            }
-        }
-
         let bound = encoding
             .objective
             .as_ref()
@@ -953,7 +1492,7 @@ impl ExactLocalPlacer {
                             .iter()
                             .map(|&i| -softs[i].assumption)
                             .collect::<Vec<_>>();
-                        let mut sink = Sink {
+                        let mut sink = acyclic::IncrementalCnf {
                             solver: &mut solver,
                             aux: &mut aux,
                         };
@@ -969,6 +1508,8 @@ impl ExactLocalPlacer {
                     }
                 }
                 SolveResult::Sat => {
+                    shared.record_full_candidate();
+                    port_audit::audit(encoding, &self.netlist, config, &solver, shared, worker);
                     let mut worker_lazy = acyclic::LazyStats::default();
                     let added =
                         acyclic::refine(encoding, &index, &mut solver, &mut aux, &mut worker_lazy);
@@ -976,11 +1517,12 @@ impl ExactLocalPlacer {
                         let mut total = shared.lazy.lock().unwrap();
                         total.loop_formulas += worker_lazy.loop_formulas;
                         total.feedback_cuts += worker_lazy.feedback_cuts;
+                        total.input_path_cuts += worker_lazy.input_path_cuts;
                         continue;
                     }
-                    let decoded = verify::decode(encoding, &solver, &self.netlist);
+                    let mut decoded = verify::decode(encoding, &solver, &self.netlist);
                     let world = verify::build_world(config.dim, &decoded.kinds);
-                    match verify::verify(&self.netlist, &decoded, &world, &config.tuning) {
+                    match verify::verify_candidate(encoding, &self.netlist, &mut decoded, &world, &config.tuning) {
                         Ok(()) => {
                             let cost = bound.objective.cost(|lit| solver.value(lit));
                             let placement = self.placement(config, &decoded, world);

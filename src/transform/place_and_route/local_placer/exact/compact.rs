@@ -230,6 +230,25 @@ impl ExactLocalPlacer {
         layout: &ExactLayout,
         config: &ExactPlacerConfig,
     ) -> eyre::Result<(ExactOutcome, super::ExactPlacerStats)> {
+        self.minimize_deletion_subset(layout, config, true)
+    }
+
+    /// Minimize over the same deletion subsets while selecting new output
+    /// taps from the configured domains. Input switches keep their identity.
+    pub fn minimize_existing_with_free_outputs(
+        &self,
+        layout: &ExactLayout,
+        config: &ExactPlacerConfig,
+    ) -> eyre::Result<(ExactOutcome, super::ExactPlacerStats)> {
+        self.minimize_deletion_subset(layout, config, false)
+    }
+
+    fn minimize_deletion_subset(
+        &self,
+        layout: &ExactLayout,
+        config: &ExactPlacerConfig,
+        retain_outputs: bool,
+    ) -> eyre::Result<(ExactOutcome, super::ExactPlacerStats)> {
         eyre::ensure!(
             config.dim == layout.dim,
             "layout and search dimensions differ"
@@ -258,8 +277,10 @@ impl ExactLocalPlacer {
                 .input_sites
                 .insert(name.clone(), vec![(*position, *attach)]);
         }
-        for (name, position) in &layout.outputs {
-            exact.output_sites.insert(name.clone(), vec![*position]);
+        if retain_outputs {
+            for (name, position) in &layout.outputs {
+                exact.output_sites.insert(name.clone(), vec![*position]);
+            }
         }
         for x in 0..layout.dim.0 {
             for y in 0..layout.dim.1 {

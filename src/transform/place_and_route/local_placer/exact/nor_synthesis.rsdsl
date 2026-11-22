@@ -20,6 +20,7 @@ fact on(Net, Case);                  // an input's value
 fact target(Output, Case);           // an output's value
 
 param max_live: int = 4;
+param preserve_inputs: bool = false;
 param max_fan_in: int = 2;
 param levels: int = 16;
 param max_depth: int? = none;
@@ -38,7 +39,8 @@ int Depth[n: Net] in 0..=levels;
 def Placed[x: Net, t: Net] :=
     (input(x) and any(Read[x, i] for i: Net where step(i) and i <= t))
     or (not input(x) and x <= t);
-def Live[x: Net, t: Net] := Placed[x, t] and any(Read[x, u] for u: Net where step(u) and u > t);
+def Live[x: Net, t: Net] := (preserve_inputs and input(x))
+    or (Placed[x, t] and any(Read[x, u] for u: Net where step(u) and u > t));
 
 rule "입력의 값" {
     forall n: Net, k: Case where input(n) {

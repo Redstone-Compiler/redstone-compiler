@@ -43,6 +43,18 @@ pub struct ExactLayout {
 }
 
 impl ExactLayout {
+    /// Export a physical layout for inspection or a reproducible solver input.
+    pub fn to_rcell(&self, name: &str) -> crate::physical_cell::PhysicalCellDocument {
+        super::verify::rcell_document(
+            name,
+            self.dim,
+            &self.cells,
+            &self.inputs,
+            &self.outputs,
+            Vec::new(),
+        )
+    }
+
     pub fn from_placement(dim: DimSize, placement: &ExactPlacement) -> Self {
         let cells = placement.cells.iter().copied().collect::<BTreeMap<_, _>>();
         let inputs = placement

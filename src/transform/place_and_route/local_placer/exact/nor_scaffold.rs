@@ -18,7 +18,7 @@ use crate::world::position::{DimSize, Position};
 ///
 /// This is only a candidate: it does not certify simulation, isolation, timing,
 /// or completeness of a later deletion-only exact search over these positions.
-pub(super) fn nor_template(
+pub fn nor_template(
     taps: &[(Position, bool)],
     output_x: usize,
     start_y: usize,
