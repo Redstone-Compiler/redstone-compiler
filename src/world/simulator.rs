@@ -1043,10 +1043,18 @@ impl Simulator {
             // such a torch is still re-evaluated before the run is reported as
             // settled.
             let normalized = self.normalize_signal_levels();
-            if !normalized && !self.has_stale_torch() {
+            // A repeater replays its input's edges in arrival order. When one
+            // cycle delivers an input's on and off edges out of causal order
+            // (a solid kept powered by two levers that switch together), the
+            // replay can leave the repeater off with a powered input and
+            // nothing pending. Minecraft's scheduled repeater tick re-reads
+            // the input; re-read stale repeaters here, as for torches.
+            let stale_repeaters = self.stale_repeaters();
+            if !normalized && !self.has_stale_torch() && stale_repeaters.is_empty() {
                 break;
             }
             self.enqueue_torch_reevaluations();
+            self.enqueue_repeater_reevaluations(&stale_repeaters);
             self.fill_event_id();
             if self.queue.is_empty() {
                 break;
@@ -1095,6 +1103,73 @@ impl Simulator {
             }
             is_on != should_be_on
         })
+    }
+
+    /// Whether the repeater at `pos` sees a powered input, read from the
+    /// current state (`None` when the input cell is outside the world).
+    fn repeater_input_powered(&self, pos: Position) -> Option<bool> {
+        let block = self.world[pos];
+        let input = pos.walk(block.direction)?;
+        if !self.world.size.bound_on(input) {
+            return None;
+        }
+        let source = self.world[input];
+        Some(match source.kind {
+            BlockKind::Redstone { strength, state, .. } => {
+                strength > 0 && self.redstone_propagate_targets(input, state).contains(&pos)
+            }
+            BlockKind::Cobble { on_count, .. } => {
+                on_count > 0 || self.hard_power_sources.contains(&(input, input))
+            }
+            BlockKind::Torch { is_on } | BlockKind::Switch { is_on } => is_on,
+            BlockKind::Repeater { is_on, .. } => {
+                is_on && input.walk(source.direction.inverse()) == Some(pos)
+            }
+            BlockKind::RedstoneBlock => true,
+            _ => false,
+        })
+    }
+
+    /// Unlocked repeaters whose output disagrees with their input.
+    fn stale_repeaters(&self) -> Vec<Position> {
+        self.power_source_positions
+            .iter()
+            .copied()
+            .filter(|&pos| {
+                let BlockKind::Repeater {
+                    is_on, is_locked, ..
+                } = self.world[pos].kind
+                else {
+                    return false;
+                };
+                !is_locked && self.repeater_input_powered(pos).is_some_and(|p| p != is_on)
+            })
+            .collect()
+    }
+
+    /// Feed each stale repeater its current input level, as an input edge
+    /// (the repeater's own delay applies).
+    fn enqueue_repeater_reevaluations(&mut self, positions: &[Position]) {
+        for &pos in positions {
+            let Some(powered) = self.repeater_input_powered(pos) else {
+                continue;
+            };
+            let direction = self.world[pos].direction;
+            self.schedule_event(
+                0,
+                Event {
+                    id: None,
+                    from_id: None,
+                    event_type: if powered {
+                        EventType::SoftOn
+                    } else {
+                        EventType::SoftOff
+                    },
+                    target_position: pos,
+                    direction,
+                },
+            );
+        }
     }
 
     fn normalize_torches_on(&mut self) {
@@ -4380,6 +4455,51 @@ mod test {
                 ..
             }
         ));
+        Ok(())
+    }
+
+    /// Two levers on opposite walls of one solid swap together
+    /// (`a=1,b=0 -> a=0,b=1`). The solid and the dust under it stay powered,
+    /// but one cycle delivered the repeater's input edges as on-then-off, and
+    /// the replay used to leave the repeater off with nothing pending
+    /// (`docs/lean_merged_dust_mode.md`, the 18 merged-dust layouts).
+    #[test]
+    fn repeater_settles_after_out_of_order_input_edges() -> eyre::Result<()> {
+        use crate::transform::place_and_route::placed_node::PlacedNode;
+        // x = 0; z=2: Ln # Ls . / z=1: * * R . / z=0: # # # .
+        let mut world = World3D::new(DimSize(1, 4, 3));
+        for y in 0..3 {
+            world[Position(0, y, 0)] = PlacedNode::new_cobble(Position(0, y, 0)).block;
+        }
+        world[Position(0, 0, 1)] = PlacedNode::new_redstone(Position(0, 0, 1)).block;
+        world[Position(0, 1, 1)] = PlacedNode::new_redstone(Position(0, 1, 1)).block;
+        let repeater = Position(0, 2, 1);
+        world[repeater] = PlacedNode::new_repeater(repeater, Direction::South).block;
+        world[Position(0, 1, 2)] = PlacedNode::new_cobble(Position(0, 1, 2)).block;
+        let (a, b) = (Position(0, 0, 2), Position(0, 2, 2));
+        world[a] = Block {
+            kind: BlockKind::Switch { is_on: true },
+            direction: Direction::North,
+        };
+        world[b] = Block {
+            kind: BlockKind::Switch { is_on: false },
+            direction: Direction::South,
+        };
+        world.initialize_redstone_states();
+        let mut sim =
+            Simulator::from_settled_with_limits_and_trace(&World::from(&world), 256, 50_000, 0)
+                .map_err(|error| eyre::eyre!(error.message().to_owned()))?;
+        assert!(sim.world()[repeater].kind.is_powered());
+        sim.drive_inputs_with_limits(vec![(a, false), (b, true)], 256, 50_000)?;
+        assert!(matches!(
+            sim.world()[Position(0, 1, 1)].kind,
+            BlockKind::Redstone { strength: 15, .. }
+        ));
+        assert!(
+            sim.world()[repeater].kind.is_powered(),
+            "repeater left off with a powered input"
+        );
+        assert!(sim.stale_repeaters().is_empty());
         Ok(())
     }
 

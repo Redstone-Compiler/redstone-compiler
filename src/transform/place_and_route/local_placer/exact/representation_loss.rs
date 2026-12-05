@@ -1572,3 +1572,188 @@ fn representation_loss_merged_lean() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// Gate cells (torches, repeaters, levers) in box order, as P5 frames list them.
+fn gate_cells(w: &[CellKind]) -> Vec<usize> {
+    (0..w.len())
+        .filter(|&i| matches!(w[i], CellKind::Torch(_) | CellKind::Repeater(_) | CellKind::Switch(_)))
+        .collect()
+}
+
+fn gate_frame(geo: Geo, gates: &[usize], world: &crate::world::World3D) -> u64 {
+    let mut mask = 0;
+    for (bit, &i) in gates.iter().enumerate() {
+        let on = match world[geo.position(i)].kind {
+            BlockKind::Torch { is_on } | BlockKind::Switch { is_on } | BlockKind::Repeater { is_on, .. } => is_on,
+            _ => false,
+        };
+        if on {
+            mask |= 1 << bit;
+        }
+    }
+    mask
+}
+
+/// Lit gates and dust levels of a simulator state, for the reports.
+fn state_text(geo: Geo, w: &[CellKind], sim: &Simulator) -> String {
+    let mut parts = Vec::new();
+    for (i, &k) in w.iter().enumerate() {
+        match (k, sim.world()[geo.position(i)].kind) {
+            (CellKind::Dust, BlockKind::Redstone { strength, .. }) => parts.push(format!("{}={strength}", geo.key(i))),
+            (CellKind::Solid, b) if b.is_powered() => parts.push(format!("{}#on", geo.key(i))),
+            (_, BlockKind::Torch { is_on } | BlockKind::Switch { is_on } | BlockKind::Repeater { is_on, .. }) => {
+                parts.push(format!("{}:{}", geo.key(i), u8::from(is_on)))
+            }
+            _ => {}
+        }
+    }
+    parts.join(" ")
+}
+
+/// The merged-mode CNF layouts the simulator rejected
+/// (`docs/lean_merged_dust_mode.md`, observation 3): pictures, the verifier's
+/// transition table at the output, the end states, and P5 tick fixtures
+/// (`merged-rejects.jsonl`, read by `lake exe tick-check`) whose transition
+/// runs start from the verifier's own start states (settle from all-off,
+/// drive case `j`, idle).
+#[test]
+#[ignore]
+fn representation_loss_merged_rejects() -> eyre::Result<()> {
+    let spec = std::env::var("REPR_BOXES").unwrap_or_else(|_| "1x4x3:2".into());
+    let only = std::env::var("REPR_NETLISTS").unwrap_or_else(|_| "or,nor".into());
+    let budget = Duration::from_secs(env_usize("REPR_BUDGET_S", 300) as u64);
+    let dir = out_dir();
+    let mut report = String::new();
+    let mut lines = Vec::new();
+    let mut found = 0usize;
+    for (dim, levers) in parse_boxes(&spec) {
+        let netlists: Vec<&Netlist> =
+            NETLISTS.iter().filter(|n| n.inputs == levers && only.split(',').any(|x| x == n.name)).collect();
+        let v = v_census(dim, levers, &netlists.iter().map(|n| n.function).collect::<Vec<_>>());
+        let geo = v.geo;
+        for netlist in netlists {
+            let placer = graph_placer(&[("out", netlist.expr)])?;
+            let mut pins_list: Vec<(&Pins, HashSet<Vec<u8>>)> = v
+                .buckets
+                .iter()
+                .map(|(p, ws)| (p, ws.iter().filter(|(f, _)| *f == netlist.function).map(|(_, w)| w.clone()).collect()))
+                .filter(|(_, s): &(&Pins, HashSet<Vec<u8>>)| !s.is_empty())
+                .collect();
+            pins_list.sort_by(|a, b| a.0.cmp(b.0));
+            for (pins, vset) in pins_list {
+                let mut config = config_for(dim, pins, &placer);
+                Setting::LazyDustMerge.apply(&mut config);
+                let s = s_census(&placer, &config, budget)?;
+                let mut rejected: Vec<(&Vec<u8>, &String)> = s
+                    .pipeline
+                    .iter()
+                    .filter_map(|(c, f)| match f {
+                        Fate::Rejected(m) if !vset.contains(c) => Some((c, m)),
+                        _ => None,
+                    })
+                    .collect();
+                rejected.sort();
+                for (c, message) in rejected {
+                    found += 1;
+                    let w = decode_world(c);
+                    let id = format!("{}-{}-{found:02}", geo.label(), netlist.name);
+                    let switches: Vec<usize> = pins.switches.iter().map(|p| p.0).collect();
+                    let _ = writeln!(report, "## {id} ({} blocks)\n\nverifier: `{message}`\n\n```text\n{}```\n", blocks(&w), picture(geo, &w, pins));
+                    let (_, sims, settle) = settle_functions(geo, &w, &switches).expect("CNF layouts settle");
+                    let cases = sims.len();
+                    let _ = writeln!(report, "settle path at output: {:04b} (bit k = case k)\n", settle[pins.output]);
+                    let gates = gate_cells(&w);
+                    let mut runs = Vec::new();
+                    // fresh runs (P5 `fresh`): all torches lit, levers at k
+                    for k in 0..cases {
+                        let mut w3 = verify::build_world(DimSize(geo.x, geo.y, geo.z), &w);
+                        for (bit, &i) in switches.iter().enumerate() {
+                            if let BlockKind::Switch { is_on } = &mut w3[geo.position(i)].kind {
+                                *is_on = k & (1 << bit) != 0;
+                            }
+                        }
+                        let world = World::from(&w3);
+                        let (status, frames) = match Simulator::from_settled_with_limits_and_trace(&world, MAX_CYCLES, MAX_EVENTS, 1) {
+                            Ok(sim) => ("ok", sim.snapshots().iter().map(|s| gate_frame(geo, &gates, &s.world)).collect::<Vec<_>>()),
+                            Err(e) => (if e.message().contains("exceeded max") { "limit" } else { "error" },
+                                e.snapshots().iter().map(|s| gate_frame(geo, &gates, &s.world)).collect()),
+                        };
+                        runs.push(json!({"to": k, "status": status, "frames": frames, "burned_out": Vec::<String>::new()}));
+                    }
+                    let _ = writeln!(report, "| from \\ to | {} |\n|---|{}", (0..cases).map(|k| k.to_string()).collect::<Vec<_>>().join(" | "), "---|".repeat(cases));
+                    let mut ends = String::new();
+                    for (from, start) in sims.iter().enumerate() {
+                        let mut idle = start.clone();
+                        idle.advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES)?;
+                        let start_frame = gate_frame(geo, &gates, idle.world());
+                        let mut row = Vec::new();
+                        for to in 0..cases {
+                            let mut sim = idle.clone();
+                            sim.set_trace_limit(1);
+                            let result = sim.drive_inputs_with_limits(inputs_of(geo, &switches, to), MAX_CYCLES, MAX_EVENTS);
+                            let burned: Vec<String> = (0..w.len())
+                                .filter(|&i| matches!(w[i], CellKind::Torch(_)) && sim.is_torch_burned_out(geo.position(i)))
+                                .map(|i| geo.key(i))
+                                .collect();
+                            let out = sim.world()[geo.position(pins.output)].kind.is_powered();
+                            let want = netlist.function & (1 << to) != 0;
+                            let status = match &result {
+                                Ok(()) => "ok",
+                                Err(e) if e.to_string().contains("exceeded max") => "limit",
+                                Err(_) => "error",
+                            };
+                            let same_as_settle = state_text(geo, &w, &sim) == state_text(geo, &w, &sims[to]);
+                            row.push(format!(
+                                "{}{}{}{}",
+                                u8::from(out),
+                                if out == want { "" } else { " WRONG" },
+                                if status == "ok" { String::new() } else { format!(" {status}") },
+                                if burned.is_empty() { String::new() } else { format!(" burnout {burned:?}") }
+                            ));
+                            if !same_as_settle || out != want {
+                                let _ = writeln!(ends, "- {from}->{to}: end `{}`\n  settle({to}) `{}`", state_text(geo, &w, &sim), state_text(geo, &w, &sims[to]));
+                            }
+                            if out != want {
+                                let mut traced = idle.clone();
+                                traced.set_trace_limit(100_000);
+                                let _ = traced.drive_inputs_with_limits(inputs_of(geo, &switches, to), MAX_CYCLES, MAX_EVENTS);
+                                let _ = writeln!(ends, "  events of {from}->{to} (cycle, event, target <- direction, block before):\n```text");
+                                for e in traced.trace() {
+                                    let _ = writeln!(ends, "  c{} {} {:?} <-{} [{}]", e.cycle, e.event_type, e.target_position, e.direction, e.block_before);
+                                }
+                                let _ = writeln!(ends, "```");
+                            }
+                            if from != to {
+                                let frames: Vec<u64> = sim.snapshots().iter().map(|s| gate_frame(geo, &gates, &s.world)).collect();
+                                runs.push(json!({"from": from, "start": start_frame, "to": to, "status": status,
+                                    "frames": frames, "burned_out": burned}));
+                            }
+                        }
+                        let _ = writeln!(report, "| {from} | {} |", row.join(" | "));
+                    }
+                    let _ = writeln!(report, "\nstates that differ from the settle path:\n{ends}");
+                    let line = fixture_line(geo, &w, &id).expect("settles");
+                    lines.push(json!({
+                        "id": id,
+                        "dim": [geo.x, geo.y, geo.z],
+                        "blocks": line["blocks"],
+                        "gates": gates.iter().map(|&i| geo.key(i)).collect::<Vec<_>>(),
+                        "switches": line["switches"],
+                        "repeater_delay": 1,
+                        "runs": runs,
+                    }));
+                    eprintln!("REJECT {id}: {message}");
+                }
+            }
+        }
+    }
+    eprintln!("REJECTED {found}");
+    std::fs::write(dir.join("merged-rejects.md"), &report)?;
+    let mut text = String::new();
+    for l in &lines {
+        text.push_str(&serde_json::to_string(l)?);
+        text.push('\n');
+    }
+    std::fs::write(dir.join("merged-rejects.jsonl"), text)?;
+    Ok(())
+}
