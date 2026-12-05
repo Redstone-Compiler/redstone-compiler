@@ -4,7 +4,7 @@ use std::time::Duration;
 use super::*;
 use crate::graph::logic::LogicGraph;
 
-fn graph(assignments: &[(&str, &str)]) -> LogicGraph {
+pub(super) fn graph(assignments: &[(&str, &str)]) -> LogicGraph {
     LogicGraph::from_assignments(
         assignments
             .iter()
