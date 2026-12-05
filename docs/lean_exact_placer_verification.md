@@ -544,12 +544,12 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 
 | 단계 | 산출물 | 완료 기준 |
 |---|---|---|
-| M0 (이 문서) | Lean 프로젝트, Φ 전기 조각, L1/L2/C04/C12/region cut, 물리 v0 | `lake build` 통과, 공리 감사 |
-| M1 (완료) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
-| M2 | 차등 테스트 P1·P2·P3 | 불일치 0 또는 분류·수정 완료 |
+| M0 (완료, PR #71) | Lean 프로젝트, Φ 전기 조각, L1/L2/C04/C12/region cut, 물리 v0 | `lake build` 통과, 공리 감사 |
+| M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
+| M2 (P1 완료, PR #72) | 차등 테스트 P1·P2·P3 | 불일치 0 또는 분류·수정 완료 |
 | M3 | 인증서 검사기(A) | 기존 검증 NBT(디코더 등)를 Lean 검사기로 통과 |
 | M4 | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명 |
-| M5 | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
+| M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
 
 ## 8. 빌드와 재현
