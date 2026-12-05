@@ -1351,3 +1351,15 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.Domain.DominanceExamples.e_unsettled_without_solid' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Domain.DominanceExamples.e_unsettled_without_solid
+
+/-- info: 'RedstoneFormal.Domain.Mirror.dustTarget_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.dustTarget_mirror
+
+/-- info: 'RedstoneFormal.Domain.Mirror.cellSettled_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.cellSettled_mirror
+
+/-- info: 'RedstoneFormal.Domain.Mirror.settled_mirror_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.settled_mirror_iff
+
+/-- info: 'RedstoneFormal.Domain.Mirror.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.implementsAll_mirror
