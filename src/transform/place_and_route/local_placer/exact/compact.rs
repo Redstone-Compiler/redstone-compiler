@@ -72,6 +72,9 @@ pub struct CompactionConfig {
     pub max_removals_per_round: Option<usize>,
     /// Model params for every window (see `ExactPlacerConfig::model_params`).
     pub model_params: BTreeMap<String, rsdsl::IValue>,
+    /// Auxiliary wire functions used by the starting layout, retained during
+    /// exact repair (for example partial ORs admitted during construction).
+    pub extra_signal_functions: std::collections::BTreeSet<u64>,
     /// Simulator rejections each attempt's workers may hit before giving up.
     pub max_refinements: usize,
     /// Search and verification constants for every attempt.
@@ -129,6 +132,7 @@ impl Default for CompactionConfig {
             core_max_freed: 20,
             core_time_limit: Duration::from_secs(5),
             model_params: BTreeMap::new(),
+            extra_signal_functions: Default::default(),
             max_refinements: 8,
             tuning: ExactTuning::default(),
             attempt_time_limit: Duration::from_secs(20),
@@ -226,6 +230,25 @@ impl ExactLocalPlacer {
         layout: &ExactLayout,
         config: &ExactPlacerConfig,
     ) -> eyre::Result<(ExactOutcome, super::ExactPlacerStats)> {
+        self.minimize_deletion_subset(layout, config, true)
+    }
+
+    /// Minimize over the same deletion subsets while selecting new output
+    /// taps from the configured domains. Input switches keep their identity.
+    pub fn minimize_existing_with_free_outputs(
+        &self,
+        layout: &ExactLayout,
+        config: &ExactPlacerConfig,
+    ) -> eyre::Result<(ExactOutcome, super::ExactPlacerStats)> {
+        self.minimize_deletion_subset(layout, config, false)
+    }
+
+    fn minimize_deletion_subset(
+        &self,
+        layout: &ExactLayout,
+        config: &ExactPlacerConfig,
+        retain_outputs: bool,
+    ) -> eyre::Result<(ExactOutcome, super::ExactPlacerStats)> {
         eyre::ensure!(
             config.dim == layout.dim,
             "layout and search dimensions differ"
@@ -254,8 +277,10 @@ impl ExactLocalPlacer {
                 .input_sites
                 .insert(name.clone(), vec![(*position, *attach)]);
         }
-        for (name, position) in &layout.outputs {
-            exact.output_sites.insert(name.clone(), vec![*position]);
+        if retain_outputs {
+            for (name, position) in &layout.outputs {
+                exact.output_sites.insert(name.clone(), vec![*position]);
+            }
         }
         for x in 0..layout.dim.0 {
             for y in 0..layout.dim.1 {
@@ -953,6 +978,7 @@ impl ExactLocalPlacer {
         exact.max_refinements = config.max_refinements;
         exact.tuning = config.tuning.clone();
         exact.model_params = config.model_params.clone();
+        exact.extra_signal_functions = config.extra_signal_functions.clone();
         exact.max_blocks = max_blocks;
         if config.timing {
             // `Stage` only has to hold arrival times: the longest path in

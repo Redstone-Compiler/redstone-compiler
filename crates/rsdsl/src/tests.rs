@@ -291,6 +291,40 @@ fn objective_cost_matches_brute_force() {
     );
 }
 
+#[test]
+fn binary_order_witness_matches_unsigned_comparison() {
+    use crate::formula::{unsigned_order_witness, ClauseSink};
+    let model =
+        Model::parse("rank.rsdsl", "rsdsl 2; model rank;").unwrap_or_else(|e| panic!("{e}"));
+    for equal in [false, true] {
+        let mut program = model
+            .ground(&crate::Instance::new("rank"), GroundOptions::default())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let bits = (0..6).map(|_| program.fresh()).collect::<Vec<_>>();
+        let witness = unsigned_order_witness(
+            &mut program,
+            &bits[..3],
+            &bits[3..],
+            if equal { 1 } else { -1 },
+        );
+        program.add_clause(&[witness], "distance ordering");
+        let models = projected_models(&program, &bits);
+        for left in 0..8 {
+            for right in 0..8 {
+                let row = (0..3)
+                    .map(|b| left & (1 << b) != 0)
+                    .chain((0..3).map(|b| right & (1 << b) != 0))
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    models.contains(&row),
+                    left < right || (equal && left == right),
+                    "{left} {right} equal={equal}"
+                );
+            }
+        }
+    }
+}
+
 /// With `-outputs[b]` assumed, an assignment of the inputs extends to a model
 /// exactly when at most `b` inputs are true (for every bound below the cap).
 #[test]
@@ -359,7 +393,12 @@ fn nofold_rules_keep_their_units_open() {
             .unwrap_or_else(|e| panic!("{e}"));
         let red = |x| {
             program
-                .option_lit("Paint", &[IValue::cell(x, 0, 0)], "Dot", &[IValue::sym("Red")])
+                .option_lit(
+                    "Paint",
+                    &[IValue::cell(x, 0, 0)],
+                    "Dot",
+                    &[IValue::sym("Red")],
+                )
                 .expect("a red option")
         };
         let clauses = clauses(&program);

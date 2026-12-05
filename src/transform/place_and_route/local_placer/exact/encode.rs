@@ -214,9 +214,40 @@ impl Geometry {
     }
 }
 
+pub(super) struct PortFunction {
+    pub(super) eligible: Lit,
+    pub(super) agreement: u64,
+    pub(super) sites: Vec<(usize, Lit)>,
+}
+
+pub(super) struct PortWaveform {
+    pub(super) target: u64,
+    pub(super) values: Vec<Lit>,
+    pub(super) gates: Vec<Lit>,
+    pub(super) admissible: Vec<(usize, Lit)>,
+    pub(super) sites: Vec<(usize, Lit)>,
+}
+
 pub(super) struct Encoding {
+    pub(super) raw_truth_bits: bool,
+    pub(super) electrical_rows: u64,
+    pub(super) output_care: std::collections::BTreeMap<String, u64>,
     pub(super) geometry: Geometry,
     pub(super) cnf: Cnf,
+    /// Offset into the zero-terminated literal stream, after all eager rules.
+    pub(super) mandatory_suffix: Option<usize>,
+    /// Descriptive name, assumption and (for truth-row stages) case number.
+    pub(super) logical_stages: Vec<(String, Lit, Option<usize>)>,
+    pub(super) torch_source_sites: Vec<Vec<Lit>>,
+    pub(super) staged_joins: std::collections::BTreeMap<Lit, Vec<Lit>>,
+    pub(super) source_choices: Vec<Lit>,
+    pub(super) cone_sources: std::collections::BTreeMap<Lit, Vec<Lit>>,
+    pub(super) stage_ports: std::collections::BTreeMap<Lit, Vec<Lit>>,
+    pub(super) prefer_logical_order: Option<Lit>,
+    pub(super) narrow_corridors: Vec<Lit>,
+    pub(super) graph_phase_hints: Vec<Lit>,
+    pub(super) graph_stage_paths: std::collections::BTreeMap<String, Vec<Lit>>,
+    pub(super) inversion_groups: Vec<std::ops::Range<usize>>,
     pub(super) classes: Vec<SignalClass>,
     pub(super) cases: usize,
     /// The cut of each state net (`NorNetlist::state`): its next-value class
@@ -238,6 +269,15 @@ pub(super) struct Encoding {
     pub(super) ranks: Vec<Vec<Lit>>,
     pub(super) stages: Vec<Vec<Lit>>,
     pub(super) output_sites: Vec<OutputSite>,
+    /// Physical pin contract before folding any Observes by their final truth table.
+    pub(super) audit_pin_domains: Vec<(bool, Vec<usize>)>,
+    pub(super) port_milestones: std::collections::BTreeMap<Lit, usize>,
+    pub(super) distinguishing_rows: Vec<usize>,
+    pub(super) port_row_bits: Vec<Vec<Lit>>,
+    pub(super) projected_torches: Vec<Lit>,
+    pub(super) projected_ports: Vec<(String, Vec<PortFunction>)>,
+    pub(super) port_waveforms: Vec<PortWaveform>,
+    pub(super) projected_electrical_gates: Vec<Lit>,
     pub(super) block_lits: Vec<Lit>,
     pub(super) sections: Vec<(String, i32, usize)>,
     /// Per-relation soundness guards (only with `relax_soundness`).

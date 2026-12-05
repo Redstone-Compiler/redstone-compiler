@@ -82,9 +82,23 @@ pub(super) fn decode(encoding: &Encoding, solver: &SatSolver, netlist: &NorNetli
                 .position(|&lit| solver.value(lit))
         })
         .collect::<Vec<_>>();
-    let functions = classes
+    let functions: Vec<Option<u64>> = classes
         .iter()
-        .map(|class| class.map(|class| encoding.classes[class].function))
+        .enumerate()
+        .map(|(cell, class)| {
+            if encoding.raw_truth_bits && kinds[cell] != CellKind::Air {
+                Some(
+                    encoding.values[cell]
+                        .iter()
+                        .enumerate()
+                        .fold(0, |mask, (row, &lit)| {
+                            mask | (u64::from(solver.value(lit)) << row)
+                        }),
+                )
+            } else {
+                class.map(|k| encoding.classes[k].function)
+            }
+        })
         .collect();
     let class_names = classes
         .iter()
@@ -109,13 +123,29 @@ pub(super) fn decode(encoding: &Encoding, solver: &SatSolver, netlist: &NorNetli
                 .or_insert(geometry.position(site.cell));
         }
     }
+    // Several sites can satisfy the original Observe predicate. In a raw
+    // port model the SAT certificate identifies the one that was tested.
+    for ((name, _), wave) in encoding.projected_ports.iter().zip(&encoding.port_waveforms) {
+        if let Some(&(cell, _)) = wave.sites.iter().find(|(_, lit)| solver.value(*lit)) {
+            outputs.insert(name.clone(), geometry.position(cell));
+        }
+    }
+    let mut observed = encoding.observed.clone();
+    for (name, target) in &mut observed {
+        if let Some(&care) = encoding.output_care.get(name) {
+            if let Some(p) = outputs.get(name) {
+                let physical = functions[geometry.index(*p)].unwrap_or(0);
+                *target = (*target & care) | (physical & !care);
+            }
+        }
+    }
     Decoded {
         kinds,
         functions,
         class_names,
         inputs,
         outputs: outputs.into_iter().collect(),
-        observed: encoding.observed.clone(),
+        observed,
         kind_lits,
     }
 }
@@ -152,7 +182,7 @@ pub struct ExactVerificationFailure {
     pub position: Option<Position>,
 }
 
-fn case_inputs(
+pub(super) fn case_inputs(
     netlist: &NorNetlist,
     inputs: &[(String, Position)],
     case: usize,
@@ -169,7 +199,7 @@ fn case_inputs(
 
 /// Settles the circuit (start-up toggles do not burn torches out, as for a
 /// cell exported with its settled torch states), then drives `case`.
-fn settle_case(
+pub(super) fn settle_case(
     world: &World,
     netlist: &NorNetlist,
     decoded: &Decoded,
@@ -223,12 +253,123 @@ pub(super) fn verify(
     if !netlist.state.is_empty() {
         return verify_sequential(netlist, decoded, world, tuning);
     }
+    verify_combinational_rows(netlist, decoded, world, tuning, u64::MAX)
+}
+
+/// Complete a partial raw model with the real circuit's settled behavior.
+/// No unconstrained SAT value becomes an exported signal or expectation.
+pub(super) fn verify_candidate(
+    encoding: &Encoding,
+    netlist: &NorNetlist,
+    decoded: &mut Decoded,
+    world: &World3D,
+    tuning: &ExactTuning,
+) -> Result<(), ExactVerificationFailure> {
+    if encoding.electrical_rows == u64::MAX {
+        return verify(netlist, decoded, world, tuning);
+    }
+    verify_rows(netlist, decoded, world, tuning, encoding.electrical_rows, Some(&encoding.output_care))?;
+    let physical = World::from(world);
+    for row in 0..encoding.cases {
+        let bit = 1u64 << row;
+        let simulation = settle_case(&physical, netlist, decoded, row, tuning)?;
+        if encoding.electrical_rows & bit == 0 {
+            for (cell, function) in decoded.functions.iter_mut().enumerate() {
+                if let Some(mask) = function {
+                    let position = encoding.geometry.position(cell);
+                    let on = simulation.world()[position].kind.is_powered();
+                    *mask = (*mask & !bit) | if on { bit } else { 0 };
+                }
+            }
+        }
+        for (name, mask) in &mut decoded.observed {
+            let (_, position) = decoded.outputs.iter().find(|(output, _)| output == name)
+                .expect("every required output has a physical observation");
+            let on = simulation.world()[*position].kind.is_powered();
+            if encoding.output_care[name] & bit != 0 && on != (*mask & bit != 0) {
+                return Err(ExactVerificationFailure {
+                    message: format!("output {name} wrong on settled case {row}"),
+                    position: Some(*position),
+                });
+            }
+            *mask = (*mask & !bit) | if on { bit } else { 0 };
+        }
+    }
+    Ok(())
+}
+
+/// Output-only measurements outside the SAT worker's active rows. Keep only
+/// a set that passes every ordered transition, including torch burnout checks.
+pub(super) fn matching_public_rows(
+    netlist: &NorNetlist,
+    decoded: &Decoded,
+    world: &World3D,
+    tuning: &ExactTuning,
+    verified: u64,
+) -> u64 {
+    let physical = World::from(world);
+    let observed = decoded.observed.iter().cloned().collect::<BTreeMap<_, _>>();
+    let mut extra = verified;
+    for row in 0..(1usize << netlist.input_names().len()) {
+        if verified & (1 << row) == 0
+            && settle_case(&physical, netlist, decoded, row, tuning).is_ok_and(|sim| {
+                decoded.outputs.iter().all(|(name, position)| {
+                    sim.world()[*position].kind.is_powered() == (observed[name] & (1 << row) != 0)
+                })
+            })
+        {
+            extra |= 1 << row;
+        }
+    }
+    if extra == verified {
+        return verified;
+    }
+    let mut ports = decoded.clone();
+    ports.functions.fill(None);
+    if verify_combinational_rows(netlist, &ports, world, tuning, extra).is_ok() {
+        return extra;
+    }
+    // Preserve transition-compatible additions even if one of the other
+    // statically matching extras fails when reached from an earlier row.
+    let mut kept = verified;
+    for row in 0..(1usize << netlist.input_names().len()) {
+        let bit = 1 << row;
+        if extra & bit != 0 && kept & bit == 0
+            && verify_combinational_rows(netlist, &ports, world, tuning, kept | bit).is_ok()
+        {
+            kept |= bit;
+        }
+    }
+    kept
+}
+
+pub(super) fn verify_combinational_rows(
+    netlist: &NorNetlist,
+    decoded: &Decoded,
+    world: &World3D,
+    tuning: &ExactTuning,
+    selected: u64,
+) -> Result<(), ExactVerificationFailure> {
+    verify_rows(netlist, decoded, world, tuning, selected, None)
+}
+
+fn verify_rows(
+    netlist: &NorNetlist,
+    decoded: &Decoded,
+    world: &World3D,
+    tuning: &ExactTuning,
+    selected: u64,
+    output_care: Option<&BTreeMap<String, u64>>,
+) -> Result<(), ExactVerificationFailure> {
     let case_count = 1usize << netlist.input_names().len();
+    let cases = (0..case_count)
+        .filter(|k| selected & (1u64 << k) != 0)
+        .collect::<Vec<_>>();
     let world = World::from(world);
     let dim = world.size;
     let observed = decoded.observed.iter().cloned().collect::<BTreeMap<_, _>>();
 
-    for case in 0..case_count {
+    for &case in &cases {
         let simulator = settle_case(&world, netlist, decoded, case, tuning)?;
         for (cell, function) in decoded.functions.iter().enumerate() {
             let Some(function) = function else {
@@ -258,15 +399,16 @@ pub(super) fn verify(
         }
     }
 
-    for from in 0..case_count {
-        for to in 0..case_count {
-            let mut simulator = settle_case(&world, netlist, decoded, from, tuning)?;
-            simulator
-                .advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES)
-                .map_err(|error| ExactVerificationFailure {
-                    message: format!("idle after case {from} failed: {error}"),
-                    position: None,
-                })?;
+    for &from in &cases {
+        let mut settled = settle_case(&world, netlist, decoded, from, tuning)?;
+        settled
+            .advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES)
+            .map_err(|error| ExactVerificationFailure {
+                message: format!("idle after case {from} failed: {error}"),
+                position: None,
+            })?;
+        for &to in &cases {
+            let mut simulator = settled.clone();
             simulator
                 .drive_inputs_with_limits(
                     case_inputs(netlist, &decoded.inputs, to),
@@ -278,6 +420,9 @@ pub(super) fn verify(
                     position: None,
                 })?;
             for (name, position) in &decoded.outputs {
+                if output_care.and_then(|c| c.get(name)).is_some_and(|m| m & (1 << to) == 0) {
+                    continue;
+                }
                 let actual = simulator.world()[*position].kind.is_powered();
                 if actual != (observed[name] & (1 << to) != 0) {
                     return Err(ExactVerificationFailure {
@@ -721,10 +866,32 @@ pub(super) fn to_rcell(
         .collect::<Vec<_>>();
     // RCELL expectations are combinational: a sequential cell has none.
     let expectations = if netlist.state.is_empty() {
+        let values = netlist.net_values();
+        let inputs = netlist.input_names();
         netlist
             .outputs
             .iter()
-            .map(|(output, net)| (output.clone(), net_expression(netlist, *net)))
+            .map(|(output, net)| {
+                let expected = values[*net].iter().enumerate()
+                    .fold(0u64, |m, (r, b)| m | (u64::from(*b) << r));
+                let actual = decoded.observed.iter().find(|(name, _)| name == output)
+                    .map_or(expected, |(_, f)| *f);
+                let expression = if actual == expected {
+                    net_expression(netlist, *net)
+                } else if actual == 0 {
+                    format!("({}&~{})", inputs[0], inputs[0])
+                } else {
+                    let rows = (0..values[*net].len()).filter(|r| actual & (1 << r) != 0);
+                    let terms = rows.map(|r| {
+                        let bits = inputs.iter().enumerate().map(|(i, name)| {
+                            if r & (1 << i) == 0 { format!("~{name}") } else { name.clone() }
+                        }).collect::<Vec<_>>();
+                        format!("({})", bits.join("&"))
+                    }).collect::<Vec<_>>();
+                    format!("({})", terms.join("|"))
+                };
+                (output.clone(), expression)
+            })
             .collect()
     } else {
         Vec::new()

@@ -67,6 +67,9 @@ extern "C" fn terminate_callback(state: *mut c_void) -> c_int {
 
 pub(super) struct SatSolver {
     raw: *mut CCaDiCaL,
+    // A polarity substitution on the external CNF. Physical model literals
+    // remain unchanged for readers and incremental refinements.
+    polarity: Vec<u64>,
     /// The C stream a proof is traced to (`trace_frat`), or null.
     proof: *mut c_void,
 }
@@ -87,6 +90,7 @@ impl SatSolver {
         let raw = unsafe { ccadical_init() };
         let solver = Self {
             raw,
+            polarity: Vec::new(),
             proof: std::ptr::null_mut(),
         };
         solver.set_option("seed", seed as i32);
@@ -99,17 +103,54 @@ impl SatSolver {
         unsafe { ccadical_set_option(self.raw, name.as_ptr(), value) };
     }
 
+    /// A sparse initial phase model for false-first workers. Under a sign
+    /// substitution, a preferred positive literal becomes a negative solver
+    /// literal. Both polarities always remain possible SAT decisions.
+    pub(super) fn prefer_true(&mut self, literals: &[Lit]) {
+        for &lit in literals.iter().filter(|&&l| l > 1) {
+            let i = lit as usize;
+            if self.polarity.len() <= i / 64 {
+                self.polarity.resize(i / 64 + 1, 0);
+            }
+            self.polarity[i / 64] |= 1u64 << (i % 64);
+        }
+    }
+
+    fn mapped(&self, lit: Lit) -> Lit {
+        let i = lit.unsigned_abs() as usize;
+        if self
+            .polarity
+            .get(i / 64)
+            .is_some_and(|w| w & (1u64 << (i % 64)) != 0)
+        {
+            -lit
+        } else {
+            lit
+        }
+    }
     pub(super) fn add_cnf(&mut self, cnf: &Cnf) {
-        for &lit in cnf.literals() {
-            // SAFETY: literals are nonzero except clause terminators.
-            unsafe { ccadical_add(self.raw, lit) };
+        self.add_stream(cnf.literals());
+    }
+
+    pub(super) fn add_stream(&mut self, literals: &[Lit]) {
+        debug_assert!(literals.is_empty() || literals.last() == Some(&0));
+        if self.polarity.is_empty() {
+            for &lit in literals {
+                // SAFETY: literals are nonzero except clause terminators.
+                unsafe { ccadical_add(self.raw, lit) };
+            }
+        } else {
+            for &lit in literals {
+                // SAFETY: sign substitution preserves valid literals and zero.
+                unsafe { ccadical_add(self.raw, self.mapped(lit)) };
+            }
         }
     }
 
     pub(super) fn add_clause(&mut self, clause: &[Lit]) {
         for &lit in clause {
             // SAFETY: see `add_cnf`.
-            unsafe { ccadical_add(self.raw, lit) };
+            unsafe { ccadical_add(self.raw, self.mapped(lit)) };
         }
         // SAFETY: terminates the clause.
         unsafe { ccadical_add(self.raw, 0) };
@@ -118,7 +159,7 @@ impl SatSolver {
     pub(super) fn solve(&mut self, assumptions: &[Lit], signal: &StopSignal) -> SolveResult {
         for &lit in assumptions {
             // SAFETY: valid nonzero literal.
-            unsafe { ccadical_assume(self.raw, lit) };
+            unsafe { ccadical_assume(self.raw, self.mapped(lit)) };
         }
         let state = signal as *const StopSignal as *mut c_void;
         // SAFETY: `signal` outlives this call; the callback is removed below.
@@ -137,7 +178,7 @@ impl SatSolver {
 
     pub(super) fn value(&self, lit: Lit) -> bool {
         // SAFETY: only called after a satisfiable solve.
-        unsafe { ccadical_val(self.raw, lit) > 0 }
+        unsafe { ccadical_val(self.raw, self.mapped(lit)) > 0 }
     }
 }
 
@@ -145,7 +186,7 @@ impl SatSolver {
     /// After an unsatisfiable solve: whether assumption `lit` was in the core.
     pub(super) fn failed(&self, lit: Lit) -> bool {
         // SAFETY: only called after an unsatisfiable solve with assumptions.
-        unsafe { ccadical_failed(self.raw, lit) != 0 }
+        unsafe { ccadical_failed(self.raw, self.mapped(lit)) != 0 }
     }
 }
 
@@ -195,6 +236,45 @@ impl Drop for SatSolver {
             ccadical_release(self.raw);
             if !self.proof.is_null() {
                 fclose(self.proof);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod polarity_tests {
+    use super::*;
+    #[test]
+    fn sign_guidance_preserves_models_assumptions_and_incremental_cuts() {
+        let stop = AtomicBool::new(false);
+        let signal = StopSignal {
+            stop: &stop,
+            deadline: None,
+            restart: None,
+        };
+        for hints in [&[][..], &[2, 4][..]] {
+            let mut solver = SatSolver::new(1);
+            solver.prefer_true(hints);
+            solver.add_stream(&[-2, 3, 0, 2, -3, 0]);
+            solver.add_clause(&[-4, 2]);
+            for a in [false, true] {
+                for b in [false, true] {
+                    for c in [false, true] {
+                        let inputs = [
+                            if a { 2 } else { -2 },
+                            if b { 3 } else { -3 },
+                            if c { 4 } else { -4 },
+                        ];
+                        let result = solver.solve(&inputs, &signal);
+                        if a == b && (!c || a) {
+                            assert_eq!(result, SolveResult::Sat);
+                            assert!(inputs.iter().all(|&l| solver.value(l) && !solver.value(-l)));
+                        } else {
+                            assert_eq!(result, SolveResult::Unsat);
+                            assert!(inputs.iter().any(|&l| solver.failed(l)));
+                        }
+                    }
+                }
             }
         }
     }

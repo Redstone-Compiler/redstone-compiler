@@ -55,6 +55,838 @@ fn expect_placed(placer: &ExactLocalPlacer, config: &ExactPlacerConfig) -> Exact
 }
 
 #[test]
+fn unsatisfiable_private_checkpoint_branch_releases_all_domains() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::new(&graph(&[("y", "~a")]))?;
+    let mut config = ExactPlacerConfig::new(DimSize(2, 3, 2));
+    config.workers = 1;
+    config.time_limit = Some(Duration::from_secs(10));
+    config.tuning.checkpoint_root_slice = Some(Duration::from_secs(2));
+    for x in 0..2 {
+        for y in 0..3 {
+            for z in 0..2 {
+                config.tuning.checkpoint_optional_kinds.insert(Position(x, y, z), CellKind::Air);
+            }
+        }
+    }
+    // The private trial prohibits every device. The original problem still
+    // has an inverter and must reach the regular decoded-layout verifier.
+    expect_placed(&placer, &config);
+    Ok(())
+}
+
+#[test]
+fn cold_search_modes_restore_all_output_obligations() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::new(&graph(&[("y", "~a"), ("z", "~b")]))?;
+    assert_eq!(placer.netlist().outputs.len(), 2);
+    for schedule in [
+        "staged",
+        "small-prefix",
+        "public-ports",
+        "sim-cases",
+        "port-rows",
+        "raw-electrical-rows",
+        "inverters",
+        "cases",
+        "cuts",
+    ] {
+        let mut config = ExactPlacerConfig::new(DimSize(3, 3, 2));
+        config.time_limit = Some(Duration::from_secs(10));
+        config.workers = 1;
+        config
+            .model_params
+            .insert("compact_signal_labels".into(), rsdsl::IValue::Bool(true));
+        config
+            .model_params
+            .insert("sparse_solid_covers".into(), rsdsl::IValue::Bool(true));
+        config
+            .model_params
+            .insert("share_pair_tests".into(), rsdsl::IValue::Bool(true));
+        if schedule == "inverters" {
+            config.tuning.refine_torch_functions = true;
+        } else if schedule != "cuts" {
+            config.tuning.stage_output_cones = schedule == "public-ports";
+            config.tuning.stage_reachability = config.tuning.stage_output_cones;
+            config.tuning.stage_passive_closure = config.tuning.stage_output_cones;
+            config.tuning.project_port_rows = matches!(schedule, "port-rows" | "raw-electrical-rows");
+            config.tuning.incremental_port_bits = config.tuning.project_port_rows;
+            config.tuning.stage_input_cases =
+                matches!(schedule, "cases" | "sim-cases") || config.tuning.project_port_rows;
+            config.tuning.stage_reachability |= schedule == "sim-cases" || config.tuning.project_port_rows;
+            if schedule == "raw-electrical-rows" {
+                config.model_params.remove("sparse_solid_covers");
+                config.model_params.insert("raw_truth_bits".into(), true.into());
+                config.tuning.raw_port_waveforms = true;
+                config.tuning.project_electrical_rows = true;
+                config.tuning.simulate_ports_first = true;
+                config.tuning.repair_port_bits = true;
+                config.tuning.audit_public_pins = true;
+                config.tuning.starting_port_rows = 1;
+                config.tuning.next_port_row = Some(1);
+            }
+            if schedule == "small-prefix" {
+                config.tuning.stage_block_allowance = 1;
+                config.tuning.stage_volume_per_source = 1;
+                config.tuning.source_derivation = true;
+                config.tuning.stage_reachability = true;
+            }
+            config.tuning.logical_stage_budget = Some(Duration::from_millis(100));
+            config.tuning.isolate_logical_stages = true;
+        } else {
+            config.tuning.physical_cut_rounds = 4;
+        }
+        let (found, _) = placer.place(&config)?;
+        assert!(
+            matches!(found, ExactOutcome::Placed(_)),
+            "{schedule}: {found:?}"
+        );
+        let same = [Position(1, 1, 1)];
+        let conflict = config
+            .with_output_sites("y", same)
+            .with_output_sites("z", same);
+        let (result, _) = placer.place(&conflict)?;
+        assert!(
+            matches!(result, ExactOutcome::Infeasible),
+            "{schedule}: {result:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn passive_nor_support_and_focused_ports_finish_the_original_model() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a,b)")?);
+    let dim = DimSize(3, 1, 3);
+    let mut cfg = ExactPlacerConfig::new(dim)
+        .with_input_site("a", Position(0, 0, 1), Direction::East)
+        .with_input_site("b", Position(2, 0, 1), Direction::West)
+        .with_output_sites("out", [Position(1, 0, 2)]);
+    cfg.rank_levels = 0;
+    cfg.stage_levels = 0;
+    cfg.workers = 1;
+    cfg.time_limit = Some(Duration::from_secs(5));
+    cfg.tuning.stage_reachability = true;
+    cfg.tuning.stage_local_branch = true;
+    cfg.tuning.isolate_logical_stages = true;
+    cfg.tuning.stage_passive_closure = true;
+    cfg.tuning.source_neighborhood = 1;
+    cfg.tuning.logical_stage_budget = Some(Duration::from_millis(200));
+    cfg.tuning.stage_passive_joins = true;
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Placed(_)));
+    cfg.tuning.stage_passive_joins = false;
+    cfg.tuning.stage_input_cases = true;
+    cfg.tuning.project_port_rows = true;
+    cfg.tuning.incremental_port_bits = true;
+    cfg.tuning.focus_port_functions = true;
+    cfg.tuning.simulate_ports_first = true;
+    cfg.tuning.distinct_port_functions = true;
+    // A wrong previous block is a preference and may always be changed.
+    cfg.tuning
+        .starting_cells
+        .insert(Position(1, 0, 2), CellKind::Solid);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Placed(_)));
+    Ok(())
+}
+
+#[test]
+fn staged_truth_rows_reject_disconnected_input_in_final_cnf() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a,b)")?);
+    let dim = DimSize(5, 3, 2);
+    let mut cfg = ExactPlacerConfig::new(dim)
+        .with_input_site("a", Position(0, 0, 1), Direction::East)
+        .with_input_site("b", Position(4, 2, 1), Direction::West)
+        .with_output_sites("out", [Position(2, 0, 1)]);
+    for x in 0..dim.0 {
+        for y in 0..dim.1 {
+            for z in 0..dim.2 {
+                cfg.fixed_cells.insert(Position(x, y, z), CellKind::Air);
+            }
+        }
+    }
+    cfg.fixed_cells.extend([
+        (Position(0, 0, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 0, 1), CellKind::Solid),
+        (Position(2, 0, 1), CellKind::Torch(Direction::West)),
+        (Position(4, 2, 1), CellKind::Switch(Direction::West)),
+        (Position(3, 2, 1), CellKind::Solid),
+    ]);
+    cfg.tuning.stage_input_cases = true;
+    cfg.tuning.logical_stage_budget = Some(Duration::from_millis(100));
+    cfg.model_params
+        .insert("share_pair_tests".into(), rsdsl::IValue::Bool(true));
+    let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    let split = enc.mandatory_suffix.unwrap();
+    solver.add_stream(&enc.cnf.literals()[..split]);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let signal = StopSignal {
+        stop: &stop,
+        deadline: Some(Instant::now() + Duration::from_secs(5)),
+        restart: None,
+    };
+    let inactive = enc
+        .source_choices
+        .iter()
+        .map(|lit| -lit)
+        .collect::<Vec<_>>();
+    assert_eq!(solver.solve(&inactive, &signal), SolveResult::Sat);
+    solver.add_stream(&enc.cnf.literals()[split..]);
+    assert_eq!(solver.solve(&[], &signal), SolveResult::Unsat);
+    // The torch is wired to a alone. A projected observation may use its
+    // true physical function NOT(a) on rows 00, 01, 11. On row 10 the
+    // desired NOR differs. Turning every guard on must expose this error.
+    cfg.tuning.project_port_rows = true;
+    cfg.tuning.incremental_port_bits = true;
+    cfg.tuning.stage_reachability = true;
+    cfg.tuning.stage_passive_closure = true;
+    let en = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut projected = SatSolver::new(1);
+    let split = en.mandatory_suffix.unwrap();
+    projected.add_stream(&en.cnf.literals()[..split]);
+    let constraints = en
+        .logical_stages
+        .iter()
+        .map(|(_, lit, row)| if *row == Some(2) { -lit } else { *lit })
+        .collect::<Vec<_>>();
+    assert_eq!(projected.solve(&constraints, &signal), SolveResult::Sat);
+    assert_eq!(
+        projected.solve(&[en.port_row_bits[2][0]], &signal),
+        SolveResult::Unsat
+    );
+    projected.add_stream(&en.cnf.literals()[split..]);
+    assert_eq!(projected.solve(&[], &signal), SolveResult::Unsat);
+    cfg.tuning.project_port_support = true;
+    let supported = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_stream(&supported.cnf.literals()[..supported.mandatory_suffix.unwrap()]);
+    assert_eq!(solver.solve(&[], &signal), SolveResult::Unsat);
+    cfg.tuning.project_port_support = false;
+    // Before requiring any rows, one physical torch can stand in for
+    // several outputs. Distinct final functions must eventually diverge.
+    cfg = cfg.with_output_sites("second", [Position(2, 0, 1)]);
+    for (distinct, same_target, expected) in [
+        (false, false, SolveResult::Sat),
+        (true, false, SolveResult::Unsat),
+        (true, true, SolveResult::Sat),
+    ] {
+        cfg.tuning.distinct_port_functions = distinct;
+        let mut net = placer.netlist().clone();
+        let second = if same_target {
+            net.outputs[0].1
+        } else {
+            net.input_net("b").unwrap()
+        };
+        net.outputs.push(("second".into(), second));
+        let enc = Encoding::build_dsl(&net, &cfg)?;
+        let mut solver = SatSolver::new(1);
+        solver.add_stream(&enc.cnf.literals()[..enc.mandatory_suffix.unwrap()]);
+        assert_eq!(solver.solve(&[], &signal), expected);
+    }
+    cfg.output_sites.remove("second");
+    cfg.tuning.starting_port_rows = 1 << 2;
+    let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_stream(&enc.cnf.literals()[..enc.mandatory_suffix.unwrap()]);
+    assert_eq!(solver.solve(&[], &signal), SolveResult::Unsat);
+    Ok(())
+}
+
+#[test]
+fn partial_observations_may_share_until_a_distinguishing_row() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("first=NOR(a); second=NOR(a,b); out(first,second)")?;
+    let mut cfg = ExactPlacerConfig::new(DimSize(4,3,2));
+    cfg.tuning.stage_input_cases = true;
+    cfg.tuning.stage_reachability = true;
+    cfg.tuning.project_port_rows = true;
+    cfg.tuning.raw_port_waveforms = true;
+    cfg.tuning.share_partial_outputs = true;
+    cfg.tuning.logical_stage_budget = Some(Duration::from_millis(10));
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    let enc = Encoding::build_dsl(&net,&cfg)?;
+    assert_eq!(enc.port_waveforms.len(),2);
+    let mut solver=SatSolver::new(1);
+    let mut aux=acyclic::AuxVars::new(&enc);
+    let mut shared=port_functions::PortSharing::default();
+    assert_eq!(shared.stage(&enc,&mut solver,&mut aux,&[0b1011,0b1011]).len(),1);
+    assert!(shared.stage(&enc,&mut solver,&mut aux,&[0b1111,0b1111]).is_empty());
+    cfg.output_sites.insert("first".into(),vec![Position(1,1,1)]);
+    let other=Encoding::build_dsl(&net,&cfg)?;
+    assert!(!port_functions::PortSharing::equivalent(&other,0,1,0b1011));
+    Ok(())
+}
+
+#[test]
+fn unfounded_wire_cut_keeps_a_new_torch_inside_the_region() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a)")?);
+    let p = Position(2, 0, 1);
+    let mut cfg = ExactPlacerConfig::new(DimSize(5, 3, 2)).with_output_sites("out", [p]);
+    cfg.rank_levels = 0;
+    cfg.stage_levels = 0;
+    cfg.input_sites.insert(
+        "a".into(),
+        vec![
+            (Position(0, 0, 1), Direction::East),
+            (Position(0, 2, 1), Direction::East),
+        ],
+    );
+    let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let assumptions = |occupied: &[(Position, CellKind)]| {
+        (0..enc.geometry.len())
+            .map(|cell| {
+                let pos = enc.geometry.position(cell);
+                let k = occupied
+                    .iter()
+                    .find(|(q, _)| *q == pos)
+                    .map_or(CellKind::Air, |(_, k)| *k);
+                enc.kind_lit(cell, k).unwrap()
+            })
+            .collect::<Vec<_>>()
+    };
+    let disconnected = [
+        (Position(0, 2, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 2, 1), CellKind::Solid),
+        (p, CellKind::Dust),
+        (Position(3, 0, 1), CellKind::Dust),
+        (Position(2, 0, 0), CellKind::Solid),
+        (Position(3, 0, 0), CellKind::Solid),
+    ];
+    let bad = assumptions(&disconnected);
+    let good = assumptions(&[
+        (Position(0, 0, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 0, 1), CellKind::Solid),
+        (p, CellKind::Torch(Direction::West)),
+    ]);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let signal = StopSignal {
+        stop: &stop,
+        deadline: Some(Instant::now() + Duration::from_secs(5)),
+        restart: None,
+    };
+    for (ranked, whole, all_rows) in [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (false, false, true),
+    ] {
+        let mut solver = SatSolver::new(1);
+        solver.add_cnf(&enc.cnf);
+        assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+        assert_eq!(solver.solve(&bad, &signal), SolveResult::Sat);
+        let mut aux = acyclic::AuxVars::new(&enc);
+        aux.transition_paths = Some(port_paths::LazyPaths::new(&enc, placer.netlist()));
+        aux.lazy_power_ranks = ranked;
+        aux.ground_whole_cases = whole;
+        if all_rows {
+            aux.all_row_islands = Some(Default::default());
+            aux.learn_source_masks = 1;
+        }
+        let mut stats = acyclic::LazyStats::default();
+        assert!(
+            acyclic::refine(
+                &enc,
+                &acyclic::LazyIndex::new(&enc),
+                &mut solver,
+                &mut aux,
+                &mut stats
+            ) > 0
+        );
+        assert!(stats.loop_formulas > 0);
+        if all_rows {
+            assert_eq!(aux.learned_source_masks.len(), 1);
+        }
+        assert!(stats.input_path_cuts > 0);
+        assert_eq!(solver.solve(&bad, &signal), SolveResult::Unsat);
+        assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    }
+    // An isolated OR of passive cells cannot synthesize the inverse of the
+    // only real source. A newly placed inverter inside the same cut still can.
+    for depth in [1, 3] {
+        cfg.tuning.output_supply_partitions = depth;
+        let supplied = Encoding::build_dsl(placer.netlist(), &cfg)?;
+        let mut solver = SatSolver::new(1);
+        solver.add_cnf(&supplied.cnf);
+        assert_eq!(solver.solve(&bad, &signal), SolveResult::Unsat);
+        assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    }
+    cfg.tuning.output_supply_partitions = 0;
+    // Full native SAT can claim NOT(a) on the dead dust. Measure the actual
+    // maximum observable row subset before the unfounded-cycle cut rejects it.
+    let mut probe = cfg.clone();
+    probe.tuning.audit_public_pins = true;
+    probe.workers = 1;
+    probe.time_limit = Some(Duration::from_secs(5));
+    for c in 0..enc.geometry.len() {
+        probe.fixed_cells.insert(enc.geometry.position(c), CellKind::Air);
+    }
+    probe.fixed_cells.extend(disconnected);
+    let (rejected, stats) = placer.place(&probe)?;
+    assert!(matches!(rejected, ExactOutcome::Infeasible));
+    assert!(stats.audited_layouts > 0);
+    assert_eq!(stats.audited_case_mask, 0b10);
+    assert!(stats.audited_case_rcell.is_some());
+    // A ghost NOT(a) needs a torch somewhere even if the dust cycle exists.
+    for side in [1, 2] {
+        cfg.tuning.port_path_region_side = side;
+        let proof = Encoding::build_dsl(placer.netlist(), &cfg)?;
+        let mut solver = SatSolver::new(1);
+        solver.add_cnf(&proof.cnf);
+        assert_eq!(solver.solve(&bad, &signal), SolveResult::Unsat);
+        assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    }
+    cfg.tuning.port_path_region_side = 0;
+    cfg.tuning.source_derivation = true;
+    let abstract_proof = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&abstract_proof.cnf);
+    assert_eq!(solver.solve(&bad, &signal), SolveResult::Unsat);
+    assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    cfg.tuning.source_derivation = false;
+    cfg.tuning.signal_forest = true;
+    let forest = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&forest.cnf);
+    assert_eq!(solver.solve(&bad, &signal), SolveResult::Unsat);
+    assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    cfg.tuning.signal_forest = false;
+    cfg.tuning.gather_power = true;
+    let gather = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&gather.cnf);
+    assert_eq!(solver.solve(&bad, &signal), SolveResult::Unsat);
+    assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    cfg.tuning.gather_power = false;
+    cfg.tuning.prefer_wire_centers = true;
+    cfg.tuning.prefer_logical_order = Some(Duration::from_secs(1));
+    let routed = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&routed.cnf);
+    let preference = routed.prefer_logical_order.unwrap();
+    let solve = |solver: &mut SatSolver, original: &[i32], pref: i32| {
+        let mut assumed = original.to_vec();
+        assumed.push(pref);
+        solver.solve(&assumed, &signal)
+    };
+    assert_eq!(solve(&mut solver, &bad, preference), SolveResult::Unsat);
+    assert_eq!(solve(&mut solver, &good, preference), SolveResult::Sat);
+    assert_eq!(solve(&mut solver, &bad, -preference), SolveResult::Sat);
+    cfg.tuning.prefer_wire_centers = false;
+    for (radius, expected) in [(1, SolveResult::Unsat), (2, SolveResult::Sat)] {
+        cfg.tuning.prefer_fanin_distance = radius;
+        let near = Encoding::build_dsl(placer.netlist(), &cfg)?;
+        let mut solver = SatSolver::new(1);
+        solver.add_cnf(&near.cnf);
+        let guard = near.prefer_logical_order.unwrap();
+        assert_eq!(solve(&mut solver, &good, guard), expected);
+        assert_eq!(solve(&mut solver, &good, -guard), SolveResult::Sat);
+    }
+    cfg.tuning.prefer_forward_slices = true;
+    let slices = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&slices.cnf);
+    let guard = slices.prefer_logical_order.unwrap();
+    assert_eq!(solve(&mut solver, &good, guard), SolveResult::Unsat);
+    assert_eq!(solve(&mut solver, &good, -guard), SolveResult::Sat);
+    cfg.tuning.prefer_forward_slices = false;
+    cfg.tuning.prefer_fanin_distance = 0;
+    cfg.tuning.prefer_logical_order = None;
+    // Disconnect a real output torch from its input. Its base is always off,
+    // while the required output changes on both rows. This is possible only
+    // during abstraction, before the inversion equations are restored.
+    let floating = assumptions(&[
+        (Position(0, 2, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 2, 1), CellKind::Solid),
+        (p, CellKind::Torch(Direction::West)),
+        (Position(1, 0, 1), CellKind::Solid),
+    ]);
+    cfg.tuning.refine_torch_functions = true;
+    let grouped = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let split = grouped.inversion_groups[0].start;
+    let mut solver = SatSolver::new(1);
+    solver.add_stream(&grouped.cnf.literals()[..split]);
+    assert_eq!(solver.solve(&floating, &signal), SolveResult::Sat);
+    solver.add_stream(&grouped.cnf.literals()[split..]);
+    assert_eq!(solver.solve(&floating, &signal), SolveResult::Unsat);
+    assert_eq!(solver.solve(&good, &signal), SolveResult::Sat);
+    cfg.tuning.refine_torch_functions = false;
+    // A contracted input-to-output path excludes the disconnected candidate
+    // already in the base CNF, even when loop checks are lazy.
+    for (input, source, driver) in [
+        (1, 0, 0),
+        (2, 0, 0),
+        (0, 1, 0),
+        (0, 2, 0),
+        (0, 0, 1),
+        (0, 0, 2),
+    ] {
+        cfg.tuning.driver_region_side = driver;
+        cfg.tuning.eager_feedback = true;
+        cfg.tuning.influence_region_side = input;
+        cfg.tuning.source_region_side = source;
+        let connected = Encoding::build_dsl(placer.netlist(), &cfg)?;
+        let mut early = SatSolver::new(1);
+        early.add_cnf(&connected.cnf);
+        assert_eq!(early.solve(&bad, &signal), SolveResult::Unsat);
+        assert_eq!(early.solve(&good, &signal), SolveResult::Sat);
+    }
+    Ok(())
+}
+
+#[test]
+fn origin_planes_detect_an_isolated_copy_of_a_real_source() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a)")?);
+    let size = DimSize(5, 3, 2);
+    let kinds = [
+        (Position(0, 2, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 2, 1), CellKind::Solid),
+        (Position(2, 2, 1), CellKind::Torch(Direction::West)),
+        (Position(2, 0, 1), CellKind::Dust),
+        (Position(3, 0, 1), CellKind::Dust),
+        (Position(2, 0, 0), CellKind::Solid),
+        (Position(3, 0, 0), CellKind::Solid),
+    ];
+    let mut cfg = ExactPlacerConfig::new(size)
+        .with_input_site("a", Position(0, 2, 1), Direction::East)
+        .with_output_sites("out", [Position(2, 0, 1)]);
+    cfg.stage_levels = 0;
+    cfg.rank_levels = 0;
+    cfg.tuning.origin_subset_limit = 1;
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let signal = StopSignal {
+        stop: &stop,
+        deadline: Some(Instant::now() + Duration::from_secs(5)),
+        restart: None,
+    };
+    for (planes, expected) in [(false, SolveResult::Sat), (true, SolveResult::Unsat)] {
+        cfg.tuning.origin_plane_cuts = planes;
+        let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+        let given = (0..enc.geometry.len())
+            .map(|c| {
+                let pos = enc.geometry.position(c);
+                let kind = kinds
+                    .iter()
+                    .find(|(p, _)| *p == pos)
+                    .map_or(CellKind::Air, |&(_, k)| k);
+                enc.kind_lit(c, kind).unwrap()
+            })
+            .collect::<Vec<_>>();
+        let mut sat = SatSolver::new(1);
+        sat.add_cnf(&enc.cnf);
+        assert_eq!(sat.solve(&given, &signal), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn logical_order_is_released_for_a_verified_three_inverter_tower() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a)")?);
+    let mut cfg = ExactPlacerConfig::new(DimSize(2, 1, 7))
+        .with_input_site("a", Position(0, 0, 1), Direction::East)
+        .with_output_sites("out", [Position(1, 0, 6)]);
+    cfg.rank_levels = 0;
+    cfg.stage_levels = 0;
+    cfg.tuning.prefer_logical_order = Some(Duration::from_secs(2));
+    cfg.time_limit = Some(Duration::from_secs(5));
+    for x in 0..2 {
+        for z in 0..7 {
+            let kind = match (x, z) {
+                (0, 1) => CellKind::Switch(Direction::East),
+                (1, 1 | 3 | 5) => CellKind::Solid,
+                (1, 2 | 4 | 6) => CellKind::Torch(Direction::Bottom),
+                _ => CellKind::Air,
+            };
+            cfg.fixed_cells.insert(Position(x, 0, z), kind);
+        }
+    }
+    let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let selector = enc
+        .prefer_logical_order
+        .expect("one-inverter graph has a level order");
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&enc.cnf);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let signal = StopSignal {
+        stop: &stop,
+        deadline: None,
+        restart: None,
+    };
+    assert_eq!(solver.solve(&[selector], &signal), SolveResult::Unsat);
+    assert_eq!(solver.solve(&[-selector], &signal), SolveResult::Sat);
+    let (outcome, _) = placer.place(&cfg)?;
+    assert!(matches!(outcome, ExactOutcome::Placed(_)), "{outcome:?}");
+    Ok(())
+}
+
+#[test]
+fn inversion_depth_excludes_an_unconnected_two_torch_memory() -> eyre::Result<()> {
+    // The ring has two stable states, so existential truth rows alone may
+    // pick the desired output separately in each row of a disconnected input.
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a)")?);
+    let mut cfg = ExactPlacerConfig::new(DimSize(5, 3, 2))
+        .with_input_site("a", Position(4, 1, 1), Direction::Bottom)
+        .with_output_sites("out", [Position(0, 2, 1)]);
+    cfg.rank_levels = 0;
+    cfg.stage_levels = 0;
+    for x in 0..5 {
+        for y in 0..3 {
+            for z in 0..2 {
+                cfg.fixed_cells.insert(Position(x, y, z), CellKind::Air);
+            }
+        }
+    }
+    for (p, k) in [
+        (Position(0, 0, 1), CellKind::Solid),
+        (Position(1, 2, 1), CellKind::Solid),
+        (Position(0, 2, 1), CellKind::Torch(Direction::East)),
+        (Position(1, 0, 1), CellKind::Torch(Direction::West)),
+        (Position(0, 1, 1), CellKind::Repeater(Direction::North)),
+        (Position(1, 1, 1), CellKind::Repeater(Direction::South)),
+        (Position(0, 1, 0), CellKind::Solid),
+        (Position(1, 1, 0), CellKind::Solid),
+        (Position(4, 1, 1), CellKind::Switch(Direction::Bottom)),
+        (Position(4, 1, 0), CellKind::Solid),
+    ] {
+        cfg.fixed_cells.insert(p, k);
+    }
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let signal = StopSignal {
+        stop: &stop,
+        deadline: None,
+        restart: None,
+    };
+    for eager in [false, true] {
+        cfg.tuning.eager_feedback = eager;
+        let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+        let mut solver = SatSolver::new(1);
+        solver.add_cnf(&enc.cnf);
+        let expected = if eager {
+            SolveResult::Unsat
+        } else {
+            SolveResult::Sat
+        };
+        assert_eq!(solver.solve(&[], &signal), expected);
+        if !eager {
+            let mut aux = acyclic::AuxVars::new(&enc);
+            aux.learn_feedback_order = true;
+            aux.explain_output_inputs = true;
+            let mut stats = acyclic::LazyStats::default();
+            acyclic::refine(
+                &enc,
+                &acyclic::LazyIndex::new(&enc),
+                &mut solver,
+                &mut aux,
+                &mut stats,
+            );
+            assert!(stats.feedback_cuts > 0);
+            assert!(stats.input_path_cuts > 0);
+            assert_eq!(solver.solve(&[], &signal), SolveResult::Unsat);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn bus_labels_match_through_dust_with_opposite_drivers() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=OR(a,b)")?);
+    let mut config = ExactPlacerConfig::new(DimSize(7, 1, 2))
+        .with_input_site("a", Position(0, 0, 1), Direction::East)
+        .with_input_site("b", Position(6, 0, 1), Direction::West)
+        .with_output_sites("out", [Position(3, 0, 1)]);
+    for x in 0..7 {
+        let kind = match x {
+            0 => CellKind::Switch(Direction::East),
+            6 => CellKind::Switch(Direction::West),
+            1 | 5 => CellKind::Solid,
+            _ => CellKind::Dust,
+        };
+        config.fixed_cells.insert(Position(x, 0, 1), kind);
+        config.fixed_cells.insert(
+            Position(x, 0, 0),
+            if matches!(kind, CellKind::Dust) { CellKind::Solid } else { CellKind::Air },
+        );
+    }
+    config.rank_levels = 0;
+    config.stage_levels = 0;
+    config.tuning.bus_strength_rows = 2;
+    config.tuning.output_supply_partitions = 3;
+    config.tuning.bus_power = true;
+    for name in ["bus_label_equality", "lazy_dust_merge", "grouped_feed_coverage"] {
+        config.model_params.insert(name.into(), rsdsl::IValue::Bool(true));
+    }
+    for compact in [false, true] {
+        config.model_params.insert("compact_signal_labels".into(), rsdsl::IValue::Bool(compact));
+        let result = placer.place(&config)?.0;
+        assert!(matches!(result, ExactOutcome::Placed(_)), "{result:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn grouped_coverage_supplies_dust_across_a_step() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=OR(a)")?);
+    let mut config = ExactPlacerConfig::new(DimSize(5, 1, 3))
+        .with_input_site("a", Position(0, 0, 1), Direction::East)
+        .with_output_sites("out", [Position(4, 0, 2)]);
+    for x in 0..5 {
+        for z in 0..3 {
+            config.fixed_cells.insert(Position(x, 0, z), CellKind::Air);
+        }
+    }
+    for (x, z, kind) in [
+        (0, 1, CellKind::Switch(Direction::East)),
+        (1, 1, CellKind::Solid),
+        (2, 0, CellKind::Solid),
+        (2, 1, CellKind::Dust),
+        (3, 1, CellKind::Solid),
+        (3, 2, CellKind::Dust),
+        (4, 1, CellKind::Solid),
+        (4, 2, CellKind::Dust),
+    ] {
+        config.fixed_cells.insert(Position(x, 0, z), kind);
+    }
+    config.rank_levels = 0;
+    config.stage_levels = 0;
+    config.tuning.bus_power = true;
+    config.tuning.bus_strength_rows = 1;
+    config.tuning.output_supply_partitions = 3;
+    config.model_params.insert("lazy_dust_merge".into(), true.into());
+    for grouped in [false, true] {
+        config.model_params.insert("grouped_feed_coverage".into(), grouped.into());
+        let result = placer.place(&config)?.0;
+        assert!(matches!(result, ExactOutcome::Placed(_)), "{result:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn case_ranks_admit_dust_or_with_opposite_power_paths() -> eyre::Result<()> {
+    // Both switch supports are weakly powered by the OR dust, while each
+    // supplies strong power only for its own input. The justification path
+    // therefore runs in opposite directions for input cases 01 and 10.
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=OR(a,b)")?);
+    let dim = DimSize(5, 3, 2);
+    let mut config = ExactPlacerConfig::new(dim)
+        .with_input_site("a", Position(0, 1, 1), Direction::East)
+        .with_input_site("b", Position(4, 1, 1), Direction::West)
+        .with_output_sites("out", [Position(2, 1, 1)]);
+    for x in 0..5 {
+        for y in 0..3 {
+            for z in 0..2 {
+                config.fixed_cells.insert(Position(x, y, z), CellKind::Air);
+            }
+        }
+    }
+    for (position, kind) in [
+        (Position(0, 1, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 1, 1), CellKind::Solid),
+        (Position(2, 1, 1), CellKind::Dust),
+        (Position(2, 1, 0), CellKind::Solid),
+        (Position(3, 1, 1), CellKind::Solid),
+        (Position(4, 1, 1), CellKind::Switch(Direction::West)),
+    ] {
+        config.fixed_cells.insert(position, kind);
+    }
+    config.time_limit = Some(Duration::from_secs(10));
+    assert!(matches!(placer.place(&config)?.0, ExactOutcome::Infeasible));
+    for symmetry in [false, true] {
+        let mut lazy = config.clone();
+        lazy.rank_levels = 0;
+        lazy.stage_levels = 0;
+        lazy.tuning.eager_feedback = true;
+        lazy.tuning.signal_forest = true;
+        lazy.tuning.gather_power = true;
+        lazy.tuning.bus_power = true;
+        lazy.tuning.bus_power_partitions = 3;
+        lazy.tuning.bus_strength_rows = 2;
+        lazy.model_params
+            .insert("bus_label_equality".into(), rsdsl::IValue::Bool(true));
+        lazy.tuning.source_derivation = true;
+        lazy.model_params
+            .insert("lazy_dust_merge".into(), rsdsl::IValue::Bool(true));
+        lazy.model_params
+            .insert("symmetry_breaking".into(), rsdsl::IValue::Bool(symmetry));
+        let (found, _) = placer.place(&lazy)?;
+        assert!(matches!(found, ExactOutcome::Placed(_)), "{found:?}");
+    }
+    config
+        .model_params
+        .insert("case_rank_levels".into(), rsdsl::IValue::Int(8));
+    config
+        .model_params
+        .insert("symmetry_breaking".into(), rsdsl::IValue::Bool(true));
+    let (outcome, stats) = placer.place(&config)?;
+    assert!(
+        matches!(outcome, ExactOutcome::Placed(_)),
+        "{outcome:?} {stats:?}"
+    );
+    assert_eq!(stats.refinements, 0);
+    for limit in [1, 2, 3, 7, 8] {
+        config
+            .model_params
+            .insert("case_rank_levels".into(), rsdsl::IValue::Int(limit));
+        let mut results = Vec::new();
+        for binary in [false, true] {
+            config
+                .model_params
+                .insert("binary_case_ranks".into(), rsdsl::IValue::Bool(binary));
+            let (outcome, _) = placer.place(&config)?;
+            assert!(!matches!(outcome, ExactOutcome::Unknown { .. }));
+            results.push(matches!(outcome, ExactOutcome::Placed(_)));
+        }
+        assert_eq!(results[0], results[1], "case rank limit {limit}");
+    }
+    Ok(())
+}
+
+#[test]
+fn nor_scaffold_is_verified_for_both_input_polarities() -> eyre::Result<()> {
+    for inverted in [false, true] {
+        let netlist = NorNetlist::from_text(if inverted {
+            "na=NOR(a); out=NOR(na,b)"
+        } else {
+            "out=NOR(a,b)"
+        })?;
+        let placer = ExactLocalPlacer::from_netlist(netlist);
+        let dim = DimSize(12, 11, 7);
+        let mut config = ExactPlacerConfig::new(dim)
+            .with_input_site("a", Position(1, 0, 1), Direction::North)
+            .with_input_site("b", Position(7, 0, 1), Direction::North)
+            .with_output_sites("out", [Position(5, 10, 1)]);
+        for x in 0..dim.0 {
+            for y in 0..dim.1 {
+                for z in 0..dim.2 {
+                    config.fixed_cells.insert(Position(x, y, z), CellKind::Air);
+                }
+            }
+        }
+        let template = super::nor_scaffold::nor_template(
+            &[(Position(1, 1, 1), inverted), (Position(7, 1, 1), false)],
+            5,
+            1,
+            dim,
+        )?;
+        config.fixed_cells.extend(template);
+        config
+            .fixed_cells
+            .insert(Position(1, 0, 1), CellKind::Switch(Direction::North));
+        config
+            .fixed_cells
+            .insert(Position(7, 0, 1), CellKind::Switch(Direction::North));
+        config.driving_outputs.insert("out".into());
+        config
+            .model_params
+            .insert("case_rank_levels".into(), rsdsl::IValue::Int(8));
+        config.stage_levels = 48;
+        config.time_limit = Some(Duration::from_secs(20));
+        let (outcome, stats) = placer.place(&config)?;
+        assert!(
+            matches!(outcome, ExactOutcome::Placed(_)),
+            "inverted={inverted} {outcome:?} {stats:?}"
+        );
+        assert_eq!(stats.refinements, 0);
+    }
+    Ok(())
+}
+
+#[test]
 fn nor_netlist_folds_or_nodes_into_gate_inputs() {
     let netlist = NorNetlist::from_logic_graph(&full_adder_graph("nor10")).unwrap();
     assert_eq!(netlist.input_names(), ["a", "b", "cin"]);
@@ -69,6 +901,47 @@ fn nor_netlist_folds_or_nodes_into_gate_inputs() {
         assert_eq!(values[outputs["s"]][case], ones % 2 == 1);
         assert_eq!(values[outputs["cout"]][case], ones >= 2);
     }
+}
+
+#[test]
+fn isolated_output_cones_preserve_truth_and_only_share_inputs() {
+    let source =
+        NorNetlist::from_logic_graph(&graph(&[("shared", "~(a|b)"), ("out", "~(shared|c)")]))
+            .unwrap();
+    let isolated = source.isolate_output_cones().unwrap();
+    assert_eq!(source.input_names(), isolated.input_names());
+    let before = source.net_values();
+    let after = isolated.net_values();
+    for ((name, old), (new_name, new)) in source.outputs.iter().zip(&isolated.outputs) {
+        assert_eq!(name, new_name);
+        assert_eq!(before[*old], after[*new]);
+    }
+    let cone = |root: NetId| {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut stack = vec![root];
+        while let Some(net) = stack.pop() {
+            if seen.insert(net) {
+                stack.extend(isolated.nets[net].gate_inputs.iter().copied());
+            }
+        }
+        seen
+    };
+    let cones = isolated
+        .outputs
+        .iter()
+        .map(|(_, root)| cone(*root))
+        .collect::<Vec<_>>();
+    for (i, left) in cones.iter().enumerate() {
+        for right in &cones[i + 1..] {
+            assert!(left
+                .intersection(right)
+                .all(|&net| matches!(isolated.nets[net].driver, NetDriver::Input(_))));
+        }
+    }
+    assert!(isolated.gates().count() > source.gates().count());
+    let mut sequential = source;
+    sequential.state.push(sequential.outputs[0].1);
+    assert!(sequential.isolate_output_cones().is_err());
 }
 
 /// The raw expression, the prepared graph, and the NOR netlist must compute
@@ -176,6 +1049,8 @@ fn exact_placer_builds_a_verified_nor_gate() {
     let build = reparsed.build().unwrap();
     let verification = reparsed.verify(&build).unwrap();
     assert!(verification.failures.is_empty(), "{document}");
+    config.no_fold = true;
+    expect_placed(&placer, &config);
 }
 
 #[test]
@@ -1671,6 +2546,68 @@ fn optimize_finds_and_proves_the_cheapest_layout() {
             "{dim:?}: {outcome:?}"
         );
     }
+}
+
+/// Whole-model timing constraints and serialized incumbents agree with simulation.
+#[test]
+fn whole_model_timing_optimization_saves_verified_incumbents() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::new(&graph(&[("out", "~(a|b)")]))?;
+    let directory = std::env::temp_dir().join(format!(
+        "exact-incumbent-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    let mut config = ExactPlacerConfig::new(DimSize(1, 5, 2));
+    config.optimize = true;
+    config.workers = 2;
+    config.timing = true;
+    config.stage_levels = 3;
+    config.output_delays.insert("out".into(), 2);
+    config.solution_progress = Some(directory.clone());
+    config.time_limit = Some(Duration::from_secs(30));
+    let (outcome, stats) = placer.place(&config)?;
+    let ExactOutcome::Placed(best) = outcome else {
+        panic!("{outcome:?}")
+    };
+    assert!(best.delays["out"] <= 2);
+    let frames: Vec<serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(directory.join("frames.json"))?)?;
+    assert_eq!(frames.len(), stats.improvements);
+    assert!(frames
+        .windows(2)
+        .all(|pair| pair[0]["blocks"].as_u64() > pair[1]["blocks"].as_u64()));
+    let last = frames.last().unwrap();
+    let world = crate::nbt::NBTRoot::from_nbt_bytes(&std::fs::read(
+        directory.join(last["file"].as_str().unwrap()),
+    )?)?
+    .to_world();
+    let mut sim = crate::world::simulator::Simulator::from_settled_with_limits_and_trace(
+        &world, 256, 200_000, 0,
+    )?;
+    for from in 0..4 {
+        for to in 0..4 {
+            for value in [from, to] {
+                sim.advance_idle_cycles(61)?;
+                let inputs = best
+                    .placed
+                    .inputs
+                    .iter()
+                    .map(|p| (p.position(), value & if p.name == "a" { 1 } else { 2 } != 0))
+                    .collect();
+                sim.drive_inputs_with_limits(inputs, 256, 200_000)?;
+                assert_eq!(
+                    sim.world()[best.placed.outputs[0].position()]
+                        .kind
+                        .is_powered(),
+                    value == 0
+                );
+            }
+        }
+    }
+    std::fs::remove_dir_all(directory)?;
+    Ok(())
 }
 
 /// Cost weights come from model params, so preferences change without code.
@@ -3811,6 +4748,55 @@ fn synthesized_small_circuits_need_fewer_torches() -> eyre::Result<()> {
     Ok(())
 }
 
+#[test]
+fn synthesized_cones_reserve_space_for_carried_inputs() -> eyre::Result<()> {
+    let inputs = ["a", "b", "c", "d"];
+    let outputs = [("out", "~(a|b|c|d)")];
+    let mut options = SynthesisOptions {
+        steps: 3,
+        max_live: 4,
+        time_limit: Duration::from_secs(10),
+        ..Default::default()
+    };
+    assert!(matches!(
+        synthesize(&inputs, &outputs, &options)?,
+        SynthesisOutcome::Found(_)
+    ));
+    options.preserve_inputs = true;
+    assert!(matches!(
+        synthesize(&inputs, &outputs, &options)?,
+        SynthesisOutcome::Infeasible
+    ));
+    options.max_live = 5;
+    let SynthesisOutcome::Found(found) = synthesize(&inputs, &outputs, &options)? else {
+        panic!("four carried inputs plus one intermediate should fit");
+    };
+    let values = found.netlist.net_values();
+    assert_eq!(
+        values[found.netlist.outputs[0].1],
+        (0..16).map(|case| case == 0).collect::<Vec<_>>()
+    );
+    let order = found
+        .netlist
+        .topological_order()
+        .into_iter()
+        .filter(|&net| !matches!(found.netlist.nets[net].driver, NetDriver::Input(_)))
+        .collect::<Vec<_>>();
+    for (i, _) in order.iter().enumerate() {
+        let future = order[i + 1..]
+            .iter()
+            .flat_map(|&net| &found.netlist.nets[net].gate_inputs)
+            .copied()
+            .collect::<BTreeSet<_>>();
+        let intermediates = order[..=i]
+            .iter()
+            .filter(|net| future.contains(net))
+            .count();
+        assert!(inputs.len() + intermediates <= options.max_live);
+    }
+    Ok(())
+}
+
 /// Synthesis reads its targets as expressions: `~` binds tightest, then
 /// `&`, `^` and `|`; bit `k` of a table is case `k`, bit `i` of `k` input `i`.
 #[test]
@@ -4711,6 +5697,7 @@ fn synthesize_buildable_circuits() -> eyre::Result<()> {
         let options = SynthesisOptions {
             steps,
             max_live: env_usize("SYNTH_LIVE", 4),
+            preserve_inputs: std::env::var("SYNTH_PRESERVE_INPUTS").as_deref() == Ok("1"),
             max_depth: std::env::var("SYNTH_DEPTH")
                 .ok()
                 .map(|depth| depth.parse())
@@ -4824,5 +5811,453 @@ fn dff_fast_model_disabled_matches_original_cnf() -> eyre::Result<()> {
         .insert("canonical_source_ranks".into(), rsdsl::IValue::Bool(false));
     let disabled = Encoding::build(&netlist, &config)?;
     assert_eq!(original.cnf.literals(), disabled.cnf.literals());
+    Ok(())
+}
+
+#[test]
+fn checkpoint_routes_and_block_budget_are_reversible() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("y=OR(a,b)")?;
+    let dim = DimSize(5, 1, 2);
+    let a = Position(0, 0, 1);
+    let b = Position(4, 0, 1);
+    let tap = Position(2, 0, 1);
+    let mut cfg = ExactPlacerConfig::new(dim)
+        .with_input_site("a", a, Direction::East)
+        .with_input_site("b", b, Direction::West)
+        .with_output_sites("y", [tap]);
+    cfg.fixed_cells.extend([
+        (a,CellKind::Switch(Direction::East)),(b,CellKind::Switch(Direction::West)),
+        (Position(1,0,1),CellKind::Solid),(Position(3,0,1),CellKind::Solid),
+        (Position(2,0,0),CellKind::Solid),(tap,CellKind::Dust),
+    ]);
+    cfg.tuning.starting_inputs.extend([("a".into(),a),("b".into(),b)]);
+    cfg.tuning.starting_cells.extend([(a,CellKind::Switch(Direction::East)),(b,CellKind::Switch(Direction::West))]);
+    cfg.tuning.prefer_logical_order = Some(Duration::from_secs(1));
+    cfg.tuning.stage_edit_radius = Some(0);
+    cfg.tuning.checkpoint_route_slack = Some(1);
+    cfg.tuning.checkpoint_route_window = Some(1);
+    cfg.tuning.checkpoint_route_hops = 3;
+    cfg.model_params.insert("lazy_dust_merge".into(), true.into());
+    for (budget, expected) in [(4,SolveResult::Sat),(0,SolveResult::Unsat)] {
+        cfg.tuning.checkpoint_new_blocks = Some(budget);
+        let enc = Encoding::build_dsl(&net,&cfg)?;
+        let mut sat = SatSolver::new(1);
+        sat.add_cnf(&enc.cnf);
+        let stop = AtomicBool::new(false);
+        let signal = StopSignal { stop: &stop, deadline: None, restart: None };
+        assert_eq!(sat.solve(&[enc.prefer_logical_order.unwrap()],&signal),expected);
+        assert_eq!(sat.solve(&[],&signal),SolveResult::Sat);
+    }
+    Ok(())
+}
+
+#[test]
+fn partial_output_leaves_uncared_waveform_to_the_physical_solver() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("inv=NOR(a); y=OR(a,inv); out(y)")?);
+    let mut cfg = ExactPlacerConfig::new(DimSize(4, 1, 2))
+        .with_input_site("a", Position(2, 0, 0), Direction::East)
+        .with_output_sites("y", [Position(3, 0, 1)]);
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.fixed_cells.insert(Position(3, 0, 0), CellKind::Solid);
+    cfg.fixed_cells.insert(Position(3, 0, 1), CellKind::Torch(Direction::Bottom));
+    // The requested net is constant high. The actual torch is NOT a.
+    cfg.output_care.insert("y".into(), 1);
+    let (ExactOutcome::Placed(p), _) = placer.place(&cfg)? else {
+        panic!("the required low-input row agrees");
+    };
+    let formula = &p.rcell.expectations.iter().find(|e| e.output == "y").unwrap().expression;
+    assert_eq!(super::synthesis::truth_table(&["a"], formula)?, 1);
+    cfg.output_care.insert("y".into(), 2);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    cfg.output_care.clear();
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    Ok(())
+}
+
+#[test]
+fn projected_cared_rows_save_the_measured_omitted_output() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("inv=NOR(a); y=NOR(a,inv); out(y)")?;
+    let placer = ExactLocalPlacer::from_netlist(net);
+    let tap = Position(3, 0, 1);
+    let mut cfg = ExactPlacerConfig::new(DimSize(4, 1, 2))
+        .with_input_site("a", Position(2, 0, 0), Direction::East)
+        .with_output_sites("y", [tap]);
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.fixed_cells.insert(Position(3, 0, 0), CellKind::Solid);
+    cfg.fixed_cells.insert(tap, CellKind::Torch(Direction::Bottom));
+    cfg.project_cared_electrical_rows = true;
+    cfg.output_care.insert("y".into(), 2);
+    let encoding = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    assert_eq!(encoding.electrical_rows, 2);
+    let placed = expect_placed(&placer, &cfg);
+    // The active input forces the torch off. At the omitted input the real
+    // torch is on, although the requested net is the constant-zero function.
+    assert!(placed.signals.contains(&(tap, 1)));
+    assert_eq!(super::synthesis::truth_table(&["a"], &placed.rcell.expectations[0].expression)?, 1);
+    assert!(placed.rcell.verify(&placed.rcell.build()?)?.failures.is_empty());
+    cfg.output_care.insert("y".into(), 1);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    Ok(())
+}
+
+#[test]
+fn projected_cared_rows_preserve_the_full_sixteen_row_cnf() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("y=NOR(a,b,c,d); out(y)")?;
+    let mut cfg = ExactPlacerConfig::new(DimSize(3, 3, 2));
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.output_care.insert("y".into(), 0xffff);
+    let all = Encoding::build_dsl(&net, &cfg)?;
+    cfg.project_cared_electrical_rows = true;
+    let same = Encoding::build_dsl(&net, &cfg)?;
+    assert_eq!(same.electrical_rows, u64::MAX);
+    assert_eq!(same.cnf.num_vars(), all.cnf.num_vars());
+    assert!(same.cnf.literals() == all.cnf.literals(), "full CNF changed");
+    cfg.output_care.insert("y".into(), 0x03bf);
+    let nine = Encoding::build_dsl(&net, &cfg)?;
+    assert_eq!(nine.electrical_rows.count_ones(), 9);
+    assert!(nine.cnf.clause_count() < all.cnf.clause_count());
+    Ok(())
+}
+
+#[test]
+fn projected_cared_rows_fall_back_on_older_custom_models() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("y=NOR(a,b); out(y)")?;
+    let mut cfg = ExactPlacerConfig::new(DimSize(3, 2, 2));
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.output_care.insert("y".into(), 3);
+    let legacy = include_str!("exact_placer.rsdsl").lines()
+        .filter(|line| !line.starts_with("fact omitted_electrical("))
+        .collect::<Vec<_>>().join("\n").replace("not omitted_electrical(k)", "true");
+    let path = std::env::temp_dir().join(format!("exact-legacy-rows-{}.rsdsl", std::process::id()));
+    std::fs::write(&path, legacy)?;
+    cfg.model_file = Some(path.clone());
+    let baseline = Encoding::build_dsl(&net, &cfg)?;
+    cfg.project_cared_electrical_rows = true;
+    let result = Encoding::build_dsl(&net, &cfg);
+    std::fs::remove_file(path)?;
+    let old = result?;
+    assert_eq!(old.electrical_rows, u64::MAX);
+    assert!(baseline.cnf.literals() == old.cnf.literals(), "legacy CNF changed");
+    Ok(())
+}
+
+#[test]
+fn projected_cared_rows_include_each_outputs_required_cases() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("y=NOR(a,b); probe=NOR(a); out(y,probe)")?;
+    let mut cfg = ExactPlacerConfig::new(DimSize(3, 2, 2));
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.project_cared_electrical_rows = true;
+    cfg.output_care.insert("y".into(), 0b0011);
+    // A probe with no mask requires every row, even in a partial stage.
+    assert_eq!(Encoding::build_dsl(&net, &cfg)?.electrical_rows, u64::MAX);
+    cfg.output_care.insert("probe".into(), 0b0101);
+    assert_eq!(Encoding::build_dsl(&net, &cfg)?.electrical_rows, 0b0111);
+    cfg.tuning.retain_removable_signals = true;
+    cfg.removable_cells.insert(Position(1, 1, 0), CellKind::Solid);
+    cfg.tuning.starting_wire_functions.insert(Position(1, 1, 0), 0b0101);
+    assert_eq!(Encoding::build_dsl(&net, &cfg)?.electrical_rows, u64::MAX);
+    Ok(())
+}
+
+#[test]
+fn raw_bits_can_observe_an_always_on_output() -> eyre::Result<()> {
+    let net = NorNetlist::from_text("inv=NOR(a); y=OR(a,inv); out(y)")?;
+    let placer = ExactLocalPlacer::from_netlist(net);
+    let mut cfg = ExactPlacerConfig::new(DimSize(4, 1, 2))
+        .with_input_site("a", Position(0, 0, 0), Direction::East)
+        .with_output_sites("y", [Position(3, 0, 1)]);
+    cfg.workers = 1;
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.fixed_cells.insert(Position(3, 0, 0), CellKind::Solid);
+    cfg.fixed_cells.insert(Position(3, 0, 1), CellKind::Torch(Direction::Bottom));
+    let (result, _) = placer.place(&cfg)?;
+    assert!(matches!(result, ExactOutcome::Placed(_)), "{result:?}");
+    // Drive the mount directly. The same observable torch now turns off
+    // when the lever is on, so it cannot implement this constant.
+    cfg.input_sites.insert("a".into(), vec![(Position(2, 0, 0), Direction::East)]);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    Ok(())
+}
+
+#[test]
+fn direct_truth_bits_admit_unlisted_passive_merge() -> eyre::Result<()> {
+    // Two inputs meet on dust first. A repeater carries a|b to the base of
+    // the output torch, where the third switch joins. The original graph
+    // only names all three inputs, their NOR, and their complements.
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a,b,c)")?);
+    let dim = DimSize(5, 4, 3);
+    let mut cfg = ExactPlacerConfig::new(dim)
+        .with_input_site("a", Position(0, 1, 1), Direction::East)
+        .with_input_site("b", Position(4, 1, 1), Direction::West)
+        .with_input_site("c", Position(3, 3, 1), Direction::West)
+        .with_output_sites("out", [Position(2, 3, 2)]);
+    for x in 0..dim.0 {
+        for y in 0..dim.1 {
+            for z in 0..dim.2 {
+                cfg.fixed_cells.insert(Position(x, y, z), CellKind::Air);
+            }
+        }
+    }
+    cfg.fixed_cells.extend([
+        (Position(0, 1, 1), CellKind::Switch(Direction::East)),
+        (Position(1, 1, 1), CellKind::Solid),
+        (Position(2, 1, 1), CellKind::Dust),
+        (Position(2, 1, 0), CellKind::Solid),
+        (Position(3, 1, 1), CellKind::Solid),
+        (Position(4, 1, 1), CellKind::Switch(Direction::West)),
+        (Position(2, 2, 1), CellKind::Repeater(Direction::South)),
+        (Position(2, 2, 0), CellKind::Solid),
+        (Position(2, 3, 1), CellKind::Solid),
+        (Position(3, 3, 1), CellKind::Switch(Direction::West)),
+        (Position(2, 3, 2), CellKind::Torch(Direction::Bottom)),
+    ]);
+    cfg.model_params
+        .insert("lazy_dust_merge".into(), true.into());
+    cfg.rank_levels = 0;
+    cfg.stage_levels = 0;
+    cfg.workers = 1;
+    cfg.time_limit = Some(Duration::from_secs(3));
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    cfg.model_params
+        .insert("raw_truth_bits".into(), true.into());
+    cfg.tuning.audit_public_pins = true;
+    let (found, stats) = placer.place(&cfg)?;
+    assert!(matches!(found, ExactOutcome::Placed(_)), "{found:?}");
+    assert!(stats.audited_layouts > 0);
+    assert_eq!(stats.audited_case_mask, 0xff);
+    assert!(stats.audited_case_rcell.is_some());
+    let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&enc.cnf);
+    let stop = AtomicBool::new(false);
+    let signal = StopSignal { stop: &stop, deadline: None, restart: None };
+    assert_eq!(solver.solve(&[], &signal), SolveResult::Sat);
+    let mut decoded = verify::decode(&enc, &solver, placer.netlist());
+    let physical = verify::build_world(dim, &decoded.kinds);
+    let mut replay = port_replay::PortReplay::new(&enc, placer.netlist(), &decoded, &physical, &cfg.tuning);
+    decoded.functions.fill(None);
+    for pos in [Position(2, 1, 1), Position(2, 3, 2)] {
+        let cell = enc.geometry.index(pos);
+        decoded.outputs = vec![("out".into(), pos)];
+        for target in [0xee, 0x01] {
+            decoded.observed = vec![("out".into(), target)];
+            for mask in [0x10, 0x15, 0x55, 0xff] {
+                assert_eq!(
+                    replay.accepts(cell, target, mask),
+                    verify::verify_combinational_rows(placer.netlist(), &decoded, &physical, &cfg.tuning, mask).is_ok(),
+                    "position={pos:?} target={target:#x} mask={mask:#x}",
+                );
+            }
+        }
+    }
+    let mut sweeping=cfg.clone();
+    sweeping.tuning.power_sweeps=4;
+    sweeping.tuning.output_cone_sweeps=4;
+    assert!(matches!(placer.place(&sweeping)?.0,ExactOutcome::Placed(_)));
+    sweeping.fixed_cells.insert(Position(2,2,1), CellKind::Air);
+    assert!(matches!(placer.place(&sweeping)?.0,ExactOutcome::Infeasible));
+
+    // Read the middle dust OR(a,b) as a tentative output. Its actual
+    // waveform lies outside the named vocabulary, but it agrees with the
+    // target NOR(a,b,c) when c alone is on. The final table must still fail.
+    let mut warm = cfg.clone();
+    warm.output_sites
+        .insert("out".into(), vec![Position(2, 1, 1)]);
+    warm.tuning.stage_input_cases = true;
+    warm.tuning.project_port_rows = true;
+    warm.tuning.stage_reachability = true;
+    warm.tuning.logical_stage_budget = Some(Duration::from_millis(100));
+    warm.tuning.starting_port_rows = 1 << 4;
+    for (free, electrical, expected) in [
+        (false, false, SolveResult::Unsat),
+        (true, false, SolveResult::Sat),
+        (true, true, SolveResult::Sat),
+    ] {
+        warm.tuning.raw_port_waveforms = free;
+        warm.tuning.project_electrical_rows = electrical;
+        warm.tuning.incremental_port_bits = electrical;
+        let enc = Encoding::build_dsl(placer.netlist(), &warm)?;
+        let mut sat = SatSolver::new(1);
+        let split = enc.mandatory_suffix.unwrap();
+        sat.add_stream(&enc.cnf.literals()[..split]);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let signal = StopSignal {
+            stop: &stop,
+            deadline: Some(Instant::now() + Duration::from_secs(5)),
+            restart: None,
+        };
+        assert_eq!(sat.solve(&[], &signal), expected);
+        if free {
+            let wave = &enc.port_waveforms[0];
+            let measured = wave.values.iter().enumerate().fold(0u64, |mask, (r, &bit)| {
+                mask | (u64::from(sat.value(bit)) << r)
+            });
+            if electrical {
+                // The protected row 4 agrees. Row 0 must electrically realize
+                // OR(a,b)=0, while the target NOR(a,b,c) requires 1 there.
+                assert_eq!(measured & (1 << 4), 0);
+                assert_eq!(sat.solve(&[enc.port_row_bits[0][0]], &signal), SolveResult::Unsat);
+                assert_eq!(sat.solve(&[], &signal), SolveResult::Sat);
+            } else {
+                assert_eq!(measured, 0xee);
+                assert!(!enc.classes.iter().any(|c| c.function == measured));
+            }
+            assert_eq!(enc.distinguishing_rows.len(), 7);
+            assert_eq!(
+                port_functions::projected_outputs(&enc, &sat, 1 << 4)[0].1,
+                Position(2, 1, 1)
+            );
+        }
+        sat.add_stream(&enc.cnf.literals()[split..]);
+        assert_eq!(sat.solve(&[], &signal), SolveResult::Unsat);
+    }
+    cfg.fixed_cells.insert(Position(2, 2, 1), CellKind::Air);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    Ok(())
+}
+
+#[test]
+fn finite_vocabulary_observes_explicit_constant_high() -> eyre::Result<()> {
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text(
+        "inv=NOR(a); high=OR(a,inv); out(high);"
+    )?);
+    let output = Position(2, 1, 1);
+    let mut cfg = ExactPlacerConfig::new(DimSize(3, 2, 2))
+        .with_input_site("a", Position(0, 0, 1), Direction::East)
+        .with_output_sites("high", [output]);
+    for z in 0..2 { for y in 0..2 { for x in 0..3 {
+        cfg.fixed_cells.insert(Position(x,y,z), CellKind::Air);
+    }}}
+    cfg.fixed_cells.extend([
+        (Position(0,0,1), CellKind::Switch(Direction::East)),
+        (Position(1,0,1), CellKind::Solid),
+        (Position(2,1,0), CellKind::Solid),
+        (output, CellKind::Torch(Direction::Bottom)),
+    ]);
+    cfg.workers = 1;
+    cfg.time_limit = Some(Duration::from_secs(5));
+    for compact in [false,true] {
+        cfg.model_params.insert("compact_signal_labels".into(), compact.into());
+        assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Placed(_)));
+    }
+    cfg.fixed_cells.insert(output, CellKind::Dust);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    Ok(())
+}
+
+#[test]
+fn measured_solid_tap_uses_a_repeater_for_weak_power() -> eyre::Result<()> {
+    use crate::nbt::{NBTRoot, ToNBT};
+    use crate::world::block::BlockKind;
+    use crate::world::simulator::Simulator;
+
+    let placer = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=OR(a)")?);
+    let dim = DimSize(4, 1, 2);
+    let switch = Position(0, 0, 1);
+    let source = Position(1, 0, 1);
+    let solid = Position(2, 0, 1);
+    let read = Position(3, 0, 1);
+    let mut cfg = ExactPlacerConfig::new(dim)
+        .with_input_site("a", switch, Direction::Bottom)
+        .with_output_sites("out", [read]);
+    cfg.rank_levels = 0;
+    cfg.stage_levels = 0;
+    cfg.workers = 1;
+    cfg.time_limit = Some(Duration::from_secs(5));
+    for x in 0..4 {
+        cfg.fixed_cells.insert(Position(x, 0, 0), CellKind::Solid);
+    }
+    cfg.fixed_cells.extend([
+        (switch, CellKind::Switch(Direction::Bottom)),
+        (source, CellKind::Dust),
+        (solid, CellKind::Solid),
+        (read, CellKind::Repeater(Direction::West)),
+    ]);
+    cfg.model_params.insert("raw_truth_bits".into(), true.into());
+    cfg.tuning.checkpoint_solid_taps = true;
+    cfg.tuning.starting_cells = cfg.fixed_cells.clone();
+    cfg.tuning.starting_inputs.insert("a".into(), switch);
+    cfg.tuning.starting_wire_functions.insert(solid, 0b10);
+    cfg.tuning.prefer_logical_order = Some(Duration::from_secs(1));
+    cfg.tuning.stage_edit_radius = Some(1);
+    cfg.tuning.checkpoint_route_slack = Some(0);
+    cfg.tuning.checkpoint_route_hops = 2;
+    cfg.tuning.checkpoint_powered_paths = true;
+
+    let enc = Encoding::build_dsl(placer.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&enc.cnf);
+    let stop = AtomicBool::new(false);
+    let signal = StopSignal { stop: &stop, deadline: None, restart: None };
+    assert_eq!(solver.solve(&[enc.prefer_logical_order.unwrap()], &signal), SolveResult::Sat);
+    let placed = expect_placed(&placer, &cfg);
+    // The speculative neighborhood forbids the only legal output repeater.
+    // Native search must still find it when the neighborhood is released.
+    let mut speculative = cfg.clone();
+    speculative.tuning.checkpoint_optional_kinds.insert(read, CellKind::Air);
+    expect_placed(&placer, &speculative);
+    let nbt = placed.placed.world.to_nbt().to_gzip_bytes()?;
+    let world = NBTRoot::from_nbt_bytes(&nbt)?.to_world();
+    let mut sim = Simulator::from_settled_with_limits_and_trace(&world, 256, 50_000, 0)?;
+    sim.drive_inputs_with_limits(vec![(switch, true)], 256, 50_000)?;
+    assert!(matches!(sim.world()[solid].kind, BlockKind::Cobble { on_count, on_base_count:0 } if on_count > 0));
+    let mut optional_support = cfg.clone();
+    optional_support.fixed_cells.remove(&solid);
+    optional_support.removable_cells.insert(solid, CellKind::Solid);
+    optional_support.tuning.retain_removable_signals = true;
+    // The aggregate simulation reading of a solid can disagree with the
+    // native power bit. Keeping the support must still admit the real wire.
+    optional_support.tuning.starting_wire_functions.insert(solid, 0);
+    for raw in [false,true] {
+        optional_support.model_params.insert("raw_truth_bits".into(), raw.into());
+        expect_placed(&placer, &optional_support);
+    }
+    assert!(sim.world()[read].kind.is_powered());
+    sim.drive_inputs_with_limits(vec![(switch, false)], 256, 50_000)?;
+    assert!(!sim.world()[read].kind.is_powered());
+
+    cfg.fixed_cells.insert(read, CellKind::Dust);
+    assert!(matches!(placer.place(&cfg)?.0, ExactOutcome::Infeasible));
+    cfg.fixed_cells.insert(source, CellKind::Repeater(Direction::West));
+    let strong = expect_placed(&placer,&cfg);
+    let bytes = strong.placed.world.to_nbt().to_gzip_bytes()?;
+    let world = NBTRoot::from_nbt_bytes(&bytes)?.to_world();
+    let mut sim = Simulator::from_settled_with_limits_and_trace(&world, 256, 50_000, 0)?;
+    sim.drive_inputs_with_limits(vec![(switch,true)],256,50_000)?;
+    assert!(matches!(sim.world()[solid].kind, BlockKind::Cobble {on_base_count,..} if on_base_count > 0));
+    assert!(sim.world()[read].kind.is_powered());
+
+    let layout = ExactLayout::from_placement(dim, &strong);
+    let mut deletion = ExactPlacerConfig::new(dim);
+    deletion.rank_levels = 0;
+    deletion.stage_levels = 0;
+    deletion.workers = 1;
+    let (ExactOutcome::Placed(held), _) = placer.minimize_existing(&layout, &deletion)? else {
+        panic!("original repeater read must be attainable");
+    };
+    let (ExactOutcome::Placed(moved), _) = placer.minimize_existing_with_free_outputs(&layout, &deletion)? else {
+        panic!("source repeater must remain readable");
+    };
+    assert!(moved.block_count < held.block_count);
+    assert!(moved.placed.outputs.iter().any(|port| {
+        port.name == "out" && port.position == [source.0, source.1, source.2]
+    }));
+
+    let inverter = ExactLocalPlacer::from_netlist(NorNetlist::from_text("out=NOR(a)")?);
+    cfg.fixed_cells.insert(source, CellKind::Dust);
+    cfg.fixed_cells.insert(read, CellKind::Torch(Direction::West));
+    cfg.tuning.starting_cells = cfg.fixed_cells.clone();
+    let enc = Encoding::build_dsl(inverter.netlist(), &cfg)?;
+    let mut solver = SatSolver::new(1);
+    solver.add_cnf(&enc.cnf);
+    assert_eq!(solver.solve(&[enc.prefer_logical_order.unwrap()], &signal), SolveResult::Sat);
+    let inverted = expect_placed(&inverter, &cfg);
+    let bytes = inverted.placed.world.to_nbt().to_gzip_bytes()?;
+    let world = NBTRoot::from_nbt_bytes(&bytes)?.to_world();
+    let mut sim = Simulator::from_settled_with_limits_and_trace(&world, 256, 50_000, 0)?;
+    sim.drive_inputs_with_limits(vec![(switch, true)], 256, 50_000)?;
+    assert!(!sim.world()[read].kind.is_powered());
+    sim.drive_inputs_with_limits(vec![(switch, false)], 256, 50_000)?;
+    assert!(sim.world()[read].kind.is_powered());
     Ok(())
 }

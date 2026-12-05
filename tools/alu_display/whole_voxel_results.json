@@ -1,0 +1,105 @@
+{
+  "date": "2026-11-21",
+  "guided_whole_block_sat": [
+    {
+      "physical": {
+        "changed_outside_taps": 44,
+        "clauses": 87962357,
+        "elapsed_seconds": 28.696881792,
+        "encoding_seconds": 21.232184459,
+        "guide_blocks": 4497,
+        "internal_fixed_cells": 0,
+        "placed_pickups": 127,
+        "rejected_candidates": [],
+        "repeaters": 402,
+        "retained_guide_blocks": 4497,
+        "returned_model_guided_decisions": 27135,
+        "sat_assumptions": 0,
+        "sat_seconds": 6.535520958,
+        "selected_lower_pickups": 64,
+        "selected_upper_pickups": 63,
+        "suggested_decisions": 28903,
+        "unknown_torch_sites": 240,
+        "variables": 19715406,
+        "verified_blocks": 4668,
+        "voxels": 26412
+      },
+      "verification": {
+        "blocks": 4668,
+        "dim": [
+          71,
+          62,
+          6
+        ],
+        "nbt_roundtrip": true,
+        "ordered_transitions": 256,
+        "rtl_to_verified_nbt_seconds": 31.42494125,
+        "sat_geometry_roundtrip": true,
+        "static_cases": 16,
+        "status": "verified",
+        "transition_drives": 512
+      },
+      "nbt_sha256": "0e197c86003dfc703e493e78f2130bba1022f10203a843e00d2304df7015297e"
+    },
+    {
+      "physical": {
+        "changed_outside_taps": 44,
+        "clauses": 100580997,
+        "elapsed_seconds": 32.436235583,
+        "encoding_seconds": 23.199376416,
+        "guide_blocks": 4497,
+        "internal_fixed_cells": 0,
+        "placed_pickups": 127,
+        "rejected_candidates": [],
+        "repeaters": 402,
+        "retained_guide_blocks": 4497,
+        "returned_model_guided_decisions": 30560,
+        "sat_assumptions": 0,
+        "sat_seconds": 8.287770292,
+        "selected_lower_pickups": 64,
+        "selected_upper_pickups": 63,
+        "suggested_decisions": 32311,
+        "unknown_torch_sites": 240,
+        "variables": 22541038,
+        "verified_blocks": 4668,
+        "voxels": 29820
+      },
+      "verification": {
+        "blocks": 4668,
+        "dim": [
+          71,
+          70,
+          6
+        ],
+        "nbt_roundtrip": true,
+        "ordered_transitions": 256,
+        "rtl_to_verified_nbt_seconds": 35.432286958,
+        "sat_geometry_roundtrip": true,
+        "static_cases": 16,
+        "status": "verified",
+        "transition_drives": 512
+      },
+      "nbt_sha256": "cb5e9d7aa965c9f65898b017f72b08b07e91bfae28734003885af407b76fb91f"
+    }
+  ],
+  "legacy_cold": {
+    "dim": [
+      9,
+      10,
+      6
+    ],
+    "status": "unknown",
+    "seed": 19,
+    "workers": 1,
+    "flatten": true,
+    "output_mode": "observable",
+    "canonical_source_ranks": true,
+    "symmetry_breaking": true,
+    "fixed_cells": 0,
+    "variables": 384176,
+    "clauses": 2762519,
+    "encode_ms": 1196,
+    "solve_ms": 1800018,
+    "refinements": 0
+  }
+}
