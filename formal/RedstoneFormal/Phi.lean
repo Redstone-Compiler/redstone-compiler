@@ -140,7 +140,8 @@ end RedstoneFormal
 /-!
 ## Transcription record
 
-`Phi.lean`, `Modes.lean` and `Encoding.lean` restate the rsdsl items below by
+`Phi.lean`, `Modes.lean`, `Encoding.lean` and the geometric Φ files (`GeoPhi.lean`,
+`SettledA.lean`, `PhiStaged.lean`, `PhiBridge.lean`) restate the rsdsl items below by
 hand. `tests/lean_rule_drift.rs` (`cargo test --release --test lean_rule_drift`)
 re-extracts each item from `exact_placer.rsdsl` and fails when its text
 changed: FNV-1a 64 over the item with `//` comments removed and whitespace
@@ -166,6 +167,23 @@ def transcribedRsdsl : List (String × UInt64) :=
     ("def Cut", 0xb743481de0695ba6),
     ("def Strong", 0xf6c9667d4faccf55),
     ("fact merged_dust", 0x07efa39dd1f353dd),
+    -- geometric Φ (GeoPhi.lean, SettledA.lean, PhiStaged.lean, PhiBridge.lean)
+    ("rule 전원 관계: 가루 ↔ 옆 가루 / 계단 가루", 0x5ce8cc3842d66c1e),
+    ("rule 전원 관계: 가루 → 받침·가리키는 블록(약전원), 뒤에서 읽는 리피터", 0xffc8d684612ed22a),
+    ("rule 전원 관계: 토치 → 주변 가루·리피터, 위 블록(강전원)", 0x0e08b88744d1dc94),
+    ("rule 전원 관계: 리피터 → 앞쪽 블록/가루/같은 방향 리피터", 0xa6e0696add956308),
+    ("rule 전원 관계: 블록 → 읽는 리피터; 강전원 블록 → 주변 가루", 0x51898a169719fde5),
+    ("rule 전원 관계: 스위치 → 붙은 블록(강전원), 주변 가루·리피터", 0x19b02b18e498f2af),
+    ("rule 가루·리피터·바닥 토치는 아래 칸이 블록이어야 함", 0x3d131c6ff11bda70),
+    ("rule 벽 토치·스위치는 붙은 쪽 칸이 블록이어야 함", 0xd58ecdbf6a611034),
+    ("rule 스위치는 자기 입력 신호만 실음", 0x939ad71c76877d93),
+    ("rule 켜진 것은 켜진 원천이 있어야 함", 0xa1f9225464c1f241),
+    ("rule 정당화: 기여 관계, 순위·단계 순서", 0xf55807ffbe7385ea),
+    ("rule 타이밍: 모든 전원 관계가 도착 시각 순서를 지킴", 0xfd991c3e7e57fc6a),
+    ("def Stick", 0x15ec5d41d2fa1fc5),
+    ("def Conn", 0x6914735c60e5abc6),
+    ("def Points", 0x5068c57deccad9ec),
+    ("def Hard", 0xbda007e89d9ce27c),
   ] -- END rsdsl-hashes
 
 end RedstoneFormal
