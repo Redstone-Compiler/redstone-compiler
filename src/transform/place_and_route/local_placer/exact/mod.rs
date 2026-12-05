@@ -68,6 +68,8 @@ mod fast_opt_cases;
 mod fast_opt_dp;
 #[cfg(test)]
 mod fast_opt_lower_bound;
+#[cfg(test)]
+mod fast_opt_n1;
 mod tiling;
 mod timing;
 mod verify;
@@ -464,8 +466,14 @@ pub struct ExactTuning {
     /// With `optimize`: seed the proven lower bound with the static block
     /// bound (`block_bound.rs`, Lean `Domain/BlockBound.lean`), so a first
     /// layout that meets it ends the search without an UNSAT proof, and add
-    /// the bound as a redundant floor on the cost.
+    /// the bound as a redundant floor on the cost (see `static_block_floor`).
     pub static_block_bound: bool,
+    /// With `static_block_bound`: also give the model the bound as the
+    /// cardinality floor `min_blocks` (rsdsl rule "물리 하한: 비공기 블록 수").
+    /// Off, the bound only seeds the incumbent's proven lower bound and
+    /// rejects budgets below it; the early stop is the same, and tiny
+    /// instances skip the cardinality encoding (`docs/fast_optimal_a_tier.md`).
+    pub static_block_floor: bool,
     /// Optimality-preserving dominance constraints (D1–D3); see `dominance.rs`.
     pub dominance: Dominance,
     /// Reject combinational layouts whose present relations (`Feeds`, not
@@ -592,6 +600,7 @@ impl Default for ExactTuning {
             refine_torch_functions: false,
             proven_pruning: ProvenPruning::default(),
             static_block_bound: false,
+            static_block_floor: true,
             dominance: Dominance::default(),
             gate_cycle_check: true,
             prefer_logical_order: None,
@@ -606,6 +615,24 @@ impl Default for ExactTuning {
 }
 
 impl ExactPlacerConfig {
+    /// The fast-optimal preset (`docs/fast_optimal_a_tier.md`): merged-dust
+    /// mode (`lazy_dust_merge`), the static block bound seeding the proven
+    /// lower bound without the cardinality floor, and the Lean-proven implied
+    /// clauses (`ProvenPruning::all`, which gates C17 off in merged mode).
+    /// `gate_cycle_check` stays on; merged-mode G1 needs it together with the
+    /// lazy loop clauses (`docs/lean_merged_dust_mode.md`, `g1_merged`).
+    /// A cost equal to the static bound is optimal over every staged S0
+    /// layout in any box (Lean `block_bound_support`); otherwise optimality
+    /// rests on the solver's UNSAT and is relative to the box, pins and merged Φ.
+    pub fn apply_fast_optimal(&mut self) {
+        self.model_params
+            .insert("lazy_dust_merge".into(), rsdsl::IValue::Bool(true));
+        self.tuning.static_block_bound = true;
+        self.tuning.static_block_floor = false;
+        self.tuning.proven_pruning = ProvenPruning::all();
+        self.tuning.gate_cycle_check = true;
+    }
+
     pub fn new(dim: DimSize) -> Self {
         Self {
             dim,
@@ -1040,7 +1067,10 @@ impl ExactLocalPlacer {
         }
         let floored;
         let config = match floor {
-            Some(floor) if !config.model_params.contains_key("min_blocks") => {
+            Some(floor)
+                if config.tuning.static_block_floor
+                    && !config.model_params.contains_key("min_blocks") =>
+            {
                 let mut copy = config.clone();
                 copy.model_params
                     .insert("min_blocks".to_owned(), rsdsl::IValue::from(floor));
