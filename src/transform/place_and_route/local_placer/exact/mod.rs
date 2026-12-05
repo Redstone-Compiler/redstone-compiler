@@ -57,6 +57,8 @@ mod tests;
 mod default_mode_ring;
 #[cfg(test)]
 mod representation_loss;
+#[cfg(test)]
+mod fast_opt_cases;
 mod tiling;
 mod timing;
 mod verify;
@@ -257,6 +259,16 @@ pub struct ExactTuning {
     pub isolate_logical_stages: bool,
     /// Stage electrical truth-table rows while requiring every output from the start.
     pub stage_input_cases: bool,
+    /// Case-subset CEGIS (`docs/case_subset_cegis.md`): the per-case electrical
+    /// rules are grounded behind one gate per input case, and only the cases
+    /// in the working set start (and stay) enabled, from this initial mask.
+    /// A model of the relaxed formula is checked against every case with its
+    /// blocks fixed; the cases that refute it join the working set. Dropping
+    /// cases only removes constraints, so an Unsat under the working set (with
+    /// or without a cost bound) is an Unsat of the full model (Lean
+    /// `CaseRelax.lean`). Every layout that reaches the simulator has a
+    /// full-case model. Incompatible with `stage_input_cases`.
+    pub case_cegis: Option<u64>,
     /// Keep the complete electrical model while adding truth rows only at ports.
     pub project_port_rows: bool,
     /// Enable electrical truth rows when their first public bit is requested.
@@ -472,6 +484,7 @@ impl Default for ExactTuning {
             logical_stage_budget: None,
             isolate_logical_stages: false,
             stage_input_cases: false,
+            case_cegis: None,
             project_port_rows: false,
             raw_port_waveforms: false,
             project_electrical_rows: false,
@@ -654,6 +667,10 @@ pub struct ExactPlacerStats {
     pub clauses: usize,
     /// Rows for which the grounded raw model includes electrical propagation.
     pub electrical_case_mask: u64,
+    /// With `tuning.case_cegis`: the working case set when the search ended,
+    /// and how many relaxed models a full-case check refuted.
+    pub cegis_cases: u64,
+    pub cegis_refutations: usize,
     pub encode_time: Duration,
     pub solve_time: Duration,
     /// SAT models of the full CNF, before loop and simulator checks.
@@ -764,6 +781,8 @@ struct WorkerShared<'a> {
     audited: Mutex<port_audit::Best>,
     complete_segments: Mutex<(Vec<String>, Option<String>)>,
     incumbent: Option<&'a Incumbent>,
+    /// `tuning.case_cegis`: enabled cases (shared by workers) and refutations.
+    cegis: Mutex<(u64, usize)>,
 }
 
 impl WorkerShared<'_> {
@@ -986,6 +1005,10 @@ impl ExactLocalPlacer {
             config.tuning.checkpoint_optional_kinds.keys().all(|p| config.dim.bound_on(*p)),
             "optional checkpoint site outside the search box"
         );
+        eyre::ensure!(
+            config.tuning.case_cegis.is_none() || !config.core_guided,
+            "case-subset CEGIS checks cases only in the direct search"
+        );
         let encode_started = Instant::now();
         let encoding = Encoding::build(&self.netlist, config)?;
         let mut stats = ExactPlacerStats {
@@ -1020,6 +1043,7 @@ impl ExactLocalPlacer {
             refinements: &refinements,
             lazy: &lazy,
             incumbent: incumbent.as_ref(),
+            cegis: Mutex::new((config.tuning.case_cegis.unwrap_or(0), 0)),
         };
         let workers = config.workers.max(1);
         let results = if workers == 1 && inline_single_worker {
@@ -1063,6 +1087,7 @@ impl ExactLocalPlacer {
             shared.complete_segments.into_inner().unwrap();
         (stats.simulated_case_mask, stats.simulated_case_rcell, stats.verified_next_port_bits) =
             shared.simulated_cases.into_inner().unwrap();
+        (stats.cegis_cases, stats.cegis_refutations) = shared.cegis.into_inner().unwrap();
         let audit = shared.audited.into_inner().unwrap();
         stats.audited_layouts = audit.checked;
         stats.audited_case_mask = audit.rows;
@@ -1207,7 +1232,19 @@ impl ExactLocalPlacer {
         };
         let mut last_rejection = None;
         let mut rejections = 0;
+        // Cases whose gate this worker has fixed true (the initial mask is a
+        // unit clause of the CNF already).
+        let mut cegis_local = config.tuning.case_cegis.unwrap_or(0);
         while rejections <= config.max_refinements {
+            if config.tuning.case_cegis.is_some() {
+                let shared_cases = shared.cegis.lock().unwrap().0;
+                for row in 0..encoding.case_gates.len() {
+                    if (shared_cases & !cegis_local) >> row & 1 == 1 {
+                        solver.add_clause(&[encoding.case_gates[row]]);
+                    }
+                }
+                cegis_local |= shared_cases;
+            }
             // With an objective, ask for a layout cheaper than the best so far.
             let mut assumptions = Vec::new();
             if let (Some(bound), Some(incumbent)) = (&encoding.objective, shared.incumbent) {
@@ -1329,6 +1366,24 @@ impl ExactLocalPlacer {
                             dust,
                             "first full CNF model before physical verification"
                         );
+                    }
+                }
+            }
+            if config.tuning.case_cegis.is_some() {
+                match cegis_check(encoding, &mut solver, cegis_local, &signal) {
+                    CegisCheck::Full => {}
+                    CegisCheck::Refuted(rows) => {
+                        let mut cegis = shared.cegis.lock().unwrap();
+                        cegis.0 |= rows;
+                        cegis.1 += 1;
+                        tracing::debug!(worker, rows, cases = cegis.0, "case CEGIS refuted a relaxed model");
+                        continue;
+                    }
+                    CegisCheck::Interrupted => {
+                        if signal.restart.is_some() && !signal.finished() {
+                            continue;
+                        }
+                        return WorkerResult::Unknown(last_rejection);
                     }
                 }
             }
@@ -1762,6 +1817,61 @@ impl Drop for SearchProfile {
         if self.enabled {
             eprintln!("SEARCH_PROFILE worker={} seed={} sat={:?} decode={:?} verify={:?} calls={} failures={:?}",
                 self.worker, self.seed, self.sat, self.decode, self.verify, self.calls, self.failures);
+        }
+    }
+}
+
+/// Result of checking a relaxed model against every input case.
+enum CegisCheck {
+    /// The solver now holds a model of the full formula with the same blocks.
+    Full,
+    /// No full-case model has these blocks; these disabled cases refute it.
+    Refuted(u64),
+    Interrupted,
+}
+
+/// Fix the blocks of the solver's current model and enable every case
+/// outside `enabled`. Sat leaves a full-case model in the solver (the Lean
+/// side: `CaseRelax.eagerPhi_of_cases`, all cases on is Φ itself). Unsat
+/// names, through the failed gate assumptions, the cases that the blocks
+/// cannot satisfy; with no failed gate the blocks are infeasible already
+/// under the enabled cases, which a fresh relaxed solve then rediscovers,
+/// so all disabled cases are returned to guarantee progress.
+fn cegis_check(
+    encoding: &Encoding,
+    solver: &mut SatSolver,
+    enabled: u64,
+    signal: &StopSignal,
+) -> CegisCheck {
+    let all = if encoding.case_gates.len() >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << encoding.case_gates.len()) - 1
+    };
+    if enabled & all == all {
+        return CegisCheck::Full;
+    }
+    let (_, kind_lits) = verify::decode_kinds(encoding, solver);
+    let gates = (0..encoding.case_gates.len())
+        .filter(|&row| enabled >> row & 1 == 0)
+        .map(|row| (row, encoding.case_gates[row]))
+        .collect::<Vec<_>>();
+    let mut assumptions = kind_lits;
+    assumptions.extend(gates.iter().map(|&(_, lit)| lit));
+    let check_signal = StopSignal {
+        stop: signal.stop,
+        deadline: signal.deadline,
+        restart: None,
+    };
+    match solver.solve(&assumptions, &check_signal) {
+        SolveResult::Sat => CegisCheck::Full,
+        SolveResult::Interrupted => CegisCheck::Interrupted,
+        SolveResult::Unsat => {
+            let failed = gates
+                .iter()
+                .filter(|&&(_, lit)| solver.failed(lit))
+                .fold(0u64, |mask, &(row, _)| mask | 1 << row);
+            CegisCheck::Refuted(if failed == 0 { all & !enabled } else { failed })
         }
     }
 }
