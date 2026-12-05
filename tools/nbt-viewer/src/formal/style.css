@@ -248,6 +248,31 @@ a.chip:hover { border-color: var(--border-strong); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .toggle:not(.on) .dot { opacity: 0.35; }
 
+/* import stacks and layers in the rail */
+.stack-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 2px 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+}
+.stack-head:first-child { margin-top: 0; }
+.stack-name { font: 600 11px var(--mono); color: var(--fg); }
+.layer { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; }
+.layer-badge {
+  margin-top: 6px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted-fg);
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+.layer + .layer { border-top: 1px dashed var(--border); }
+.layer.base .layer-badge { color: var(--accent); }
+.layer.base { margin-bottom: 4px; }
+
 /* ---------------------------------------------------------------- stage */
 
 .stage { position: relative; overflow: hidden; background: var(--stage); }

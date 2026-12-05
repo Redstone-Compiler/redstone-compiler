@@ -166,12 +166,18 @@ let palette = {
 
 function refreshColors() {
   const light = document.documentElement.dataset.theme === 'light';
-  const n = G.data.modules.length;
+  // Hues follow stack, then layer, so a stack reads as one colour family.
+  const hueRank = G.data.modules.map(() => 0);
+  let ranked = 0;
+  for (const st of G.stacks) {
+    const order = st.modules.slice().sort((a, b) => G.moduleLayer[a] - G.moduleLayer[b] || a - b);
+    for (const i of order) hueRank[i] = ranked++;
+  }
   palette = {
     fg: cssVar('--fg'), muted: cssVar('--muted-fg'), stage: cssVar('--stage'), accent: cssVar('--accent'),
     sky: cssVar('--sky'), ok: cssVar('--ok'), fail: cssVar('--fail'),
     module: G.data.modules.map((_, i) => {
-      const hue = (i * 360 / Math.max(1, n) + 18) % 360;
+      const hue = (hueRank[i] * 360 / Math.max(1, ranked) + 18) % 360;
       return light ? `hsl(${hue.toFixed(0)} 58% 40%)` : `hsl(${hue.toFixed(0)} 62% 66%)`;
     }),
     category: new Map(CATEGORIES.map(c => [c.id, cssVar(c.color)])),
@@ -740,39 +746,23 @@ const railOpen = new Set<number>();
 function renderRail() {
   const mods = G.data.modules.map((m, i) => ({ m, i })).filter(({ i }) => G.moduleCounts[i].theorems + G.moduleCounts[i].others > 0);
   const tree = h('div', { class: 'tree' });
-  for (const { m, i } of mods) {
-    const c = G.moduleCounts[i];
-    const open = railOpen.has(i);
-    const eye = h('button', { class: `eye ${state.hiddenModules.has(i) ? 'off' : ''}`, type: 'button', title: 'Show/hide in graph', 'aria-label': `Toggle ${m.name}` }, state.hiddenModules.has(i) ? '○' : '●');
-    eye.style.color = palette.module[i];
-    eye.onclick = ev => {
-      ev.stopPropagation();
-      if (state.hiddenModules.has(i)) state.hiddenModules.delete(i); else state.hiddenModules.add(i);
-      recomputeVisible(); renderRail(); draw(); updateStatus();
-    };
-    const row = h('div', { class: `tree-row module ${open ? 'open' : ''}` },
-      h('span', { class: 'chev' }, open ? '▾' : '▸'), eye,
-      h('span', { class: 'tree-name' }, moduleShort(m.name)),
-      h('span', { class: 'count mono', title: 'theorems / other declarations' }, `${c.theorems}`, h('span', { class: 'muted' }, ` / ${c.others}`)));
-    row.onclick = () => {
-      if (open) railOpen.delete(i); else railOpen.add(i);
-      renderRail();
-      focusModule(i);
-    };
-    tree.append(row);
-    if (open) {
-      const list = h('div', { class: 'tree-children' });
-      const decls = G.data.decls.filter(d => d.module === i)
-        .sort((a, b) => (a.kind === 'theorem' ? 0 : 1) - (b.kind === 'theorem' ? 0 : 1) || a.range[0] - b.range[0]);
-      for (const d of decls) {
-        const r = h('div', { class: 'tree-row decl', 'data-decl': String(d.id) },
-          h('span', { class: `tag kind-${kindGroup(d.kind)}` }, KIND_TAG[d.kind] ?? '··'),
-          h('span', { class: 'tree-name mono' }, shortName(d.name).replace(/^Physics\./, '')),
-          d.audited ? h('span', { class: 'mini ok', title: 'In Audit.lean' }, 'A') : null);
-        r.onclick = ev => { ev.stopPropagation(); select(d.id); };
-        list.append(r);
-      }
-      tree.append(list);
+  // Grouped by import stack, and inside a stack by import layer: higher layers on top,
+  // the foundation (L0, imports nothing) at the bottom. Both are computed from imports.
+  for (const stack of G.stacks) {
+    const nDecls = stack.modules.reduce((a, i) => a + G.moduleCounts[i].theorems + G.moduleCounts[i].others, 0);
+    tree.append(h('div', { class: 'stack-head', title: 'Modules connected by imports; named after its foundation modules' },
+      h('span', { class: 'stack-name' }, stack.roots.map(i => moduleShort(G.data.modules[i].name)).join(' · ')),
+      h('span', { class: 'count mono muted' }, `${stack.modules.length} mod · ${nDecls}`)));
+    const layers = [...new Set(stack.modules.map(i => G.moduleLayer[i]))].sort((a, b) => b - a);
+    for (const l of layers) {
+      const inLayer = stack.modules.filter(i => G.moduleLayer[i] === l)
+        .sort((a, b) => moduleShort(G.data.modules[a].name).localeCompare(moduleShort(G.data.modules[b].name)));
+      const group = h('div', { class: `layer ${l === 0 ? 'base' : ''}` },
+        h('span', { class: 'layer-badge mono', title: l === 0 ? 'L0: imports no other module of this project' : `L${l}: longest import chain down to L0 has ${l} step${l > 1 ? 's' : ''}` }, `L${l}`));
+      const body = h('div', { class: 'layer-body' });
+      for (const i of inLayer) renderRailModule(body, G.data.modules[i], i);
+      group.append(body);
+      tree.append(group);
     }
   }
   const filters = renderFilters();
@@ -780,6 +770,42 @@ function renderRail() {
     h('div', { class: 'section-label' }, 'MODULES', h('span', { class: 'muted' }, String(mods.length))),
     tree, filters);
   renderRailSelection();
+}
+
+function renderRailModule(tree: HTMLElement, m: { name: string }, i: number) {
+  const c = G.moduleCounts[i];
+  const open = railOpen.has(i);
+  const eye = h('button', { class: `eye ${state.hiddenModules.has(i) ? 'off' : ''}`, type: 'button', title: 'Show/hide in graph', 'aria-label': `Toggle ${m.name}` }, state.hiddenModules.has(i) ? '○' : '●');
+  eye.style.color = palette.module[i];
+  eye.onclick = ev => {
+    ev.stopPropagation();
+    if (state.hiddenModules.has(i)) state.hiddenModules.delete(i); else state.hiddenModules.add(i);
+    recomputeVisible(); renderRail(); draw(); updateStatus();
+  };
+  const row = h('div', { class: `tree-row module ${open ? 'open' : ''}` },
+    h('span', { class: 'chev' }, open ? '▾' : '▸'), eye,
+    h('span', { class: 'tree-name' }, moduleShort(m.name)),
+    h('span', { class: 'count mono', title: 'theorems / other declarations' }, `${c.theorems}`, h('span', { class: 'muted' }, ` / ${c.others}`)));
+  row.onclick = () => {
+    if (open) railOpen.delete(i); else railOpen.add(i);
+    renderRail();
+    focusModule(i);
+  };
+  tree.append(row);
+  if (open) {
+    const list = h('div', { class: 'tree-children' });
+    const decls = G.data.decls.filter(d => d.module === i)
+      .sort((a, b) => (a.kind === 'theorem' ? 0 : 1) - (b.kind === 'theorem' ? 0 : 1) || a.range[0] - b.range[0]);
+    for (const d of decls) {
+      const r = h('div', { class: 'tree-row decl', 'data-decl': String(d.id) },
+        h('span', { class: `tag kind-${kindGroup(d.kind)}` }, KIND_TAG[d.kind] ?? '··'),
+        h('span', { class: 'tree-name mono' }, shortName(d.name).replace(/^Physics\./, '')),
+        d.audited ? h('span', { class: 'mini ok', title: 'In Audit.lean' }, 'A') : null);
+      r.onclick = ev => { ev.stopPropagation(); select(d.id); };
+      list.append(r);
+    }
+    tree.append(list);
+  }
 }
 
 function renderRailSelection() {

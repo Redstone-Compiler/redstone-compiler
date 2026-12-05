@@ -74,6 +74,11 @@ export interface Graph {
   byName: Map<string, number>;
   moduleCounts: { theorems: number; others: number }[];
   hubs: number[];
+  /** Import depth: 0 for a module that imports no other `RedstoneFormal` module. */
+  moduleLayer: number[];
+  /** Independent import stacks: connected parts of the import graph among modules that
+   * have declarations (the aggregators `Audit` and the root have none and would join all). */
+  stacks: { modules: number[]; roots: number[] }[];
 }
 
 export function buildGraph(data: FormalData): Graph {
@@ -93,7 +98,42 @@ export function buildGraph(data: FormalData): Graph {
     else moduleCounts[d.module].others++;
   }
   const hubs = data.decls.map(d => d.id).sort((a, b) => inc[b].length - inc[a].length).slice(0, 10);
-  return { data, edges, out, inc, byName, moduleCounts, hubs };
+  const { moduleLayer, stacks } = moduleStructure(data, moduleCounts.map(c => c.theorems + c.others > 0));
+  return { data, edges, out, inc, byName, moduleCounts, hubs, moduleLayer, stacks };
+}
+
+/** Layers and stacks of the module import graph; computed, nothing hand-written. */
+export function moduleStructure(data: FormalData, nonEmpty: boolean[]):
+  { moduleLayer: number[]; stacks: { modules: number[]; roots: number[] }[] } {
+  const idx = new Map(data.modules.map((m, i) => [m.name, i]));
+  const imports = data.modules.map(m => m.imports.map(n => idx.get(n)).filter((j): j is number => j !== undefined));
+  const layer = data.modules.map(() => -1);
+  const depth = (i: number, seen: Set<number>): number => {
+    if (layer[i] >= 0) return layer[i];
+    if (seen.has(i)) return 0; // an import cycle cannot happen in Lean; guard anyway
+    seen.add(i);
+    layer[i] = imports[i].length ? 1 + Math.max(...imports[i].map(j => depth(j, seen))) : 0;
+    return layer[i];
+  };
+  data.modules.forEach((_, i) => depth(i, new Set()));
+  // Union-find over import edges between modules that have declarations.
+  const parent = data.modules.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  imports.forEach((js, i) => {
+    if (!nonEmpty[i]) return;
+    for (const j of js) if (nonEmpty[j]) parent[find(i)] = find(j);
+  });
+  const groups = new Map<number, number[]>();
+  data.modules.forEach((_, i) => {
+    if (!nonEmpty[i]) return;
+    const r = find(i);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r)!.push(i);
+  });
+  const stacks = [...groups.values()]
+    .sort((a, b) => Math.min(...a) - Math.min(...b))
+    .map(modules => ({ modules, roots: modules.filter(i => !imports[i].some(j => nonEmpty[j])) }));
+  return { moduleLayer: layer, stacks };
 }
 
 export const KIND_TAG: Record<string, string> = {
