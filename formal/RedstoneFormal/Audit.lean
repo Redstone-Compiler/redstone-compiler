@@ -4,6 +4,7 @@ import RedstoneFormal.RegionCut
 import RedstoneFormal.Examples
 import RedstoneFormal.DiffFixtures
 import RedstoneFormal.Candidates
+import RedstoneFormal.Certificate
 
 /-!
 # Axiom audit
@@ -576,3 +577,27 @@ info: 'RedstoneFormal.torchRule_iff_grouped' depends on axioms: [propext, Classi
 
 /-- info: 'RedstoneFormal.raw_not_labelled' does not depend on any axioms -/
 #guard_msgs in #print axioms raw_not_labelled
+
+/-! Certificate checker (M3, `Certificate.lean`): standard axioms only. -/
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.check_sound
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.check_inputs_levers' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.check_inputs_levers
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.inverter_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.inverter_check
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.inverter_wrong_rejected' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.inverter_wrong_rejected
