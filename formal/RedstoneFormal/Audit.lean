@@ -2,6 +2,7 @@ import RedstoneFormal.Lemmas
 import RedstoneFormal.RegionCut
 import RedstoneFormal.Examples
 import RedstoneFormal.DiffFixtures
+import RedstoneFormal.Candidates
 
 /-!
 # Axiom audit
@@ -98,3 +99,372 @@ open RedstoneFormal.Physics.DiffFixtures in
 info: 'RedstoneFormal.Physics.DiffFixtures.missedTorch_rejects_rust' depends on axioms: [propext]
 -/
 #guard_msgs in #print axioms missedTorch_rejects_rust
+/-! ## Order (`Order.lean`) and candidates (`Candidates.lean`) -/
+
+/-- info: 'RedstoneFormal.powered_of_strong' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.powered_of_strong
+
+/-- info: 'RedstoneFormal.founded_withRoots' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.founded_withRoots
+
+/-- info: 'RedstoneFormal.founded_relay_of_strong' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.founded_relay_of_strong
+
+/-- info: 'RedstoneFormal.orderMeasure_lt_of_rank' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.orderMeasure_lt_of_rank
+
+/-- info: 'RedstoneFormal.orderMeasure_lt_of_stage' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.orderMeasure_lt_of_stage
+
+/--
+info: 'RedstoneFormal.eager_founded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_founded
+
+/--
+info: 'RedstoneFormal.eager_regionCut' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_regionCut
+
+/--
+info: 'RedstoneFormal.eager_founded_of_given' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_founded_of_given
+
+/--
+info: 'RedstoneFormal.eager_regionCut_preserving' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_regionCut_preserving
+
+/--
+info: 'RedstoneFormal.founded_iff_regionCut' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.founded_iff_regionCut
+
+/-- info: 'RedstoneFormal.supported_of_cert' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.supported_of_cert
+
+/-- info: 'RedstoneFormal.founded_of_certificate' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.founded_of_certificate
+
+/--
+info: 'RedstoneFormal.certificate_regionCut' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.certificate_regionCut
+
+/-- info: 'RedstoneFormal.LoopCell.cfg_rankOn' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.LoopCell.cfg_rankOn
+
+/-- info: 'RedstoneFormal.LoopCell.cfg_stageOn' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.LoopCell.cfg_stageOn
+
+/-- info: 'RedstoneFormal.LoopCell.eager' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.LoopCell.eager
+
+/-- info: 'RedstoneFormal.LoopCell.strong_cut_fails' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.LoopCell.strong_cut_fails
+
+/--
+info: 'RedstoneFormal.eager_strong_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_strong_counterexample
+
+/-- info: 'RedstoneFormal.eager_strong_regionCut_not_preserving' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.eager_strong_regionCut_not_preserving
+
+/--
+info: 'RedstoneFormal.PairCell.not_founded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.PairCell.not_founded
+
+/-- info: 'RedstoneFormal.PairCell.dust_eager' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.PairCell.dust_eager
+
+/-- info: 'RedstoneFormal.PairCell.rep_eager' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.PairCell.rep_eager
+
+/--
+info: 'RedstoneFormal.eager_not_founded_without_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_not_founded_without_rank
+
+/--
+info: 'RedstoneFormal.eager_not_founded_without_stage' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.eager_not_founded_without_stage
+
+/-- info: 'RedstoneFormal.Candidates.formula_forward' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.formula_forward
+
+/-- info: 'RedstoneFormal.Candidates.mergedDust_forward' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.mergedDust_forward
+
+/-- info: 'RedstoneFormal.Candidates.formula_reverse_wire' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.formula_reverse_wire
+
+/-- info: 'RedstoneFormal.Candidates.mergedDust_reverse_repeater' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.mergedDust_reverse_repeater
+
+/-- info: 'RedstoneFormal.Candidates.mergedDust_no_reverse_dust' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.mergedDust_no_reverse_dust
+
+/-- info: 'RedstoneFormal.Candidates.soundness_mono' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.soundness_mono
+
+/--
+info: 'RedstoneFormal.Candidates.soundness_mergedDust_of_formula' does not depend on any axioms
+-/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.soundness_mergedDust_of_formula
+
+/-- info: 'RedstoneFormal.Candidates.sig_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.sig_iff
+
+/-- info: 'RedstoneFormal.Candidates.sig_iff_not' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.sig_iff_not
+
+/-- info: 'RedstoneFormal.Candidates.dust_iff_strong' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Candidates.dust_iff_strong
+
+/-- info: 'RedstoneFormal.C01' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.C01
+
+/-- info: 'RedstoneFormal.C01_sig' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C01_sig
+
+/-- info: 'RedstoneFormal.C01_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C01_preserving
+
+/-- info: 'RedstoneFormal.C02' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C02
+
+/-- info: 'RedstoneFormal.C02_sig' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C02_sig
+
+/-- info: 'RedstoneFormal.C02_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C02_preserving
+
+/-- info: 'RedstoneFormal.C03' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C03
+
+/-- info: 'RedstoneFormal.C03_sig' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C03_sig
+
+/-- info: 'RedstoneFormal.C03_preserving_formula' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C03_preserving_formula
+
+/-- info: 'RedstoneFormal.C05' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C05
+
+/-- info: 'RedstoneFormal.C05_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C05_preserving
+
+/-- info: 'RedstoneFormal.C06' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C06
+
+/-- info: 'RedstoneFormal.C06_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C06_preserving
+
+/-- info: 'RedstoneFormal.C07' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C07
+
+/-- info: 'RedstoneFormal.C07_sig' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C07_sig
+
+/-- info: 'RedstoneFormal.C07_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C07_preserving
+
+/-- info: 'RedstoneFormal.C08' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C08
+
+/-- info: 'RedstoneFormal.C08_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C08_preserving
+
+/-- info: 'RedstoneFormal.C09' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C09
+
+/-- info: 'RedstoneFormal.C09_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C09_preserving
+
+/-- info: 'RedstoneFormal.C10' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C10
+
+/-- info: 'RedstoneFormal.C10_sig' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C10_sig
+
+/-- info: 'RedstoneFormal.C10_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C10_preserving
+
+/-- info: 'RedstoneFormal.C11' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C11
+
+/--
+info: 'RedstoneFormal.C11_preserving' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.C11_preserving
+
+/-- info: 'RedstoneFormal.C13' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C13
+
+/-- info: 'RedstoneFormal.C13_forbidden' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C13_forbidden
+
+/-- info: 'RedstoneFormal.C13_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C13_preserving
+
+/-- info: 'RedstoneFormal.alternate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.alternate
+
+/-- info: 'RedstoneFormal.C14' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C14
+
+/--
+info: 'RedstoneFormal.C14_preserving' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.C14_preserving
+
+/-- info: 'RedstoneFormal.rankEdge_lt' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.rankEdge_lt
+
+/-- info: 'RedstoneFormal.C17' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C17
+
+/-- info: 'RedstoneFormal.C17_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C17_preserving
+
+/-- info: 'RedstoneFormal.C19' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C19
+
+/--
+info: 'RedstoneFormal.C19_preserving' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.C19_preserving
+
+/-- info: 'RedstoneFormal.chain_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.chain_le
+
+/-- info: 'RedstoneFormal.psum_const_one' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.psum_const_one
+
+/-- info: 'RedstoneFormal.rankPath_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.rankPath_le
+
+/-- info: 'RedstoneFormal.C20' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C20
+
+/-- info: 'RedstoneFormal.C20_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C20_preserving
+
+/-- info: 'RedstoneFormal.C22' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C22
+
+/-- info: 'RedstoneFormal.C22_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C22_preserving
+
+/-- info: 'RedstoneFormal.stageStep_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.stageStep_le
+
+/-- info: 'RedstoneFormal.stagePath_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.stagePath_le
+
+/-- info: 'RedstoneFormal.C18' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C18
+
+/-- info: 'RedstoneFormal.C18_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C18_preserving
+
+/-- info: 'RedstoneFormal.C21' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C21
+
+/-- info: 'RedstoneFormal.C21_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C21_preserving
+
+/-- info: 'RedstoneFormal.C23' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C23
+
+/--
+info: 'RedstoneFormal.timingStep_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.timingStep_le
+
+/--
+info: 'RedstoneFormal.timingPath_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.timingPath_le
+
+/-- info: 'RedstoneFormal.C24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C24
+
+/-- info: 'RedstoneFormal.C26' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C26
+
+/-- info: 'RedstoneFormal.C32' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C32
+
+/-- info: 'RedstoneFormal.C32_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C32_preserving
+
+/-- info: 'RedstoneFormal.MCell.phi' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.MCell.phi
+
+/-- info: 'RedstoneFormal.MCell.eqEdge_f₁' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.MCell.eqEdge_f₁
+
+/-- info: 'RedstoneFormal.MCell.eqEdge_f₂' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.MCell.eqEdge_f₂
+
+/-- info: 'RedstoneFormal.MCell.eqEdge_f₃' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.MCell.eqEdge_f₃
+
+/-- info: 'RedstoneFormal.MCell.feeds_f₅' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.MCell.feeds_f₅
+
+/-- info: 'RedstoneFormal.MCell.feeds_f₆' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.MCell.feeds_f₆
+
+/-- info: 'RedstoneFormal.C03_not_preserving_mergedDust' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C03_not_preserving_mergedDust
+
+/-- info: 'RedstoneFormal.C04_not_preserving_mergedDust' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C04_not_preserving_mergedDust
+
+/-- info: 'RedstoneFormal.C06_not_preserving_mergedDust' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C06_not_preserving_mergedDust
+
+/-- info: 'RedstoneFormal.C07_not_preserving_mergedDust' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C07_not_preserving_mergedDust
+
+/-- info: 'RedstoneFormal.C08_not_preserving_mergedDust' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.C08_not_preserving_mergedDust
+
+/-- info: 'RedstoneFormal.CutCell.phi' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.CutCell.phi
+
+/-- info: 'RedstoneFormal.C13_cut_not_preserving' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.C13_cut_not_preserving
+
+/-- info: 'RedstoneFormal.RingCell.phi' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.RingCell.phi
+
+/-- info: 'RedstoneFormal.RingCell.ring_torch' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.RingCell.ring_torch
+
+/-- info: 'RedstoneFormal.RingCell.ring_feed' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.RingCell.ring_feed
+
+/-- info: 'RedstoneFormal.C14_or_links_not_preserving' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.C14_or_links_not_preserving
+
+/-- info: 'RedstoneFormal.LatchCell.phi' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.LatchCell.phi
+
+/-- info: 'RedstoneFormal.C47_not_preserving' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.C47_not_preserving
+
+/-- info: 'RedstoneFormal.WeakCell.phi' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.WeakCell.phi
+
+/-- info: 'RedstoneFormal.C48_not_preserving' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.C48_not_preserving
+
+/-- info: 'RedstoneFormal.mergedDust_reverse_le_formula' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.mergedDust_reverse_le_formula
