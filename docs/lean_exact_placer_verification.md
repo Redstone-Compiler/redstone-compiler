@@ -11,7 +11,7 @@ Exact local placer(SAT 기반 셀 배치기)의 feasibility를 Lean 4로 형식�
 | 목표 | 진술 | M0 상태 |
 |---|---|---|
 | G1 출력 soundness | Φ(또는 인증서)를 만족하는 배치는 시뮬레이션에서 진리표를 구현한다 | 진술과 분해만 정의. **증명 안 함** |
-| G2 가지치기 completeness | 가지치기 절이 유효한 해를 자르지 않는다 | L1, L2, C04, C12, region cut을 Φ 전기 조각 위에서 증명 |
+| G2 가지치기 completeness | 가지치기 절이 유효한 해를 자르지 않는다 | L1, L2, C04, C12, region cut을 Φ 전기 조각 위에서 증명. 이후 후보 C01–C48 판정과 eager 순서 ⇒ Founded |
 | G3 증명된 가지치기로 가속 | 증명된 절만 모델에 넣고 측정 | 경로만 정의. **측정 안 함, 성능 주장 없음** |
 
 M0에서 얻은 결과:
@@ -27,9 +27,11 @@ M0에서 얻은 결과:
    포함된다. 예전 절(외부 입력만 인정)은 토치 하나짜리 정상 인버터를 배제한다
    (`oldRegionCut_not_preserving`). `docs/whole_decoder_exact.md`의 "가지치기에서
    발견한 오류"를 Lean에서 재현한 것이다.
-3. eager rank/stage 순서와 coverage는 founded를 함의한다(`founded_of_measure`).
-   즉 rank 모델의 해는 lazy region cut을 모두 만족한다. 모델의 실제 `(Stage, Rank)`
-   순서로 측도를 구체화하는 일은 남은 의무다.
+3. eager rank/stage 순서와 coverage는 블록→가루 관계를 블록에서 시작하는 전원
+   그래프(순차 인스턴스의 `LazyIndex`)에서 founded를 함의한다(`eager_founded`, 측도
+   `Stage·(rank_levels+1)+Rank`). 강전원 원천에서 시작하는 그래프(조합 인스턴스의
+   `LazyIndex`, `power_certificate.rs`)에서는 거짓이다(`eager_strong_counterexample`).
+   rank나 stage가 꺼지면 어느 그래프에서도 거짓이다. 4.3절.
 4. 작은 정착 상태(settled-state) 물리 의미론 v0를 실행 가능하게 정의했다.
    lever→토치→가루 인버터를 커널에서 평가해 두 입력 모두 정착 상태임을 증명했고,
    틀린 상태 두 개는 거부된다. 물리판 C12·C32도 증명했다.
@@ -40,7 +42,8 @@ M0에서 얻은 결과:
 
 증명하지 않은 것: G1 정리, rsdsl 모델과 Lean Φ의 일치, 인코딩(Label, raw truth
 bits)과 경우별 전원의 동치, Lean 물리 의미론과 Minecraft·Rust 시뮬레이터의 일치,
-C01–C48의 나머지.
+C01–C48 중 범위 밖 후보([exact_placer_derived_lemmas.md](exact_placer_derived_lemmas.md)의
+"Lean 판정" 표), case rank coverage·`lazy_dust_merge`·`graph_mask_power` 아래의 순서 결과.
 
 ## 1. 현재 보장과 목표
 
@@ -207,6 +210,24 @@ not_preserving_of_witness: Φ x ∧ ¬L x ⇒ (λx. Φ x ∧ L x) ≠ Φ
 | `founded_of_measure` | coverage + 순서 측도 ⇒ Founded | 측도가 선택된 간선에서 엄격히 증가 |
 | `oldRegionCut_not_preserving` | 예전 절은 해를 자름 | 반례: 토치 하나 |
 
+후보 C01–C48(`Candidates.lean`, 순서 결과는 `Order.lean`). 후보별 판정과 필요한 모드
+항목은 [exact_placer_derived_lemmas.md](exact_placer_derived_lemmas.md)의 "Lean 판정" 표에 있다.
+`ElecPhi m` ≔ `Soundness_m ∧ TorchRule ∧ StrongExplained`, `EagerPhi`는 그 위에 순서·coverage를 더한 것(4.3절).
+
+| Lean 이름 | 진술 | 필요한 가설 |
+|---|---|---|
+| `C01`, `C02`, `C32` 등 `Cxx_preserving` | 증명한 후보 C01–C03, C05–C11, C13, C14, C17–C22, C32의 `Φ ⇒ L` | 후보별 모드 항목. C17·C19·C20·C22는 `RankOn`, C18·C21은 `StageOn` |
+| `C23`, `C24`, `C26` | 단계 경로 하한, 지연 하한(timing) | `StageOn`, `TimingRules` |
+| `C03`·`C04`·`C06`·`C07`·`C08_not_preserving_mergedDust` | merged 모드에서 추가하면 해를 자름 | 반례 `MCell`(토치 둘이 한 가루를 OR) |
+| `C13_cut_not_preserving`, `C14_or_links_not_preserving` | ¬Cut 없는 C13, OR 링크의 C14는 해를 자름 | 반례 `CutCell`, `RingCell` |
+| `C47_not_preserving`, `C48_not_preserving` | 역방향 항목이 formula 이하인 모든 모드에서 해를 자름 | 반례 `LatchCell`, `WeakCell` |
+| `eager_founded`, `eager_regionCut`, `eager_regionCut_preserving` | eager 해는 relay graph(Given 근 포함)에서 Founded, 모든 region cut 성립 | `EagerPhi`, `RankOn`, `StageOn`, rv(·,dust), rv(·,repeater), fw(·,solid) |
+| `eager_founded_of_given` | Given 근 없이 Founded | 켜진 Given 셀이 lazy 그래프에서 Supported |
+| `founded_iff_regionCut` | 모든 S의 region cut ⇔ Founded | 없음 |
+| `founded_of_certificate`, `certificate_regionCut` | power certificate 절 ⇒ Founded(임의 그래프, strong graph 포함) | `CertClauses` |
+| `eager_strong_counterexample`, `eager_strong_regionCut_not_preserving` | strong graph에서는 eager ⇏ Founded | 반례 `LoopCell`(formula, rank·stage 켬) |
+| `eager_not_founded_without_rank`, `eager_not_founded_without_stage` | rank가 꺼지거나(merged 포함) stage가 꺼지면 eager ⇏ Founded | 반례 `PairCell` |
+
 ### 4.3 region cut과 Founded (`RegionCut.lean`)
 
 ```text
@@ -225,10 +246,66 @@ Minecraft 전체가 아니다. 리피터 고리는 원천 없이 켜진 채 유�
 상태를 명시적 state cut으로만 표현하므로 그런 배치를 일부러 배제한다. 그래서 이
 completeness는 founded 배치에 대한 상대적 진술이다.
 
-`founded_of_measure`의 측도를 모델의 순서로 구체화하는 것은 남은 의무다. 비리피터
-간선은 `Rank` 엄격 증가와 `Stage` 비감소, 리피터 간선은 `Stage` 엄격 증가이므로
-`(Stage, Rank)` 사전식 순서가 후보다. `power_certificate.rs`의 두 순서(모으는
-in-tree, 나누는 out-tree)도 같은 정리의 다른 측도로 다룰 수 있다.
+#### 순서와 Coverage ⇒ Founded (`Order.lean`)
+
+`Order.lean`은 rsdsl의 정당화 규칙을 옮긴다. 변수는 `Justification`(Contrib, Rank,
+Stage, Given, Unpowered)이고 rsdsl처럼 비Given 대상에만 걸린다.
+
+```text
+OrderRules:  Contrib(e) ⇒ Feeds(e)
+             sink=repeater ∧ StageOn ∧ ¬Cut         ⇒ Stage[s] < Stage[t]
+             sink≠repeater ∧ RankOn                 ⇒ Rank[s]  < Rank[t]
+             sink≠repeater ∧ StageOn ∧ ¬(DS ∧ Cut)  ⇒ Stage[s] ≤ Stage[t]
+             sink≠solid                              ⇒ ¬Unpowered[s]
+TorchStage:  StageOn ∧ ¬Given[t] ⇒ Stage[support t] < Stage[t]
+Coverage:    선 셀(가루·리피터)은 ¬Unpowered이면 Contrib이 있다
+             켜진 블록은 켜진 원천의 Contrib이 있다(case rank 없는 형태)
+RankOn ≔ rank_levels > 0 ∧ ¬merged_dust(),  StageOn ≔ stage_levels > 0
+```
+
+`EagerPhi m cfg`는 `Soundness_m ∧ TorchRule ∧ StrongExplained ∧ OrderRules ∧ TorchStage
+∧ Bounded ∧ Coverage ∧ UnpoweredOff ∧ KindsCover`다. 마지막 둘은 "Unpowered 셀은 꺼짐",
+"켜진 셀은 블록·선·토치·스위치 중 하나"라는 기하 사실이며 가설이다.
+
+`acyclic.rs::power_edges(.., distinguish_strong = cuts.is_empty())`는 두 그래프를 만든다.
+
+- **relay graph**(`relayGraph`, state cut이 있는 순차 인스턴스): 관계 하나가 간선 하나다.
+  블록→가루 간선은 블록에서 시작한다. driver는 토치·스위치, 열린 cut을 건너는 관계는
+  state source다.
+- **strong graph**(`strongGraph`, cut이 없는 조합 인스턴스, `power_certificate.rs`):
+  블록→가루 관계는 블록의 강전원 driver마다 간선 하나(driver → 가루)가 된다.
+  strong graph에서 founded이면 relay graph에서도 founded다(`founded_relay_of_strong`).
+
+결과:
+
+1. `eager_founded`: `RankOn`, `StageOn`, rv(·,dust), rv(·,repeater), fw(·,solid)이면 eager
+   해는 relay graph에 Given 셀을 근으로 더한 그래프에서 Founded다. 측도는
+   `orderMeasure = Stage·(rank_levels+1) + Rank`이며 비리피터 Contrib은 Rank 엄격·Stage
+   비감소, 리피터 Contrib은 Stage 엄격이므로 선택된 간선에서 엄격히 증가한다.
+   켜진 블록은 Coverage가, 켜진 선 셀은 Contrib과 역방향 soundness가 켜진 원천을 준다.
+   Cut을 건너면 state source다. Given 셀이 lazy 그래프에서도 Supported라는 가설을
+   주면 근 없이 `LazyIndex` 그래프 자체에서 Founded다(`eager_founded_of_given`).
+   Given 셀은 `LazyIndex`의 driver가 아니므로 이 가설은 동결 조각의 성질로 남는다.
+2. `eager_strong_counterexample`: strong graph에서는 같은 진술이 거짓이다. 블록이 약전원
+   가루로만 Coverage를 얻고, 블록 옆 가루가 블록에서 Contrib을 받고, 그 가루가 블록을
+   강전원으로 켜는 리피터를 먹인다. eager 규칙은 모두 성립하지만 `{가루, 리피터}`에는
+   driver도 바깥에서 들어오는 켜진 간선도 없다. `mod.rs`와 `working_set.rs`는 SAT 모델마다
+   `refine`을 부르므로 조합 인스턴스에서는 이런 eager 해를 region cut이 제거한다.
+   제거되는 해는 strong graph 기준 unfounded 해뿐이다(`regionCut_of_founded`).
+3. `eager_not_founded_without_rank`, `eager_not_founded_without_stage`: `rank_levels = 0`
+   (lazy 기본값) 또는 merged dust에서는 Rank 부등식이 없어 서로를 정당화하는 가루 두 개가,
+   `stage_levels = 0`이면 가루와 리피터 쌍이 eager 규칙을 모두 만족하면서 unfounded다.
+   이때 비순환성은 lazy 절이 맡는다. `founded_iff_regionCut`은 모든 S의 region cut이
+   Founded와 정확히 같음을 보인다. `refine`이 unfounded 켜진 셀이 없을 때만 모델을
+   받아들인다는 것은 Rust 쪽 동작이며 Lean에서 증명하지 않았다.
+4. `founded_of_certificate`: `power_certificate.rs`의 2n 정점(모은 복사본, 물리 복사본)과
+   공유 rank 절(`CertClauses`)은 임의의 전원 그래프에서 Founded를 준다. 이중 그래프에서
+   `founded_of_measure`를 쓰고 Supported를 물리 셀로 사영한다. strong graph에 쓰면 인증된
+   해는 조합 `LazyIndex`의 region cut을 모두 만족한다(`certificate_regionCut`).
+
+형식화하지 않은 것: case rank coverage(`case_rank_levels > 0`, 경우별 블록 rank),
+`lazy_dust_merge`, `graph_mask_power`의 순서 변형. case rank 모드에도 strong graph 반례와
+같은 간극이 있을 것으로 보이지만 증명하지 않았다.
 
 ### 4.4 soundness (G1) — 진술과 분해, 증명 안 함
 
@@ -376,4 +453,6 @@ cd formal
 | `formal/RedstoneFormal/RegionCut.lean` | Supported/Founded, region cut 보존, 측도⇒Founded, 예전 절 반례 |
 | `formal/RedstoneFormal/Physics.lean` | 정착 상태 의미론 v0, 물리판 C12·C32 |
 | `formal/RedstoneFormal/Examples.lean` | 인버터 fixture의 커널 평가 |
+| `formal/RedstoneFormal/Order.lean` | 순서·Coverage(`EagerPhi`), relay/strong graph, eager ⇒ Founded, power certificate ⇒ Founded, 반례 |
+| `formal/RedstoneFormal/Candidates.lean` | 후보 C01–C48 판정: 증명, merged·변형 반례, C47·C48 반례 |
 | `formal/RedstoneFormal/Audit.lean` | 공리 목록 고정 |
