@@ -22,7 +22,12 @@ are *all* settled states of the Lean semantics. A record is then classified:
 * `mismatch-unique` / `mismatch-ambiguous` / `rust-settled-lean-none`: Rust
   stopped in a state that `settledOn` rejects, while Lean has one / several /
   no settled state;
-* `rust-error`: the simulator failed for another reason.
+* `rust-error`: the simulator failed for another reason;
+* `unenumerated-rust-settled` / `-rejected` / `-unstable`: the world is too
+  large to enumerate (`enumerable`), so only Rust's own state is judged.
+
+A fresh record that hit a limit may carry `alt`: the same inputs started from
+other torch states. Its first settled state is judged too (`…|alt|…` counts).
 
 The dust shapes Rust stored in NBT are compared with `points`.
 -/
@@ -97,16 +102,35 @@ def parseRust (j : Json) : Except String RustState := do
     burnedOut := ← parseKeys (← j.getObjVal? "burned_out")
     locked := ← parseKeys (← j.getObjVal? "locked") }
 
+/-- A fresh run that hit a limit, retried from the other torch assignments. -/
+structure AltStarts where
+  tried : Nat
+  settled : Nat
+  /-- The first start that settled. -/
+  first : Option RustState
+
 structure Record where
   via : String
   inputs : List (Pos × Bool)
   rust : RustState
+  alt : Option AltStarts := none
+
+def parseAlt (j : Json) : Except String AltStarts := do
+  let first ← match j.getObjVal? "rust" with
+    | .ok .null | .error _ => pure none
+    | .ok r => some <$> parseRust r
+  return { tried := ← (← j.getObjVal? "tried").getNat?,
+           settled := ← (← j.getObjVal? "settled").getNat?, first }
 
 def parseRecord (j : Json) : Except String Record := do
+  let alt ← match j.getObjVal? "alt" with
+    | .ok a => some <$> parseAlt a
+    | .error _ => pure none
   return {
     via := ← getStrField j "via"
     inputs := ← parseKeyMap (← j.getObjVal? "inputs") Json.getBool?
-    rust := ← parseRust (← j.getObjVal? "rust") }
+    rust := ← parseRust (← j.getObjVal? "rust")
+    alt }
 
 structure Fixture where
   id : String
@@ -141,6 +165,18 @@ def parseFixture (line : String) : Except String Fixture := do
 
 /-! ## Judging a record -/
 
+instance : Hashable Pos := ⟨fun p => hash (p.x, p.y, p.z)⟩
+
+/--
+The blocks in a hash map: P3 worlds have thousands of cells. A `World` built
+from it is `fun p => m.getD p .air`, the same function as `World.ofList blocks`
+when each cell is listed once (the fixtures do). Build the map as a value
+first: a `def` returning `World` is compiled as a two-argument function, and
+its partial application rebuilt the map at every lookup.
+-/
+def blockMap (blocks : List (Pos × Block)) : Std.HashMap Pos Block :=
+  blocks.foldl (fun m (p, b) => m.insert p b) {}
+
 def boxCells : Nat × Nat × Nat → List Pos
   | (sx, sy, sz) =>
     (List.range sz).flatMap fun (z : Nat) => (List.range sy).flatMap fun (y : Nat) =>
@@ -152,9 +188,14 @@ def lookupNat (l : List (Pos × Nat)) (p : Pos) : Nat :=
 def lookupBool (l : List (Pos × Bool)) (p : Pos) : Bool :=
   ((l.find? (·.1 == p)).map (·.2)).getD false
 
-def RustState.toState (r : RustState) : State where
-  lit p := r.lit.contains p
-  level := lookupNat r.level
+def stateOfMaps (lit : Std.HashSet Pos) (level : Std.HashMap Pos Nat) : State :=
+  { lit := fun p => lit.contains p, level := fun p => level.getD p 0 }
+
+/-- Rust's state as a Lean `State`, looked up in hash maps (P3 worlds have
+thousands of torches and dust). -/
+
+def RustState.toState (r : RustState) : State :=
+  stateOfMaps (r.lit.foldl (·.insert ·) {}) (r.level.foldl (fun m (p, l) => m.insert p l) {})
 
 /--
 The dust levels for fixed torch, repeater and lever states: iterate
@@ -184,6 +225,17 @@ def dustsOf (blocks : List (Pos × Block)) : List Pos :=
 
 /-- At most this many torches and repeaters are enumerated (`2 ^ n` assignments). -/
 def maxComponents : Nat := 16
+
+/--
+Lean's settled states are enumerated only when `2 ^ components * cells` is at
+most this (about a million `cellSettled` evaluations per lever assignment).
+Larger worlds (P3) are judged by `settledOn` of Rust's state alone.
+-/
+def maxEnumerationWork : Nat := 2 ^ 20
+
+def enumerable (blocks : List (Pos × Block)) (cells : List Pos) : Bool :=
+  let n := (components blocks).length
+  n ≤ maxComponents && 2 ^ n * cells.length ≤ maxEnumerationWork
 
 /-- Every settled state of the world under lever inputs `input`. -/
 def leanSettledStates (w : World) (cells : List Pos) (blocks : List (Pos × Block))
@@ -231,7 +283,21 @@ structure Verdict where
 def judge (fx : Fixture) (w : World) (cells : List Pos) (r : Record)
     (states : Option (List LeanSettled)) (offStates : Nat) : Verdict :=
   match states with
-  | none => { name := "skipped-too-many-components" }
+  | none =>
+    -- Too many torches and repeaters to enumerate Lean's settled states; still
+    -- judge Rust's own state.
+    if r.rust.status == "limit" then { name := "unenumerated-rust-unstable" }
+    else if r.rust.status != "ok" then { name := "rust-error" }
+    else
+      let st := r.rust.toState
+      let input := lookupBool r.inputs
+      if settledOn w st input cells then { name := "unenumerated-rust-settled" }
+      else
+        let failing := cells.filter fun p => !cellSettled w st input p
+        let kinds := (failing.map fun p => kindName (w p)).foldl
+          (fun acc k => if acc.contains k then acc else acc ++ [k]) []
+        let burnt := if r.rust.burnedOut.isEmpty then "" else "burnout-"
+        { name := burnt ++ "unenumerated-rust-rejected", signature := ",".intercalate kinds, failing }
   | some states =>
     let input := lookupBool r.inputs
     let n := states.length
@@ -373,7 +439,8 @@ def interactions (w : World) (blocks : List (Pos × Block)) : List String :=
 def defaultExamples : Nat := 3
 
 def boring (name : String) : Bool :=
-  name == "agree" || name == "agree-ambiguous" || name == "both-unstable"
+  name == "agree" || name == "agree-ambiguous" || name == "both-unstable" ||
+    name == "unenumerated-rust-settled"
 
 partial def forLines (h : IO.FS.Handle) (f : String → IO Unit) : IO Unit := do
   let line ← h.getLine
@@ -392,8 +459,11 @@ def checkFile (examples : Nat) (path : System.FilePath) (counts : IO.Ref Counts)
       errors.modify (· + 1)
       IO.eprintln s!"{file}: parse error: {e}"
     | .ok fx =>
-      let w := World.ofList fx.blocks
-      let cells := boxCells fx.dim
+      let m := blockMap fx.blocks
+      let w : World := fun p => m.getD p .air
+      -- Air cells are settled in every state (`settled_of_settledOn`), so the
+      -- occupied cells decide `Settled` for the whole box.
+      let cells := fx.blocks.map (·.1)
       -- Symmetric images that Rust answers differently are extra lines.
       let file := if (fx.id.splitOn "-sym").length > 1 then s!"{file}|image" else s!"{file}|class"
       counts.modify (·.bump s!"{file}|worlds")
@@ -401,7 +471,7 @@ def checkFile (examples : Nat) (path : System.FilePath) (counts : IO.Ref Counts)
         counts.modify (·.bump s!"{file}|nbt|{v}")
       for i in interactions w fx.blocks do
         counts.modify (·.bump s!"{file}|covers|{i}")
-      let offStates := if (components fx.blocks).length ≤ maxComponents then
+      let offStates := if enumerable fx.blocks cells then
           (leanSettledStates w cells fx.blocks (fun _ => false)).length else 0
       -- Settled states depend only on the inputs; compute each set once.
       let mut cache : List (List (Pos × Bool) × Option (List LeanSettled)) := []
@@ -410,12 +480,12 @@ def checkFile (examples : Nat) (path : System.FilePath) (counts : IO.Ref Counts)
         let states ← match cache.find? (fun (k, _) => k == key) with
           | some (_, s) => pure s
           | none => do
-            let s := if (components fx.blocks).length ≤ maxComponents then
+            let s := if enumerable fx.blocks cells then
                 some (leanSettledStates w cells fx.blocks (lookupBool r.inputs))
               else none
             cache := (key, s) :: cache
             let n := match s with
-              | none => "skipped"
+              | none => "unenumerated"
               | some l => if l.length ≥ 2 then "2+" else toString l.length
             counts.modify (·.bump s!"{file}|inputs|lean-settled-states={n}")
             pure s
@@ -428,6 +498,21 @@ def checkFile (examples : Nat) (path : System.FilePath) (counts : IO.Ref Counts)
           counts.modify (·.bump s!"{file}|{path}|with-locked-repeater|{v.name}")
         if !v.signature.isEmpty then
           counts.modify (·.bump s!"{file}|{path}|{v.name}|failing:{v.signature}")
+        -- A limit from the all-lit start: did another torch start settle, and
+        -- is that state one of Lean's?
+        if let some alt := r.alt then
+          let altV := match alt.first with
+            | none => "alt-none-settled"
+            | some a =>
+              let burnt := if a.burnedOut.isEmpty then "" else "burnout-"
+              if settledOn w a.toState (lookupBool r.inputs) cells then
+                match states with
+                | some l => if l.any (matchesLean fx.blocks a) then burnt ++ "alt-agree"
+                    else "alt-internal-not-enumerated"
+                | none => burnt ++ "alt-rust-settled"
+              else burnt ++ "alt-rejected"
+          counts.modify (·.bump s!"{file}|{path}|alt|{v.name}|{altV}")
+          if altV == "alt-internal-not-enumerated" then errors.modify (· + 1)
         if v.name == "internal-not-enumerated" then errors.modify (· + 1)
         let tag := s!"{v.name}|{v.signature}"
         let seen := (← shown.get).getD tag 0

@@ -7,6 +7,12 @@ Lean `RedstoneFormal.Physics.settledOn`으로 판정한다. 불일치는 분류�
 
 기준: PR #71(`2ed9438`) 위, Lean `v4.36.0`.
 
+> 이후: 아래의 Rust 버그(fresh 시작 토치 갱신 누락, 26건)는 고쳤다. 재실행에서 비대칭
+> 이미지 0개, Rust 버그 0건이다. Rust 테스트 이름은
+> `fresh_start_reevaluates_torch_whose_support_changed_source`로 바뀌었다.
+> [`lean_differential_p2_p4.md`](lean_differential_p2_p4.md) 1절을 보라. 이 문서의 수치는
+> 수정 전 기록이다.
+
 ## 요약
 
 | 항목 | 값 |
