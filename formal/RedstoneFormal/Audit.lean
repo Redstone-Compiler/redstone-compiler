@@ -4,6 +4,7 @@ import RedstoneFormal.RegionCut
 import RedstoneFormal.Examples
 import RedstoneFormal.DiffFixtures
 import RedstoneFormal.Candidates
+import RedstoneFormal.TickExamples
 import RedstoneFormal.Certificate
 
 /-!
@@ -578,6 +579,99 @@ info: 'RedstoneFormal.torchRule_iff_grouped' depends on axioms: [propext, Classi
 /-- info: 'RedstoneFormal.raw_not_labelled' does not depend on any axioms -/
 #guard_msgs in #print axioms raw_not_labelled
 
+/-! ## M4: S1 ticks, S-b uniqueness, S-c convergence (`Tick`, `Uniqueness`, `Convergence`, `TickExamples`) -/
+
+/--
+info: 'RedstoneFormal.Physics.settled_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settled_iff
+
+/--
+info: 'RedstoneFormal.Physics.tick_of_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms tick_of_settled
+
+/--
+info: 'RedstoneFormal.Physics.tick_from_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms tick_from_settled
+
+/--
+info: 'RedstoneFormal.Physics.settled_of_tick_self' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settled_of_tick_self
+
+/--
+info: 'RedstoneFormal.Physics.settled_iff_tick_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settled_iff_tick_fixed
+
+/-- info: 'RedstoneFormal.Physics.dust_unique' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms dust_unique
+
+/--
+info: 'RedstoneFormal.Physics.settled_gates_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settled_gates_unique
+
+/--
+info: 'RedstoneFormal.Physics.settled_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settled_unique
+
+/--
+info: 'RedstoneFormal.Physics.not_staged_of_two_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms not_staged_of_two_settled
+
+/--
+info: 'RedstoneFormal.Physics.converges' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms converges
+
+/--
+info: 'RedstoneFormal.Physics.converges_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms converges_uniform
+
+/--
+info: 'RedstoneFormal.Physics.converges_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms converges_unique
+
+/-- info: 'RedstoneFormal.Physics.inverter_staged' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms inverter_staged
+
+/--
+info: 'RedstoneFormal.Physics.inverter_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms inverter_unique
+
+/--
+info: 'RedstoneFormal.Physics.inverter_converges' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms inverter_converges
+
+/--
+info: 'RedstoneFormal.Physics.invRun_isRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms invRun_isRun
+
+/-- info: 'RedstoneFormal.Physics.invRun_settles' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms invRun_settles
+
+/-- info: 'RedstoneFormal.Physics.invRun_not_settled_2' depends on axioms: [propext] -/
+#guard_msgs in #print axioms invRun_not_settled_2
+
+/--
+info: 'RedstoneFormal.Physics.latch_not_staged' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms latch_not_staged
+
+/--
+info: 'RedstoneFormal.Physics.clock_no_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms clock_no_settled
 /-! Certificate checker (M3, `Certificate.lean`): standard axioms only. -/
 
 /--
