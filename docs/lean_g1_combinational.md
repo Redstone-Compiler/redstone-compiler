@@ -156,6 +156,7 @@ S1 진동 run 자체는 만들지 않았다.
    `s2_by_delay`), tick 단위 차등 테스트 P5. 리피터 펄스 연장·잠금과 burnout은 여전히 S1 밖이다.
 6. **순차 회로**: 래치·플립플롭은 정착 상태가 여럿이다. state cut(저장 상태를 입력으로 보는
    분할) 의미를 따로 정의해야 한다.
+   이것은 [`lean_g1_sequential.md`](lean_g1_sequential.md)에서 다뤘다.
 
 ## 6. 재현
 
