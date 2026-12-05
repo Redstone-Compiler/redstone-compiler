@@ -6,6 +6,8 @@ import RedstoneFormal.DiffFixtures
 import RedstoneFormal.Candidates
 import RedstoneFormal.TickExamples
 import RedstoneFormal.Certificate
+import RedstoneFormal.Observation
+import RedstoneFormal.TickExec
 
 /-!
 # Axiom audit
@@ -695,3 +697,160 @@ info: 'RedstoneFormal.Certificate.Certificate.inverter_wrong_rejected' depends o
  Quot.sound]
 -/
 #guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.inverter_wrong_rejected
+
+/-! G1 run existence, S2 observation and the executed run (M4c, `Run.lean`, `Observation.lean`,
+`TickExec.lean`): standard axioms only. -/
+
+/--
+info: 'RedstoneFormal.Physics.settleDust_dustSettled' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settleDust_dustSettled
+
+/--
+info: 'RedstoneFormal.Physics.fireStep_fireOne' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms fireStep_fireOne
+
+/--
+info: 'RedstoneFormal.Physics.fireSeq_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms fireSeq_exists
+
+/-- info: 'RedstoneFormal.Physics.tick_pendGates' depends on axioms: [propext] -/
+#guard_msgs in #print axioms tick_pendGates
+
+/-- info: 'RedstoneFormal.Physics.due_finite' depends on axioms: [propext] -/
+#guard_msgs in #print axioms due_finite
+
+/--
+info: 'RedstoneFormal.Physics.tick_stepWith' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms tick_stepWith
+
+/--
+info: 'RedstoneFormal.Physics.tick_exists_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms tick_exists_order
+
+/--
+info: 'RedstoneFormal.Physics.tick_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms tick_exists
+
+/--
+info: 'RedstoneFormal.Physics.runWith_isRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms runWith_isRun
+
+/--
+info: 'RedstoneFormal.Physics.runDet_isRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms runDet_isRun
+
+/--
+info: 'RedstoneFormal.Physics.converges_runWith' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms converges_runWith
+
+/--
+info: 'RedstoneFormal.Physics.run_exists_settles' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms run_exists_settles
+
+/--
+info: 'RedstoneFormal.Physics.settled_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settled_exists
+
+/-- info: 'RedstoneFormal.Physics.tick_sched' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms tick_sched
+
+/--
+info: 'RedstoneFormal.Physics.run_gate_sched' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms run_gate_sched
+
+/-- info: 'RedstoneFormal.Physics.timed_staged' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms timed_staged
+
+/--
+info: 'RedstoneFormal.Physics.arrives' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms arrives
+
+/--
+info: 'RedstoneFormal.Physics.arrives_gate' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms arrives_gate
+
+/--
+info: 'RedstoneFormal.Physics.arrives_dust' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms arrives_dust
+
+/--
+info: 'RedstoneFormal.Physics.converges_timed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms converges_timed
+
+/--
+info: 'RedstoneFormal.Physics.s2_run_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms s2_run_exists
+
+/--
+info: 'RedstoneFormal.Physics.s2_observe' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms s2_observe
+
+/--
+info: 'RedstoneFormal.Physics.s2_arrives' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms s2_arrives
+
+/--
+info: 'RedstoneFormal.Physics.s2_by_delay' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms s2_by_delay
+
+/-- info: 'RedstoneFormal.Physics.inverter_timed' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms inverter_timed
+
+/--
+info: 'RedstoneFormal.Physics.invRun_torch_arrives' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms invRun_torch_arrives
+
+/-- info: 'RedstoneFormal.Physics.invRun_torch_late_2' does not depend on any axioms -/
+#guard_msgs in #print axioms invRun_torch_late_2
+
+/-- info: 'RedstoneFormal.Physics.tabulate_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms tabulate_eq
+
+/-- info: 'RedstoneFormal.Physics.tabulateT_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms tabulateT_eq
+
+/--
+info: 'RedstoneFormal.Physics.relax_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms relax_eq
+
+/--
+info: 'RedstoneFormal.Physics.settleFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms settleFast_eq
+
+/--
+info: 'RedstoneFormal.Physics.runFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms runFast_eq
+
+/--
+info: 'RedstoneFormal.Physics.runFast_isRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms runFast_isRun
+
+/--
+info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms startState_ok
