@@ -23,6 +23,7 @@ import RedstoneFormal.Domain.BlockSearch
 import RedstoneFormal.Domain.BlockBound
 import RedstoneFormal.Domain.Dominance
 import RedstoneFormal.ClassNetwork
+import RedstoneFormal.ClassCnf
 import RedstoneFormal.OptCertificate
 
 /-!
@@ -1460,6 +1461,38 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.ClassNetwork.nodes_le_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms ClassNetwork.nodes_le_cells
+
+/-! ## Class-level CNF layer: `ClassCnf.lean` (docs/fast_optimal_class_cnf.md) -/
+
+/-- info: 'RedstoneFormal.ClassCnf.implied_optPreserving' does not depend on any axioms -/
+#guard_msgs in #print axioms ClassCnf.implied_optPreserving
+
+/-- info: 'RedstoneFormal.ClassCnf.implied_budget' does not depend on any axioms -/
+#guard_msgs in #print axioms ClassCnf.implied_budget
+
+/-- info: 'RedstoneFormal.ClassCnf.implied_pair' does not depend on any axioms -/
+#guard_msgs in #print axioms ClassCnf.implied_pair
+
+/-- info: 'RedstoneFormal.ClassCnf.nodeLink_canonical' does not depend on any axioms -/
+#guard_msgs in #print axioms ClassCnf.nodeLink_canonical
+
+/-- info: 'RedstoneFormal.ClassCnf.nodeLink_iff' does not depend on any axioms -/
+#guard_msgs in #print axioms ClassCnf.nodeLink_iff
+
+/-- info: 'RedstoneFormal.ClassCnf.nodeLink_implied' does not depend on any axioms -/
+#guard_msgs in #print axioms ClassCnf.nodeLink_implied
+
+/-- info: 'RedstoneFormal.ClassCnf.nodup_map_inj' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms ClassCnf.nodup_map_inj
+
+/-- info: 'RedstoneFormal.ClassCnf.nodup_tagged' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms ClassCnf.nodup_tagged
+
+/-- info: 'RedstoneFormal.ClassCnf.levers_add_nodes_le_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ClassCnf.levers_add_nodes_le_cells
+
+/-- info: 'RedstoneFormal.ClassCnf.cost_link_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms ClassCnf.cost_link_sound
 /-! ## Optimality certificates and library normalisation: `OptCertificate.lean` -/
 
 /-- info: 'RedstoneFormal.OptCert.cnf_unsat_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
