@@ -56,6 +56,43 @@ mod vocabulary_tests {
         }
     }
 
+    /// The code hypotheses of `formal/RedstoneFormal/Encoding.lean` (`CodeFaithful`,
+    /// `CodeComplement`, `CodeZero`, `CodeFull`; `Empty` has code 0), for every
+    /// vocabulary over two inputs and for sampled vocabularies over three.
+    #[test]
+    fn compact_codes_satisfy_the_lean_code_hypotheses() {
+        let check = |functions: &[u64], mask: u64| {
+            let (bits, labels) = signal_labels(functions, mask);
+            let all = (1usize << bits) - 1;
+            for (i, &a) in functions.iter().enumerate() {
+                assert!(labels[i] <= all);
+                assert_eq!(labels[i] == 0, a == 0, "zero code {functions:?}");
+                assert_eq!(labels[i] == all, a == mask, "full code {functions:?}");
+                for (j, &b) in functions.iter().enumerate() {
+                    assert_eq!(a == b, labels[i] == labels[j], "faithful {functions:?}");
+                    assert_eq!(a ^ mask == b, labels[i] ^ all == labels[j], "complement {functions:?}");
+                }
+            }
+        };
+        for subset in 0u32..1 << 16 {
+            let functions = (0..16u64).filter(|f| subset & (1 << f) != 0).collect::<Vec<_>>();
+            check(&functions, 15);
+        }
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        for _ in 0..2000 {
+            let mut functions = Vec::new();
+            for f in 0..256u64 {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                if state % 8 == 0 {
+                    functions.push(f);
+                }
+            }
+            check(&functions, 255);
+        }
+    }
+
     #[test]
     fn every_or_decomposition_hits_each_sparse_cover() {
         let functions = [0, 1, 2, 3, 4, 5, 6, 7, 1 << 63];

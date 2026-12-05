@@ -61,6 +61,15 @@ Cut에서는 그 조건이 적용되지 않는다. 블록→가루에서는 보�
 
 Z3 검증 스키마: `(F∧¬cut⇒a=b) ∧ F∧¬cut∧a≠b`는 UNSAT.
 
+**모드 의존(Lean 검증):** 위 유도는 가루·리피터 sink에 역방향 함의가 있는
+`3e9a4cc` 모델 기준이다. 이후 추가된 `merged_dust()`(`case_rank_levels > 0` 또는
+`lazy_dust_merge`)는 가루 sink의 역방향을 grounding하지 않는다. 이 모드에서 L2와
+C04를 절로 추가하면 토치 두 개가 한 가루를 OR로 구동하는 정상 배치를 자른다
+(`formal/RedstoneFormal/Lemmas.lean`의 `L2_not_preserving_mergedDust`). 가루↔가루
+연결은 양방향 Feeds 덕분에 여전히 성립한다(`L2_dust_symm`). C04의 반례는
+`formal/RedstoneFormal/Candidates.lean`의 `C04_not_preserving_mergedDust`다. 자세한 내용은
+[lean_exact_placer_verification.md](lean_exact_placer_verification.md).
+
 ## 폐기한 일반화 — 예외를 없애면 안전하지 않다
 
 두 반례는 국소 Boolean 전제의 반례이며, 완성된 Minecraft 배치를 생성한 결과는 아니다.
@@ -151,11 +160,14 @@ Z3 5.3.3; 기존 모델 SHA-256: `1ac2de3341256496f20edda514c91ee195208f3c64e80a
 동치를 검증해야 한다.
 
 
-## 후보 묶음 — 48개, 아직 검증·측정하지 않음
+## 후보 묶음 — 48개, 측정하지 않음
 
 기존 L1/L2와 별도로 새 실험 후보를 48개 모았다. 식은 연구용 축약 표기이며
-바로 실행되는 rsdsl은 아니다. **C01–C32도 아직 proven lemma가 아니다.**
+바로 실행되는 rsdsl은 아니다. **채택한 후보는 없다.**
 일반 증명·전체 모델 반례 검사·성능 검사를 통과해야 채택한다.
+Φ 전기·순서 조각 위의 Lean 판정(증명/반례/범위 밖과 필요한 모드)은 아래
+[Lean 판정](#lean-판정) 표에 있다. 증명한 후보도 전체 모델 반례 검사와 성능 검사는
+하지 않았다.
 기계가 읽을 수 있는 동일 목록은 [candidates.json](../tools/pruning_lab/candidates.json)에 있다.
 
 - C01–C32: 기존 모델에서 함의되는지 검증할 추가 제약 32개.
@@ -169,6 +181,79 @@ Z3 5.3.3; 기존 모델 SHA-256: `1ac2de3341256496f20edda514c91ee195208f3c64e80a
 `RankEdge`와 `StagePath`는 실제로 기존 순서 제약이 적용되는 간선만 포함한다.
 `DomainSig`, `Possible…`, `Forced…`는 향후 구현할 부분 배정 분석 결과이며,
 원래 가능한 값을 임의로 버리지 않는다는 검증도 필요하다.
+
+### Lean 판정
+
+`formal/RedstoneFormal/Candidates.lean`(후보)과 `Order.lean`(순서·Coverage)의 결과다.
+기준 커밋은 PR #71(`2ed9438`)이며 빌드는 `cd formal && ~/.elan/bin/lake build`.
+모든 정리는 `sorry`·`native_decide` 없이 표준 공리만 쓰고 `Audit.lean`이 공리 목록을 고정한다.
+
+- **증명**: `Φ_m ⇒ L`을 증명하고 `preserving_of_implied`로 `Models(Φ_m ∧ L) = Models(Φ_m)`을
+  얻었다(`…_preserving`). 조각은 전체 모델의 일부이므로, 손으로 옮긴 조각이 rsdsl과
+  같다는 신뢰 가정(M1) 아래에서 전체 모델에도 성립한다.
+- **반례**: 이름에 적은 조각의 해가 L을 어긴다(`…_not_preserving…`). 조각 반례는 그
+  조각이 L을 함의하지 않음을 보일 뿐이며, 같은 배치가 rsdsl 전체 모델의 해인지는
+  확인하지 않았다.
+- **범위 밖**: 이 조각으로 진술할 수 없다. 이유를 적었다.
+
+조각과 기호:
+
+- `ElecPhi m` = `Soundness_m ∧ TorchRule ∧ StrongExplained`.
+  `StrongExplained`: `Strong[k,b]`가 켜지면 b로 들어오는 강전원 Feeds(토치·리피터·스위치 →
+  SolidSink) 중 원천이 켜진 것이 있다. rsdsl의 `Strong` 정의, Feeds 규칙, Support에서
+  따라오는 기하 사실이며 Lean에서는 가설이다.
+- `EagerPhi m cfg` = `ElecPhi m ∧ OrderRules ∧ TorchStage ∧ Bounded ∧ Coverage ∧ UnpoweredOff ∧ KindsCover`
+  (`Order.lean`, rule "정당화"·"켜진 것은 켜진 원천이 있어야 함"의 case rank 없는 형태).
+- `fw(f,j)`, `rv(f,j)`: `Mode`의 forward/reverse 항목. formula는 `Mode.formula`(모든 guard),
+  merged는 `Mode.mergedDust`(`bus_label_equality = false`), mask는 `graph_mask_power`다.
+  mask는 Lean에 정의하지 않았다. 이 모드에는 SolidSink soundness와 블록 coverage가 없어
+  fw(f,solid)나 Coverage를 쓰는 후보는 이 조각으로 근거가 없다.
+- `RankOn` ≔ `rank_levels > 0 ∧ ¬merged_dust()`, `StageOn` ≔ `stage_levels > 0`.
+  merged에서는 rsdsl이 `Rank` 부등식을 grounding하지 않으므로 C17·C19·C20·C22의
+  `RankEdge`에는 `¬merged_dust()`가 포함된다.
+
+| 후보 | 판정 | 필요한 모드 항목·가설 | Lean 이름 |
+|---|---|---|---|
+| C01 | 증명 | TorchRule만. 모든 모드 | `C01`, `C01_sig`, `C01_preserving` |
+| C02 | 증명 | TorchRule만. 모든 모드 | `C02`, `C02_sig`, `C02_preserving` |
+| C03 | 증명(formula) · 반례(merged) | 두 간선 모두 fw·rv. merged의 가루 sink에는 rv가 없다. 반례: 꺼진 토치가 가루 둘을 먹이고 그중 하나만 다른 토치가 OR로 켠다 | `C03`, `C03_sig`, `C03_preserving_formula`, `C03_not_preserving_mergedDust` |
+| C04 | 증명(formula) · 반례(merged) | 두 간선 모두 fw·rv. 반례: 토치 둘이 한 가루를 OR로 켠다 | `C04`(`Lemmas.lean`), `C04_not_preserving_mergedDust` |
+| C05 | 증명 | fw(·, solid), `StrongExplained`. formula·merged | `C05`, `C05_preserving` |
+| C06 | 증명(formula) · 반례(merged) | C05의 가설 + rv(solid,dust). 반례: 강전원 원천이 꺼진 블록 옆 가루를 다른 토치가 켠다 | `C06`, `C06_preserving`, `C06_not_preserving_mergedDust` |
+| C07 | 증명(formula) · 반례(merged) | fw·rv(solid,dust). `StrongExplained`는 필요 없다 | `C07`, `C07_sig`, `C07_preserving`, `C07_not_preserving_mergedDust` |
+| C08 | 증명(formula) · 반례(merged) | rv(solid,dust), `StrongExplained`. StrongSources(b)는 b로 들어오는 강전원 Feeds의 원천 | `C08`, `C08_preserving`, `C08_not_preserving_mergedDust` |
+| C09 | 증명 | fw(f,solid), Order의 `J⇒F`, Coverage의 블록 부분. formula·merged. case rank coverage는 이 블록 부분에 case rank를 더한 절로 읽힌다(rsdsl 대조이며 Lean에서는 형식화하지 않음) | `C09`, `C09_preserving` |
+| C10 | 증명 | C09와 같다. NoOtherFeed ≔ b로 들어오는 모든 SolidSink Feeds의 원천이 u | `C10`, `C10_sig`, `C10_preserving` |
+| C11 | 증명 | Coverage의 블록 부분만 | `C11`, `C11_preserving` |
+| C12 | 증명(M0) | fw(f,solid), TorchRule | `C12`, `C12_preserving`(`Lemmas.lean`) |
+| C13 | 증명 · Cut 변형 반례 | 첫 간선(EqEdge)의 fw, 둘째 간선의 fw(f,solid), TorchRule. rv를 쓰지 않으므로 merged에서도 성립한다. 금지 형태는 `∃q:P(q,t)`(라벨 규칙)를 더한 `C13_forbidden`. ¬Cut을 빼면 래치의 다음 상태 토치가 반례다 | `C13`, `C13_forbidden`, `C13_preserving`, `C13_cut_not_preserving` |
+| C14 | 증명(Boolean 핵심) · OR 링크 반례 | TorchRule. 각 링크가 모든 행에서 동치여야 한다(예: C10이 주는 동치). 링크가 Feeds(OR)뿐이면 입력이 켜진 행에서 홀수 고리도 모순이 아니다 | `C14`, `C14_preserving`, `C14_or_links_not_preserving` |
+| C15 | 범위 밖 | DomainSig는 탐색 중 부분 배정의 분석 결과이지 Φ 해의 성질이 아니다. 근거 관계는 C01 | — |
+| C16 | 범위 밖 | 후보 간선 제거 분석의 건전성 증명이 필요하다. Coverage 자체는 `Coverage` | — |
+| C17 | 증명 | `RankOn` | `C17`, `C17_preserving` |
+| C18 | 증명 | `StageOn`. 단계 간선: Contrib→리피터(¬Cut, δ=1), 그 밖의 Contrib(¬(DS∧Cut), δ=0), 받침→토치(δ=1). 대상은 비Given | `C18`, `C18_preserving` |
+| C19 | 증명 | `RankOn`, `Bounded` | `C19`, `C19_preserving` |
+| C20 | 증명 | `RankOn`, `Bounded` | `C20`, `C20_preserving` |
+| C21 | 증명 | `StageOn`, `Bounded` | `C21`, `C21_preserving` |
+| C22 | 증명 | `RankOn` | `C22`, `C22_preserving` |
+| C23 | 증명(절 형태) | `StageOn`. "분기에서 강제된" 간선 선택은 solver 쪽 일이다. 경로 간선이 모두 활성이면 하한이 성립한다는 절만 증명 | `C23` |
+| C24 | 증명 | `timing`(`TimingRules`), 비Given 토치는 `StageOn`. `Obs ⇒ Stage ≤ d`는 가설 | `C24` |
+| C25 | 범위 밖 | AdmissibleDelayLB의 정의와 하한 증명이 없다 | — |
+| C26 | 증명 | `timing`, 비Given 토치는 `StageOn` | `C26` |
+| C27, C28 | 범위 밖 | Hall 하한. 셀 위치·`swSite`·Inputs·Outputs·기수가 이 조각에 없다 | — |
+| C29 | 범위 밖 | 기수 하한. 핵심 단계(함수가 다른 토치는 받침이 다르다)는 C02의 대우 | — |
+| C30 | 범위 밖 | 블록 수 부분합과 기수 | — |
+| C31 | 범위 밖 | 도메인 축소 절차. Compatible에 쓸 관계(L1, L2, C01, C06, C07)는 증명했다 | — |
+| C32 | 증명 | fw(switch,solid), TorchRule, 스위치는 자기 입력 신호(Labels), 붙은 블록으로 Feeds | `C32`, `C32_preserving` |
+| C33–C40 | 범위 밖 | 표현 변환. `B⇒L`이 아니라 표현 사이의 사상·동치 증명이 필요하다 | — |
+| C41–C46 | 범위 밖 | 가루 모양, 거리, netlist, fixture, state 의미가 조각 밖에 있다 | — |
+| C47 | 반례 | 역방향 항목이 formula의 부분집합인 모든 모드(formula, merged). Cut 하나로 충분하다 | `C47_not_preserving`, `mergedDust_reverse_le_formula` |
+| C48 | 반례 | 같다. 약전원만 받은 블록 옆의 꺼진 가루 | `C48_not_preserving` |
+
+merged 반례(C03, C04, C06–C08)는 한 배치 `MCell`이다. 꺼진 토치와 켜진 토치가 한 가루를
+OR로 켜고, 꺼진 토치는 다른 가루도 먹인다. 강전원 원천이 꺼진 토치 하나뿐인 블록 옆에
+가루 두 개가 있고 그중 하나만 다른 토치가 켠다. 바닐라에서 이 상황이 정착 상태라는 것은
+설명일 뿐 Lean으로 증명한 것은 아니다.
 
 ### 먼저 돌릴 순서
 
