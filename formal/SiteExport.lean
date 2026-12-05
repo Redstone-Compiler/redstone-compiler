@@ -1,0 +1,320 @@
+import Lean
+import RedstoneFormal
+
+/-!
+# `lake exe site-export`: the data behind the `/formal` page
+
+Walks the `Environment` of `RedstoneFormal` and writes one JSON file with every user
+declaration (theorems, definitions, inductives, structures, instances), its
+pretty-printed signature, docstring, source range, axioms, Audit flag, and two kinds of
+dependency edges kept apart:
+
+* `typeDeps`: user declarations that the *statement* (the type) mentions;
+* `proofDeps`: user declarations that the *proof or body* (the value) mentions and the
+  statement does not.
+
+Auto-generated constants (`match_N`, `proof_N`, `eq_N`, constructors, recursors,
+projections, `casesOn`, `noConfusion`, ...) are not nodes. Their own dependencies are
+followed transitively and attributed to the user declaration they belong to, so an
+edge through `foo.match_1` still appears as an edge of `foo`.
+
+`formal/site/catalog.json` adds what cannot be read off the environment (roadmap,
+unproved list, category overrides). Every declaration name it mentions must exist,
+otherwise the export exits with status 1, like an Audit drift.
+
+Usage (from `formal/`):
+
+    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH]
+
+It also writes `formal-sources.json` (module name → source text) next to `--out`; the
+page fetches it only when a code view is opened.
+
+Design and measurements: `docs/formal_site_design.md`.
+-/
+
+open Lean Meta
+
+namespace RedstoneFormal.SiteExport
+
+def ownRoot : Name := `RedstoneFormal
+
+def moduleOf? (env : Environment) (n : Name) : Option Name := do
+  let idx ← env.getModuleIdxFor? n
+  let m := env.header.moduleNames[idx.toNat]!
+  if ownRoot.isPrefixOf m then some m else none
+
+/-- Name suffixes of constants that Lean or `deriving` generates. -/
+def autoSuffixes : List String :=
+  ["casesOn", "recOn", "rec", "below", "brecOn", "binductionOn", "ibelow", "noConfusion",
+   "noConfusionType", "eq_def", "injEq", "inj", "sizeOf_spec", "ext_iff", "ext", "mk",
+   "induct", "ctorIdx", "toCtorIdx", "ofNat", "toNat", "ofNat_toNat", "toNat_ofNat"]
+
+def isAutoName (n : Name) : Bool :=
+  match n with
+  | .str _ s =>
+    autoSuffixes.contains s || s.startsWith "match_" || s.startsWith "proof_" ||
+    s.startsWith "eq_" || s.startsWith "_" || s.startsWith "instDecidableEq" ||
+    s.startsWith "instRepr" || s.startsWith "instBEq" || s.startsWith "instHashable" ||
+    s.startsWith "instInhabited" || s.startsWith "instNonempty" ||
+    s.startsWith "noConfusion" || s.startsWith "ctorElim"
+  | .num _ _ => true
+  | .anonymous => true
+
+def kindOf (env : Environment) (n : Name) (ci : ConstantInfo) : String :=
+  if isClass env n then "class"
+  else if isStructure env n then "structure"
+  else if isInstanceCore env n then "instance"
+  else match ci with
+    | .thmInfo _ => "theorem"
+    | .defnInfo _ => "def"
+    | .opaqueInfo _ => "opaque"
+    | .axiomInfo _ => "axiom"
+    | .inductInfo _ => "inductive"
+    | _ => "other"
+
+def lastString (n : Name) : String :=
+  match n with
+  | .str _ s => s
+  | _ => n.toString
+
+def containsSub (s sub : String) : Bool := (s.splitOn sub).length > 1
+
+/-- Automatic category of a theorem by name and module (design §1.2). The catalog overrides it. -/
+def autoCategory (kind : String) (name module : Name) : String :=
+  if kind != "theorem" then "definition" else
+  let s := lastString name
+  let m := lastString module
+  if containsSub s "_not_preserving" || s.endsWith "_fails" || containsSub s "counterexample" ||
+      containsSub s "_rejects_" then "counterexample"
+  else if containsSub s "_preserving" || s == "L1" || s == "C04" || s.startsWith "L2_" ||
+      s.startsWith "C12_" || s.startsWith "regionCut_" || s.startsWith "oldRegionCut" then "g2"
+  else if ["Physics", "Examples", "DiffFixtures", "Tick", "TickExamples", "Uniqueness",
+      "Convergence", "Certificate", "CertExamples"].contains m then "physics"
+  else if ["Encoding", "Phi", "Modes"].contains m then "spec"
+  else "lemma"
+
+/-- `#print axioms X` guards of `Audit.lean`, read from their expected messages. -/
+def auditedNames (auditSrc : String) : Std.HashSet Name := Id.run do
+  let mut out : Std.HashSet Name := {}
+  for line in auditSrc.splitOn "\n" do
+    match line.splitOn "info: '" with
+    | _ :: rest :: _ =>
+      match rest.splitOn "'" with
+      | n :: _ => out := out.insert n.toName
+      | _ => pure ()
+    | _ => pure ()
+  return out
+
+structure Args where
+  out : System.FilePath := "site-data/formal.json"
+  sha : Option String := none
+  catalog : System.FilePath := "site/catalog.json"
+
+def parseArgs : List String → Args → Except String Args
+  | [], a => pure a
+  | "--out" :: p :: rest, a => parseArgs rest { a with out := p }
+  | "--sha" :: s :: rest, a => parseArgs rest { a with sha := some s }
+  | "--catalog" :: p :: rest, a => parseArgs rest { a with catalog := p }
+  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH]"
+
+/-- Collect user-node dependencies of `e`, following auto-generated constants of our
+modules transitively (their dependencies are charged to the declaration they belong to). -/
+partial def userDeps (env : Environment) (isNode : Name → Bool) (self : Name) (e : Expr)
+    (visited : IO.Ref (Std.HashSet Name)) (acc : IO.Ref (Std.HashSet Name)) : IO Unit := do
+  for c in e.getUsedConstants do
+    if c == self then continue
+    if isNode c then
+      acc.modify (·.insert c)
+    else if (moduleOf? env c).isSome then
+      if (← visited.get).contains c then continue
+      visited.modify (·.insert c)
+      let some ci := env.find? c | continue
+      userDeps env isNode self ci.type visited acc
+      if let some v := ci.value? (allowOpaque := true) then
+        userDeps env isNode self v visited acc
+
+def sortedNames (s : Std.HashSet Name) : Array Name :=
+  s.toArray.qsort (fun a b => a.toString < b.toString)
+
+def gitSha : IO String := do
+  try
+    let out ← IO.Process.output { cmd := "git", args := #["rev-parse", "HEAD"] }
+    return out.stdout.trimAscii.toString
+  catch _ => return "unknown"
+
+def fail (msg : String) : IO UInt32 := do
+  IO.eprintln s!"site-export: {msg}"
+  return 1
+
+/-- Names (as strings) mentioned by catalog entries under `field` (arrays of strings). -/
+def catalogNames (j : Json) : Array String := Id.run do
+  let mut out := #[]
+  for key in ["roadmap", "unproved", "goals"] do
+    if let .ok (.arr items) := j.getObjVal? key then
+      for it in items do
+        if let .ok (.arr ds) := it.getObjVal? "decls" then
+          for d in ds do
+            if let .ok s := d.getStr? then out := out.push s
+  if let .ok (.obj m) := j.getObjVal? "categories" then
+    for (k, _) in m.toArray do out := out.push k
+  return out
+
+unsafe def run (args : Args) : IO UInt32 := do
+  let t0 ← IO.monoMsNow
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let env ← importModules #[{ module := ownRoot }] {} (loadExts := true)
+  let tImport ← IO.monoMsNow
+  -- catalog
+  let catalogSrc ← IO.FS.readFile args.catalog
+  let catalog ← match Json.parse catalogSrc with
+    | .ok j => pure j
+    | .error e => do IO.eprintln s!"site-export: {args.catalog}: {e}"; return 1
+  let auditSrc ← IO.FS.readFile "RedstoneFormal/Audit.lean"
+  let audited := auditedNames auditSrc
+  -- choose nodes
+  -- Print statements as a reader of the sources sees them: inside `RedstoneFormal`, with
+  -- `RedstoneFormal.Physics` open (as `Audit.lean` and most files do).
+  let ctx : Core.Context := {
+    fileName := "<site-export>"
+    fileMap := default
+    maxHeartbeats := 0
+    currNamespace := ownRoot
+    openDecls := [OpenDecl.simple ownRoot [], OpenDecl.simple `RedstoneFormal.Physics []] }
+  let cstate : Core.State := { env }
+  let mut nodeNames : Array Name := #[]
+  let mut ranges : Std.HashMap Name DeclarationRanges := {}
+  for (n, ci) in env.constants.map₁.toList do
+    let some _ := moduleOf? env n | continue
+    if n.isInternalDetail || isAutoName n then continue
+    if ci matches .ctorInfo _ || ci matches .recInfo _ || ci matches .quotInfo _ then continue
+    if env.isProjectionFn n || isAuxRecursor env n || isNoConfusion env n then continue
+    let (r?, _) ← (findDeclarationRanges? n : CoreM _).toIO ctx cstate
+    let some r := r? | continue
+    nodeNames := nodeNames.push n
+    ranges := ranges.insert n r
+  nodeNames := nodeNames.qsort (fun a b => a.toString < b.toString)
+  let mut ids : Std.HashMap Name Nat := {}
+  for i in [0:nodeNames.size] do ids := ids.insert nodeNames[i]! i
+  let isNode := fun n => ids.contains n
+  -- catalog name check
+  let mut missing := #[]
+  for s in catalogNames catalog do
+    if !isNode s.toName then missing := missing.push s
+  if !missing.isEmpty then
+    return ← fail s!"{args.catalog} names declarations that do not exist: {missing.toList}"
+  let catOverride : Std.HashMap Name String := Id.run do
+    let mut m := {}
+    if let .ok (.obj o) := catalog.getObjVal? "categories" then
+      for (k, v) in o.toArray do
+        if let .ok s := v.getStr? then m := m.insert k.toName s
+    return m
+  -- modules
+  let mut modNames : Array Name := #[]
+  for m in env.header.moduleNames do
+    if ownRoot.isPrefixOf m then modNames := modNames.push m
+  let mut modIdx : Std.HashMap Name Nat := {}
+  for i in [0:modNames.size] do modIdx := modIdx.insert modNames[i]! i
+  let mut modulesJson : Array Json := #[]
+  let mut sources : Array (String × Json) := #[]
+  for m in modNames do
+    let some idx := env.getModuleIdx? m | continue
+    let imports := env.header.moduleData[idx.toNat]!.imports.filterMap fun i =>
+      if ownRoot.isPrefixOf i.module then some (toJson i.module.toString) else none
+    let doc := (getModuleDoc? env m).bind (·[0]?) |>.map (·.doc)
+    let path := (m.components.map (·.toString)).foldl (· ++ "/" ++ ·) "" |>.drop 1
+    -- Module source text, for the page's code view (a separate, lazily fetched file).
+    let srcFile : System.FilePath := s!"{path}.lean"
+    if ← srcFile.pathExists then
+      sources := sources.push (m.toString, toJson (← IO.FS.readFile srcFile))
+    modulesJson := modulesJson.push <| Json.mkObj [
+      ("name", toJson m.toString), ("file", toJson s!"formal/{path}.lean"),
+      ("imports", Json.arr imports), ("doc", toJson doc)]
+  -- declarations
+  let mut decls : Array Json := #[]
+  let mut nTheorem := 0
+  let mut nDef := 0
+  let mut nSorry := 0
+  let mut nNative := 0
+  let mut nEdgesType := 0
+  let mut nEdgesProof := 0
+  let mut nAudited := 0
+  for i in [0:nodeNames.size] do
+    let n := nodeNames[i]!
+    let some ci := env.find? n | continue
+    let some m := moduleOf? env n | continue
+    let kind := kindOf env n ci
+    let typeAcc ← IO.mkRef ({} : Std.HashSet Name)
+    let proofAcc ← IO.mkRef ({} : Std.HashSet Name)
+    userDeps env isNode n ci.type (← IO.mkRef {}) typeAcc
+    if let some v := ci.value? (allowOpaque := true) then
+      userDeps env isNode n v (← IO.mkRef {}) proofAcc
+    let tDeps := sortedNames (← typeAcc.get)
+    let tSet ← typeAcc.get
+    let pDeps := (sortedNames (← proofAcc.get)).filter (!tSet.contains ·)
+    nEdgesType := nEdgesType + tDeps.size
+    nEdgesProof := nEdgesProof + pDeps.size
+    let ((sig, axs), _) ← (do
+        let fmt ← (PrettyPrinter.ppSignature n).run' {} {}
+        let axs ← collectAxioms n
+        pure (fmt.fmt.pretty 100, axs) : CoreM _).toIO ctx cstate
+    let axs := axs.qsort (fun a b => a.toString < b.toString)
+    let usesSorry := axs.contains ``sorryAx
+    let usesNative := axs.contains `Lean.ofReduceBool || axs.contains `Lean.trustCompiler || axs.contains `Lean.ofReduceNat
+    if usesSorry then nSorry := nSorry + 1
+    if usesNative then nNative := nNative + 1
+    if kind == "theorem" then nTheorem := nTheorem + 1 else nDef := nDef + 1
+    let isAudited := audited.contains n
+    if isAudited then nAudited := nAudited + 1
+    let doc ← findDocString? env n
+    let r := ranges[n]!
+    let category := catOverride[n]?.getD (autoCategory kind n m)
+    decls := decls.push <| Json.mkObj [
+      ("id", toJson i), ("name", toJson n.toString), ("kind", toJson kind),
+      ("module", toJson (modIdx[m]?.getD 0)),
+      ("range", toJson [r.range.pos.line, r.range.endPos.line]),
+      ("statement", toJson sig), ("doc", toJson doc),
+      ("typeDeps", toJson (tDeps.map (ids[·]!))),
+      ("proofDeps", toJson (pDeps.map (ids[·]!))),
+      ("axioms", toJson (axs.map (·.toString))),
+      ("sorry", toJson usesSorry), ("native", toJson usesNative),
+      ("audited", toJson isAudited), ("category", toJson category),
+      ("categoryAuto", toJson !catOverride.contains n)]
+  -- Audit guards that name something that is not a node (should not happen)
+  let unknownAudit := (audited.toArray.filter (!isNode ·)).map (·.toString)
+  let sha ← match args.sha with
+    | some s => pure s
+    | none => gitSha
+  let tEnd ← IO.monoMsNow
+  let stats := Json.mkObj [
+    ("decls", toJson nodeNames.size), ("theorems", toJson nTheorem), ("definitions", toJson nDef),
+    ("typeEdges", toJson nEdgesType), ("proofEdges", toJson nEdgesProof),
+    ("sorry", toJson nSorry), ("native", toJson nNative), ("audited", toJson nAudited),
+    ("auditGuards", toJson audited.size), ("auditNotNodes", toJson unknownAudit),
+    ("importMs", toJson (tImport - t0)), ("totalMs", toJson (tEnd - t0))]
+  let metaJ := Json.mkObj [
+    ("sha", toJson sha), ("lean", toJson Lean.versionString),
+    ("repo", toJson "https://github.com/Redstone-Compiler/redstone-compiler"),
+    ("sources", toJson "formal-sources.json")]
+  let out := Json.mkObj [
+    ("meta", metaJ), ("stats", stats), ("modules", Json.arr modulesJson),
+    ("decls", Json.arr decls),
+    ("goals", (catalog.getObjValD "goals")), ("roadmap", (catalog.getObjValD "roadmap")),
+    ("unproved", (catalog.getObjValD "unproved"))]
+  if let some dir := args.out.parent then IO.FS.createDirAll dir
+  IO.FS.writeFile args.out out.compress
+  let srcOut := args.out.withFileName "formal-sources.json"
+  IO.FS.writeFile srcOut (Json.mkObj sources.toList).compress
+  IO.println s!"site-export: {nodeNames.size} decls ({nTheorem} theorems, {nDef} other), \
+    {nEdgesType} statement edges, {nEdgesProof} proof edges, sorry {nSorry}, native {nNative}, \
+    audited {nAudited}/{audited.size}, import {tImport - t0} ms, total {tEnd - t0} ms → {args.out}"
+  if nSorry > 0 || nNative > 0 then
+    return ← fail "sorryAx or native evaluation axioms found"
+  return 0
+
+end RedstoneFormal.SiteExport
+
+unsafe def main (argv : List String) : IO UInt32 := do
+  match RedstoneFormal.SiteExport.parseArgs argv {} with
+  | .error e => IO.eprintln e; return 2
+  | .ok a => RedstoneFormal.SiteExport.run a
