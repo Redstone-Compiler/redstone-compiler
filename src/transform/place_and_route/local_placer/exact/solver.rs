@@ -33,6 +33,12 @@ extern "C" {
     fn ccadical_trace_proof(solver: *mut CCaDiCaL, file: *mut c_void, name: *const c_char)
         -> c_int;
     fn ccadical_close_proof(solver: *mut CCaDiCaL);
+    fn ccadical_set_learn(
+        solver: *mut CCaDiCaL,
+        state: *mut c_void,
+        max_length: c_int,
+        learn: Option<extern "C" fn(*mut c_void, *mut c_int)>,
+    );
     fn fopen(path: *const c_char, mode: *const c_char) -> *mut c_void;
     fn fclose(file: *mut c_void) -> c_int;
 }
@@ -72,6 +78,14 @@ pub(super) struct SatSolver {
     polarity: Vec<u64>,
     /// The C stream a proof is traced to (`trace_frat`), or null.
     proof: *mut c_void,
+    /// Learned-clause counter (`count_learned`), a conflict proxy for benchmarks.
+    learned: Option<Box<std::sync::atomic::AtomicU64>>,
+}
+
+extern "C" fn learn_callback(state: *mut c_void, _clause: *mut c_int) {
+    // SAFETY: `state` points to the boxed counter owned by the solver.
+    let counter = unsafe { &*(state as *const std::sync::atomic::AtomicU64) };
+    counter.fetch_add(1, Ordering::Relaxed);
 }
 
 // The solver is used from one thread at a time.
@@ -92,9 +106,25 @@ impl SatSolver {
             raw,
             polarity: Vec::new(),
             proof: std::ptr::null_mut(),
+            learned: None,
         };
         solver.set_option("seed", seed as i32);
         solver
+    }
+
+    /// Counts every clause CaDiCaL learns from now on (one per conflict,
+    /// including units); read with `learned`. Benchmark instrumentation only.
+    #[allow(dead_code)]
+    pub(super) fn count_learned(&mut self) {
+        let counter = self.learned.insert(Box::new(std::sync::atomic::AtomicU64::new(0)));
+        let state = &**counter as *const std::sync::atomic::AtomicU64 as *mut c_void;
+        // SAFETY: the boxed counter lives as long as the solver (dropped after release).
+        unsafe { ccadical_set_learn(self.raw, state, c_int::MAX, Some(learn_callback)) };
+    }
+
+    #[allow(dead_code)]
+    pub(super) fn learned(&self) -> u64 {
+        self.learned.as_ref().map_or(0, |c| c.load(Ordering::Relaxed))
     }
 
     pub(super) fn set_option(&self, name: &str, value: i32) {

@@ -42,6 +42,8 @@ mod port_paths;
 mod port_replay;
 mod power_certificate;
 mod progress;
+mod proven_pruning;
+pub use proven_pruning::ProvenPruning;
 mod routing_order;
 #[cfg(test)]
 mod search_benchmark;
@@ -431,6 +433,8 @@ pub struct ExactTuning {
     pub stage_passive_closure: bool,
     /// Incrementally apply the violated torch truth functions in one whole circuit.
     pub refine_torch_functions: bool,
+    /// Lean-proven implied clauses (C12, C17, C18); see `proven_pruning.rs`.
+    pub proven_pruning: ProvenPruning,
     /// Budget for preferring the NOR graph’s inversion levels before freeing them.
     pub prefer_logical_order: Option<Duration>,
     /// Maximum rounds of electrical clause generation before loading the full CNF.
@@ -545,6 +549,7 @@ impl Default for ExactTuning {
             stage_output_cones: false,
             stage_passive_closure: false,
             refine_torch_functions: false,
+            proven_pruning: ProvenPruning::default(),
             prefer_logical_order: None,
             physical_cut_rounds: 0,
             solver_options: BTreeMap::new(),

@@ -555,3 +555,131 @@ fn benchmark_combinational_source_ranks() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// Lean-proven implied clauses (`proven_pruning.rs`), one variant at a time.
+/// `PRUNE_BENCH_MODE=cnf`: single-thread CaDiCaL on the encoding (first model
+/// or UNSAT; learned clauses as a conflict proxy). `place`: the production
+/// portfolio to the first verified layout (`PRUNE_BENCH_OPTIMIZE=1`: to the
+/// proved fewest blocks). Settings within a pair alternate their order.
+#[test]
+#[ignore = "serial multi-seed A/B of the Lean-proven pruning clauses"]
+fn benchmark_proven_pruning() -> eyre::Result<()> {
+    use super::encode::Encoding;
+    use super::{ExactLocalPlacer, ExactOutcome, ExactPlacerConfig, ProvenPruning};
+    use crate::graph::logic::LogicGraph;
+    use crate::world::position::DimSize;
+    let env = |name: &str| std::env::var(name).ok();
+    let seeds: Vec<u32> = env("PRUNE_BENCH_SEEDS")
+        .map(|s| s.split(',').map(|n| n.parse().unwrap()).collect())
+        .unwrap_or_else(|| vec![1, 2, 3, 11, 23]);
+    let seconds: u64 = env("PRUNE_BENCH_SECONDS").and_then(|s| s.parse().ok()).unwrap_or(15);
+    let workers: usize = env("PRUNE_BENCH_WORKERS").and_then(|s| s.parse().ok()).unwrap_or(8);
+    let mode = env("PRUNE_BENCH_MODE").unwrap_or_else(|| "cnf".into());
+    let optimize = env("PRUNE_BENCH_OPTIMIZE").is_some();
+    let selected = env("PRUNE_BENCH_CASES").unwrap_or_default();
+    let chosen = env("PRUNE_BENCH_VARIANTS").unwrap_or_default();
+    let label = env("PRUNE_BENCH_LABEL").unwrap_or_else(|| mode.clone());
+    let directory = Path::new("target/proven-pruning").join(label);
+    std::fs::create_dir_all(&directory)?;
+    let none = ProvenPruning::default();
+    let variants = [
+        ("off", none),
+        ("c12", ProvenPruning { torch_support_overlap: true, ..none }),
+        ("c17", ProvenPruning { rank_two_cycles: true, ..none }),
+        ("c18_4", ProvenPruning { stage_cycle_length: 4, ..none }),
+        ("all", ProvenPruning::all()),
+    ];
+    // (name, assignments, box, block budget). A budget below the optimum
+    // makes the CNF UNSAT.
+    let cases: Vec<(&str, Vec<(&str, &str)>, DimSize, Option<usize>)> = vec![
+        ("inverter", vec![("out", "~a")], DimSize(1, 3, 2), None),
+        ("nor", vec![("out", "~(a|b)")], DimSize(1, 4, 2), None),
+        ("and", vec![("out", "a&b")], DimSize(2, 4, 3), None),
+        ("or", vec![("out", "a|b")], DimSize(2, 4, 3), None),
+        ("xor", vec![("out", "a^b")], DimSize(2, 6, 4), None),
+        ("half_adder", vec![("sum", "a^b"), ("carry", "a&b")], DimSize(2, 7, 5), None),
+        ("and_unsat", vec![("out", "a&b")], DimSize(2, 4, 3), Some(3)),
+        ("or_unsat", vec![("out", "a|b")], DimSize(2, 4, 3), Some(2)),
+        ("xor_unsat", vec![("out", "a^b")], DimSize(2, 6, 4), Some(6)),
+    ];
+    let mut rows = Vec::new();
+    for (case_index, (name, assignments, dim, budget)) in cases.into_iter().enumerate() {
+        if !selected.is_empty() && !selected.split(',').any(|s| s == name) {
+            continue;
+        }
+        let graph = LogicGraph::from_assignments(
+            assignments.into_iter().map(|(n, e)| (n.to_owned(), e.to_owned())),
+        )?
+        .prepare_place()?;
+        let placer = ExactLocalPlacer::new(&graph)?;
+        for (seed_index, &seed) in seeds.iter().enumerate() {
+            let mut order = variants
+                .iter()
+                .filter(|(v, _)| chosen.is_empty() || *v == "off" || chosen.split(',').any(|c| c == *v))
+                .collect::<Vec<_>>();
+            if (case_index + seed_index) % 2 == 1 {
+                order.reverse();
+            }
+            for &(variant, pruning) in order {
+                let mut config = ExactPlacerConfig::new(dim);
+                config.seed = seed;
+                config.workers = workers;
+                config.optimize = optimize;
+                config.max_blocks = budget;
+                config.time_limit = Some(Duration::from_secs(seconds));
+                config.tuning.proven_pruning = pruning;
+                let mut row = serde_json::json!({"case":name,"seed":seed,"variant":variant,
+                    "mode":mode,"dim":[dim.0,dim.1,dim.2],"limit_s":seconds,"budget":budget});
+                if mode == "cnf" {
+                    let started = Instant::now();
+                    let encoding = Encoding::build(placer.netlist(), &config)?;
+                    let encode_s = started.elapsed().as_secs_f64();
+                    let mut solver = SatSolver::new(seed);
+                    solver.count_learned();
+                    solver.add_cnf(&encoding.cnf);
+                    let stop = AtomicBool::new(false);
+                    let signal = StopSignal {
+                        stop: &stop,
+                        deadline: Some(Instant::now() + Duration::from_secs(seconds)),
+                        restart: None,
+                    };
+                    let start = Instant::now();
+                    let result = solver.solve(&[], &signal);
+                    row["status"] = format!("{result:?}").into();
+                    row["solve_s"] = start.elapsed().as_secs_f64().into();
+                    row["encode_s"] = encode_s.into();
+                    row["learned"] = solver.learned().into();
+                    row["variables"] = encoding.cnf.num_vars().into();
+                    row["clauses"] = encoding.cnf.clause_count().into();
+                    row["added"] = serde_json::json!(encoding.proven_clauses);
+                } else {
+                    config.workers = workers;
+                    let start = Instant::now();
+                    let (outcome, stats) = placer.place(&config)?;
+                    row["wall_s"] = start.elapsed().as_secs_f64().into();
+                    row["status"] = match &outcome {
+                        ExactOutcome::Placed(_) => "placed",
+                        ExactOutcome::Infeasible => "infeasible",
+                        ExactOutcome::Unknown { .. } => "unknown",
+                    }
+                    .into();
+                    row["blocks"] = match &outcome {
+                        ExactOutcome::Placed(p) => p.block_count.into(),
+                        _ => serde_json::Value::Null,
+                    };
+                    row["encode_s"] = stats.encode_time.as_secs_f64().into();
+                    row["solve_s"] = stats.solve_time.as_secs_f64().into();
+                    row["variables"] = stats.variables.into();
+                    row["clauses"] = stats.clauses.into();
+                    row["refinements"] = stats.refinements.into();
+                    row["workers"] = workers.into();
+                    row["optimize"] = optimize.into();
+                }
+                println!("PRUNE_BENCH {row}");
+                rows.push(row);
+                std::fs::write(directory.join("results.json"), serde_json::to_vec_pretty(&rows)?)?;
+            }
+        }
+    }
+    Ok(())
+}

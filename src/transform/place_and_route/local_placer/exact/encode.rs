@@ -284,6 +284,8 @@ pub(super) struct Encoding {
     pub(super) relaxations: Vec<Lit>,
     /// Per-cell coverage guards (only with `relax_soundness`).
     pub(super) coverage_relaxations: Vec<(usize, Lit)>,
+    /// Clauses added by each Lean-proven candidate (C12, C17, C18).
+    pub(super) proven_clauses: [usize; 3],
     /// Required observations as `(name, function)`.
     pub(super) observed: Vec<(String, u64)>,
     /// The grounded rsdsl program behind `cnf`.

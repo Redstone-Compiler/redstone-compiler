@@ -1,0 +1,5402 @@
+[
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4175,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.00305125,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.00014225,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "off"
+  },
+  {
+    "added": [
+      84,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4259,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.002115709,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.000117333,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      116,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4291,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.002030875,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.000109042,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4761,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.002042917,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.000093834,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      84,
+      116,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4961,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.002058,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.000091583,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "all"
+  },
+  {
+    "added": [
+      84,
+      116,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4961,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.002053875,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.00008325,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4761,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.002008084,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.000077583,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      116,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4291,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001946042,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.000076541,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      84,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4259,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001919875,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.000069833,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4175,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001884542,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.0000655,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4175,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.00188125,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.000062625,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "off"
+  },
+  {
+    "added": [
+      84,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4259,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.0019005,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.000064333,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      116,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4291,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001901542,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.000063541,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4761,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001987292,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.000064458,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      84,
+      116,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4961,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001992792,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.000065,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "all"
+  },
+  {
+    "added": [
+      84,
+      116,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4961,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001980208,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.000064667,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4761,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001974792,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.00006225,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      116,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4291,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001917292,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.000061833,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      84,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4259,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001900042,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.000062833,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4175,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001873875,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.000060417,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4175,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001874375,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.000059417,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "off"
+  },
+  {
+    "added": [
+      84,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4259,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001912542,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.000060458,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      116,
+      0
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4291,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001893167,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.000060167,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4761,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.00198175,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.000062041,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      84,
+      116,
+      586
+    ],
+    "budget": null,
+    "case": "inverter",
+    "clauses": 4961,
+    "dim": [
+      1,
+      3,
+      2
+    ],
+    "encode_s": 0.001994833,
+    "learned": 7,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.000063333,
+    "status": "Sat",
+    "variables": 663,
+    "variant": "all"
+  },
+  {
+    "added": [
+      272,
+      187,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 9390,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.0044915,
+    "learned": 178,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.001678416,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8931,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004460292,
+    "learned": 192,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.001988708,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      187,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8043,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.0043325,
+    "learned": 303,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.003038834,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      272,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8128,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004287166,
+    "learned": 254,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.002718625,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 7856,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004237791,
+    "learned": 776,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.008457625,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 7856,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004241125,
+    "learned": 776,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.008506458,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "off"
+  },
+  {
+    "added": [
+      272,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8128,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004268792,
+    "learned": 254,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.002728791,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      187,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8043,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004258875,
+    "learned": 303,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.003019708,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8931,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.00448125,
+    "learned": 192,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.002028083,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      272,
+      187,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 9390,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004465167,
+    "learned": 178,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.001751958,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "all"
+  },
+  {
+    "added": [
+      272,
+      187,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 9390,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004502625,
+    "learned": 178,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.001718166,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8931,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004467584,
+    "learned": 192,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.001972834,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      187,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8043,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004262792,
+    "learned": 303,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.003014792,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      272,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8128,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004266583,
+    "learned": 254,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.00271775,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 7856,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004197542,
+    "learned": 776,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.008485833,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 7856,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004227166,
+    "learned": 776,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.008562,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "off"
+  },
+  {
+    "added": [
+      272,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8128,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.00428375,
+    "learned": 254,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.002742125,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      187,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8043,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.00423425,
+    "learned": 303,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.003049791,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8931,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004437958,
+    "learned": 192,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.002018708,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      272,
+      187,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 9390,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004430375,
+    "learned": 178,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.001749167,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "all"
+  },
+  {
+    "added": [
+      272,
+      187,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 9390,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004441583,
+    "learned": 178,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.001658291,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      1075
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8931,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004379209,
+    "learned": 192,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.001976125,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      187,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8043,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.00425925,
+    "learned": 303,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.002995042,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      272,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 8128,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004273667,
+    "learned": 254,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.002758917,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "nor",
+    "clauses": 7856,
+    "dim": [
+      1,
+      4,
+      2
+    ],
+    "encode_s": 0.004181583,
+    "learned": 776,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.008488708,
+    "status": "Sat",
+    "variables": 1455,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017908458,
+    "learned": 1445,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.03300725,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018003125,
+    "learned": 7423,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.285421375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018151666,
+    "learned": 8335,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.290908458,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033030042,
+    "learned": 11280,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.476946166,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032666292,
+    "learned": 3256,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.08633825,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.031629125,
+    "learned": 3256,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.086926166,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.0317105,
+    "learned": 10121,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.457774625,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018458958,
+    "learned": 6318,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.2534295,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018555791,
+    "learned": 5921,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.257404083,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017974208,
+    "learned": 1445,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.033687417,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018238125,
+    "learned": 1445,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.034135125,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018610292,
+    "learned": 11147,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.372372125,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017929917,
+    "learned": 6107,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.242384167,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.031989334,
+    "learned": 6630,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.263742666,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.03189125,
+    "learned": 3256,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.085982375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.031794084,
+    "learned": 3256,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.085873042,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032263042,
+    "learned": 6442,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.271679875,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018686166,
+    "learned": 8270,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.295166375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018510167,
+    "learned": 5881,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.257958,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018102166,
+    "learned": 1445,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.033569,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.01821625,
+    "learned": 1445,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.033457709,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018488125,
+    "learned": 8091,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.308037875,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018234667,
+    "learned": 6930,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.259929667,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.03210475,
+    "learned": 10249,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.437131542,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "and",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032136667,
+    "learned": 3256,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.086377166,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032118167,
+    "learned": 1419,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.036482458,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.031943666,
+    "learned": 920,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.020800375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018116917,
+    "learned": 2319,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.055865542,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018161,
+    "learned": 510,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.011696375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017850333,
+    "learned": 2522,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.063294333,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017904792,
+    "learned": 2522,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.063116209,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017945625,
+    "learned": 510,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.01163725,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018002083,
+    "learned": 2319,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.055616584,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.03195625,
+    "learned": 920,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.020752542,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.031935167,
+    "learned": 1419,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.036399334,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032335875,
+    "learned": 1419,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.035720667,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032040042,
+    "learned": 920,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.02088325,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018043,
+    "learned": 2319,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.055919833,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018225875,
+    "learned": 510,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.011861917,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.01800025,
+    "learned": 2522,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.064388875,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018438,
+    "learned": 2522,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.063656375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.017936083,
+    "learned": 510,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.011751375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.01799525,
+    "learned": 2319,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.055360375,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032025042,
+    "learned": 920,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.0207345,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032301,
+    "learned": 1419,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.037823958,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 142392,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032811,
+    "learned": 1419,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.036186875,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 139154,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032282625,
+    "learned": 920,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.021228,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 45926,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018194792,
+    "learned": 2319,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.055998084,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 46912,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018001,
+    "learned": 510,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.012597792,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "or",
+    "clauses": 44800,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018185042,
+    "learned": 2522,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.065259208,
+    "status": "Sat",
+    "variables": 6291,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 112232,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.052696083,
+    "learned": 509094,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000662125,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "off"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 117528,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.052961792,
+    "learned": 502095,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000036084,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 115120,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053530334,
+    "learned": 143701,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 7.007095792,
+    "status": "Sat",
+    "variables": 14775,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 438352,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.112634541,
+    "learned": 478154,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000094083,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 446536,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.109894958,
+    "learned": 443723,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000128625,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "all"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 446536,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.110670291,
+    "learned": 416730,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.000042417,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 438352,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.111158916,
+    "learned": 481702,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.00026725,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 115120,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053300917,
+    "learned": 506027,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.000302792,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 117528,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054270541,
+    "learned": 506687,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.000048958,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 112232,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053981375,
+    "learned": 236651,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 11.675408583,
+    "status": "Sat",
+    "variables": 14775,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 112232,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053164125,
+    "learned": 504267,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.000059667,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "off"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 117528,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054706083,
+    "learned": 55192,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 2.368152833,
+    "status": "Sat",
+    "variables": 14775,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 115120,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054295792,
+    "learned": 131220,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 6.590223625,
+    "status": "Sat",
+    "variables": 14775,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 438352,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.109176833,
+    "learned": 515141,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.000569875,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 446536,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.107016333,
+    "learned": 123005,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 7.318124625,
+    "status": "Sat",
+    "variables": 14775,
+    "variant": "all"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 446536,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.107250833,
+    "learned": 446202,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.0004545,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 438352,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.106612584,
+    "learned": 477180,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.002611667,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 115120,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055439625,
+    "learned": 490499,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.000165417,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 117528,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.052903625,
+    "learned": 512494,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.001091208,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 112232,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.05332025,
+    "learned": 504109,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.000141375,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 112232,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053652583,
+    "learned": 512144,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000084667,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "off"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 117528,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053222834,
+    "learned": 497813,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000073291,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 115120,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.053445292,
+    "learned": 503223,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000066166,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 438352,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.109000709,
+    "learned": 497241,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000445958,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": null,
+    "case": "xor",
+    "clauses": 446536,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.105196834,
+    "learned": 478320,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000042709,
+    "status": "Interrupted",
+    "variables": 14775,
+    "variant": "all"
+  },
+  {
+    "added": [
+      8456,
+      4671,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 768256,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.180169542,
+    "learned": 400416,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.008311042,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 755129,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.178559958,
+    "learned": 406364,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000016875,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      4671,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 183656,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.085007291,
+    "learned": 435537,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000161041,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      8456,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 187441,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.084215125,
+    "learned": 437315,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.004055959,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 178985,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.083378375,
+    "learned": 436208,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 30.000225042,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 178985,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.086586917,
+    "learned": 417890,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.000153792,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "off"
+  },
+  {
+    "added": [
+      8456,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 187441,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.08468225,
+    "learned": 418008,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.000015792,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      4671,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 183656,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.085774708,
+    "learned": 437234,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.00005775,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 755129,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.188060667,
+    "learned": 400411,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.000100166,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      8456,
+      4671,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 768256,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.187885916,
+    "learned": 393954,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 30.009595667,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "all"
+  },
+  {
+    "added": [
+      8456,
+      4671,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 768256,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.187624917,
+    "learned": 380175,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.000079791,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 755129,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.189767,
+    "learned": 387530,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.000011166,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      4671,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 183656,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.084135833,
+    "learned": 437126,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.005449625,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      8456,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 187441,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.087336709,
+    "learned": 425839,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.000134,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 178985,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.084461667,
+    "learned": 415755,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 30.000057625,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 178985,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.083378083,
+    "learned": 417909,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.000004625,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "off"
+  },
+  {
+    "added": [
+      8456,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 187441,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.085364959,
+    "learned": 430129,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.000316666,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      4671,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 183656,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.084453625,
+    "learned": 416586,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.000069959,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 755129,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.188792666,
+    "learned": 386703,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 30.000174791,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      8456,
+      4671,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 768256,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.187956,
+    "learned": 175394,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 12.763633917,
+    "status": "Sat",
+    "variables": 22695,
+    "variant": "all"
+  },
+  {
+    "added": [
+      8456,
+      4671,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 768256,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.189065708,
+    "learned": 382097,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000007042,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      576144
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 755129,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.189259,
+    "learned": 383106,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000055875,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      4671,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 183656,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.084630708,
+    "learned": 432261,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000205875,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      8456,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 187441,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.0844235,
+    "learned": 425650,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000009208,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": null,
+    "case": "half_adder",
+    "clauses": 178985,
+    "dim": [
+      2,
+      7,
+      5
+    ],
+    "encode_s": 0.084454292,
+    "learned": 418436,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 30.000025875,
+    "status": "Interrupted",
+    "variables": 22695,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 44956,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018441084,
+    "learned": 1864,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.06746375,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 47068,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.019132208,
+    "learned": 1579,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.063719625,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 46082,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.01850825,
+    "learned": 1709,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.068918042,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 139310,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.034046167,
+    "learned": 1881,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.077567333,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 142548,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.034091458,
+    "learned": 1935,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.080818708,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 142548,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.0334135,
+    "learned": 1935,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.0769645,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 139310,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.03342825,
+    "learned": 1881,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.077662042,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 46082,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018614375,
+    "learned": 1709,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.06953625,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 47068,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.01886425,
+    "learned": 1579,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.067811833,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 44956,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018551208,
+    "learned": 1864,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.067446208,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 44956,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018686959,
+    "learned": 1864,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.067497042,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 47068,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018957584,
+    "learned": 1579,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.0628805,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 46082,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018874542,
+    "learned": 1709,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.070186666,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 139310,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033359791,
+    "learned": 1881,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.076916291,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 142548,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033597375,
+    "learned": 1935,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.077269958,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 142548,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.034099583,
+    "learned": 1935,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.082893042,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 139310,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033599208,
+    "learned": 1881,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.077437875,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 46082,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018513666,
+    "learned": 1709,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.068639042,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 47068,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018568875,
+    "learned": 1579,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.062684458,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 44956,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018585209,
+    "learned": 1864,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.067601083,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 44956,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018660375,
+    "learned": 1864,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.06676875,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 47068,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018555916,
+    "learned": 1579,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.061462333,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 46082,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018653417,
+    "learned": 1709,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.06871625,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 139310,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032852958,
+    "learned": 1881,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.076987709,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 3,
+    "case": "and_unsat",
+    "clauses": 142548,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.0333465,
+    "learned": 1935,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.077108209,
+    "status": "Unsat",
+    "variables": 6360,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 142506,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.03318425,
+    "learned": 391,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.015267417,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 139268,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.03336075,
+    "learned": 314,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.015245459,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 46040,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018764667,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.015127542,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 47026,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018379875,
+    "learned": 390,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.0139845,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 44914,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018431583,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 0.014712,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 44914,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018291166,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.01452275,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 47026,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018700625,
+    "learned": 390,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.013213791,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 46040,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018930166,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.01483575,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 139268,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032947209,
+    "learned": 314,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.015044875,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 142506,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033305625,
+    "learned": 391,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 0.015749542,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 142506,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033367125,
+    "learned": 391,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.015238417,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 139268,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032967875,
+    "learned": 314,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.014903625,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 46040,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018376083,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.014522958,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 47026,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.024440792,
+    "learned": 390,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.013914833,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 44914,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018539167,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 0.01479725,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 44914,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018455875,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.014561042,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "off"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 47026,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018672625,
+    "learned": 390,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.013554667,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 46040,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018643083,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.014467333,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 139268,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033003625,
+    "learned": 314,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.014938458,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 142506,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.032580791,
+    "learned": 391,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 0.015106541,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "all"
+  },
+  {
+    "added": [
+      2112,
+      1126,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 142506,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033214584,
+    "learned": 391,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.015776458,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      94354
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 139268,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.033177333,
+    "learned": 314,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.015131167,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      1126,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 46040,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018518625,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.014679375,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      2112,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 47026,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018666041,
+    "learned": 390,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.013585708,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 2,
+    "case": "or_unsat",
+    "clauses": 44914,
+    "dim": [
+      2,
+      4,
+      3
+    ],
+    "encode_s": 0.018057916,
+    "learned": 352,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 0.014544,
+    "status": "Unsat",
+    "variables": 6338,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 112814,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054125541,
+    "learned": 192363,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 10.903146958,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "off"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 118110,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054608042,
+    "learned": 201795,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 11.392269417,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 115702,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054415,
+    "learned": 202338,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 11.469459333,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 438934,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.1126475,
+    "learned": 207633,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 13.885875209,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 447118,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.114281833,
+    "learned": 173734,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 1,
+    "solve_s": 11.653601833,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "all"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 447118,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.111913875,
+    "learned": 176937,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 11.789294959,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 438934,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.111157292,
+    "learned": 199709,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 12.930785625,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 115702,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055109959,
+    "learned": 196483,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 10.969294459,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 118110,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055431042,
+    "learned": 197574,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 11.722047458,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 112814,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054381917,
+    "learned": 199329,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 2,
+    "solve_s": 11.346300125,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 112814,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054361625,
+    "learned": 210464,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 11.981167792,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "off"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 118110,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055124334,
+    "learned": 215045,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 12.32004075,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 115702,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055490875,
+    "learned": 214765,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 11.89286025,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 438934,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.111565333,
+    "learned": 188018,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 12.242721334,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 447118,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.11127275,
+    "learned": 176437,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 3,
+    "solve_s": 13.562204917,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "all"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 447118,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.162237291,
+    "learned": 177223,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 14.880928917,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "all"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 438934,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.110723791,
+    "learned": 210338,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 14.081574625,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 115702,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054124875,
+    "learned": 198678,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 11.332522125,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 118110,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.054174542,
+    "learned": 206503,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 11.778771791,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 112814,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.05449275,
+    "learned": 206265,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 11,
+    "solve_s": 11.988569125,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "off"
+  },
+  {
+    "added": [
+      0,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 112814,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055772333,
+    "learned": 187509,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 10.670424,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "off"
+  },
+  {
+    "added": [
+      5296,
+      0,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 118110,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055857292,
+    "learned": 192871,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 11.016230292,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c12"
+  },
+  {
+    "added": [
+      0,
+      2888,
+      0
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 115702,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.055411875,
+    "learned": 195261,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 11.430514208,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c17"
+  },
+  {
+    "added": [
+      0,
+      0,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 438934,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.112436916,
+    "learned": 206230,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 13.746045667,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "c18_4"
+  },
+  {
+    "added": [
+      5296,
+      2888,
+      326120
+    ],
+    "budget": 6,
+    "case": "xor_unsat",
+    "clauses": 447118,
+    "dim": [
+      2,
+      6,
+      4
+    ],
+    "encode_s": 0.110911875,
+    "learned": 180496,
+    "limit_s": 30,
+    "mode": "cnf",
+    "seed": 23,
+    "solve_s": 12.243314791,
+    "status": "Unsat",
+    "variables": 15048,
+    "variant": "all"
+  }
+]
