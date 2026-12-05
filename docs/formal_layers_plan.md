@@ -64,7 +64,7 @@ E→A  952   E→C 29    E→X 79    E→E 906
 | `Phi.lean`, `Modes.lean`, `Encoding.lean`, `Order.lean`, `GeoPhi.lean` | `exact/exact_placer.rsdsl`(+`exact/dsl.rs` grounding) | 손으로 옮김. 규칙 문자열 해시로 드리프트 검출(`tests/lean_rule_drift.rs`) | 옮긴 것의 일치는 증명 안 함 |
 | `Lemmas.lean`, `Candidates.lean` C12·C17·C18 | `exact/proven_pruning.rs`(`ExactTuning::proven_pruning`) | 증명된 절만 Rust에 넣음 | 절 내용 일치는 코드 리뷰 |
 | `RegionCut.lean`, `Order.lean` | `exact/acyclic.rs`, `power_certificate.rs` | 같은 절의 수학적 진술 | 부분 |
-| `DefaultMode.lean` `GateAcyclic` | `exact/gate_cycles.rs`(`gate_cycle_check`, 기본 켬) | Rust가 stage 함수를 돌려주고 Lean 검사기가 재검사할 수 있는 형태 | 부분 |
+| `DefaultMode.lean` `GateAcyclic` | `exact/gate_cycles.rs`(`gate_cycle_check`, 기본 켬), 수락은 `crates/stage-relax` | 수락 함수를 Aeneas로 Lean에 옮겨 "수락 ⇒ `GateAcyclic`" 증명(`formal-aeneas/`, `gateAcyclic_of_stages`) | 부분: 호 목록이 세계를 덮는다(`ArcsCover`)는 가정, 완화의 completeness 미증명([`aeneas_evaluation.md`](aeneas_evaluation.md)) |
 | `Observation.lean` `s2_by_delay` | `exact/timing.rs`(정적 타이밍) | 같은 단위로 진술 | 진술 대응만 |
 | (없음) | `exact/verify.rs`, `examples/support/decoder_verify.rs` | 사후 검증기. 진짜 soundness 보장은 지금 여기서 온다 | 신뢰 |
 | (없음) | `src/ir/`(`logical_lowering`, NOT/OR 그래프), `exact/netlist.rs`, `synthesis.rs`, `nor_synthesis.rsdsl` | IR → 어휘(class) 집합 → Φ의 신호 클래스 | 형식화 안 함 |
