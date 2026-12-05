@@ -7,6 +7,7 @@ import {
   buildGraph, CATEGORIES, KIND_TAG, kindGroup, moduleShort, reach, shortName,
   type CatalogItem, type Decl, type Edge, type FormalData, type Graph, type KindGroup,
 } from './data';
+import { highlightLean } from './lean';
 import { egoLayout, globalLayout, loadViz, type EgoLayout, type GlobalLayout } from './layout';
 
 // ---------------------------------------------------------------- helpers
@@ -91,6 +92,7 @@ interface State {
   edgeProof: boolean;
   colorBy: 'module' | 'category';
   drawer: boolean;
+  showSource: boolean;
 }
 
 const state: State = {
@@ -98,7 +100,7 @@ const state: State = {
   kinds: new Set(['theorem', 'def', 'type', 'instance']),
   categories: new Set(CATEGORIES.map(c => c.id)),
   hiddenModules: new Set(), edgeStatement: true, edgeProof: true,
-  colorBy: 'module', drawer: false,
+  colorBy: 'module', drawer: false, showSource: true,
 };
 
 let G: Graph;
@@ -955,6 +957,96 @@ function depSection(title: string, ids: number[], cls: string): HTMLElement {
   return sec;
 }
 
+// ---------------------------------------------------------------- code view
+
+let sourcesPromise: Promise<Record<string, string>> | null = null;
+function loadSources(): Promise<Record<string, string>> {
+  sourcesPromise ??= fetch(`${import.meta.env.BASE_URL}formal/${G.data.meta.sources ?? 'formal-sources.json'}`)
+    .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<Record<string, string>>; })
+    .catch(e => { sourcesPromise = null; throw e; });
+  return sourcesPromise;
+}
+
+let resolveMap: Map<string, number> | null = null;
+/** Identifier → declaration: exact short name, or a unique last component for a bare name. */
+function resolveIdent(ident: string): number | undefined {
+  if (!resolveMap) {
+    resolveMap = new Map();
+    const lastCount = new Map<string, number>();
+    for (const d of G.data.decls) {
+      const last = shortName(d.name).split('.').pop()!;
+      lastCount.set(last, (lastCount.get(last) ?? 0) + 1);
+    }
+    for (const d of G.data.decls) {
+      const short = shortName(d.name);
+      resolveMap.set(short, d.id);
+      if (short.startsWith('Physics.')) resolveMap.set(short.slice(8), d.id);
+      const last = short.split('.').pop()!;
+      if (lastCount.get(last) === 1 && !resolveMap.has(last)) resolveMap.set(last, d.id);
+    }
+  }
+  const hit = resolveMap.get(ident);
+  if (hit !== undefined) return hit;
+  return undefined;
+}
+
+function linkRefs(el: HTMLElement) {
+  el.addEventListener('click', ev => {
+    const t = (ev.target as HTMLElement).closest<HTMLElement>('.tk-ref');
+    if (t?.dataset.decl) select(Number(t.dataset.decl));
+  });
+  el.addEventListener('mouseover', ev => {
+    const t = (ev.target as HTMLElement).closest<HTMLElement>('.tk-ref');
+    const i = t?.dataset.decl ? Number(t.dataset.decl) : null;
+    if (i !== state.hover && (i === null || visible[i])) { state.hover = i; draw(); }
+  });
+  el.addEventListener('mouseleave', () => { state.hover = null; draw(); });
+}
+
+function sourceSection(d: Decl): HTMLElement {
+  const body = h('div', { class: 'code-view' });
+  const toggle = h('button', { class: 'code-toggle mono', type: 'button', 'aria-expanded': String(state.showSource) },
+    h('span', { class: 'chev' }, state.showSource ? '▾' : '▸'), `L${d.range[0]}–${d.range[1]}`,
+    h('span', { class: 'muted' }, ` · ${d.range[1] - d.range[0] + 1} lines`));
+  const fill = async () => {
+    body.replaceChildren(h('div', { class: 'empty mono' }, 'loading source…'));
+    try {
+      const all = await loadSources();
+      const text = all[G.data.modules[d.module].name];
+      if (text === undefined) throw new Error('module not in formal-sources.json');
+      const lines = text.split('\n').slice(d.range[0] - 1, d.range[1]);
+      // The docstring is shown above; start the code after it.
+      let start = 0;
+      if (lines[0]?.trimStart().startsWith('/--')) {
+        const end = lines.findIndex(l => l.includes('-/'));
+        if (end >= 0 && end < lines.length - 1) start = end + 1;
+      }
+      const shown = lines.slice(start);
+      const gutter = shown.map((_, k) => String(d.range[0] + start + k)).join('\n');
+      const pre = h('pre', { class: 'code' });
+      pre.innerHTML = highlightLean(shown.join('\n'), resolveIdent);
+      linkRefs(pre);
+      body.replaceChildren(h('div', { class: 'code-grid' }, h('pre', { class: 'gutter mono', 'aria-hidden': 'true' }, gutter), pre));
+    } catch (e) {
+      body.replaceChildren(h('div', { class: 'empty mono' }, `Source not available (${String(e)}). `,
+        h('a', { href: sourceUrl(d), target: '_blank', rel: 'noopener' }, 'Open on GitHub ↗')));
+    }
+  };
+  toggle.onclick = () => {
+    state.showSource = !state.showSource;
+    toggle.setAttribute('aria-expanded', String(state.showSource));
+    toggle.querySelector('.chev')!.textContent = state.showSource ? '▾' : '▸';
+    body.hidden = !state.showSource;
+    if (state.showSource && !body.childElementCount) void fill();
+  };
+  body.hidden = !state.showSource;
+  if (state.showSource) void fill();
+  return h('section', { class: 'source' },
+    h('div', { class: 'section-label' }, 'SOURCE',
+      h('a', { class: 'gh-link', href: sourceUrl(d), target: '_blank', rel: 'noopener' }, 'GitHub ↗')),
+    toggle, body);
+}
+
 function sourceUrl(d: Decl): string {
   const m = G.data.meta;
   return `${m.repo}/blob/${m.sha}/${G.data.modules[d.module].file}#L${d.range[0]}-L${d.range[1]}`;
@@ -990,7 +1082,8 @@ function renderDetail() {
     axioms.append(h('span', { class: `ax ${bad ? 'bad' : ''}` }, a));
   }
   const stmt = h('pre', { class: 'statement' });
-  stmt.textContent = d.statement;
+  stmt.innerHTML = highlightLean(d.statement, resolveIdent);
+  linkRefs(stmt);
   const doc = h('div', { class: 'doc' });
   if (d.doc) doc.innerHTML = markdown(d.doc);
   else doc.append(h('span', { class: 'muted' }, 'No docstring.'));
@@ -1003,6 +1096,7 @@ function renderDetail() {
     head, badges, axioms,
     h('div', { class: 'section-label' }, d.kind === 'theorem' ? 'STATEMENT' : 'SIGNATURE'), stmt,
     h('div', { class: 'section-label' }, 'DOCSTRING'), doc,
+    sourceSection(d),
     h('div', { class: 'actions' }, egoBtn),
     depSection('STATEMENT USES', stmtDeps, 'sky'),
     depSection(d.kind === 'theorem' ? 'PROOF USES' : 'BODY USES', proofDeps, 'sky'),

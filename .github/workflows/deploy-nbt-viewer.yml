@@ -65,11 +65,11 @@ jobs:
       - name: Export formal.json
         run: lake exe site-export --out site-data/formal.json --sha ${{ github.sha }}
 
-      - name: Upload formal.json
+      - name: Upload formal.json and formal-sources.json
         uses: actions/upload-artifact@v4
         with:
           name: formal-data
-          path: formal/site-data/formal.json
+          path: formal/site-data/
 
   build:
     needs: formal-data

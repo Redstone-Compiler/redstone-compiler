@@ -38,7 +38,7 @@ export interface CatalogItem {
 }
 
 export interface FormalData {
-  meta: { sha: string; lean: string; repo: string };
+  meta: { sha: string; lean: string; repo: string; sources?: string };
   stats: Record<string, unknown> & {
     decls: number; theorems: number; definitions: number; typeEdges: number; proofEdges: number;
     sorry: number; native: number; audited: number; auditGuards: number;

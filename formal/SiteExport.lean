@@ -26,6 +26,9 @@ Usage (from `formal/`):
 
     lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH]
 
+It also writes `formal-sources.json` (module name → source text) next to `--out`; the
+page fetches it only when a code view is opened.
+
 Design and measurements: `docs/formal_site_design.md`.
 -/
 
@@ -213,12 +216,17 @@ unsafe def run (args : Args) : IO UInt32 := do
   let mut modIdx : Std.HashMap Name Nat := {}
   for i in [0:modNames.size] do modIdx := modIdx.insert modNames[i]! i
   let mut modulesJson : Array Json := #[]
+  let mut sources : Array (String × Json) := #[]
   for m in modNames do
     let some idx := env.getModuleIdx? m | continue
     let imports := env.header.moduleData[idx.toNat]!.imports.filterMap fun i =>
       if ownRoot.isPrefixOf i.module then some (toJson i.module.toString) else none
     let doc := (getModuleDoc? env m).bind (·[0]?) |>.map (·.doc)
     let path := (m.components.map (·.toString)).foldl (· ++ "/" ++ ·) "" |>.drop 1
+    -- Module source text, for the page's code view (a separate, lazily fetched file).
+    let srcFile : System.FilePath := s!"{path}.lean"
+    if ← srcFile.pathExists then
+      sources := sources.push (m.toString, toJson (← IO.FS.readFile srcFile))
     modulesJson := modulesJson.push <| Json.mkObj [
       ("name", toJson m.toString), ("file", toJson s!"formal/{path}.lean"),
       ("imports", Json.arr imports), ("doc", toJson doc)]
@@ -286,7 +294,8 @@ unsafe def run (args : Args) : IO UInt32 := do
     ("importMs", toJson (tImport - t0)), ("totalMs", toJson (tEnd - t0))]
   let metaJ := Json.mkObj [
     ("sha", toJson sha), ("lean", toJson Lean.versionString),
-    ("repo", toJson "https://github.com/Redstone-Compiler/redstone-compiler")]
+    ("repo", toJson "https://github.com/Redstone-Compiler/redstone-compiler"),
+    ("sources", toJson "formal-sources.json")]
   let out := Json.mkObj [
     ("meta", metaJ), ("stats", stats), ("modules", Json.arr modulesJson),
     ("decls", Json.arr decls),
@@ -294,6 +303,8 @@ unsafe def run (args : Args) : IO UInt32 := do
     ("unproved", (catalog.getObjValD "unproved"))]
   if let some dir := args.out.parent then IO.FS.createDirAll dir
   IO.FS.writeFile args.out out.compress
+  let srcOut := args.out.withFileName "formal-sources.json"
+  IO.FS.writeFile srcOut (Json.mkObj sources.toList).compress
   IO.println s!"site-export: {nodeNames.size} decls ({nTheorem} theorems, {nDef} other), \
     {nEdgesType} statement edges, {nEdgesProof} proof edges, sorry {nSorry}, native {nNative}, \
     audited {nAudited}/{audited.size}, import {tImport - t0} ms, total {tEnd - t0} ms → {args.out}"
