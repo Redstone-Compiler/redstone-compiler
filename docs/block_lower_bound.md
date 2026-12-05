@@ -7,6 +7,10 @@ Rust에서 같은 값을 계산해 플래그 뒤에서 optimize 종료 조건과
 "최적"은 항상 (상자, 핀, Φ 모드)에 상대적이다. 이 문서의 하한은 상자·핀·Φ와 무관한
 **물리 하한**이므로 어느 상자, 어느 Φ의 최적보다도 작거나 같다.
 
+> **갱신(N1, `docs/fast_optimal_a_tier.md`)**: 출력 가루의 받침 블록을 세는 `blockBoundSupp`
+> (`Domain/SupportBound.lean`, `block_bound_support`, 가정 `DustOnSolid` 추가)로 NAND 하한이 7 → 8이 되어
+> 물리 최적과 같아졌다. Rust `block_bound.rs`가 이 값을 쓰고, 바닥 규칙은 `static_block_floor`로 따로 끌 수 있다.
+
 ## 1. 정리
 
 ### 1.1 OR-closure (`formal/RedstoneFormal/Domain/OrClosure.lean`)

@@ -18,6 +18,7 @@ import RedstoneFormal.Domain.TorchBound
 import RedstoneFormal.CaseRelax
 import RedstoneFormal.Domain.Frontier
 import RedstoneFormal.Domain.OrClosure
+import RedstoneFormal.Domain.SupportBound
 import RedstoneFormal.Domain.BlockSearch
 import RedstoneFormal.Domain.BlockBound
 import RedstoneFormal.Domain.Dominance
@@ -1308,6 +1309,26 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.Domain.xor2_needs_nine_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.xor2_needs_nine_blocks
+
+/-! ### Output wire support block: `Domain/SupportBound.lean` (docs/fast_optimal_a_tier.md) -/
+
+/-- info: 'RedstoneFormal.Domain.lone_repeater' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lone_repeater
+
+/-- info: 'RedstoneFormal.Domain.block_bound_support' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.block_bound_support
+
+/-- info: 'RedstoneFormal.Domain.block_bound_support_staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.block_bound_support_staged
+
+/-- info: 'RedstoneFormal.Domain.blockBoundSupp_nand2' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.blockBoundSupp_nand2
+
+/-- info: 'RedstoneFormal.Domain.blockBoundSupp_table2' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.blockBoundSupp_table2
+
+/-- info: 'RedstoneFormal.Domain.nand2_needs_eight_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.nand2_needs_eight_blocks
 /-! ## Dominance (optimality-preserving) rules: `Domain/Dominance.lean` -/
 
 /-- info: 'RedstoneFormal.Domain.OptPreserving.budget' does not depend on any axioms -/
