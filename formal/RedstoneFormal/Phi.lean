@@ -136,3 +136,36 @@ def Labelled (E : Electrical Cell Case) {Class : Type}
   ∀ (q : Case) (c : Cell), E.powered q c ↔ on (sig c) q
 
 end RedstoneFormal
+
+/-!
+## Transcription record
+
+`Phi.lean`, `Modes.lean` and `Encoding.lean` restate the rsdsl items below by
+hand. `tests/lean_rule_drift.rs` (`cargo test --release --test lean_rule_drift`)
+re-extracts each item from `exact_placer.rsdsl` and fails when its text
+changed: FNV-1a 64 over the item with `//` comments removed and whitespace
+collapsed. When it fails, re-check the Lean statements and the mode table in
+`docs/lean_exact_placer_verification.md` §4.1, then paste the hash lines the
+test prints.
+-/
+
+namespace RedstoneFormal
+
+/-- The rsdsl items this development transcribes, with the hash of their text. -/
+def transcribedRsdsl : List (String × UInt64) :=
+  [ -- BEGIN rsdsl-hashes
+    ("rule 건전성: 원천이 켜지면 받는 쪽도 켜짐 (가루·리피터는 원천과 똑같은 신호)", 0x102afd7f4419a57d),
+    ("rule 토치는 받침 블록의 반대, 받침보다 높은 단계", 0x470a01d2d1271f8d),
+    ("def Powered", 0x54a8441e4344c6ac),
+    ("def RawClass", 0x071911d3302927be),
+    ("def Carries", 0xc95095ef1aa0e9da),
+    ("def Label", 0xef8a8f9d37f6734a),
+    ("def LabelsMatch", 0x6f92ca7c9e7a9f83),
+    ("def SignalSubset", 0xae1d5f3986e0ff14),
+    ("def CheckCase", 0x3e145b9b2eab9e05),
+    ("def Cut", 0xb743481de0695ba6),
+    ("def Strong", 0xf6c9667d4faccf55),
+    ("fact merged_dust", 0x07efa39dd1f353dd),
+  ] -- END rsdsl-hashes
+
+end RedstoneFormal
