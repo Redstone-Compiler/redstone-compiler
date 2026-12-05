@@ -64,6 +64,7 @@
 - Multi-seed combinational OFF/ON measurements of source-rank normalization: docs/combinational_source_rank_benchmark.md
 - DFF cold-search profiling, canonical source-rank optimization and preservation checks: docs/dff_search_optimization.md
 - Cold global DFF placement without a fixed latch, six-gate topology constraints, reproducible solver model and independent NBT stress verification: `docs/global_dff_search.md`
+- XOR2/half adder/MUX fast-optimality track (N2): profile, Φ-relative class-network block bound (closes default-Φ NAND2, XOR2 2x6x4 ∈ [15, 20]), vocabulary-restricted upper bounds, and why lower-bound UNSATs stall: `docs/fast_optimal_xor.md`; harness `exact/fast_opt_xor.rs`, bound `exact/class_bound.rs`, Lean `formal/RedstoneFormal/ClassNetwork.lean`.
 - Solver modeling DSL (rsdsl v2, crate `crates/rsdsl`): design and parity measurements `docs/solver_dsl_design.md`; grammar and language spec `docs/solver_dsl_grammar.md`; the exact placer's model is `src/transform/place_and_route/local_placer/exact/exact_placer.rsdsl` (grounded by `exact/dsl.rs`)
 
 When asked to create or preserve project documentation, add an appropriate file under `docs/` and link it from this file when it is useful for future agents.
