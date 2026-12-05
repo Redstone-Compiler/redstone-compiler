@@ -22,6 +22,7 @@ import RedstoneFormal.Domain.SupportBound
 import RedstoneFormal.Domain.BlockSearch
 import RedstoneFormal.Domain.BlockBound
 import RedstoneFormal.Domain.Dominance
+import RedstoneFormal.ClassNetwork
 
 /-!
 # Axiom audit
@@ -1429,3 +1430,32 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.Domain.Mirror.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Mirror.implementsAll_mirror
+
+/-! ## Class-network bound, local facts: `ClassNetwork.lean` (docs/fast_optimal_xor.md) -/
+
+/-- info: 'RedstoneFormal.ClassNetwork.torch_complement' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.torch_complement
+
+/-- info: 'RedstoneFormal.ClassNetwork.support_class_ne' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.support_class_ne
+
+/-- info: 'RedstoneFormal.ClassNetwork.formula_delivers' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.formula_delivers
+
+/-- info: 'RedstoneFormal.ClassNetwork.copy_class' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.copy_class
+
+/-- info: 'RedstoneFormal.ClassNetwork.strong_copy' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.strong_copy
+
+/-- info: 'RedstoneFormal.ClassNetwork.solid_sub' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.solid_sub
+
+/-- info: 'RedstoneFormal.ClassNetwork.merged_dust_sub' depends on axioms: [propext] -/
+#guard_msgs in #print axioms ClassNetwork.merged_dust_sub
+
+/-- info: 'RedstoneFormal.ClassNetwork.length_le_of_nodup_subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ClassNetwork.length_le_of_nodup_subset
+
+/-- info: 'RedstoneFormal.ClassNetwork.nodes_le_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ClassNetwork.nodes_le_cells

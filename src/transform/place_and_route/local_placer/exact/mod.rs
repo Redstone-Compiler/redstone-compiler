@@ -46,6 +46,7 @@ mod power_certificate;
 mod progress;
 mod proven_pruning;
 pub use proven_pruning::ProvenPruning;
+mod class_bound;
 mod dominance;
 pub use dominance::Dominance;
 #[cfg(test)]
@@ -70,6 +71,8 @@ mod fast_opt_dp;
 mod fast_opt_lower_bound;
 #[cfg(test)]
 mod fast_opt_n1;
+#[cfg(test)]
+mod fast_opt_xor;
 mod tiling;
 mod timing;
 mod verify;
@@ -474,6 +477,11 @@ pub struct ExactTuning {
     /// rejects budgets below it; the early stop is the same, and tiny
     /// instances skip the cardinality encoding (`docs/fast_optimal_a_tier.md`).
     pub static_block_floor: bool,
+    /// With `optimize`: also seed the proven lower bound with the
+    /// class-network bound (`class_bound.rs`), a Φ-relative bound over the
+    /// netlist's vocabulary; the larger of the two floors is used. The
+    /// argument is in `docs/fast_optimal_xor.md`; it is not a Lean theorem.
+    pub class_network_bound: bool,
     /// Optimality-preserving dominance constraints (D1–D3); see `dominance.rs`.
     pub dominance: Dominance,
     /// Reject combinational layouts whose present relations (`Feeds`, not
@@ -601,6 +609,7 @@ impl Default for ExactTuning {
             proven_pruning: ProvenPruning::default(),
             static_block_bound: false,
             static_block_floor: true,
+            class_network_bound: false,
             dominance: Dominance::default(),
             gate_cycle_check: true,
             prefer_logical_order: None,
@@ -754,6 +763,9 @@ pub struct ExactPlacerStats {
     pub improvements: usize,
     /// The best proven lower bound on the cost (core-guided search).
     pub lower_bound: Option<i64>,
+    /// With `optimize`: each accepted cheaper layout as (cost, wall time since
+    /// the worker portfolio started), in order.
+    pub improvement_trace: Vec<(i64, Duration)>,
 }
 
 #[derive(Debug, Clone)]
@@ -848,11 +860,15 @@ struct Incumbent {
     improvements: std::sync::atomic::AtomicUsize,
     /// Proven lower bound on the cost (`i64::MIN` until one is known).
     lower: std::sync::atomic::AtomicI64,
+    started: Instant,
+    trace: Mutex<Vec<(i64, Duration)>>,
 }
 
 impl Incumbent {
     fn new(progress: Option<std::path::PathBuf>) -> Self {
         Self {
+            started: Instant::now(),
+            trace: Mutex::new(Vec::new()),
             progress,
             best: Mutex::new(None),
             cost: std::sync::atomic::AtomicI64::new(i64::MAX),
@@ -890,6 +906,7 @@ impl Incumbent {
             );
         }
         *best = Some((cost, Box::new(placement), seed));
+        self.trace.lock().unwrap().push((cost, self.started.elapsed()));
         self.cost.store(cost, Ordering::Relaxed);
         self.improvements.fetch_add(1, Ordering::Relaxed);
     }
@@ -1058,7 +1075,13 @@ impl ExactLocalPlacer {
         // a cheaper layout cannot exist, so a budget below it is infeasible, the
         // model gets it as a floor on the block count, and with `optimize` a
         // layout that meets it is optimal without an UNSAT proof.
-        let floor = block_bound::static_floor(&self.netlist, config);
+        let floor = match (
+            block_bound::static_floor(&self.netlist, config),
+            class_bound::class_floor(&self.netlist, config),
+        ) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
         if let (Some(floor), Some(max_blocks)) = (floor, config.max_blocks) {
             if max_blocks < floor {
                 tracing::info!(floor, max_blocks, "block budget below the static block bound");
@@ -1177,6 +1200,7 @@ impl ExactLocalPlacer {
         if let Some(incumbent) = incumbent {
             stats.optimal = incumbent.proven.load(Ordering::Relaxed);
             stats.improvements = incumbent.improvements.load(Ordering::Relaxed);
+            stats.improvement_trace = std::mem::take(&mut *incumbent.trace.lock().unwrap());
             let lower = incumbent.lower.load(Ordering::Relaxed);
             stats.lower_bound = (lower != i64::MIN).then_some(lower);
             if let Some((cost, placement, seed)) = incumbent.best.into_inner().unwrap() {
