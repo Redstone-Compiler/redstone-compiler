@@ -61,6 +61,14 @@ Cut에서는 그 조건이 적용되지 않는다. 블록→가루에서는 보�
 
 Z3 검증 스키마: `(F∧¬cut⇒a=b) ∧ F∧¬cut∧a≠b`는 UNSAT.
 
+**모드 의존(Lean 검증):** 위 유도는 가루·리피터 sink에 역방향 함의가 있는
+`3e9a4cc` 모델 기준이다. 이후 추가된 `merged_dust()`(`case_rank_levels > 0` 또는
+`lazy_dust_merge`)는 가루 sink의 역방향을 grounding하지 않는다. 이 모드에서 L2와
+C04를 절로 추가하면 토치 두 개가 한 가루를 OR로 구동하는 정상 배치를 자른다
+(`formal/RedstoneFormal/Lemmas.lean`의 `L2_not_preserving_mergedDust`). 가루↔가루
+연결은 양방향 Feeds 덕분에 여전히 성립한다(`L2_dust_symm`). 자세한 내용은
+[lean_exact_placer_verification.md](lean_exact_placer_verification.md).
+
 ## 폐기한 일반화 — 예외를 없애면 안전하지 않다
 
 두 반례는 국소 Boolean 전제의 반례이며, 완성된 Minecraft 배치를 생성한 결과는 아니다.
@@ -156,6 +164,9 @@ Z3 5.3.3; 기존 모델 SHA-256: `1ac2de3341256496f20edda514c91ee195208f3c64e80a
 기존 L1/L2와 별도로 새 실험 후보를 48개 모았다. 식은 연구용 축약 표기이며
 바로 실행되는 rsdsl은 아니다. **C01–C32도 아직 proven lemma가 아니다.**
 일반 증명·전체 모델 반례 검사·성능 검사를 통과해야 채택한다.
+예외로 C04(가루·리피터 sink의 역방향 함의가 있는 모드만)와 C12는 Lean에서 Φ 전기
+조각 위의 일반 증명을 마쳤다(`formal/RedstoneFormal/Lemmas.lean`). 전체 모델 반례
+검사와 성능 검사는 아직 하지 않았다.
 기계가 읽을 수 있는 동일 목록은 [candidates.json](../tools/pruning_lab/candidates.json)에 있다.
 
 - C01–C32: 기존 모델에서 함의되는지 검증할 추가 제약 32개.
