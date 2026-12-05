@@ -9,6 +9,7 @@ import RedstoneFormal.Certificate
 import RedstoneFormal.Observation
 import RedstoneFormal.TickExec
 import RedstoneFormal.PhiExamples
+import RedstoneFormal.SeqExamples
 
 /-!
 # Axiom audit
@@ -925,3 +926,119 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 
 /-- info: 'RedstoneFormal.Geo.ring_no_timing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Geo.ring_no_timing
+
+/-! ## G1 for sequential circuits (state cut, hold/set/reset, SR latch fixture) -/
+
+/-- info: 'RedstoneFormal.Physics.cutSettled_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms cutSettled_iff
+
+/-- info: 'RedstoneFormal.Physics.settled_iff_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms settled_iff_cut
+
+/-- info: 'RedstoneFormal.Physics.staged_input' depends on axioms: [propext] -/
+#guard_msgs in #print axioms staged_input
+
+/-- info: 'RedstoneFormal.Physics.cut_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms cut_unique
+
+/-- info: 'RedstoneFormal.Physics.cut_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms cut_exists
+
+/-- info: 'RedstoneFormal.Physics.cut_converges' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms cut_converges
+
+/-- info: 'RedstoneFormal.Physics.settled_store_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms settled_store_unique
+
+/-- info: 'RedstoneFormal.Physics.settled_differ_at_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms settled_differ_at_cut
+
+/-- info: 'RedstoneFormal.Physics.store_occurs_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms store_occurs_iff
+
+/-- info: 'RedstoneFormal.Physics.realizes_settled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms realizes_settled
+
+/-- info: 'RedstoneFormal.Physics.realizes_classify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms realizes_classify
+
+/-- info: 'RedstoneFormal.Physics.run_stays' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms run_stays
+
+/-- info: 'RedstoneFormal.Physics.arrives_under' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms arrives_under
+
+/-- info: 'RedstoneFormal.Physics.converges_under' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms converges_under
+
+/-- info: 'RedstoneFormal.Physics.s2_tick2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms s2_tick2
+
+/-- info: 'RedstoneFormal.Physics.s2_levers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms s2_levers
+
+/-- info: 'RedstoneFormal.Physics.seq_forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms seq_forced
+
+/-- info: 'RedstoneFormal.Physics.seq_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms seq_hold
+
+/-- info: 'RedstoneFormal.Physics.SR.cutOf' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SR.cutOf
+
+/-- info: 'RedstoneFormal.Physics.SR.staged_cut' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SR.staged_cut
+
+/-- info: 'RedstoneFormal.Physics.SR.realizes' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SR.realizes
+
+/-- info: 'RedstoneFormal.Physics.SR.cut_table' depends on axioms: [propext] -/
+#guard_msgs in #print axioms SR.cut_table
+
+/-- info: 'RedstoneFormal.Physics.SR.settled_table' depends on axioms: [propext] -/
+#guard_msgs in #print axioms SR.settled_table
+
+/-- info: 'RedstoneFormal.Physics.SR.state_settled_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.state_settled_iff
+
+/-- info: 'RedstoneFormal.Physics.SR.fixed_points' does not depend on any axioms -/
+#guard_msgs in #print axioms SR.fixed_points
+
+/-- info: 'RedstoneFormal.Physics.SR.memory' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.memory
+
+/-- info: 'RedstoneFormal.Physics.SR.not_staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.not_staged
+
+/-- info: 'RedstoneFormal.Physics.SR.classify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.classify
+
+/-- info: 'RedstoneFormal.Physics.SR.settled_eq_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.settled_eq_state
+
+/-- info: 'RedstoneFormal.Physics.SR.timed' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms SR.timed
+
+/-- info: 'RedstoneFormal.Physics.SR.forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.forced
+
+/-- info: 'RedstoneFormal.Physics.SR.hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.hold
+
+/-- info: 'RedstoneFormal.Physics.SR.follows_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms SR.follows_spec
+
+/-- info: 'RedstoneFormal.Physics.SR.race_not_hold' does not depend on any axioms -/
+#guard_msgs in #print axioms SR.race_not_hold
+
+/-- info: 'RedstoneFormal.Physics.dffSpec_settles' does not depend on any axioms -/
+#guard_msgs in #print axioms dffSpec_settles
+
+/-- info: 'RedstoneFormal.Physics.dffSpec_falling_edge' does not depend on any axioms -/
+#guard_msgs in #print axioms dffSpec_falling_edge
+
+/-- info: 'RedstoneFormal.Physics.dffSpec_holds' does not depend on any axioms -/
+#guard_msgs in #print axioms dffSpec_holds
+
+/-- info: 'RedstoneFormal.Physics.dLatchSpec_follows' does not depend on any axioms -/
+#guard_msgs in #print axioms dLatchSpec_follows
