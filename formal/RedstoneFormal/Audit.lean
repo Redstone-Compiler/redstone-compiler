@@ -15,6 +15,7 @@ import RedstoneFormal.SeqExamples
 import RedstoneFormal.Domain.Monotone
 import RedstoneFormal.Domain.Locality
 import RedstoneFormal.Domain.TorchBound
+import RedstoneFormal.Domain.Frontier
 
 /-!
 # Axiom audit
@@ -1213,3 +1214,23 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 
 /-- info: 'RedstoneFormal.Geo.merged_keeps_or' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Geo.merged_keeps_or
+
+-- Frontier DP (track T4, docs/frontier_dp_optimal.md)
+
+/-- info: 'RedstoneFormal.Domain.cellSettled_slocal' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.cellSettled_slocal
+
+/-- info: 'RedstoneFormal.Domain.settled_glue_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settled_glue_iff
+
+/-- info: 'RedstoneFormal.Domain.summary_exact' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.summary_exact
+
+/-- info: 'RedstoneFormal.Domain.founded_of_settled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.founded_of_settled
+
+/-- info: 'RedstoneFormal.Domain.settled_relaxed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settled_relaxed
+
+/-- info: 'RedstoneFormal.Domain.phi_relaxed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.phi_relaxed

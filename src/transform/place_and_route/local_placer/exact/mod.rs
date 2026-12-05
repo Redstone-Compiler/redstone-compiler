@@ -57,6 +57,8 @@ mod tests;
 mod default_mode_ring;
 #[cfg(test)]
 mod representation_loss;
+#[cfg(test)]
+mod fast_opt_dp;
 mod tiling;
 mod timing;
 mod verify;
