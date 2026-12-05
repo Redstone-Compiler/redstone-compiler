@@ -8,6 +8,7 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'crates/nbt-sim-wasm/**'
+      - 'formal/**'
       - 'src/**'
       - 'tools/nbt-viewer/**'
   push:
@@ -18,6 +19,7 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'crates/nbt-sim-wasm/**'
+      - 'formal/**'
       - 'src/**'
       - 'tools/nbt-viewer/**'
 
@@ -31,7 +33,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Lean build + `lake exe site-export`: the data of the /formal page
+  # (docs/formal_site_design.md). A failed Lean build, Audit drift or a catalog name that
+  # does not exist fails this job and blocks the deploy.
+  formal-data:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: formal
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Lean toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain') }}
+
+      - name: Install elan
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+              | sh -s -- -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean project
+        run: lake build
+
+      - name: Export formal.json
+        run: lake exe site-export --out site-data/formal.json --sha ${{ github.sha }}
+
+      - name: Upload formal.json
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-data
+          path: formal/site-data/formal.json
+
   build:
+    needs: formal-data
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -77,6 +118,12 @@ jobs:
 
       - name: Build WASM simulator
         run: npm run build:wasm
+
+      - name: Download formal.json
+        uses: actions/download-artifact@v4
+        with:
+          name: formal-data
+          path: tools/nbt-viewer/public/formal
 
       - name: Build viewer
         run: npm run build

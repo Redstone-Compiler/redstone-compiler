@@ -13,11 +13,13 @@
   },
   "dependencies": {
     "@viz-js/viz": "^3.27.0",
+    "d3-force": "3.0.0",
     "deepslate": "^0.25.1",
     "fflate": "^0.8.3",
     "gl-matrix": "^3.4.4"
   },
   "devDependencies": {
+    "@types/d3-force": "3.0.10",
     "typescript": "^5.4.5",
     "vite": "^5.2.11"
   }

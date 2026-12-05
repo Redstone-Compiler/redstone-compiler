@@ -1,7 +1,7 @@
 # `/formal` Lean 형식화 시각화 페이지 설계
 
-상태: **구상**. 구현과 배포 워크플로 변경은 하지 않았다. 데이터 추출만 작은
-프로토타입으로 실현 가능성을 확인했다(부록 A).
+상태: **구현함**(7절 "구현 결과"). 1–6절은 구현 전 설계이고, 구현은 사용자 결정에 따라
+첫 화면을 "전체 정리·정의 의존 그래프"로 바꿨다(7.1절). 설계와 다른 점은 7절에 적었다.
 
 대상 URL: <https://redstone-compiler.github.io/redstone-compiler/formal/>
 
@@ -390,6 +390,131 @@ v0의 완료 기준: Pages의 `/redstone-compiler/formal/`에서 228개 정리�
   기본 숨김 대상에 넣을지 v1에서 실제 그림을 보고 정한다.
 * M5의 rsdsl export(B)가 생기면 rsdsl 규칙 ↔ Lean 정의 대응도 노드로 보일 수 있다. 스키마에
   `"rsdsl": "…"` 필드를 예약해 둔다.
+
+## 7. 구현 결과
+
+### 7.1 설계에서 바꾼 것
+
+| 항목 | 설계(1–6절) | 구현 | 이유 |
+|---|---|---|---|
+| 첫 화면 | 목표 카드 + 로드맵 + 모듈 DAG. 전체 그래프는 그리지 않음 | **전체 의존 그래프**가 가운데 작업면. 목표·분류·공리 분포는 오른쪽 개요 패널, 로드맵·미증명은 하단 서랍 | 사용자 결정. 모듈별 클러스터, hover 이웃 강조, 필터, ego 모드로 수백 노드를 읽게 한다 |
+| 레이아웃 | 모듈 DAG·ego 그래프만 `dot` | 전체: 모듈 앵커는 `dot`, 선언은 d3-force(Web Worker). ego: `dot` | 7.3절 측정 |
+| catalog | `formal/site/catalog.toml` | `formal/site/catalog.json` | Lean core에 JSON 파서가 있다(`Lean.Json`). TOML은 Lake 내부 파서를 import해야 한다 |
+| 후보 격자·모드 표 | v2 | 구현 안 함 | 그래프가 우선. 분류 필터로 반례·G2를 골라 볼 수는 있다 |
+| 노드 집합 | 구조체 projection·파생 인스턴스 포함(651) | 구조체 필드(projection), `deriving`이 만든 `instDecidableEq*`·`instRepr*` 등, 생성자·재귀자·`match_`/`proof_`/`eq_` 보조 상수는 노드가 아니다 | 이들의 의존은 소속 선언으로 **전이적으로** 넘긴다(`foo.match_1`이 쓰는 정의는 `foo`의 간선) |
+
+### 7.2 데이터: `lake exe site-export`
+
+`formal/SiteExport.lean`(약 300줄), `formal/lakefile.toml`의 `[[lean_exe]] site-export`
+(`supportInterpreter = true`, default target 아님). 실행:
+
+```sh
+cd formal
+~/.elan/bin/lake build && ~/.elan/bin/lake exe site-export \
+  --out ../tools/nbt-viewer/public/formal/formal.json   # --sha 생략 시 git rev-parse HEAD
+```
+
+출력 필드: `meta{sha, lean, repo}`, `stats`, `modules[{name, file, imports, doc}]`,
+`decls[{id, name, kind, module, range, statement, doc, typeDeps, proofDeps, axioms, sorry,
+native, audited, category, categoryAuto}]`, catalog의 `goals`, `roadmap`, `unproved`.
+
+* `statement`: `PrettyPrinter.ppSignature`, 폭 100, `RedstoneFormal` 이름공간 안에서
+  `RedstoneFormal.Physics`를 연 상태로 출력(소스와 같은 짧은 이름).
+* `typeDeps`: 진술(타입)이 쓰는 사용자 선언. `proofDeps`: 값(증명/본문)이 쓰고 진술은 쓰지
+  않는 사용자 선언. 둘은 겹치지 않는다.
+* `audited`: `Audit.lean`의 `/-- info: 'X' depends on axioms ...` 메시지에서 읽은 완전한 이름.
+* `sorry`/`native`: `collectAxioms`에 `sorryAx` / `Lean.ofReduceBool`·`Lean.ofReduceNat`·
+  `Lean.trustCompiler`가 있는지. 하나라도 있으면 export가 exit 1.
+* catalog의 `decls`·`categories`에 없는 이름이 있으면 exit 1(확인: 존재하지 않는 이름을 넣은
+  catalog로 실행하면 `names declarations that do not exist: [...]`와 함께 1로 끝난다).
+* 분류(`category`)는 1.2절의 이름 규칙(`g2`, `counterexample`, `physics`, `spec`, `lemma`,
+  정리가 아니면 `definition`)이고 catalog `categories`가 덮어쓴다(현재 `eager_founded` → `g2` 하나).
+
+측정(로컬 macOS, Lean v4.36.0):
+
+| 항목 | 이 브랜치(#77 위, `9ef74ed`) | master `81cf91b`(M3·M4 포함) |
+|---|---|---|
+| 모듈(`RedstoneFormal.*`) | 13 | 18 |
+| 노드 | **461** (theorem 212, def 211, inductive 22, structure 16) | **609** (theorem 297, def 268, inductive 23, structure 21) |
+| 진술 간선 / 증명 전용 간선 | 1694 / 1101 (합 2795) | 2274 / 1744 (합 4018) |
+| Audit 가드 / 노드로 찾은 수 | 164 / 164 | 188 / 188 |
+| sorry / native | 0 / 0 | 0 / 0 |
+| 분류 | definition 249, lemma 91, spec 54, g2 33, counterexample 22, physics 12 | definition 312, physics 97, lemma 91, spec 54, g2 33, counterexample 22 |
+| 진입차수 상위 | `Electrical` 212, `Sink` 183, `Source` 166, `Feed` 162, `Mode` 117 | `Electrical` 212, `Physics.Pos` 184, `Sink` 183, `Source` 166, `Feed` 162 |
+| export 시간(import 포함) | 0.30–0.38 s (import 0.10–0.13 s) | 0.35–0.37 s |
+| `formal.json` / gzip | 251 KB / 44 KB | 330 KB / 57 KB |
+
+master 수치는 같은 `SiteExport.lean`을 master 체크아웃에 복사해 잰 것이다. 설계 2.3절의
+651 노드(228 정리)와 다른 것은 노드 정의가 다르기 때문이다: 228 정리 중 16개는 구조체
+필드(`EagerPhi.coverage` 등, projection)라 여기서는 구조체 노드에 접힌다(212 = 228 − 16).
+
+### 7.3 레이아웃 선택과 측정
+
+master 데이터(609 노드, 4018 간선)로 Node에서 `@viz-js/viz` 3.27과 d3-force 3.0.0을 잰 값:
+
+| 방식 | 시간 | 결과 |
+|---|---|---|
+| `dot` 전체 | 9.2 s | bounding box 81528 × 1058 pt(가로세로비 77:1). 화면에 맞추면 노드가 점이 된다. 탈락 |
+| `sfdp` 전체 | 3.1 s | 18000 × 37000 pt 털뭉치. 탈락 |
+| `neato` 전체 | 2.1 s | 15000 × 15000 pt. 모듈 구조가 안 보인다. 탈락 |
+| d3-force 300 tick(초기 설정) | 0.65 s | 채택 후보 |
+
+채택: **모듈 앵커는 `dot`(모듈 import DAG, 왼쪽이 기초 모듈), 선언은 앵커로 당기는
+d3-force**(`src/formal/force.ts`). 같은 모듈 안 간선은 강하게, 모듈 사이 간선은 약하게 당기고
+(`0.5` 대 `0.04`, d3 기본처럼 차수로 나눔), `forceX/Y`가 앵커로 당기며 `forceCollide`가 겹침을
+막는다. 초기 위치는 앵커 둘레의 황금각 나선, 난수는 고정 seed LCG라 같은 JSON이면 같은 그림이다.
+힘 계산은 Web Worker에서 돈다(`layout.worker.ts`; Worker를 못 만들면 메인 스레드).
+
+ego 모드(선택 노드의 의존 k단계·사용처 k단계, 기본 2/1, 진입차수 상위 8개 허브는 기본 제외)는
+`dot`(LR, 의존이 왼쪽)으로 배치하고 스플라인 간선을 그린다. 전체 ↔ ego 전환은 위치 보간 애니메이션.
+
+렌더러는 Canvas 2D(WebGL 불필요). 브라우저 측정(Claude 앱 내장 브라우저, 프로덕션 빌드,
+`/redstone-compiler/` base, 1440×900, master 데이터):
+
+| 항목 | 값 |
+|---|---|
+| 모듈 앵커 `dot` | 10–44 ms |
+| force 300 tick(Worker 안) | 438–486 ms |
+| `render()` 한 번(전체 그래프, fit / hover 강조 / 확대해 라벨 표시) | 0.5 / 0.6 / 0.5 ms (중앙값, 30회) |
+| ego(eager_founded, 2/1): 30 노드 85 간선 `dot` | 10–15 ms, `render()` 0.6–0.9 ms |
+
+`render()` 시간은 CPU 쪽 경로 구성·그리기 호출 시간이다. 휠 이벤트를 매 프레임 보내며 잰
+`requestAnimationFrame` 간격은 창 상태에 따라 6.9 ms(앞에 보일 때)와 27.8 ms(내장 브라우저
+패널이 다른 일을 할 때)로 달랐는데, 둘 다 `render()`보다 훨씬 커서 그리기가 병목이 아니다.
+GPU 합성 시간은 재지 않았다. 페이지 번들: `formal-*.js` 53 KB(gzip 20 KB), worker 15 KB,
+CSS 15 KB; Graphviz wasm 번들(1.27 MB, gzip 486 KB)은 데이터와 병렬로 지연 로드한다.
+
+### 7.4 페이지 (`tools/nbt-viewer/formal/index.html`, `src/formal/*`)
+
+* 셸: 상단 바(경로 breadcrumb, 가운데 검색 `⌘K`/`Ctrl K`/`/`, 칩 COMMIT·LEAN·THM·DEF·SORRY·NATIVE·AUDIT,
+  테마 토글), 왼쪽 280px 레일(모듈 트리: 모듈 → 선언, 정리/기타 수, 모듈 표시 토글, 종류·분류
+  필터), 가운데 그래프, 오른쪽 380px 상세 패널, 하단 26px 상태 바(노드·간선 수, 레이아웃·그리기
+  시간, ROADMAP·NOT PROVED 서랍 토글). 어두운 테마가 기본, `data-theme`·`?theme=light`·localStorage.
+* 그래프: 노드 색은 모듈(또는 분류), 원은 정리, 둥근 사각형은 정의·타입, 흰 테두리는 Audit 대상,
+  크기는 √진입차수. 간선 실선=진술, 점선=증명 전용. hover/선택 시 쓰는 것(하늘색)·쓰이는 것(주황)
+  강조. 줌·팬, 더블클릭/`E`로 ego, `F` fit, `Esc` 해제. URL `#decl=<이름>&ego=<위>,<아래>`.
+* 상세: 종류·모듈·소스 링크 `blob/<sha>/formal/<경로>#Lx-Ly`, 분류·Audit·sorry/native 배지,
+  공리, 진술(pp), docstring(마크다운 일부), 진술이 쓰는 것 / 증명이 쓰는 것 / 쓰이는 곳 목록.
+* 선택이 없을 때 오른쪽은 개요: 목표 G1–G3(catalog), 분류별 수, 정리의 공리 조합 분포, 많이 쓰이는 선언.
+* 좁은 화면(< 860px): 레일은 ☰ 오버레이, 상세는 아래 시트.
+
+스크린샷(master 데이터): [다크·전체](images/formal_site_dark.png), [라이트·ego](images/formal_site_light.png).
+
+### 7.5 통합과 CI
+
+* `tools/nbt-viewer/vite.config.ts`: `rollupOptions.input`에 `main`(기존 뷰어)과 `formal`.
+  기존 뷰어 번들은 바뀌지 않는다(`main-*.js`가 그대로 나오고 로컬 미리보기에서 열림 확인).
+* `formal.json`은 `tools/nbt-viewer/public/formal/formal.json`(gitignore). 없으면 페이지가 생성 명령을 보인다.
+* 의존성: `d3-force` 3.0.0, devDependency `@types/d3-force` 3.0.10.
+* `.github/workflows/deploy-nbt-viewer.yml`: `formal-data` job(elan 설치, `~/.elan` 캐시,
+  `lake build`, `lake exe site-export --sha $GITHUB_SHA`, artifact 업로드), `build`가 `needs: formal-data`로
+  artifact를 `public/formal/`에 받는다. PR·push 트리거 `paths`에 `formal/**` 추가. CI 실행 시간은 아직 재지 않았다.
+
+### 7.6 남은 것
+
+* 후보 C01–C48 격자, 모드 표(v2), 커밋 간 비교(v3).
+* 큰 모듈(Candidates 142 선언) 안에서 `Cxx` 묶음 접기.
+* 공리 조합·Audit 여부 필터, 허브 간선 숨김 토글(전체 그래프).
 
 ## 부록 A. 추출 프로토타입
 

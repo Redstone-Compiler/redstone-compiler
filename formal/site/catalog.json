@@ -1,0 +1,143 @@
+{
+  "_comment": "Hand-written part of the /formal page (docs/formal_site_design.md). Every name under \"decls\" and \"categories\" must exist; `lake exe site-export` exits 1 otherwise. Statuses mirror docs/lean_exact_placer_verification.md (sections 요약, 4.4, 7).",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Output soundness",
+      "status": "partial",
+      "summary": "A placement that satisfies Φ (or a certificate) implements its truth table in simulation. For combinational circuits S1 semantics, S-b uniqueness and S-c convergence are proved under the semantic hypothesis `Staged` (M4). S-a and Φ ⇒ `Staged` remain.",
+      "doc": "docs/lean_exact_placer_verification.md#44-soundness-g1--진술과-분해",
+      "decls": []
+    },
+    {
+      "id": "G2",
+      "title": "Pruning completeness",
+      "status": "partial",
+      "summary": "Pruning clauses do not cut valid solutions. Proved over the electrical fragment of Φ: L1, L2 (formula mode), C04, C12, region cut, eager order ⇒ Founded; candidates C01–C48 judged. Counterexamples where a clause cuts a valid solution are proved too.",
+      "doc": "docs/lean_exact_placer_verification.md#42-해-보존-g2--증명한-것",
+      "decls": [
+        "RedstoneFormal.L1",
+        "RedstoneFormal.C12_preserving",
+        "RedstoneFormal.regionCut_of_founded",
+        "RedstoneFormal.eager_founded",
+        "RedstoneFormal.L2_not_preserving_mergedDust",
+        "RedstoneFormal.eager_strong_counterexample"
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Speed-up from proved pruning",
+      "status": "not-started",
+      "summary": "Put only proved clauses in the model and measure. Path defined only: nothing measured, no performance claim.",
+      "doc": "docs/lean_exact_placer_verification.md#45-가속-g3으로-가는-경로",
+      "decls": []
+    }
+  ],
+  "roadmap": [
+    {
+      "id": "M0",
+      "status": "done",
+      "prs": [
+        71
+      ],
+      "title": "Lean project, electrical Φ, L1/L2/C04/C12/region cut, physics v0",
+      "decls": [
+        "RedstoneFormal.L1",
+        "RedstoneFormal.regionCut_of_founded"
+      ]
+    },
+    {
+      "id": "M1",
+      "status": "done",
+      "prs": [
+        74
+      ],
+      "title": "Φ spec update, full mode table, encoding lemmas, rule hash drift check",
+      "decls": [
+        "RedstoneFormal.rule_iff_soundnessOn",
+        "RedstoneFormal.torchRule_iff_grouped"
+      ]
+    },
+    {
+      "id": "M2",
+      "status": "partial",
+      "prs": [
+        72
+      ],
+      "title": "Differential tests P1 (done), P2, P3",
+      "doc": "docs/lean_differential_p1.md"
+    },
+    {
+      "id": "M3",
+      "status": "done",
+      "prs": [
+        75
+      ],
+      "title": "Certificate checker (A): 38 of 39 stored certificates pass, 1 outside the fragment, 0 fail",
+      "doc": "docs/lean_certificate_checker.md"
+    },
+    {
+      "id": "M4",
+      "status": "partial",
+      "prs": [
+        76
+      ],
+      "title": "S1 semantics, S-b uniqueness, S-c convergence (combinational) under `Staged`; S-a open",
+      "doc": "docs/lean_g1_combinational.md"
+    },
+    {
+      "id": "M5",
+      "status": "partial",
+      "prs": [
+        73
+      ],
+      "title": "Candidate verdicts C01–C48 done; rsdsl export (B) and G3 measurements open"
+    },
+    {
+      "id": "M6",
+      "status": "not-started",
+      "prs": [],
+      "title": "Physical completeness (representation lemma) piece by piece"
+    }
+  ],
+  "unproved": [
+    {
+      "title": "G1 for the whole Φ: S-a (fixed point) and Φ ⇒ Staged",
+      "checkedBy": "S-b and S-c are proved under `Staged`; certificates of stored results are checked by `lake exe cert-check`",
+      "doc": "docs/lean_g1_combinational.md"
+    },
+    {
+      "title": "rsdsl model ≡ Lean Φ",
+      "checkedBy": "Transcribed by hand; `tests/lean_rule_drift.rs` fails when the transcribed rules change",
+      "doc": "docs/exact_placer_constraint_formula.md"
+    },
+    {
+      "title": "Encoding-lemma hypotheses hold in the Rust implementation",
+      "checkedBy": "Rust test `compact_codes_satisfy_the_lean_code_hypotheses`",
+      "doc": "docs/lean_exact_placer_verification.md"
+    },
+    {
+      "title": "Native clauses do not cut solutions (power_certificate, bus_power, sweep_power, bus_origins, graph masks)",
+      "checkedBy": "Classified only",
+      "doc": "docs/exact_placer_constraint_formula.md"
+    },
+    {
+      "title": "Lean physics ≡ Minecraft and the Rust simulator",
+      "checkedBy": "Differential test P1 measured on small boxes",
+      "doc": "docs/lean_differential_p1.md"
+    },
+    {
+      "title": "Out-of-scope candidates among C01–C48",
+      "checkedBy": "Reasons listed per candidate",
+      "doc": "docs/exact_placer_derived_lemmas.md"
+    },
+    {
+      "title": "Order results under case rank coverage, lazy_dust_merge and graph_mask_power",
+      "checkedBy": "Not checked",
+      "doc": "docs/lean_exact_placer_verification.md"
+    }
+  ],
+  "categories": {
+    "RedstoneFormal.eager_founded": "g2"
+  }
+}
