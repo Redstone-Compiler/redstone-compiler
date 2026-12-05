@@ -19,6 +19,14 @@
 //!
 //! The clause is a *restriction*, not an implied clause: it removes layouts
 //! with a structural gate cycle even when the cycle never carries power.
+//!
+//! Acceptance is decided by `stage_relax::stages` (crate `crates/stage-relax`):
+//! a model passes only when that relaxation returns a stage function. The
+//! crate is translated to Lean by Aeneas, and `formal-aeneas/` proves that a
+//! returned stage function respects every arc and, given that the arcs cover
+//! the decoded world's `Feeds` and torch supports, is a `GateAcyclic` witness
+//! (`gateAcyclic_of_stages`, `docs/aeneas_evaluation.md`). The cycle search
+//! below only builds the blocking clauses.
 
 use petgraph::algo::kosaraju_scc;
 use petgraph::graph::{DiGraph, NodeIndex};
@@ -131,11 +139,26 @@ fn strict_cycles(cells: usize, arcs: &[Arc]) -> Vec<Vec<Lit>> {
     cycles
 }
 
-/// Adds one clause per strongly connected component that holds a strict
-/// arc; returns how many.
+fn core_arcs(arcs: &[Arc]) -> Vec<stage_relax::Arc> {
+    arcs.iter()
+        .map(|arc| stage_relax::Arc { from: arc.from, to: arc.to, strict: arc.strict })
+        .collect()
+}
+
+/// Accepts the model when `stage_relax::stages` finds a stage function
+/// (returns 0). Otherwise adds one clause per strongly connected component
+/// that holds a strict arc; returns how many.
 pub(super) fn refine(encoding: &Encoding, solver: &mut SatSolver) -> usize {
+    let cells = encoding.geometry.len();
     let arcs = arcs(encoding, &|lit| solver.value(lit));
-    let cycles = strict_cycles(encoding.geometry.len(), &arcs);
+    if stage_relax::stages(cells, &core_arcs(&arcs)).is_some() {
+        return 0;
+    }
+    let cycles = strict_cycles(cells, &arcs);
+    assert!(
+        !cycles.is_empty(),
+        "stage relaxation did not settle, but no cycle through a strict arc was found"
+    );
     for cycle in &cycles {
         let clause = cycle.iter().map(|&lit| -lit).collect::<Vec<_>>();
         solver.add_clause(&clause);
@@ -144,32 +167,14 @@ pub(super) fn refine(encoding: &Encoding, solver: &mut SatSolver) -> usize {
 }
 
 /// A stage function respecting every present relation and torch support,
-/// when one exists: the longest strict-arc count over the component DAG.
+/// when one exists (`stage_relax::stages`: Bellman-Ford relaxation, at most
+/// `cells + 1` passes).
 pub(super) fn stages(encoding: &Encoding, value: &dyn Fn(Lit) -> bool) -> Option<Vec<usize>> {
     stages_of(encoding.geometry.len(), &arcs(encoding, value))
 }
 
 fn stages_of(cells: usize, arcs: &[Arc]) -> Option<Vec<usize>> {
-    if !strict_cycles(cells, arcs).is_empty() {
-        return None;
-    }
-    // Bellman-Ford style relaxation; at most `cells` rounds without a
-    // strict cycle (a zero-weight cycle cannot raise a value).
-    let mut stage = vec![0usize; cells];
-    for _ in 0..=cells {
-        let mut changed = false;
-        for arc in arcs {
-            let need = stage[arc.from] + usize::from(arc.strict);
-            if stage[arc.to] < need {
-                stage[arc.to] = need;
-                changed = true;
-            }
-        }
-        if !changed {
-            return Some(stage);
-        }
-    }
-    unreachable!("no strict cycle, so the relaxation converges")
+    stage_relax::stages(cells, &core_arcs(arcs))
 }
 
 #[cfg(test)]
@@ -198,6 +203,38 @@ mod tests {
             assert!(stage[a.from] + usize::from(a.strict) <= stage[a.to], "{a:?} {stage:?}");
         }
         assert_eq!(stages_of(2, &[arc(0, 1, true, 1), arc(1, 0, false, 2)]), None);
+    }
+
+    /// The acceptance (`stage_relax::stages`, proved sound in `formal-aeneas/`)
+    /// agrees with the SCC cycle search on random graphs: it accepts exactly
+    /// when no cycle runs through a strict arc. The completeness direction
+    /// is measured here, not proved (`docs/aeneas_evaluation.md` 3.5).
+    #[test]
+    fn relaxation_agrees_with_cycle_search() {
+        use rand::{Rng, SeedableRng};
+        let mut rng = rand::rngs::StdRng::seed_from_u64(7);
+        let (mut accepted, mut rejected) = (0, 0);
+        for _ in 0..20_000 {
+            let cells = rng.gen_range(1..=9);
+            let count = rng.gen_range(0..=14);
+            let arcs: Vec<Arc> = (0..count)
+                .map(|index| {
+                    arc(rng.gen_range(0..cells), rng.gen_range(0..cells), rng.gen_bool(0.3), index + 1)
+                })
+                .collect();
+            let acyclic = strict_cycles(cells, &arcs).is_empty();
+            let stage = stages_of(cells, &arcs);
+            assert_eq!(stage.is_some(), acyclic, "{cells} {arcs:?}");
+            if let Some(stage) = stage {
+                for a in &arcs {
+                    assert!(stage[a.from] + usize::from(a.strict) <= stage[a.to]);
+                }
+                accepted += 1;
+            } else {
+                rejected += 1;
+            }
+        }
+        assert!(accepted > 1000 && rejected > 1000, "{accepted} {rejected}");
     }
 
     #[test]

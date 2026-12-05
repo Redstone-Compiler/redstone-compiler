@@ -1,0 +1,7 @@
+[package]
+name = "stage-relax"
+version = "0.1.0"
+edition = "2021"
+description = "Pure stage-function relaxation for the gate-cycle check; translated to Lean by Aeneas (formal-aeneas/)"
+
+[dependencies]

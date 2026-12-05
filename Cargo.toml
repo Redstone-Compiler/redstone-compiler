@@ -8,6 +8,7 @@ members = [
     ".",
     "crates/nbt-sim-wasm",
     "crates/rsdsl",
+    "crates/stage-relax",
 ]
 resolver = "2"
 
@@ -42,3 +43,5 @@ mimalloc = "0.1.43"
 cadical = "0.1.16"
 # Constraint modeling DSL that grounds the exact placer's model to CNF.
 rsdsl = { path = "crates/rsdsl" }
+# Gate-cycle acceptance (stage relaxation), translated to Lean by Aeneas (formal-aeneas/).
+stage-relax = { path = "crates/stage-relax" }
