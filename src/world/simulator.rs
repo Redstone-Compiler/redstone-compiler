@@ -1036,7 +1036,14 @@ impl Simulator {
                 tracing::debug!("simulator cycle: {local_cycle}/{}", self.cycle);
             }
 
-            if !self.normalize_signal_levels() {
+            // Normalization reports changes in dust strength and solid power
+            // counts. A solid whose power moves from one source to another in
+            // the same cycle keeps a nonzero count, so no torch event fires
+            // and normalization sees no change. Check the torches directly so
+            // such a torch is still re-evaluated before the run is reported as
+            // settled.
+            let normalized = self.normalize_signal_levels();
+            if !normalized && !self.has_stale_torch() {
                 break;
             }
             self.enqueue_torch_reevaluations();
@@ -1066,6 +1073,28 @@ impl Simulator {
             self.queue.push_back(VecDeque::new());
         }
         self.queue[delay_cycles].push_back(event);
+    }
+
+    /// A torch whose lit state disagrees with its support's power. A burned
+    /// out torch that stays off is not stale.
+    fn has_stale_torch(&self) -> bool {
+        self.torch_positions.iter().copied().any(|pos| {
+            let block = self.world[pos];
+            let BlockKind::Torch { is_on } = block.kind else {
+                return false;
+            };
+            let Some(support) = pos.walk(block.direction) else {
+                return false;
+            };
+            if !self.world.size.bound_on(support) || !self.world[support].kind.is_cobble() {
+                return false;
+            }
+            let should_be_on = !self.cobble_disables_attached_torch(support);
+            if !is_on && should_be_on && self.burned_out_torches.contains(&pos) {
+                return false;
+            }
+            is_on != should_be_on
+        })
     }
 
     fn normalize_torches_on(&mut self) {

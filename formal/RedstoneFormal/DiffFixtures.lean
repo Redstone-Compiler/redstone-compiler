@@ -118,14 +118,16 @@ theorem burnoutWorld_rejects_rust :
       (burnoutBlocks.map (·.1)) = false := by
   decide
 
-/-! ## Missed torch update at a fresh start (Rust bug)
+/-! ## Missed torch update at a fresh start (Rust bug, fixed)
 
-`3x1x3-047589-sym010` with both levers on, path `fresh`, Rust test
-`divergence_fresh_start_misses_torch_update_in_one_orientation`. The upper
-lever keeps the dust lit through the block it is attached to, the dust powers
-the block it lies on, and the torch on that block must be dark. This is the
-only settled state. Rust leaves the torch lit in this orientation and darkens it
-in the mirrored box.
+`3x1x3-047589-sym010` with both levers on, path `fresh`. The upper lever keeps
+the dust lit through the block it is attached to, the dust powers the block it
+lies on, and the torch on that block must be dark. This is the only settled
+state. P1 found Rust leaving the torch lit in this orientation and darkening it
+in the mirrored box (`missedTorch_rejects_rust` is that record). The simulator
+now re-evaluates a torch that disagrees with its support before it reports a
+settled run; Rust test `fresh_start_reevaluates_torch_whose_support_changed_source`
+checks that it agrees with `missedTorch_settled`.
 -/
 
 def missedLow : Pos := ⟨0, 0, 0⟩

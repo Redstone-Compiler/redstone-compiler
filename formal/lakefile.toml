@@ -1,6 +1,6 @@
 name = "RedstoneFormal"
 version = "0.1.0"
-defaultTargets = ["RedstoneFormal", "diff-check"]
+defaultTargets = ["RedstoneFormal", "diff-check", "cert-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -12,6 +12,11 @@ name = "RedstoneFormal"
 [[lean_exe]]
 name = "diff-check"
 root = "DiffCheck"
+
+# Roadmap M3: judges `target/lean-cert/*.json` (see docs/lean_certificate_checker.md).
+[[lean_exe]]
+name = "cert-check"
+root = "CertCheck"
 
 # Data for the /formal page (see docs/formal_site_design.md). Not a default target.
 [[lean_exe]]
