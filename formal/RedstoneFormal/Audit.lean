@@ -20,6 +20,7 @@ import RedstoneFormal.Domain.Frontier
 import RedstoneFormal.Domain.OrClosure
 import RedstoneFormal.Domain.BlockSearch
 import RedstoneFormal.Domain.BlockBound
+import RedstoneFormal.Domain.Dominance
 
 /-!
 # Axiom audit
@@ -1307,3 +1308,103 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.Domain.xor2_needs_nine_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.xor2_needs_nine_blocks
+/-! ## Dominance (optimality-preserving) rules: `Domain/Dominance.lean` -/
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.budget' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.OptPreserving.budget
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.min_eq' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.OptPreserving.min_eq
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.refl' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.OptPreserving.refl
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.of_descent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.OptPreserving.of_descent
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.of_strict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.OptPreserving.of_strict
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.trans' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.OptPreserving.trans
+
+/-- info: 'RedstoneFormal.Domain.OptPreserving.weaken' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.OptPreserving.weaken
+
+/-- info: 'RedstoneFormal.Domain.lex_leader_preserving' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lex_leader_preserving
+
+/-- info: 'RedstoneFormal.Domain.lex_leader_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lex_leader_on
+
+/-- info: 'RedstoneFormal.Domain.lex_leader_partial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lex_leader_partial
+
+/-- info: 'RedstoneFormal.Domain.dominance_pipeline' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.dominance_pipeline
+
+/-- info: 'RedstoneFormal.Domain.bin_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.bin_lt
+
+/-- info: 'RedstoneFormal.Domain.lexLe_iff_bin_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lexLe_iff_bin_le
+
+/-- info: 'RedstoneFormal.Domain.translate_stepHom' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.translate_stepHom
+
+/-- info: 'RedstoneFormal.Domain.translate_surjective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.translate_surjective
+
+/-- info: 'RedstoneFormal.Domain.cellSettled_comp' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.cellSettled_comp
+
+/-- info: 'RedstoneFormal.Domain.settled_comp_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settled_comp_iff
+
+/-- info: 'RedstoneFormal.Domain.implementsAll_translate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.implementsAll_translate
+
+/-- info: 'RedstoneFormal.Domain.implementsAll_relabel' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.implementsAll_relabel
+
+/-- info: 'RedstoneFormal.Domain.implementsAll_swap_symmetric' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.implementsAll_swap_symmetric
+
+/-- info: 'RedstoneFormal.Domain.cellSettled_iso' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.cellSettled_iso
+
+/-- info: 'RedstoneFormal.Domain.unread_solid_settled_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.unread_solid_settled_iff
+
+/-- info: 'RedstoneFormal.Domain.IsolatedSwap.unread' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.IsolatedSwap.unread
+
+/-- info: 'RedstoneFormal.Domain.isolated_solid_settled_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.isolated_solid_settled_iff
+
+/-- info: 'RedstoneFormal.Domain.implementsAll_remove_unread_solid' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.implementsAll_remove_unread_solid
+
+/-- info: 'RedstoneFormal.Domain.implementsAll_remove_isolated_solid' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.implementsAll_remove_isolated_solid
+
+/-- info: 'RedstoneFormal.Domain.isolatedSwap_removeAt' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.isolatedSwap_removeAt
+
+/-- info: 'RedstoneFormal.Domain.DominanceExamples.e_settled_with_solid' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.DominanceExamples.e_settled_with_solid
+
+/-- info: 'RedstoneFormal.Domain.DominanceExamples.e_unsettled_without_solid' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.DominanceExamples.e_unsettled_without_solid
+
+/-- info: 'RedstoneFormal.Domain.Mirror.dustTarget_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.dustTarget_mirror
+
+/-- info: 'RedstoneFormal.Domain.Mirror.cellSettled_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.cellSettled_mirror
+
+/-- info: 'RedstoneFormal.Domain.Mirror.settled_mirror_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.settled_mirror_iff
+
+/-- info: 'RedstoneFormal.Domain.Mirror.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Mirror.implementsAll_mirror

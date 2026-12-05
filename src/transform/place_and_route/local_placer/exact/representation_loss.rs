@@ -367,7 +367,10 @@ fn v_census(dim: DimSize, levers: usize, targets: &[u64]) -> VCensus {
             if needs_solid_below(k) && kind_at(geo, w, i, Direction::Bottom) != CellKind::Solid {
                 continue;
             }
-            if matches!(k, CellKind::Switch(_)) && w.iter().filter(|c| matches!(c, CellKind::Switch(_))).count() >= levers {
+            // Count only the cells before `i`: `w[i]` still holds the previous
+            // candidate, which made every attachment after the first lever
+            // direction look like a second lever (found by `dominance_v_census`).
+            if matches!(k, CellKind::Switch(_)) && w[..i].iter().filter(|c| matches!(c, CellKind::Switch(_))).count() >= levers {
                 continue;
             }
             w[i] = k;
@@ -1756,4 +1759,194 @@ fn representation_loss_merged_rejects() -> eyre::Result<()> {
     }
     std::fs::write(dir.join("merged-rejects.jsonl"), text)?;
     Ok(())
+}
+
+/// Dominance track T3 (`docs/exact_dominance.md`): on the physical answers V
+/// with free pins (levers on the default sites, any output cell), the fewest
+/// blocks with each dominance family must equal the fewest blocks without,
+/// and the maps behind the families (remove an isolated solid, shift toward
+/// the low faces, mirror the box) should keep V closed. Mirror closure is the
+/// physical assumption behind the existing mirror rule; Lean proves the S0
+/// x-mirror (`Mirror.settled_mirror_iff`), not the simulator's transition check.
+/// `REPR_BOXES="1x3x2:1,..."`; serial; take the shared CPU lock.
+#[test]
+#[ignore]
+fn dominance_v_census() {
+    let spec = std::env::var("REPR_BOXES")
+        .unwrap_or_else(|_| "1x3x2:1,1x4x2:1,2x2x2:1,1x4x2:2,2x2x2:2".into());
+    let dir_of = |c: u8| -> Option<(u8, u8)> {
+        match c {
+            3..=7 => Some((3, c - 3)),
+            8..=12 => Some((8, c - 8)),
+            13..=17 => Some((13, c - 13)),
+            _ => None,
+        }
+    };
+    for (dim, levers) in parse_boxes(&spec) {
+        let geo = Geo::of(dim);
+        let n = geo.cells();
+        let targets: Vec<(&str, u64)> =
+            NETLISTS.iter().filter(|t| t.inputs == levers).map(|t| (t.name, t.function)).collect();
+        let functions: Vec<u64> = targets.iter().map(|t| t.1).collect();
+        let v = v_census(dim, levers, &functions);
+        let boundary = |i: usize| {
+            let p = geo.pos(i);
+            p[0] == 0 || p[1] == 0 || p[0] as usize + 1 == geo.x || p[1] as usize + 1 == geo.y
+        };
+        for (name, f) in targets {
+            // Free pins: every lever on a default site, any output cell.
+            let set: HashSet<Vec<u8>> = v
+                .buckets
+                .iter()
+                .filter(|(pins, _)| pins.switches.iter().all(|&(i, _)| boundary(i)))
+                .flat_map(|(_, b)| b.iter().filter(|(g, _)| *g == f).map(|(_, w)| w.clone()))
+                .collect();
+            let cost = |w: &Vec<u8>| w.iter().filter(|&&c| c != 0).count();
+            let component = |c: u8| c >= 2;
+            let neighbours = |i: usize| {
+                [Direction::East, Direction::West, Direction::North, Direction::South, Direction::Top, Direction::Bottom]
+                    .into_iter()
+                    .filter_map(move |d| geo.step(i, d))
+            };
+            let isolated = |w: &Vec<u8>| {
+                (0..n).filter(|&i| w[i] == 1 && neighbours(i).all(|j| !component(w[j]))).collect::<Vec<_>>()
+            };
+            // Solids nothing reads (dominance D1′): no dust next to them, nothing
+            // hanging on them or taking its input from them, no repeater on top.
+            let unread = |w: &Vec<u8>| {
+                let dir = |d: u8| match d {
+                    0 => Direction::Bottom,
+                    1 => Direction::East,
+                    2 => Direction::West,
+                    3 => Direction::North,
+                    _ => Direction::South,
+                };
+                (0..n)
+                    .filter(|&i| w[i] == 1)
+                    .filter(|&i| {
+                        let reads = neighbours(i).any(|j| {
+                            w[j] == 2 || dir_of(w[j]).is_some_and(|(_, d)| geo.step(j, dir(d)) == Some(i))
+                        });
+                        let supports = geo.step(i, Direction::Top).is_some_and(|u| (8..=12).contains(&w[u]));
+                        !reads && !supports
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let axis_repeater = |w: &Vec<u8>, i: usize, axis: usize| {
+                dir_of(w[i]).is_some_and(|(base, d)| base == 8 && if axis == 0 { d == 1 || d == 2 } else { d == 3 || d == 4 })
+            };
+            // The shift D2 justifies, if the layout violates its anchor.
+            let shift = |w: &Vec<u8>| -> Option<[i64; 3]> {
+                let touches = |f: &dyn Fn([i64; 3]) -> bool| (0..n).any(|i| w[i] != 0 && f(geo.pos(i)));
+                let edge = |axis: usize, extent: usize| {
+                    (0..n).any(|i| {
+                        let at = geo.pos(i)[axis] as usize;
+                        (at == 1 || at + 2 == extent) && axis_repeater(w, i, axis)
+                    })
+                };
+                if geo.z > 1 && !touches(&|p| p[2] == 0) {
+                    Some([0, 0, 1])
+                } else if geo.x > 2 && !touches(&|p| p[0] == 0 || p[0] as usize + 1 == geo.x) && !edge(0, geo.x) {
+                    Some([1, 0, 0])
+                } else if geo.y > 2 && !touches(&|p| p[1] == 0 || p[1] as usize + 1 == geo.y) && !edge(1, geo.y) {
+                    Some([0, 1, 0])
+                } else {
+                    None
+                }
+            };
+            let shifted = |w: &Vec<u8>, s: [i64; 3]| {
+                let mut out = vec![0u8; n];
+                for i in 0..n {
+                    if w[i] != 0 {
+                        let p = geo.pos(i);
+                        out[geo.index([p[0] - s[0], p[1] - s[1], p[2] - s[2]]).unwrap()] = w[i];
+                    }
+                }
+                out
+            };
+            let mirrored = |w: &Vec<u8>, fx: bool, fy: bool| {
+                let mut out = vec![0u8; n];
+                for i in 0..n {
+                    let p = geo.pos(i);
+                    let q = [if fx { geo.x as i64 - 1 - p[0] } else { p[0] }, if fy { geo.y as i64 - 1 - p[1] } else { p[1] }, p[2]];
+                    let c = match dir_of(w[i]) {
+                        Some((base, d)) => {
+                            let d = match d {
+                                1 | 2 if fx => 3 - d,
+                                3 | 4 if fy => 7 - d,
+                                d => d,
+                            };
+                            base + d
+                        }
+                        None => w[i],
+                    };
+                    out[geo.index(q).unwrap()] = c;
+                }
+                out
+            };
+            let mirrors: Vec<(bool, bool)> = [(true, false), (false, true), (true, true)]
+                .into_iter()
+                .filter(|&(fx, fy)| (!fx || geo.x > 1) && (!fy || geo.y > 1))
+                .collect();
+            // Mirror rule key: torch cells in the placer's order (height, y, x).
+            let torch_key = |w: &Vec<u8>| (0..n).map(|i| (3..=7).contains(&w[i])).collect::<Vec<bool>>();
+            let lex_leader = |w: &Vec<u8>| mirrors.iter().all(|&(fx, fy)| torch_key(w) <= torch_key(&mirrored(w, fx, fy)));
+            let d1 = |w: &Vec<u8>| isolated(w).is_empty();
+            let d1b = |w: &Vec<u8>| unread(w).is_empty();
+            let d2 = |w: &Vec<u8>| shift(w).is_none();
+            let min_of = |pred: &dyn Fn(&Vec<u8>) -> bool| set.iter().filter(|w| pred(w)).map(cost).min();
+            let (mut d1_out, mut d1b_out, mut d2_out, mut mirror_out) = (0, 0, 0, 0);
+            for w in &set {
+                let iso = isolated(w);
+                if !iso.is_empty() {
+                    let mut y = w.clone();
+                    for i in iso {
+                        y[i] = 0;
+                    }
+                    d1_out += usize::from(!set.contains(&y));
+                }
+                let un = unread(w);
+                if !un.is_empty() {
+                    let mut y = w.clone();
+                    for i in un {
+                        y[i] = 0;
+                    }
+                    d1b_out += usize::from(!set.contains(&y));
+                }
+                if let Some(s) = shift(w) {
+                    d2_out += usize::from(!set.contains(&shifted(w, s)));
+                }
+                for &(fx, fy) in &mirrors {
+                    let m = mirrored(w, fx, fy);
+                    if !set.contains(&m) {
+                        mirror_out += 1;
+                        if std::env::var("DOM_V_DEBUG").is_ok() && mirror_out <= 3 {
+                            let wk = decode_world(w);
+                            let mk = decode_world(&m);
+                            let sw: Vec<usize> = (0..n).filter(|&i| matches!(mk[i], CellKind::Switch(_))).collect();
+                            let ow: Vec<usize> = (0..n).filter(|&i| matches!(wk[i], CellKind::Switch(_))).collect();
+                            println!("  mirror ({fx},{fy}) leaves V:\n{}\n  ->\n{}  admissible {} obs_w {:?} obs_m {:?}",
+                                (0..n).map(|i| format!("{}:{:?}", geo.key(i), wk[i])).collect::<Vec<_>>().join(" "),
+                                (0..n).map(|i| format!("{}:{:?}", geo.key(i), mk[i])).collect::<Vec<_>>().join(" "),
+                                admissible(geo, &mk),
+                                observe(geo, &wk, &ow).map(|o| (o.settle, o.transition)),
+                                observe(geo, &mk, &sw).map(|o| (o.settle, o.transition)));
+                        }
+                    }
+                }
+            }
+            println!(
+                "DOM_V {} levers={levers} {name}: |V_free|={} min={:?} min_D1={:?} min_D1b={:?} min_D2={:?} min_mirror={:?} \
+                 min_all={:?} | images outside V: isolated {d1_out}, unread {d1b_out}, shift {d2_out}, mirror {mirror_out}",
+                geo.label(),
+                set.len(),
+                min_of(&|_| true),
+                min_of(&d1),
+                min_of(&d1b),
+                min_of(&d2),
+                min_of(&lex_leader),
+                min_of(&|w| d1b(w) && d2(w) && lex_leader(w)),
+            );
+        }
+    }
 }

@@ -1287,6 +1287,7 @@ impl Prepared {
             relaxations: Vec::new(),
             coverage_relaxations: Vec::new(),
             proven_clauses: [0; 3],
+            dominance_clauses: [0; 4],
             observed: self
                 .observations
                 .iter()
@@ -1444,15 +1445,7 @@ fn mirror_tuples(config: &ExactPlacerConfig) -> Vec<(usize, usize, Position, Pos
     };
     // An instance with graph-derived local domains need not contain the
     // mirror image of a valid assignment even when all public pins are free.
-    let symmetric = config.model_params.get("graph_scope") != Some(&IValue::Bool(true))
-        && config.input_sites.is_empty()
-        && config.output_sites.is_empty()
-        && config.observations.is_none()
-        && config.fixed_cells.is_empty()
-        && config.given_signals.is_empty()
-        && config.blocked.is_empty()
-        && config.carry.is_none()
-        && config.driving_outputs.is_empty();
+    let symmetric = super::dominance::free_instance(config);
     if !symmetric {
         return Vec::new();
     }
@@ -2775,6 +2768,17 @@ impl Encoding {
                 modes,
                 &given,
                 &contrib,
+                &encoding,
+                &mut program,
+            );
+        }
+        if config.tuning.dominance.any() {
+            // Optimality-preserving constraints (dominance.rs): they remove
+            // layouts, each dominated by a kept one with no more blocks.
+            encoding.dominance_clauses = super::dominance::encode(
+                config.tuning.dominance,
+                config,
+                netlist,
                 &encoding,
                 &mut program,
             );

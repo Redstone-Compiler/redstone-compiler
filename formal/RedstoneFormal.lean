@@ -38,3 +38,4 @@ import RedstoneFormal.Domain.Frontier
 import RedstoneFormal.Domain.OrClosure
 import RedstoneFormal.Domain.BlockSearch
 import RedstoneFormal.Domain.BlockBound
+import RedstoneFormal.Domain.Dominance

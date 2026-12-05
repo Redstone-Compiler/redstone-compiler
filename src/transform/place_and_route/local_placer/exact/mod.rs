@@ -46,6 +46,10 @@ mod power_certificate;
 mod progress;
 mod proven_pruning;
 pub use proven_pruning::ProvenPruning;
+mod dominance;
+pub use dominance::Dominance;
+#[cfg(test)]
+mod fast_opt_dominance;
 mod routing_order;
 #[cfg(test)]
 mod search_benchmark;
@@ -462,6 +466,8 @@ pub struct ExactTuning {
     /// layout that meets it ends the search without an UNSAT proof, and add
     /// the bound as a redundant floor on the cost.
     pub static_block_bound: bool,
+    /// Optimality-preserving dominance constraints (D1–D3); see `dominance.rs`.
+    pub dominance: Dominance,
     /// Reject combinational layouts whose present relations (`Feeds`, not
     /// only `Contrib`) close a cycle through a repeater or a torch support
     /// (`gate_cycles.rs`). A restriction, not an implied clause, but it only
@@ -586,6 +592,7 @@ impl Default for ExactTuning {
             refine_torch_functions: false,
             proven_pruning: ProvenPruning::default(),
             static_block_bound: false,
+            dominance: Dominance::default(),
             gate_cycle_check: true,
             prefer_logical_order: None,
             physical_cut_rounds: 0,

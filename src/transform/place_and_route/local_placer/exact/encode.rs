@@ -288,6 +288,8 @@ pub(super) struct Encoding {
     pub(super) coverage_relaxations: Vec<(usize, Lit)>,
     /// Clauses added by each Lean-proven candidate (C12, C17, C18).
     pub(super) proven_clauses: [usize; 3],
+    /// Clauses added by each dominance family (D1, D1′, D2, D3; `dominance.rs`).
+    pub(super) dominance_clauses: [usize; 4],
     /// Required observations as `(name, function)`.
     pub(super) observed: Vec<(String, u64)>,
     /// The grounded rsdsl program behind `cnf`.
