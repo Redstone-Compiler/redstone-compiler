@@ -19,7 +19,9 @@ mod acyclic;
 pub mod block_bound;
 mod bus_origins;
 mod bus_power;
+pub mod certify;
 mod cnf;
+pub mod library;
 mod compact;
 mod checkpoint_routing;
 mod checkpoint_junctions;
@@ -73,6 +75,8 @@ mod fast_opt_lower_bound;
 mod fast_opt_n1;
 #[cfg(test)]
 mod fast_opt_xor;
+#[cfg(test)]
+mod fast_opt_library;
 mod tiling;
 mod timing;
 mod verify;
@@ -482,6 +486,16 @@ pub struct ExactTuning {
     /// netlist's vocabulary; the larger of the two floors is used. The
     /// argument is in `docs/fast_optimal_xor.md`; it is not a Lean theorem.
     pub class_network_bound: bool,
+    /// With `optimize`: answer from a certified-optimum library directory
+    /// (`library.rs`) before searching. A hit is re-solved with every cell
+    /// fixed (so it is decoded and simulator-verified like any layout) and
+    /// reported optimal on the strength of the entry's LRAT certificate; a
+    /// miss or a failed check falls back to the search. Off by default.
+    pub library: Option<std::path::PathBuf>,
+    /// With `library`: the Lean project (`formal/`) whose `lrat-check` and
+    /// `cert-check` executables re-check every hit (the refutation against a
+    /// freshly encoded CNF, and the decoded world's settled rows).
+    pub library_lean: Option<std::path::PathBuf>,
     /// Optimality-preserving dominance constraints (D1–D3); see `dominance.rs`.
     pub dominance: Dominance,
     /// Reject combinational layouts whose present relations (`Feeds`, not
@@ -610,6 +624,8 @@ impl Default for ExactTuning {
             static_block_bound: false,
             static_block_floor: true,
             class_network_bound: false,
+            library: None,
+            library_lean: None,
             dominance: Dominance::default(),
             gate_cycle_check: true,
             prefer_logical_order: None,
@@ -717,6 +733,8 @@ impl ExactPlacerConfig {
 
 #[derive(Debug, Clone, Default)]
 pub struct ExactPlacerStats {
+    /// The certified-optimum library key that answered (`tuning.library`).
+    pub library_hit: Option<String>,
     pub variables: i32,
     pub clauses: usize,
     /// Rows for which the grounded raw model includes electrical propagation.
@@ -1075,6 +1093,12 @@ impl ExactLocalPlacer {
         // a cheaper layout cannot exist, so a budget below it is infeasible, the
         // model gets it as a floor on the block count, and with `optimize` a
         // layout that meets it is optimal without an UNSAT proof.
+        library::census(self, config);
+        if config.optimize && config.tuning.library.is_some() {
+            if let Some(hit) = library::lookup(self, config)? {
+                return Ok(hit);
+            }
+        }
         let floor = match (
             block_bound::static_floor(&self.netlist, config),
             class_bound::class_floor(&self.netlist, config),
