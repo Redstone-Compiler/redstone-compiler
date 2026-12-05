@@ -410,7 +410,8 @@ RankOn ≔ rank_levels > 0 ∧ ¬merged_dust(),  StageOn ≔ stage_levels > 0
 ### 4.4 soundness (G1) — 진술과 분해
 
 조합 회로의 S1 의미론, S-b, S-c는 의미론적 가설 `Staged` 아래에서 증명했다(M4):
-`docs/lean_g1_combinational.md`. S-a와 Φ ⇒ `Staged`는 남았다.
+`docs/lean_g1_combinational.md`. S-a와 Φ ⇒ `Staged`(timing 모드)도 증명했다(M4b):
+`docs/lean_g1_sa.md`. 기본 모드(`Contrib`만 순서)에서는 Φ ⇒ `Staged`가 거짓이다(리피터 고리 반례).
 
 ```text
 S-a 고정점:  Φ_m(I,E) ∧ Adm ∧ Reach15 ⇒ ∀q. Settled(decode E, in(q), st_q)
@@ -420,9 +421,8 @@ S-c 수렴:    S1의 모든 갱신 순서에서 유한 tick 안에 그 상태 �
 G1 = S-a ∧ S-b ∧ S-c ∧ (출력 관측 Obs가 물리 출력과 일치)
 ```
 
-S-a에는 기하 일치 lemma가 필요하다. 예: rsdsl의 `Feeds(c, c+d, FromTorch, DustSink)`
-조건과 `drivesDust`가 Domain·Support 아래에서 같다. `Adm`은 SwitchGap, NoLock,
-Support 등 모델이 금지하는 배치를 뺀 허용 조각이다.
+S-a의 기하 일치 lemma(rsdsl `Feeds` ⇔ `drivesDust`·`blockPowered`·`repeaterInput` 등)는
+`Support`만으로 성립했다(`GeoAgree.lean`). 남은 가설은 `docs/lean_g1_sa.md` 6절.
 
 ### 4.5 가속 (G3)으로 가는 경로
 
@@ -564,7 +564,7 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 | M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
 | M2 (완료, P1 PR #72, P2–P4 PR #78) | 차등 테스트 P1–P4, P1의 Rust 버그 수정 | 불일치 0 또는 분류·수정 완료: 남은 불일치는 모두 시간 의존(P3 판정 불가 1) |
 | M3 (완료, [lean_certificate_checker.md](lean_certificate_checker.md)) | 인증서 검사기(A): `check_sound`, `lake exe cert-check` | 인증서 39개 중 38 통과, 1 조각 밖(천장 레버), 실패 0. 정착 상태 존재까지이고 S-b·S-c는 M4 |
-| M4 (S1·S-b·S-c 완료, `docs/lean_g1_combinational.md`) | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명. `Staged`·`FiniteWorld` 가설 아래 증명함; S-a, Φ ⇒ `Staged`, run 존재는 남음 |
+| M4 (S1·S-b·S-c, `docs/lean_g1_combinational.md`; S-a·Φ ⇒ `Staged`, `docs/lean_g1_sa.md`) | S-b 유일성, S1 의미론, S-c 수렴, S-a, Φ ⇒ `Staged`(조합 회로) | G1을 조합 회로에 대해 증명. `g1_combinational`: `Support`·`PhiSA`·`Reach15`·timing 단계 아래 증명함(기본 모드는 반례); run 존재·출력 관측은 남음 |
 | M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
 

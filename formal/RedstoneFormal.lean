@@ -15,3 +15,10 @@ import RedstoneFormal.DiffFixtures
 import RedstoneFormal.Audit
 import RedstoneFormal.Order
 import RedstoneFormal.Candidates
+import RedstoneFormal.GeoPhi
+import RedstoneFormal.GeoAgree
+import RedstoneFormal.SettledA
+import RedstoneFormal.PhiStaged
+import RedstoneFormal.PhiBridge
+import RedstoneFormal.PhiCheck
+import RedstoneFormal.PhiExamples
