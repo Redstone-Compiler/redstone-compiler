@@ -1,19 +1,76 @@
 # Redstone Compiler Project
 
-Toolkit for Redstone Transfer Level Desgin
+A constraint-based compiler for Minecraft Redstone circuits, combining logic synthesis, physical design, SAT-based search, and formal verification in Lean 4.
 
-## How to use
+This project explores Minecraft Redstone as a computational substrate for compiler optimization, circuit synthesis, and formally grounded physical design.
 
-Currently, you can use only unittests.
+[Explore the Formalization](https://redstone-compiler.github.io/redstone-compiler/formal/)
 
-## Compiler Stack
+## Compiler Architecture
 
+```text
+HDL / Boolean Logic
+        ↓
+Logic Synthesis
+        ↓
+Clustering & Logic Graph
+        ↓
+Placement & Routing
+        ↓
+Physical World & Simulation
+        ↓
+Minecraft NBT
 ```
-HDL -> Synthesis -> Cluster -> Logic Graph -> Place and Route -> Synthesis -> World -> NBT
+
+## Key Features
+
+- **Logic Synthesis** — Transformation of logical circuits into Redstone-compatible representations.
+- **Physical Design** — Three-dimensional placement and routing under Redstone-specific physical constraints.
+- **Constraint-Based Search** — SAT-based exact placement alongside heuristic search algorithms.
+- **Simulation** — Validation of generated circuits against executable Redstone semantics.
+- **Formal Verification** — Machine-checked reasoning about physical semantics, constraint encodings, pruning rules, and circuit certificates using Lean 4.
+
+## Formal Methods
+
+The project investigates a bottom-up approach to formal compiler development:
+
+```text
+Physical Semantics
+        ↓
+Derived Properties
+        ↓
+Constraint Encoding
+        ↓
+Feasibility & Solution Preservation
+        ↓
+Search & Optimization
 ```
 
-- Synthesis: Converts HDL to a compilable netlist graph. Inserts buffers to match the clock timing of each module, and generates and connects gates in a form that is easy to compile into a Minecraft redstone circuit.
-- Cluster: Slice and cluster large modules to an appropriate size for compiling, taking into account the locality and size of each piece.
-- Place And Route: Compile the clustered graph to world3d, from module to redstone, in a top-down approach. See [Place And Route](docs/place_and_route.md)
-- World, World3d: `World` and `World3D` are collections of blocks and positions, designed to correspond exactly to the minecraft world. See [world/mod.rs](https://github.com/Redstone-Compiler/redstone-compiler/blob/master/src/world/mod.rs) if you want more details.
-- NBT: A blueprint format that can be imported into Minecraft. You can import nbt using [MCEdit](https://www.mcedit.net/), [Litematica](https://www.curseforge.com/minecraft/mc-mods/litematica) or etc.
+The goal is to establish a mathematically grounded feasibility model upon which search algorithms and optimization strategies can evolve independently.
+
+The formalization currently includes:
+
+- Executable Redstone semantics.
+- Machine-checked physical properties.
+- Proofs and counterexamples for solution-preserving constraints.
+- Constraint encoding lemmas.
+- A formally verified certificate checker for settled states.
+- Differential testing between Lean semantics and the Rust simulator.
+
+The long-term research direction is to develop a formally grounded anytime optimizing compiler.
+
+Full end-to-end correctness with respect to Minecraft is not yet established.
+
+## Documentation
+
+- [SAT-based Exact Placer](docs/exact_local_placer.md)
+- [Constraint Formulation](docs/exact_placer_constraint_formula.md)
+- [Formal Verification](docs/lean_exact_placer_verification.md)
+- [Certificate Checker](docs/lean_certificate_checker.md)
+- [Interactive Theorem Dependency Graph](https://redstone-compiler.github.io/redstone-compiler/formal/)
+
+## Development
+
+This project is under active development and serves as an experimental platform for compiler architecture, formal methods, and combinatorial optimization.
+
+**Languages:** Rust, Lean 4
