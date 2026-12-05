@@ -1072,3 +1072,86 @@ fn rust_cycle_latencies() {
         );
     }
 }
+
+/// The merged-dust Exact layouts of `docs/lean_merged_dust_mode.md` (1x4x3,
+/// OR/NOR, 18 (layout, output) pairs, 14 distinct layouts) that the Rust
+/// simulator used to leave unsettled after the simultaneous lever swap
+/// `a=1,b=0 -> a=0,b=1`: one cycle delivered the repeater's input edges as
+/// on-then-off while the input dust ended at 15. Cells in box order
+/// (`x + 1*(y + 4*z)`), `#` solid, `*` dust, `R<d>` repeater whose input is on
+/// side `d`, `L<a>`/`T<a>` lever/torch attached on side `a` (`_` floor).
+const MERGED_DUST_REJECTS: [(&str, &str); 14] = [
+    ("or-01", "# # # . * * Rs . Ln # Ls ."),
+    ("or-02", "# # # . * * Rs . Ln # Ls #"),
+    ("or-03", "# # # . * * Rs # Ln # Ls ."),
+    ("or-04", "# # # . * * Rs # Ln # Ls #"),
+    ("or-05", "# # # . * * Rs # Ln # Ls *"),
+    ("or-06", "# # # . * * Rs # Ln # Ls T_"),
+    ("or-07", "# # # # * * Rs . Ln # Ls ."),
+    ("or-08", "# # # # * * Rs . Ln # Ls #"),
+    ("or-09", "# # # # * * Rs # Ln # Ls ."),
+    ("or-10", "# # # # * * Rs # Ln # Ls #"),
+    ("or-11", "# # # # * * Rs # Ln # Ls *"),
+    ("or-12", "# # # # * * Rs # Ln # Ls T_"),
+    ("or-13", "# # # # * * Rs * Ln # Ls ."),
+    ("or-14", "# # # # * * Rs * Ln # Ls #"),
+];
+
+fn parse_cells(text: &str) -> Vec<Kind> {
+    let dir = |c: char| match c {
+        'e' => Dir4::East,
+        'w' => Dir4::West,
+        'n' => Dir4::North,
+        's' => Dir4::South,
+        _ => panic!("bad direction {c}"),
+    };
+    let attach = |c: char| if c == '_' { Attach::Floor } else { Attach::Wall(dir(c)) };
+    text.split_whitespace()
+        .map(|g| {
+            let mut chars = g.chars();
+            match chars.next().unwrap() {
+                '.' => Kind::Air,
+                '#' => Kind::Solid,
+                '*' => Kind::Dust,
+                'R' => Kind::Repeater(dir(chars.next().unwrap())),
+                'L' => Kind::Switch(attach(chars.next().unwrap())),
+                'T' => Kind::Torch(attach(chars.next().unwrap())),
+                c => panic!("bad glyph {c}"),
+            }
+        })
+        .collect()
+}
+
+/// Writes `target/lean-tick/p5-merged-dust-1x4x3.jsonl` for the layouts above
+/// and checks that every Rust transition run now ends settled with the
+/// repeater `(0,2,1)` lit whenever a lever is on (both levers power the solid
+/// `(0,1,2)` above its input dust). `lake exe tick-check` replays them.
+#[test]
+fn p5_merged_dust_rejects_write_tick_fixtures() {
+    let dim = Dim::new(1, 4, 3);
+    let dir = out_dir();
+    fs::create_dir_all(&dir).unwrap();
+    let mut lines = Vec::new();
+    for (name, text) in MERGED_DUST_REJECTS {
+        let w = parse_cells(text);
+        assert_eq!(w.len(), dim.cells());
+        assert!(admissible(dim, &w), "{name} is not admissible");
+        let gates = gates(&w);
+        let repeater = gates.iter().position(|&i| key(dim, i) == "0,2,1").unwrap();
+        let runs = tick_runs(dim, &w);
+        for run in runs.iter().filter(|r| r.from.is_some()) {
+            assert_eq!(run.status, "ok", "{name} {:?}->{}", run.from, run.to);
+            let last = *run.frames.last().unwrap();
+            assert_eq!(
+                last & (1 << repeater) != 0,
+                run.to != 0,
+                "{name} {:?}->{}: repeater after the run, frames {:?}",
+                run.from,
+                run.to,
+                run.frames
+            );
+        }
+        lines.push((runs.len(), tick_json(dim, &w, format!("merged-1x4x3-{name}"), &runs)));
+    }
+    write_lines(&dir.join("p5-merged-dust-1x4x3.jsonl"), &lines);
+}
