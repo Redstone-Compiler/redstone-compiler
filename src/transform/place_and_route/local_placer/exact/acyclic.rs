@@ -360,6 +360,7 @@ pub(super) struct LazyStats {
     pub(super) loop_formulas: usize,
     pub(super) feedback_cuts: usize,
     pub(super) input_path_cuts: usize,
+    pub(super) gate_cycle_cuts: usize,
 }
 
 // Any set of powered cells must contain a driver or have a powered incoming

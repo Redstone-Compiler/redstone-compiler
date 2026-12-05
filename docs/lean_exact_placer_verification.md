@@ -412,6 +412,10 @@ RankOn ≔ rank_levels > 0 ∧ ¬merged_dust(),  StageOn ≔ stage_levels > 0
 조합 회로의 S1 의미론, S-b, S-c는 의미론적 가설 `Staged` 아래에서 증명했다(M4):
 `docs/lean_g1_combinational.md`. S-a와 Φ ⇒ `Staged`(timing 모드)도 증명했다(M4b):
 `docs/lean_g1_sa.md`. 기본 모드(`Contrib`만 순서)에서는 Φ ⇒ `Staged`가 거짓이다(리피터 고리 반례).
+기본 모드에서는 구조 가설 `GateAcyclic`(모든 `Feeds`·토치 받침에 단계 함수가 있음) 아래 G1을 증명했고
+(`g1_default`), timing이 잃는 해가 정확히 게이트 고리 해임을 보였다(`timing_iff_gateAcyclic`). 고리는 실제
+Exact에서 배치되고 출력에 안 보이면 시뮬레이터도 통과한다. 플래그 `gate_cycle_check`가 검사한다:
+[lean_g1_default_mode.md](lean_g1_default_mode.md).
 
 ```text
 S-a 고정점:  Φ_m(I,E) ∧ Adm ∧ Reach15 ⇒ ∀q. Settled(decode E, in(q), st_q)
@@ -575,7 +579,7 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 | M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
 | M2 (완료, P1 PR #72, P2–P4 PR #78) | 차등 테스트 P1–P4, P1의 Rust 버그 수정 | 불일치 0 또는 분류·수정 완료: 남은 불일치는 모두 시간 의존(P3 판정 불가 1) |
 | M3 (완료, [lean_certificate_checker.md](lean_certificate_checker.md)) | 인증서 검사기(A): `check_sound`, `lake exe cert-check` | 인증서 39개 중 38 통과, 1 조각 밖(천장 레버), 실패 0. 정착 상태 존재까지이고 S-b·S-c는 M4 |
-| M4 (S1·S-b·S-c, `docs/lean_g1_combinational.md`; S-a·Φ ⇒ `Staged`, `docs/lean_g1_sa.md`; run 존재·S2·P5, [lean_g1_run_observation.md](lean_g1_run_observation.md)) | S-b 유일성, S1 의미론, S-c 수렴, S-a, Φ ⇒ `Staged`, run 존재, S2 관측(조합 회로) | G1을 조합 회로에 대해 증명. `g1_combinational`: `Support`·`PhiSA`·`Reach15`·timing 단계 아래 증명함(기본 모드는 반례). run 존재·S2 관측과 P5 tick 차등 테스트는 M4c |
+| M4 (S1·S-b·S-c, `docs/lean_g1_combinational.md`; S-a·Φ ⇒ `Staged`, `docs/lean_g1_sa.md`; run 존재·S2·P5, [lean_g1_run_observation.md](lean_g1_run_observation.md)) | S-b 유일성, S1 의미론, S-c 수렴, S-a, Φ ⇒ `Staged`, run 존재, S2 관측(조합 회로) | G1을 조합 회로에 대해 증명. `g1_combinational`: `Support`·`PhiSA`·`Reach15`·timing 단계 아래 증명함(기본 모드는 반례). run 존재·S2 관측과 P5 tick 차등 테스트는 M4c. 기본 모드는 `GateAcyclic` 아래 `g1_default`([lean_g1_default_mode.md](lean_g1_default_mode.md)) |
 | M5 (후보 판정 C01–C48 완료, PR #73; G3 첫 측정 [exact_proven_pruning_speed.md](exact_proven_pruning_speed.md)) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
 

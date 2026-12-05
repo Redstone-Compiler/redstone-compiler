@@ -25,3 +25,4 @@ import RedstoneFormal.PhiStaged
 import RedstoneFormal.PhiBridge
 import RedstoneFormal.PhiCheck
 import RedstoneFormal.PhiExamples
+import RedstoneFormal.DefaultMode
