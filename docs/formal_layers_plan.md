@@ -153,7 +153,7 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 
 | 의무 | 방향 | 상태 | 근거 / 가정 |
 |---|---|---|---|
-| 물리적 feasibility | sound: Φ 해를 디코딩한 세계가 진리표를 물리적으로 구현 | **부분(가설 명시)** | 조합: `g1_combinational`, `g1_of_eager`(가정 `Support`, `PhiSA`, `Reach15`, timing 단계), 기본 모드는 `g1_default`(`GateAcyclic`). 순차: `realizes_classify`, SR 래치 fixture의 `follows_spec`. 실제 배포의 soundness는 여전히 사후 검증기(`verify.rs`)에서 온다 |
+| 물리적 feasibility | sound: Φ 해를 디코딩한 세계가 진리표를 물리적으로 구현 | **부분(가설 명시)** | 조합: `g1_combinational`, `g1_of_eager`(가정 `Support`, `PhiSA`, `Reach15`, timing 단계), 기본 모드는 `g1_default`(`GateAcyclic`), 병합 모드(`lazy_dust_merge`)는 `g1_merged`(같은 가설. lazy 루프 절 없이는 거짓: `merged_eager_not_physical`. founded이면 가루가 원천에 닿음: `reach_of_founded`, [`lean_merged_dust_mode.md`](lean_merged_dust_mode.md)). 순차: `realizes_classify`, SR 래치 fixture의 `follows_spec`. 실제 배포의 soundness는 여전히 사후 검증기(`verify.rs`)에서 온다 |
 | | complete: 물리적으로 유효한 배치는 Φ의 해로 표현된다 | **거짓(측정)**, 정리 미착수(M6) | 알려진 표현 손실: 반복기 링·자기 유지 배치(Founded가 배제), 어휘에 없는 중간 함수(`raw_not_labelled`), Boolean 가루(15칸 초과 불가), 상자·고정 핀. 단계 0 측정([`representation_loss.md`](representation_loss.md)): 12칸 이하 상자에서 2-입력 손실의 91%가 가루 병합 OR, NAND 상자 최솟값 8 → 10. S∖V = 0 |
 | 제약 모델 feasibility | sound/complete: Lean의 Φ 전사 = rsdsl 모델 | **측정만**(드리프트 검출) | 손으로 옮김. `tests/lean_rule_drift.rs`가 규칙 문자열 변경을 검출. 플래그 → 모드 표는 64조합 증명(`SoundFlags.mode`) |
 | 인코딩 정확성 | sound/complete: rsdsl 인코딩(Label, SignalSubset, RawClass, 토치 묶음)이 행별 의미와 동치 | **부분** | `rule_iff_soundnessOn`, `torchRule_iff_grouped`, `labelsMatch_iff`(코드 가설 `CodeFaithful`, `CodeZero`, one-hot). 코드 가설은 Rust 테스트로만 확인. grounding(`dsl.rs`) → CNF(`cnf.rs`)는 증명 안 함 |
@@ -161,7 +161,7 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 | | complete: UNSAT·하한 주장 | **미착수** | CaDiCaL FRAT 기록(`frat.rs`)은 있으나 LRAT 검사로 잇지 않음(`lean_exact_placer_verification.md` 3절). core-guided 하한(`stats.lower_bound`)은 검사 없이 신뢰 |
 | 해 보존(가지치기) | sound: 절 추가는 해를 만들지 않음 | 자명 | |
 | | complete: 절이 Φ의 해를 자르지 않음(상대적 보존) | **부분** | 증명: L1, L2(모드별), C04, C12, C17, C18, region cut(`regionCut_preserving`), C01–C48 판정(`Candidates`). 미증명: native 절(`power_certificate`, `bus_power`, `sweep_power`, `bus_origins`, graph 마스크), 대칭 제거, 구조적 하한 `min_torches`(어휘 표현 안에서만 의미). 반례로 확인된 비보존: L2·C04의 merged-dust 모드, 예전 region cut |
-| | complete: 절이 물리적으로 유효한 배치를 자르지 않음(물리적 보존) | **미착수** | 물리적 completeness(위 행)가 먼저 필요. 5절의 물리판 정리는 이 방향의 첫 재료 |
+| | complete: 절이 물리적으로 유효한 배치를 자르지 않음(물리적 보존) | **부분(병합 모드의 전기·lazy 부분)** | `physical_merged`, `physical_regionCut`: `GateAcyclic`·`WireFed`·`NoDecay`인 물리 배치의 전원 배정은 eager 병합 Φ, 병합 가루 절, 모든 region cut을 만족한다. 그래서 lazy 루프 절·gate-cycle 검사의 손실은 게이트 고리 배치로 한정된다. 어휘(`R`)·죽은 선(`U`)·꺼진 토치 제한과 native 절은 미전사. Rust 대조: [`lean_merged_dust_mode.md`](lean_merged_dust_mode.md) 3절. 기본 모드는 병합 OR에서 거짓(`merged_keeps_or`) |
 | 최적성 보존 | sound: "최적"이라고 보고한 배치가 정말 그 문제의 최솟값 | **부분(표현 상대)** | 아래 3.3절 |
 | | complete: 최적해가 탐색 공간에 남음 | **부분** | 상대적 해 보존이 증명된 절만 쓴 모델에서는 Φ_m의 최적값이 그대로다(해 집합이 같으므로). native 절·하한 절이 들어가면 보장 없음 |
 
@@ -351,8 +351,9 @@ V의 판정은 Lean `settledOn`(커널 또는 `lake exe diff-check` 같은 실�
 ## 6. 다음 단계 제안
 
 1. ~~**단계 0 실험**(표현 손실)~~: 완료, [`representation_loss.md`](representation_loss.md).
-   후속은 병합 모드(`lazy_dust_merge`) lazy 절의 보존·건전성 증명. 최솟값 차이를 없애는
-   모드가 그것뿐이다.
+   ~~후속: 병합 모드(`lazy_dust_merge`) lazy 절의 보존·건전성 증명~~: 전기·lazy 부분 완료,
+   [`lean_merged_dust_mode.md`](lean_merged_dust_mode.md). 남은 것은 어휘·죽은 선·꺼진 토치 제한의 전사와
+   `Reach15`의 15칸 상한.
 2. **물리판 L1**과 **cold-start run이 `lfp`에 도달함**(토치 없는 세계에서 `runDet` 상태 ≤ `lfp`,
    유한 시간 안에 같아짐): `ImplementsLeast`를 Rust 시뮬레이터의 fresh-start 의미와 잇는다.
 3. **Markov형 토치 하한**: 토치를 끊으면(state cut과 같은 방법) 단조 네트워크 + NOT으로 분해되므로

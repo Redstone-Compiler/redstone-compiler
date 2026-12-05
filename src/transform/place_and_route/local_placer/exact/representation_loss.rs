@@ -552,6 +552,9 @@ struct SCensus {
     variables: i32,
     clauses: usize,
     vocabulary: Vec<u64>,
+    /// Models the lazy loop clauses refined, and those the gate-cycle check cut.
+    lazy_refined: usize,
+    gate_refined: usize,
 }
 
 fn kinds_codes(kinds: &[CellKind]) -> Vec<u8> {
@@ -594,6 +597,7 @@ fn s_census(placer: &ExactLocalPlacer, config: &ExactPlacerConfig, budget: Durat
     // no staged search, no objective, one worker.
     let started = Instant::now();
     let mut pipeline = HashMap::new();
+    let (mut lazy_refined, mut gate_refined) = (0, 0);
     {
         let mut solver = SatSolver::new(config.seed);
         solver.add_cnf(&encoding.cnf);
@@ -618,9 +622,11 @@ fn s_census(placer: &ExactLocalPlacer, config: &ExactPlacerConfig, budget: Durat
             }
             let mut lazy = acyclic::LazyStats::default();
             if acyclic::refine(&encoding, &index, &mut solver, &mut aux, &mut lazy) > 0 {
+                lazy_refined += 1;
                 continue;
             }
             if gate_cycle_check && gate_cycles::refine(&encoding, &mut solver) > 0 {
+                gate_refined += 1;
                 continue;
             }
             let mut decoded = verify::decode(&encoding, &solver, netlist);
@@ -643,6 +649,8 @@ fn s_census(placer: &ExactLocalPlacer, config: &ExactPlacerConfig, budget: Durat
         variables: encoding.cnf.num_vars(),
         clauses: encoding.cnf.clause_count(),
         vocabulary: encoding.classes.iter().map(|c| c.function).collect(),
+        lazy_refined,
+        gate_refined,
     })
 }
 
@@ -1399,6 +1407,167 @@ fn representation_loss_merge_residual() -> eyre::Result<()> {
                     );
                 }
             }
+        }
+    }
+    Ok(())
+}
+
+/// Differential check of `formal/RedstoneFormal/MergedDust.lean` against the
+/// merged-dust mode (`lazy_dust_merge`), `docs/lean_merged_dust_mode.md`.
+///
+/// For every pin placement (`REPR_SETTING_PINS`, 0: all) of `REPR_BOXES` and
+/// `REPR_NETLISTS`:
+///
+/// * `S \ V` must be empty (`g1_merged`); CNF models outside V are counted
+///   with the stage that removed them (`merged_eager_not_physical` predicts the
+///   lazy loop clauses);
+/// * every layout of `V \ S` is classified by the hypotheses `physical_merged`
+///   leaves to other rules: features read from simulation (dead wire, dead
+///   torch, a constant-1 or out-of-vocabulary cell), and, for a sample, whether
+///   the merged CNF with every cell fixed becomes satisfiable once unpowered
+///   wires (`U`) and raw truth bits (`R`) are allowed. A layout with no feature
+///   that the CNF rejects, or that the lazy stages drop, is reported as
+///   `unexplained` (Lean predicts none among gate-acyclic layouts).
+///
+/// `REPR_MERGED_SAMPLE` (default 20) bounds the fixed-CNF checks per pin
+/// placement beyond those within two blocks of `min_blocks(V)`.
+#[test]
+#[ignore]
+fn representation_loss_merged_lean() -> eyre::Result<()> {
+    let spec = std::env::var("REPR_BOXES").unwrap_or_else(|_| "1x4x2:2,2x2x2:2".into());
+    let only = std::env::var("REPR_NETLISTS").ok();
+    let setting_pins = env_usize("REPR_SETTING_PINS", 0);
+    let sample = env_usize("REPR_MERGED_SAMPLE", 20);
+    let budget = Duration::from_secs(env_usize("REPR_BUDGET_S", 300) as u64);
+    let dir = out_dir();
+    std::fs::create_dir_all(&dir)?;
+    let started_all = Instant::now();
+    let mut summaries = Vec::new();
+    let mut examples = String::new();
+    let mut shown: HashSet<String> = HashSet::new();
+    for (dim, levers) in parse_boxes(&spec) {
+        let netlists: Vec<&Netlist> = NETLISTS
+            .iter()
+            .filter(|n| n.inputs == levers && only.as_ref().is_none_or(|o| o.split(',').any(|x| x == n.name)))
+            .collect();
+        let v = v_census(dim, levers, &netlists.iter().map(|n| n.function).collect::<Vec<_>>());
+        let geo = v.geo;
+        let full = (1u64 << (1 << levers)) - 1;
+        for netlist in netlists {
+            let placer = graph_placer(&[("out", netlist.expr)])?;
+            let mut candidates: Vec<(&Pins, HashSet<Vec<u8>>)> = v
+                .buckets
+                .iter()
+                .map(|(pins, worlds)| {
+                    (pins, worlds.iter().filter(|(f, _)| *f == netlist.function).map(|(_, w)| w.clone()).collect::<HashSet<_>>())
+                })
+                .filter(|(_, w)| !w.is_empty())
+                .collect();
+            candidates.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
+            let realizable = candidates.len();
+            let chosen = if setting_pins == 0 { &candidates[..] } else { &candidates[..setting_pins.min(candidates.len())] };
+            let started = Instant::now();
+            let mut t: BTreeMap<String, usize> = BTreeMap::new();
+            let mut classes: BTreeMap<String, usize> = BTreeMap::new();
+            let mut cnf_out: BTreeMap<String, usize> = BTreeMap::new();
+            let (mut min_v, mut min_s) = (None, None);
+            for (pins, vset) in chosen {
+                let mut config = config_for(dim, pins, &placer);
+                Setting::LazyDustMerge.apply(&mut config);
+                let s = s_census(&placer, &config, budget)?;
+                let verified: HashSet<Vec<u8>> =
+                    s.pipeline.iter().filter(|(_, f)| **f == Fate::Verified).map(|(k, _)| k.clone()).collect();
+                let pin_label = format!(
+                    "{} out={}",
+                    pins.switches.iter().map(|(i, a)| format!("{}@{:?}", geo.key(*i), a)).collect::<Vec<_>>().join(" "),
+                    geo.key(pins.output)
+                );
+                min_v = opt_min(min_v, min_blocks(vset.iter()));
+                min_s = opt_min(min_s, min_blocks(verified.iter()));
+                bump(&mut t, "pins", 1);
+                bump(&mut t, "incomplete", usize::from(!s.complete));
+                bump(&mut t, "v", vset.len());
+                bump(&mut t, "s_cnf", s.cnf.len());
+                bump(&mut t, "s", verified.len());
+                bump(&mut t, "lazy_refined_models", s.lazy_refined);
+                bump(&mut t, "gate_refined_models", s.gate_refined);
+                let unsound = verified.difference(vset).count();
+                bump(&mut t, "s_minus_v", unsound);
+                for c in s.cnf.difference(vset) {
+                    let fate = match s.pipeline.get(c) {
+                        None => "lazy-or-gate-cycle".to_string(),
+                        Some(Fate::Verified) => "VERIFIED (unsound)".to_string(),
+                        Some(Fate::Rejected(m)) => format!("simulator: {}", m.split(" in case").next().unwrap_or(m)),
+                    };
+                    if fate.starts_with("simulator") || fate.starts_with("VERIFIED") {
+                        let key = format!("CNF {} {} {fate}", geo.label(), netlist.name);
+                        if shown.insert(key) {
+                            let _ = writeln!(
+                                examples,
+                                "### CNF\\V {} {} [{pin_label}]: {fate}\n```text\n{}```\n",
+                                geo.label(), netlist.name, picture(geo, &decode_world(c), pins)
+                            );
+                        }
+                    }
+                    bump(&mut cnf_out, fate, 1);
+                }
+                let mut lost: Vec<&Vec<u8>> = vset.difference(&verified).collect();
+                lost.sort_by_key(|c| (c.iter().filter(|&&b| b != 0).count(), (*c).clone()));
+                bump(&mut t, "v_minus_s", lost.len());
+                let near = min_blocks(vset.iter()).unwrap_or(0) + 2;
+                let far: Vec<&&Vec<u8>> = lost.iter().filter(|c| c.iter().filter(|&&b| b != 0).count() > near).collect();
+                let step = (far.len() / sample.max(1)).max(1);
+                let picked: HashSet<&Vec<u8>> = far.iter().step_by(step).map(|c| **c).collect();
+                for c in lost {
+                    let w = decode_world(c);
+                    let nblocks = blocks(&w);
+                    let feats = features(geo, &w, pins, &s.vocabulary, full);
+                    let restricted = feats.iter().any(|f| matches!(*f, "dead-wire" | "dead-torch" | "always-on" | "outside-vocabulary"));
+                    let class = if s.cnf.contains(c) {
+                        let stage = match s.pipeline.get(c) {
+                            None => "post:lazy-or-gate-cycle".to_string(),
+                            Some(Fate::Rejected(m)) => format!("post:simulator({})", m.split(" in case").next().unwrap_or(m)),
+                            Some(Fate::Verified) => unreachable!(),
+                        };
+                        format!("{stage} [{}]", if restricted { feats.join(",") } else { "no-feature".to_string() })
+                    } else {
+                        let checked = nblocks <= near || picked.contains(c);
+                        let mut label = if restricted { feats.join(",") } else { "no-feature".to_string() };
+                        if checked {
+                            bump(&mut t, "fixed_checked", 1);
+                            let ur = fixed_sat(&placer, &config, &w, &|cfg| {
+                                Setting::UnpoweredWires.apply(cfg);
+                                Setting::RawTruthBits.apply(cfg);
+                            })?;
+                            label = format!("{label} => {}", if ur { "U+R sat" } else { "U+R unsat" });
+                        }
+                        label
+                    };
+                    let unexplained = !restricted || (class.starts_with("post:") && !feats.contains(&"dead-wire"));
+                    bump(&mut classes, class.clone(), 1);
+                    if unexplained {
+                        let key = format!("{} {} {class}", geo.label(), netlist.name);
+                        if shown.insert(key) {
+                            let _ = writeln!(
+                                examples,
+                                "### {} {} [{pin_label}] {nblocks} blocks: {class}\n```text\n{}```\n",
+                                geo.label(), netlist.name, picture(geo, &w, pins)
+                            );
+                        }
+                    }
+                }
+            }
+            let seconds = started.elapsed().as_secs_f64();
+            eprintln!(
+                "MERGED {} {}: pins={}/{realizable} totals={t:?} min V={min_v:?} S={min_s:?} {seconds:.1}s\n  CNF\\V: {cnf_out:?}\n  V\\S: {classes:?}",
+                geo.label(), netlist.name, t.get("pins").copied().unwrap_or(0)
+            );
+            summaries.push(json!({"box": geo.label(), "netlist": netlist.name, "realizable_pins": realizable,
+                "totals": t, "cnf_minus_v": cnf_out, "v_minus_s": classes, "min_v": min_v, "min_s": min_s,
+                "seconds": seconds}));
+            std::fs::write(dir.join("merged.json"), serde_json::to_vec_pretty(&json!({"summaries": summaries,
+                "elapsed_s": started_all.elapsed().as_secs_f64()}))?)?;
+            std::fs::write(dir.join("merged-examples.md"), &examples)?;
         }
     }
     Ok(())
