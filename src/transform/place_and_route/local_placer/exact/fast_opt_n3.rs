@@ -79,6 +79,9 @@ fn fast_opt_n3_run() {
         "fast": env("N3_FAST").as_deref() == Some("1"),
     });
     println!("XOR_RUN {row}");
+    if let ExactOutcome::Placed(p) = &outcome {
+        println!("XOR_CELLS {:?}", p.cells);
+    }
 }
 
 /// Parses the `Debug` form of a cube, `[(T(3), true), (S(1, 0), false)]`.
