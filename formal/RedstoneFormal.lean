@@ -34,3 +34,4 @@ import RedstoneFormal.Domain.Monotone
 import RedstoneFormal.Domain.Locality
 import RedstoneFormal.Domain.TorchBound
 import RedstoneFormal.CaseRelax
+import RedstoneFormal.Domain.Frontier
