@@ -13,6 +13,7 @@ import RedstoneFormal.DefaultMode
 import RedstoneFormal.SeqExamples
 import RedstoneFormal.Domain.Monotone
 import RedstoneFormal.Domain.Locality
+import RedstoneFormal.Domain.TorchBound
 
 /-!
 # Axiom audit
@@ -1129,3 +1130,50 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 
 /-- info: 'RedstoneFormal.Domain.Interference.distance_two' does not depend on any axioms -/
 #guard_msgs in #print axioms Domain.Interference.distance_two
+
+/-! ### Markov-type torch bound (docs/torch_lower_bound.md) -/
+
+/-- info: 'RedstoneFormal.Domain.code_anti' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.code_anti
+
+/-- info: 'RedstoneFormal.Domain.plfp_cutSettled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.plfp_cutSettled
+
+/-- info: 'RedstoneFormal.Domain.plfp_le' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.plfp_le
+
+/-- info: 'RedstoneFormal.Domain.settled_le_of_same_torches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settled_le_of_same_torches
+
+/-- info: 'RedstoneFormal.Domain.torch_descends' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.torch_descends
+
+/-- info: 'RedstoneFormal.Domain.drops_lt_pow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.drops_lt_pow
+
+/-- info: 'RedstoneFormal.Domain.drops_lt_pow_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.drops_lt_pow_all
+
+/-- info: 'RedstoneFormal.Domain.torches_ge_log2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.torches_ge_log2
+
+/-- info: 'RedstoneFormal.Domain.torchOrdered_of_staged' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.torchOrdered_of_staged
+
+/-- info: 'RedstoneFormal.Domain.stage_sorted' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.stage_sorted
+
+/-- info: 'RedstoneFormal.Domain.torch_lower_bound_staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.torch_lower_bound_staged
+
+/-- info: 'RedstoneFormal.Domain.parity4_chain' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.parity4_chain
+
+/-- info: 'RedstoneFormal.Domain.parity8_chain' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.parity8_chain
+
+/-- info: 'RedstoneFormal.Domain.parity4_needs_two_torches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.parity4_needs_two_torches
+
+/-- info: 'RedstoneFormal.Domain.parity8_needs_three_torches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.parity8_needs_three_torches

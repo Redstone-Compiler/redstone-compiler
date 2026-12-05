@@ -68,7 +68,7 @@ E→A  952   E→C 29    E→X 79    E→E 906
 | `Observation.lean` `s2_by_delay` | `exact/timing.rs`(정적 타이밍) | 같은 단위로 진술 | 진술 대응만 |
 | (없음) | `exact/verify.rs`, `examples/support/decoder_verify.rs` | 사후 검증기. 진짜 soundness 보장은 지금 여기서 온다 | 신뢰 |
 | (없음) | `src/ir/`(`logical_lowering`, NOT/OR 그래프), `exact/netlist.rs`, `synthesis.rs`, `nor_synthesis.rsdsl` | IR → 어휘(class) 집합 → Φ의 신호 클래스 | 형식화 안 함 |
-| `Domain/Monotone.lean`(새) | `exact/dsl.rs` `min_torches` | 4.3절에서 관계를 정리 | 계획만 |
+| `Domain/Monotone.lean`, `Domain/TorchBound.lean` | `exact/dsl.rs` `min_torches` | 하한끼리 측정 비교(`compare_torch_lower_bounds`, `docs/torch_lower_bound.md`) | 측정만 |
 
 ## 2. 세 층 분류
 
@@ -100,6 +100,7 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 | `StateCut`, `SeqObservation`: `settled_iff_cut`, `realizes_classify`, `seq_forced`, `seq_hold` | B | 순차 회로의 상태 분해. cut 집합은 세계의 성질 |
 | **`Domain/Monotone`(새)**: `lfp_settled`, `lfp_le`, `monotone_of_implementsAll`, `torch_of_not_monotone` | B | 5.1절 |
 | **`Domain/Locality`(새)**: `cellSettled_local`, `settledOn_local`, `settled_split`, `settled_merge` | B | 5.2절 |
+| **`Domain/TorchBound`(새)**: `drops_lt_pow`, `torch_lower_bound_staged`, `torchOrdered_of_staged` | B | Markov형 토치 하한, `docs/torch_lower_bound.md` |
 | `Phi`, `Modes`, `Encoding`: `SoundFlags.mode`, `rule_iff_soundnessOn`, `torchRule_iff_grouped` | C | 인코딩 정확성 |
 | `Preservation`: `preserving_of_implied`, `not_preserving_of_witness` | C(일반 논리) | 어떤 제약 모델에도 쓸 수 있는 메타 정리 |
 | `Lemmas`: L1, L2, C04, C12, `L2_fails_mergedDust` | C | "함수 포함/동치"를 Φ의 `powered q c`로 진술 |
@@ -126,13 +127,13 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 | region cut / Founded | 토치 없는 영역의 켜짐은 최소 정착 상태에서 바깥 원천으로 정당화된다(최소 고정점 = 정당화된 전원) | 5.1절의 `lfp`가 첫 부품. 진술 미착수 |
 | `eager_founded` | (rank/stage 의존, 물리판 없음) | 해당 없음 |
 | C27·C28 (스위치·출력 자리의 Hall 하한) | 레버 k개와 출력 m개는 서로 다른 셀 k+m개가 필요(물리적으로 자명), 접근 가능한 경계 자리 수 하한 | 미착수 |
-| `min_torches`(Rust, 어휘 BFS) | 단조성(5.1)이 주는 "비단조면 ≥1"이 물리판의 시작. 일반화는 Markov 정리(4절 단계 4) | 1개 하한만 증명 |
+| `min_torches`(Rust, 어휘 BFS) | Markov형 하한 ⌈log₂(d+1)⌉(staged + `ImplementsAll`). `min_torches`는 이보다 강하지만 어휘 표현에 상대적(`docs/torch_lower_bound.md` 5절) | Markov 하한 증명됨, OR-closure 하한은 미검증 |
 
 ### 2.3 물리에서 새로 도출할 수 있지만 아직 없는 성질
 
 - **토치 수 하한의 일반형**(Markov): 토치 외 부품이 단조이므로, 함수 f의 감소 횟수 d(입력 사슬을 따라 출력이 1→0으로 떨어지는 최대 횟수)에 대해
   토치가 ⌈log₂(d+1)⌉개 이상 필요하다는 진술. 회로가 토치를 NOT 게이트로 쓰는 단조
-  네트워크라는 분해가 필요하다.
+  네트워크라는 분해가 필요하다. → 증명됨(staged 세계, `ImplementsAll`): `docs/torch_lower_bound.md`.
 - **신호 감쇠 상한**: 가루 경로 길이가 15를 넘으면 리피터·토치·강전원 블록이 사이에 있어야
   한다(물리판 `Reach15`).
 - **지연 하한**: 레버에서 출력까지 모든 경로가 거치는 게이트 지연의 합 이상(Observation의
@@ -252,6 +253,7 @@ V의 판정은 Lean `settledOn`(커널 또는 `lake exe diff-check` 같은 실�
    남은 예산에 토치 1개를 반드시 포함시키는 admissible heuristic.
 4. 단계 4의 Markov형 하한이 증명되면 1개를 ⌈log₂(d+1)⌉개로 올리고, 그때 `min_torches`와의
    대소를 측정해 어휘 표현이 하한을 얼마나 부풀리는지(=표현 손실의 한 지표) 본다.
+   → 증명·측정 완료: `docs/torch_lower_bound.md`(5절 비교 표, 6절 합성).
 
 ## 5. 첫 Domain Theory 정리
 
@@ -338,7 +340,8 @@ V의 판정은 Lean `settledOn`(커널 또는 `lake exe diff-check` 같은 실�
 2. **물리판 L1**과 **cold-start run이 `lfp`에 도달함**(토치 없는 세계에서 `runDet` 상태 ≤ `lfp`,
    유한 시간 안에 같아짐): `ImplementsLeast`를 Rust 시뮬레이터의 fresh-start 의미와 잇는다.
 3. **Markov형 토치 하한**: 토치를 끊으면(state cut과 같은 방법) 단조 네트워크 + NOT으로 분해되므로
-   감소 횟수 d에 대해 ⌈log₂(d+1)⌉. 그 뒤 `min_torches`와 비교 측정.
+   감소 횟수 d에 대해 ⌈log₂(d+1)⌉. 그 뒤 `min_torches`와 비교 측정. → 완료(`docs/torch_lower_bound.md`).
+   이어지는 일: OR-closure 추상화 증명(AND 같은 단조 함수에서 훨씬 강한 하한), 순환 토치에서의 성립 여부.
 4. **간격 3 증명** 또는 반례: 비공기 필터 합동 lemma.
 5. 4.3의 1–2번(빠른 infeasibility, 교차 assert)을 Rust에 넣고 window construction에서 효과 측정.
 

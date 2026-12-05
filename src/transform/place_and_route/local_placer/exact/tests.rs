@@ -2886,6 +2886,216 @@ fn compare_torch_lower_bound() {
     }
 }
 
+/// Markov's decrease count of a (multi-output) function on `n` lever bits:
+/// the most steps, over chains that add one bit at a time, at which some
+/// output goes from 1 to 0 (`decreases` in `Domain/TorchBound.lean`).
+fn markov_decreases(n: usize, outputs: &[u64]) -> usize {
+    let mut best = vec![0usize; 1 << n];
+    for x in 1usize..1 << n {
+        best[x] = (0..n)
+            .filter(|b| x >> b & 1 == 1)
+            .map(|b| {
+                let y = x ^ 1 << b;
+                let drop = outputs.iter().any(|f| f >> y & 1 == 1 && f >> x & 1 == 0);
+                best[y] + usize::from(drop)
+            })
+            .max()
+            .unwrap();
+    }
+    best[(1 << n) - 1]
+}
+
+/// Smallest `k` with `d < 2^k`: the torch bound `torch_lower_bound_staged`
+/// proves for `d` decreases.
+fn markov_torch_bound(d: usize) -> usize {
+    (usize::BITS - d.leading_zeros()) as usize
+}
+
+/// Fewest torches in a NOR network whose every signal is an OR of levers and
+/// torch outputs (any fan-in), each torch the complement of such an OR, and
+/// every target such an OR. Breadth-first over generator sets; `Err(depth)`
+/// when the state cap is hit (then `depth` is still a lower bound).
+fn or_closure_min_torches(
+    n: usize,
+    targets: &[u64],
+    max_depth: usize,
+    max_states: usize,
+) -> Result<usize, usize> {
+    let cases = 1usize << n;
+    let full = if cases >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << cases) - 1
+    };
+    let inputs = (0..n)
+        .map(|i| {
+            (0..cases)
+                .filter(|c| c >> i & 1 == 1)
+                .fold(0u64, |m, c| m | 1 << c)
+        })
+        .collect::<Vec<_>>();
+    let covered = |gens: &[u64], t: u64| {
+        gens.iter()
+            .filter(|&&g| g & !t == 0)
+            .fold(0u64, |m, g| m | g)
+            == t
+    };
+    let goal = |gens: &[u64]| targets.iter().all(|&t| covered(gens, t));
+    let mut start = inputs;
+    start.sort_unstable();
+    if goal(&start) {
+        return Ok(0);
+    }
+    let mut seen = std::collections::HashSet::from([start.clone()]);
+    let mut layer = vec![start];
+    for depth in 1..=max_depth {
+        let mut next = Vec::new();
+        for gens in &layer {
+            for subset in 0u64..1 << gens.len() {
+                let union = (0..gens.len())
+                    .filter(|j| subset >> j & 1 == 1)
+                    .fold(0u64, |m, j| m | gens[j]);
+                let torch = !union & full;
+                if covered(gens, torch) {
+                    continue;
+                }
+                let mut grown = gens.clone();
+                grown.push(torch);
+                grown.sort_unstable();
+                if goal(&grown) {
+                    return Ok(depth);
+                }
+                if seen.insert(grown.clone()) {
+                    next.push(grown);
+                }
+            }
+            if seen.len() > max_states {
+                return Err(depth);
+            }
+        }
+        layer = next;
+    }
+    Err(max_depth + 1)
+}
+
+/// Torch lower bounds side by side (`docs/torch_lower_bound.md`): the Lean
+/// Markov bound from the decrease count, the OR-closure NOR minimum, and the
+/// vocabulary BFS `min_torches` that `optimize` sets. `TORCH_EXACT=1` also runs
+/// Exact optimize with `torch_cost=100` and `min_torches=0` (fewest torches in
+/// the box, then fewest blocks). `SECONDS=120 WORKERS=8`; the OR-closure
+/// search stops at `TORCH_DEPTH=9` torches or `TORCH_STATES=2000000` sets.
+#[test]
+#[ignore = "measurement; run explicitly with --nocapture"]
+fn compare_torch_lower_bounds() {
+    let mut cases: Vec<(&str, LogicGraph, Option<DimSize>)> = [
+        ("not", vec![("out", "~a")], Some(DimSize(2, 3, 2))),
+        ("or2", vec![("out", "a|b")], Some(DimSize(1, 4, 2))),
+        ("nor2", vec![("out", "~(a|b)")], Some(DimSize(1, 5, 2))),
+        ("and2", vec![("out", "a&b")], Some(DimSize(2, 4, 3))),
+        ("nand2", vec![("out", "~(a&b)")], Some(DimSize(2, 4, 3))),
+        ("xor2", vec![("out", "a^b")], Some(DimSize(2, 6, 4))),
+        ("xnor2", vec![("out", "~(a^b)")], None),
+        ("and3", vec![("out", "a&b&c")], None),
+        ("mux", vec![("out", "(a&~s)|(b&s)")], None),
+        ("maj3", vec![("out", "(a&b)|(a&c)|(b&c)")], None),
+        ("xor3", vec![("out", "a^b^c")], None),
+        ("half_adder", vec![("s", "a^b"), ("c", "a&b")], None),
+        ("xor4", vec![("out", "a^b^c^d")], None),
+    ]
+    .into_iter()
+    .map(|(name, assignments, dim)| (name, graph(&assignments), dim))
+    .collect();
+    cases.push(("full_adder", full_adder_graph("nor9"), None));
+    let run_exact = std::env::var("TORCH_EXACT").as_deref() == Ok("1");
+    for (name, logic, dim) in &cases {
+        let netlist = NorNetlist::from_logic_graph(logic).unwrap();
+        let classes = super::encode::vocabulary(&netlist);
+        let values = netlist.net_values();
+        let function = |net: NetId| {
+            values[net]
+                .iter()
+                .enumerate()
+                .fold(0u64, |mask, (case, &on)| mask | (u64::from(on) << case))
+        };
+        let names = netlist.input_names();
+        let n = names.len();
+        for (i, input) in names.iter().enumerate() {
+            let expected = (0..1usize << n)
+                .filter(|c| c >> i & 1 == 1)
+                .fold(0u64, |m, c| m | 1 << c);
+            assert_eq!(function(netlist.input_net(input).unwrap()), expected);
+        }
+        let outputs = netlist
+            .outputs
+            .iter()
+            .map(|(_, net)| function(*net))
+            .collect::<Vec<_>>();
+        let class_of = |f: u64| classes.iter().position(|c| c.function == f).unwrap();
+        let inputs = names
+            .iter()
+            .map(|name| class_of(function(netlist.input_net(name).unwrap())))
+            .collect::<Vec<_>>();
+        let targets = outputs.iter().map(|&f| class_of(f)).collect::<Vec<_>>();
+        let started = std::time::Instant::now();
+        let vocab = super::dsl::min_torches(&classes, &inputs, &targets, 200_000);
+        let vocab_time = started.elapsed();
+        let d = markov_decreases(n, &outputs);
+        let started = std::time::Instant::now();
+        let closure = match or_closure_min_torches(
+            n,
+            &outputs,
+            env_usize("TORCH_DEPTH", 9),
+            env_usize("TORCH_STATES", 2_000_000),
+        ) {
+            Ok(k) => format!("{k}"),
+            Err(k) => format!(">={k}"),
+        };
+        let closure_time = started.elapsed();
+        let gates = netlist.gates().count();
+        println!(
+            "TORCHBOUND {name} inputs={n} outputs={} nor_gates={gates} classes={} \
+             decreases={d} markov={} or_closure={closure} ({closure_time:?}) \
+             min_torches={vocab} ({vocab_time:?})",
+            outputs.len(),
+            classes.len(),
+            markov_torch_bound(d),
+        );
+        if let (true, Some(dim)) = (run_exact, dim) {
+            let placer = ExactLocalPlacer::new(logic).unwrap();
+            let mut config = ExactPlacerConfig::new(*dim);
+            config.workers = env_usize("WORKERS", 8);
+            config.time_limit = Some(Duration::from_secs(env_usize("SECONDS", 120) as u64));
+            config.optimize = true;
+            config
+                .model_params
+                .insert("torch_cost".to_owned(), rsdsl::IValue::Int(100));
+            config
+                .model_params
+                .insert("min_torches".to_owned(), rsdsl::IValue::Int(0));
+            let started = std::time::Instant::now();
+            let (outcome, stats) = placer.place(&config).unwrap();
+            let torches = match &outcome {
+                ExactOutcome::Placed(best) => format!(
+                    "{}",
+                    best.cells
+                        .iter()
+                        .filter(|(_, kind)| matches!(kind, CellKind::Torch(_)))
+                        .count()
+                ),
+                other => format!("{other:?}"),
+            };
+            println!(
+                "TORCHEXACT {name} {dim:?} torches={torches} cost={:?} lower={:?} optimal={} \
+                 elapsed={:.1}s",
+                stats.cost,
+                stats.lower_bound,
+                stats.optimal,
+                started.elapsed().as_secs_f64()
+            );
+        }
+    }
+}
+
 /// Nets that must cross the seam after each construction step: inputs and
 /// gates already placed that a later gate still reads, plus the finished
 /// outputs in `kept` (carried to the last slice).

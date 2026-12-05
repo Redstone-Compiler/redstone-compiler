@@ -31,3 +31,4 @@ import RedstoneFormal.SeqObservation
 import RedstoneFormal.SeqExamples
 import RedstoneFormal.Domain.Monotone
 import RedstoneFormal.Domain.Locality
+import RedstoneFormal.Domain.TorchBound
