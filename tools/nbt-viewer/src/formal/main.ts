@@ -155,8 +155,54 @@ function skeleton() {
     els.searchBtn,
     h('div', { class: 'top-right' }, els.chips, themeBtn));
   els.stage.append(els.canvas, h('div', { class: 'stage-top' }, els.segments, els.stageTools), els.legend, els.tooltip);
-  const main = h('main', { class: 'shell' }, els.rail, els.stage, els.detail);
+  const railHandle = h('div', { class: 'col-handle', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize modules panel', title: 'Drag to resize · double-click to reset' });
+  const detailHandle = h('div', { class: 'col-handle', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize details panel', title: 'Drag to resize · double-click to reset' });
+  const main = h('main', { class: 'shell' }, els.rail, railHandle, els.stage, detailHandle, els.detail);
+  bindColumnResize(main, railHandle, '--rail-w', 'formal-rail-w', 280, 1);
+  bindColumnResize(main, detailHandle, '--detail-w', 'formal-detail-w', 380, -1);
   app.append(top, main, els.drawer, els.status, els.palette);
+}
+
+/** Drag `handle` to resize the column held in CSS variable `cssVar` of `shell`.
+ * `sign` is +1 for a column left of the handle, -1 for one right of it. */
+function bindColumnResize(shell: HTMLElement, handle: HTMLElement, cssVar: string, key: string, initial: number, sign: 1 | -1) {
+  const MIN = 200;
+  const MIN_STAGE = 320;
+  const clamp = (w: number) => {
+    const other = sign === 1 ? els.detail.offsetWidth : els.rail.offsetWidth;
+    const max = Math.max(MIN, shell.clientWidth - 16 - 16 - other - MIN_STAGE);
+    return Math.round(Math.min(max, Math.max(MIN, w)));
+  };
+  const apply = (w: number) => shell.style.setProperty(cssVar, `${w}px`);
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (saved > 0) apply(saved);
+  } catch { /* storage unavailable */ }
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = (sign === 1 ? els.rail : els.detail).getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    document.body.classList.add('col-resizing');
+    const move = (ev: PointerEvent) => apply(clamp(startW + sign * (ev.clientX - startX)));
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      handle.classList.remove('dragging');
+      document.body.classList.remove('col-resizing');
+      const w = (sign === 1 ? els.rail : els.detail).getBoundingClientRect().width;
+      try { localStorage.setItem(key, String(Math.round(w))); } catch { /* storage unavailable */ }
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => {
+    apply(initial);
+    try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+  });
 }
 
 // ---------------------------------------------------------------- colours
@@ -222,6 +268,8 @@ let dpr = 1;
 function resize() {
   const r = els.stage.getBoundingClientRect();
   dpr = window.devicePixelRatio || 1;
+  // Keep the picture centred when the stage changes size (column drag, window resize).
+  if (W > 0 && H > 0) { cam.x += (r.width - W) / 2; cam.y += (r.height - H) / 2; }
   W = r.width;
   H = r.height;
   els.canvas.width = Math.round(W * dpr);
