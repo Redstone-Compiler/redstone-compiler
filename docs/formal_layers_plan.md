@@ -153,7 +153,7 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 | 의무 | 방향 | 상태 | 근거 / 가정 |
 |---|---|---|---|
 | 물리적 feasibility | sound: Φ 해를 디코딩한 세계가 진리표를 물리적으로 구현 | **부분(가설 명시)** | 조합: `g1_combinational`, `g1_of_eager`(가정 `Support`, `PhiSA`, `Reach15`, timing 단계), 기본 모드는 `g1_default`(`GateAcyclic`). 순차: `realizes_classify`, SR 래치 fixture의 `follows_spec`. 실제 배포의 soundness는 여전히 사후 검증기(`verify.rs`)에서 온다 |
-| | complete: 물리적으로 유효한 배치는 Φ의 해로 표현된다 | **미착수**(M6) | 알려진 표현 손실: 반복기 링·자기 유지 배치(Founded가 배제), 어휘에 없는 중간 함수(`raw_not_labelled`), Boolean 가루(15칸 초과 불가), 상자·고정 핀. 4절 단계 0에서 측정 계획 |
+| | complete: 물리적으로 유효한 배치는 Φ의 해로 표현된다 | **거짓(측정)**, 정리 미착수(M6) | 알려진 표현 손실: 반복기 링·자기 유지 배치(Founded가 배제), 어휘에 없는 중간 함수(`raw_not_labelled`), Boolean 가루(15칸 초과 불가), 상자·고정 핀. 단계 0 측정([`representation_loss.md`](representation_loss.md)): 12칸 이하 상자에서 2-입력 손실의 91%가 가루 병합 OR, NAND 상자 최솟값 8 → 10. S∖V = 0 |
 | 제약 모델 feasibility | sound/complete: Lean의 Φ 전사 = rsdsl 모델 | **측정만**(드리프트 검출) | 손으로 옮김. `tests/lean_rule_drift.rs`가 규칙 문자열 변경을 검출. 플래그 → 모드 표는 64조합 증명(`SoundFlags.mode`) |
 | 인코딩 정확성 | sound/complete: rsdsl 인코딩(Label, SignalSubset, RawClass, 토치 묶음)이 행별 의미와 동치 | **부분** | `rule_iff_soundnessOn`, `torchRule_iff_grouped`, `labelsMatch_iff`(코드 가설 `CodeFaithful`, `CodeZero`, one-hot). 코드 가설은 Rust 테스트로만 확인. grounding(`dsl.rs`) → CNF(`cnf.rs`)는 증명 안 함 |
 | solver 정확성 | sound: SAT 해 → 배치 | **측정만 + 사후 검사** | 해는 디코딩 후 시뮬레이터와 `cert-check`(39개 중 38 통과, 1 조각 밖)로 검사 |
@@ -187,7 +187,13 @@ s.t.      Ψₙ = Φ_m ∧ N_k(켜진 native 절) ∧ 거절 배치 차단 절 �
 
 따라서 "최소"는 (1) 이 상자·핀 배치에서, (2) Φ_m이 표현하는 배치 중(Founded, Boolean 가루,
 어휘 안의 중간 함수), (3) 켜진 native 절과 하한 절이 해를 자르지 않는다는 가정 아래, (4) SAT
-solver의 UNSAT 답을 믿을 때의 최솟값이다. 물리적으로 같은 함수를 구현하는 모든 배치 중
+solver의 UNSAT 답을 믿을 때의 최솟값이다.
+
+조건 (2)는 실제로 값을 바꾼다([`representation_loss.md`](representation_loss.md)). 1×6×2,
+2×3×2, 1×4×3 상자의 NAND는 물리적 최소가 8블록이다. 기본 Φ의 최소는 10, 10, 9블록이다.
+두 토치를 한 가루에 붙여 OR을 만드는 배치(가루 병합)를 기본 Φ가 표현하지 못하기 때문이다.
+`lazy_dust_merge`는 이 상자들의 최솟값을 회복한다. 핀을 고정하면 2-입력 (핀 배치, 넷리스트)
+쌍의 90%에서 기본 Φ가 UNSAT인데 물리 배치가 있다. 물리적으로 같은 함수를 구현하는 모든 배치 중
 최소라는 주장은 아직 어디서도 증명되지 않았다. `docs/exact_global_candidates.md`가 이미
 "제한 시간 내 해를 찾았다는 사실은 최소 크기 증명이 아니다"라고 적고 있고, 여기서는 해를
 찾고 하한이 맞아도 위 (1)–(4) 안의 최소라는 점을 더한다.
@@ -226,6 +232,15 @@ solver의 UNSAT 답을 믿을 때의 최솟값이다. 물리적으로 같은 함
 V의 판정은 Lean `settledOn`(커널 또는 `lake exe diff-check` 같은 실행 파일)과 Rust 시뮬레이터
 양쪽으로 해서 P1과 같은 차등 기준을 쓴다. 이 측정이 "최소 블록 수"의 표현 상대성을 숫자로
 바꾼다.
+
+**결과**([`representation_loss.md`](representation_loss.md)): 12칸 이하 상자 10종(레버 1개 5종, 2개 5종),
+버퍼·인버터·OR·NOR·AND·NAND(XOR은 V가 빔), 모든 핀 배치를 셌다.
+
+- S∖V = 0이다. 2-입력 상자에서는 기본 CNF 모델부터 V 안이다. 1-입력 큰 상자에서는 기본 CNF가 리피터 고리 배치를 최대 72개 허용하고, lazy 루프 절과 gate-cycle 검사(끄면 시뮬레이터)가 지운다.
+- V∖S의 극소 이완은 가루 병합 `M` 91%, 상수 1 신호 `R` 31%, 죽은 가루 `U` 5%, 늘 꺼진 토치(풀 설정 없음) 2%다.
+- NAND의 상자 최솟값이 8 → 10(9)으로 바뀐다. 1-입력 함수는 최솟값이 같고, irredundant 손실은 늘 켜진 칸이 얽힌 14개뿐이다(`R`로 풀림).
+- Founded가 원인인 CNF 손실은 없었다. lazy 루프 절과 gate-cycle 검사는 1×4×3 인버터의 물리적으로 옳은 고리 배치 4개를 버린다(최솟값·irredundant에는 영향 없음). 거울 대칭 제거와 native 절은 이 설정에서 꺼져 있다.
+- Lean: 상태를 가질 수 있는 V 배치 510,354개 모두 정착 상태가 정확히 1개다.
 
 ### 4.2 지금 하지 않는 것
 
@@ -333,8 +348,9 @@ V의 판정은 Lean `settledOn`(커널 또는 `lake exe diff-check` 같은 실�
 
 ## 6. 다음 단계 제안
 
-1. **단계 0 실험**(표현 손실): P1 fixture 생성기를 확장해 작은 상자의 물리 정답 집합 V와 Φ 해 집합
-   S를 비교한다. "최소 블록 수"의 표현 상대성을 숫자로 만든다.
+1. ~~**단계 0 실험**(표현 손실)~~: 완료, [`representation_loss.md`](representation_loss.md).
+   후속은 병합 모드(`lazy_dust_merge`) lazy 절의 보존·건전성 증명. 최솟값 차이를 없애는
+   모드가 그것뿐이다.
 2. **물리판 L1**과 **cold-start run이 `lfp`에 도달함**(토치 없는 세계에서 `runDet` 상태 ≤ `lfp`,
    유한 시간 안에 같아짐): `ImplementsLeast`를 Rust 시뮬레이터의 fresh-start 의미와 잇는다.
 3. **Markov형 토치 하한**: 토치를 끊으면(state cut과 같은 방법) 단조 네트워크 + NOT으로 분해되므로

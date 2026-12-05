@@ -55,6 +55,8 @@ mod synthesis;
 mod tests;
 #[cfg(test)]
 mod default_mode_ring;
+#[cfg(test)]
+mod representation_loss;
 mod tiling;
 mod timing;
 mod verify;
