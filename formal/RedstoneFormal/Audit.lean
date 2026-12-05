@@ -11,6 +11,8 @@ import RedstoneFormal.TickExec
 import RedstoneFormal.PhiExamples
 import RedstoneFormal.DefaultMode
 import RedstoneFormal.SeqExamples
+import RedstoneFormal.Domain.Monotone
+import RedstoneFormal.Domain.Locality
 
 /-!
 # Axiom audit
@@ -1077,3 +1079,53 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 
 /-- info: 'RedstoneFormal.Physics.dLatchSpec_follows' does not depend on any axioms -/
 #guard_msgs in #print axioms dLatchSpec_follows
+
+/-! ## Domain theory (layer B, docs/formal_layers_plan.md) -/
+
+/-- info: 'RedstoneFormal.Domain.lfp_settled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lfp_settled
+
+/-- info: 'RedstoneFormal.Domain.lfp_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lfp_le
+
+/-- info: 'RedstoneFormal.Domain.lfp_mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.lfp_mono
+
+/-- info: 'RedstoneFormal.Domain.least_settled_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.least_settled_exists
+
+/-- info: 'RedstoneFormal.Domain.monotone_of_implementsAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.monotone_of_implementsAll
+
+/-- info: 'RedstoneFormal.Domain.monotone_of_implementsLeast' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.monotone_of_implementsLeast
+
+/-- info: 'RedstoneFormal.Domain.torch_of_not_monotone' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.torch_of_not_monotone
+
+/-- info: 'RedstoneFormal.Domain.not_needs_torch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.not_needs_torch
+
+/-- info: 'RedstoneFormal.Domain.cellSettled_local' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.cellSettled_local
+
+/-- info: 'RedstoneFormal.Domain.cellSettled_congr_state' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.cellSettled_congr_state
+
+/-- info: 'RedstoneFormal.Domain.settledOn_local' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settledOn_local
+
+/-- info: 'RedstoneFormal.Domain.settled_split' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settled_split
+
+/-- info: 'RedstoneFormal.Domain.settled_merge' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.settled_merge
+
+/-- info: 'RedstoneFormal.Domain.Interference.settled_without_x' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.Interference.settled_without_x
+
+/-- info: 'RedstoneFormal.Domain.Interference.unsettled_with_x' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.Interference.unsettled_with_x
+
+/-- info: 'RedstoneFormal.Domain.Interference.distance_two' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.Interference.distance_two

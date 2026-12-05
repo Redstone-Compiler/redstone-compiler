@@ -29,3 +29,5 @@ import RedstoneFormal.DefaultMode
 import RedstoneFormal.StateCut
 import RedstoneFormal.SeqObservation
 import RedstoneFormal.SeqExamples
+import RedstoneFormal.Domain.Monotone
+import RedstoneFormal.Domain.Locality
