@@ -1,8 +1,11 @@
-//! Differential test P1: every admissible world in small boxes, settled by the
-//! Rust simulator and written as JSON fixtures for the Lean semantics.
+//! Differential tests P1–P4: every admissible world in small boxes (P1),
+//! seeded 4x4x3 samples (P2), the repository's NBT outputs (P3) and the worlds
+//! of PR #69's regressions (P4), settled by the Rust simulator and written as
+//! JSON fixtures for the Lean semantics.
 //!
 //! Plan: `docs/lean_exact_placer_verification.md` §6. Results, fixture format
-//! and how to read them: `docs/lean_differential_p1.md`.
+//! and how to read them: `docs/lean_differential_p1.md`,
+//! `docs/lean_differential_p2_p4.md`.
 //!
 //! The worlds use the Exact placer's blocks (`Air`, `Solid`, `Dust`,
 //! `Torch(a)`, `Repeater(d)`, `Switch(a)`) and satisfy the model's Domain,
@@ -305,7 +308,14 @@ fn needs_solid_below(kind: Kind) -> bool {
 
 /// Support, NoLock and SwitchGap of `exact_placer.rsdsl`.
 fn admissible(dim: Dim, w: &[Kind]) -> bool {
-    for (i, &kind) in w.iter().enumerate() {
+    (0..w.len()).all(|i| cell_admissible(dim, w, i))
+}
+
+/// The rules of `admissible` that the block in cell `i` must satisfy. Turning
+/// a cell that fails them into air never makes another cell fail.
+fn cell_admissible(dim: Dim, w: &[Kind], i: usize) -> bool {
+    {
+        let kind = w[i];
         let p = dim.pos(i);
         match kind {
             Kind::Dust => {
@@ -513,6 +523,17 @@ fn enumerate(dim: Dim) -> Enumeration {
 }
 
 fn rust_world(dim: Dim, w: &[Kind], switch_on: impl Fn(usize) -> bool) -> World {
+    rust_world_with_delays(dim, w, switch_on, &|_| 1)
+}
+
+/// `rust_world` with the repeater in cell `i` set to delay `delay(i)` (P3 keeps
+/// the delays stored in the NBT; the Lean semantics ignores them).
+fn rust_world_with_delays(
+    dim: Dim,
+    w: &[Kind],
+    switch_on: impl Fn(usize) -> bool,
+    delay: &(dyn Fn(usize) -> usize + Sync),
+) -> World {
     let mut blocks = Vec::new();
     for (i, &kind) in w.iter().enumerate() {
         let (kind, direction) = match kind {
@@ -537,7 +558,7 @@ fn rust_world(dim: Dim, w: &[Kind], switch_on: impl Fn(usize) -> bool) -> World 
                 BlockKind::Repeater {
                     is_on: false,
                     is_locked: false,
-                    delay: 1,
+                    delay: delay(i),
                     lock_input1: None,
                     lock_input2: None,
                 },
@@ -706,6 +727,84 @@ struct Run {
     /// Lever assignment (bit `b` is the `b`-th lever in cell order).
     case: usize,
     outcome: Outcome,
+    /// For a fresh run that hit a limit: the same levers started from every
+    /// other torch assignment.
+    alt: Option<AltStarts>,
+}
+
+/// A fresh start that hit a limit, retried with each assignment of the torches
+/// (`from_preserving_torch_states_*` keeps them) instead of all of them lit.
+/// If some start settles, the limit came from the start state, not from a
+/// missing settled state; `diff-check` judges `first` with `settledOn`.
+struct AltStarts {
+    tried: usize,
+    settled: usize,
+    /// The outcome of the first start (lowest mask) that settled without a
+    /// burned-out torch, or else of the first start that settled.
+    first: Option<Outcome>,
+}
+
+/// Torch starts are enumerated only for worlds with at most this many torches.
+const ALT_MAX_TORCHES: usize = 10;
+
+fn alt_starts(
+    dim: Dim,
+    w: &[Kind],
+    world: &World,
+    (max_cycles, max_events): (usize, usize),
+    saved: Option<&[bool]>,
+) -> Option<AltStarts> {
+    let torches = (0..w.len())
+        .filter(|&i| matches!(w[i], Kind::Torch(_)))
+        .collect::<Vec<_>>();
+    // Too many torches to enumerate: try only the torch states stored in the
+    // NBT (P3), the start `from_preserving_torch_states_*` is made for.
+    let masks: Vec<usize> = if torches.len() <= ALT_MAX_TORCHES {
+        (0..(1usize << torches.len()) - 1).collect()
+    } else if saved.is_some() {
+        vec![usize::MAX]
+    } else {
+        return None;
+    };
+    let torch_on = |mask: usize, bit: usize, i: usize| match (mask, saved) {
+        (usize::MAX, Some(saved)) => saved[i],
+        _ => mask & (1 << bit) != 0,
+    };
+    let mut alt = AltStarts {
+        tried: 0,
+        settled: 0,
+        first: None,
+    };
+    // The all-lit start (the last mask) already failed.
+    for mask in masks {
+        let mut start = world.clone();
+        for (position, block) in &mut start.blocks {
+            if let BlockKind::Torch { is_on } = &mut block.kind {
+                let i = dim
+                    .index([position.0 as i64, position.1 as i64, position.2 as i64])
+                    .unwrap();
+                let bit = torches.iter().position(|&t| t == i).unwrap();
+                *is_on = torch_on(mask, bit, i);
+            }
+        }
+        alt.tried += 1;
+        let result = Simulator::from_preserving_torch_states_with_limits_and_trace(
+            &start, max_cycles, max_events, 0,
+        )
+        .map_err(|error| error.message().to_owned());
+        if result.is_ok() {
+            alt.settled += 1;
+            let outcome = Outcome::of(dim, w, &result);
+            let clean = |o: &Outcome| matches!(o, Outcome::Settled { burned_out, .. } if burned_out.is_empty());
+            if alt.first.is_none() || (!alt.first.as_ref().is_some_and(clean) && clean(&outcome)) {
+                alt.first = Some(outcome);
+            }
+            if alt.first.as_ref().is_some_and(clean) {
+                break;
+            }
+        }
+    }
+    Some(alt)
 }
 
 struct WorldRun {
@@ -722,10 +821,36 @@ struct NbtRoundTrip {
 }
 
 fn simulate(dim: Dim, w: &[Kind]) -> WorldRun {
+    simulate_with_delays(dim, w, &|_| 1, None, (MAX_CYCLES, MAX_EVENTS), None)
+}
+
+/// With `walk`, only the lever assignments in it are settled and started
+/// fresh, and the transitions are its consecutive pairs (P3 worlds with many
+/// levers); otherwise every assignment, as in P1.
+fn simulate_with_delays(
+    dim: Dim,
+    w: &[Kind],
+    delay: &(dyn Fn(usize) -> usize + Sync),
+    walk: Option<&[usize]>,
+    limits: (usize, usize),
+    saved: Option<&[bool]>,
+) -> WorldRun {
+    let (max_cycles, max_events) = limits;
+    let rust_world = |dim: Dim, w: &[Kind], on: &dyn Fn(usize) -> bool| {
+        rust_world_with_delays(dim, w, on, delay)
+    };
     let switches = (0..w.len())
         .filter(|&i| matches!(w[i], Kind::Switch(_)))
         .collect::<Vec<_>>();
-    let cases = 1usize << switches.len();
+    let case_ids = match walk {
+        Some(walk) => {
+            let mut ids = walk.to_vec();
+            ids.sort_unstable();
+            ids.dedup();
+            ids
+        }
+        None => (0..1usize << switches.len()).collect::<Vec<_>>(),
+    };
     let on = |k: usize, i: usize| {
         switches
             .iter()
@@ -740,50 +865,61 @@ fn simulate(dim: Dim, w: &[Kind]) -> WorldRun {
     };
     let drive = |from: &Simulator, k: usize| -> Result<Simulator, String> {
         let mut sim = from.clone();
-        sim.drive_inputs_with_limits(inputs(k), MAX_CYCLES, MAX_EVENTS)
+        sim.drive_inputs_with_limits(inputs(k), max_cycles, max_events)
             .map_err(|error| error.to_string())?;
         Ok(sim)
     };
 
     let base = Simulator::from_settled_with_limits_and_trace(
-        &rust_world(dim, w, |_| false),
-        MAX_CYCLES,
-        MAX_EVENTS,
+        &rust_world(dim, w, &|_| false),
+        max_cycles,
+        max_events,
         0,
     )
     .map_err(|error| format!("initial settle: {}", error.message()));
 
     let mut runs = Vec::new();
-    let settled = (0..cases)
-        .map(|k| {
-            base.as_ref()
-                .map_err(Clone::clone)
-                .and_then(|b| drive(b, k))
+    let settled = case_ids
+        .iter()
+        .map(|&k| {
+            (
+                k,
+                base.as_ref()
+                    .map_err(Clone::clone)
+                    .and_then(|b| drive(b, k)),
+            )
         })
         .collect::<Vec<_>>();
-    for (case, result) in settled.iter().enumerate() {
+    for (case, result) in &settled {
         runs.push(Run {
             via: Via::Settle,
-            case,
+            case: *case,
             outcome: Outcome::of(dim, w, result),
+            alt: None,
         });
     }
-    for case in 0..cases {
-        let result = Simulator::from_settled_with_limits_and_trace(
-            &rust_world(dim, w, |i| on(case, i)),
-            MAX_CYCLES,
-            MAX_EVENTS,
-            0,
-        )
-        .map_err(|error| error.message().to_owned());
+    for &case in &case_ids {
+        let world = rust_world(dim, w, &|i| on(case, i));
+        let result =
+            Simulator::from_settled_with_limits_and_trace(&world, max_cycles, max_events, 0)
+                .map_err(|error| error.message().to_owned());
+        let outcome = Outcome::of(dim, w, &result);
+        let alt = match &outcome {
+            Outcome::Failed {
+                status: "limit", ..
+            } => alt_starts(dim, w, &world, limits, saved),
+            _ => None,
+        };
         runs.push(Run {
             via: Via::Fresh,
             case,
-            outcome: Outcome::of(dim, w, &result),
+            outcome,
+            alt,
         });
     }
     let full = switches.len() <= FULL_TRANSITION_SWITCHES;
-    for (from, start) in settled.iter().enumerate() {
+    for (from, start) in &settled {
+        let from = *from;
         let Ok(start) = start else {
             continue;
         };
@@ -791,15 +927,20 @@ fn simulate(dim: Dim, w: &[Kind]) -> WorldRun {
         if idle.advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES).is_err() {
             continue;
         }
-        for case in 0..cases {
+        for &case in &case_ids {
             // `0 -> k` is the settle path above (without the idle gap).
-            if case == from || from == 0 || !(full || case == 0) {
+            let wanted = match walk {
+                Some(walk) => walk.windows(2).any(|p| p == [from, case]),
+                None => full || case == 0,
+            };
+            if case == from || from == 0 || !wanted {
                 continue;
             }
             runs.push(Run {
                 via: Via::Transition { from },
                 case,
                 outcome: Outcome::of(dim, w, &drive(&idle, case)),
+                alt: None,
             });
         }
     }
@@ -807,7 +948,7 @@ fn simulate(dim: Dim, w: &[Kind]) -> WorldRun {
     let nbt_source = match &base {
         Ok(sim) => sim.world().clone(),
         Err(_) => {
-            let mut world = World3D::from(&rust_world(dim, w, |_| false));
+            let mut world = World3D::from(&rust_world(dim, w, &|_| false));
             world.initialize_redstone_states();
             world
         }
@@ -892,7 +1033,16 @@ fn world_json(dim: Dim, w: &[Kind], id: String, run: &WorldRun) -> Value {
                 Via::Fresh => "fresh".to_owned(),
                 Via::Transition { from } => format!("{from}>{}", r.case),
             };
-            json!({"via": via, "inputs": inputs(r.case), "rust": r.outcome.json(dim)})
+            let mut case =
+                json!({"via": via, "inputs": inputs(r.case), "rust": r.outcome.json(dim)});
+            if let Some(alt) = &r.alt {
+                case["alt"] = json!({
+                    "tried": alt.tried,
+                    "settled": alt.settled,
+                    "rust": alt.first.as_ref().map(|o| o.json(dim)),
+                });
+            }
+            case
         })
         .collect::<Vec<_>>();
     let nbt = match &run.nbt {
@@ -916,10 +1066,16 @@ fn world_json(dim: Dim, w: &[Kind], id: String, run: &WorldRun) -> Value {
     })
 }
 
+/// `target/lean-diff`, or `$LEAN_DIFF_DIR` (used for the P4 mutation runs).
 fn out_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("lean-diff")
+    std::env::var_os("LEAN_DIFF_DIR").map_or_else(
+        || {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("target")
+                .join("lean-diff")
+        },
+        PathBuf::from,
+    )
 }
 
 /// The P1 boxes with their pinned counts: admissible worlds, symmetry classes,
@@ -930,7 +1086,7 @@ fn out_dir() -> PathBuf {
 const BOXES: [(Dim, Pinned); 4] = [
     (Dim::new(3, 1, 2), Pinned::new(1_883, 982, 0, 7_211)),
     (Dim::new(2, 2, 2), Pinned::new(40_609, 5_344, 0, 76_753)),
-    (Dim::new(3, 1, 3), Pinned::new(98_006, 49_418, 20, 630_894)),
+    (Dim::new(3, 1, 3), Pinned::new(98_006, 49_418, 0, 630_722)),
     (Dim::new(4, 1, 2), Pinned::new(30_016, 15_077, 0, 166_503)),
 ];
 
@@ -1026,6 +1182,38 @@ fn runs_symmetric(dim: Dim, s: Sym, base: &WorldRun, image: &WorldRun) -> bool {
     }
 }
 
+/// The fixture line of `w` with its record count, plus one line per symmetric
+/// image (all eight horizontal symmetries, into the swapped box when the box
+/// is not square) on which Rust does not give the mapped answer.
+fn world_lines(dim: Dim, w: &[Kind], id: String) -> Vec<(usize, Value)> {
+    let base = simulate(dim, w);
+    let mut lines = vec![(base.runs.len(), world_json(dim, w, id.clone(), &base))];
+    let mut seen = vec![(dim, w.to_vec())];
+    for s in Sym::all() {
+        let target = s.target(dim);
+        let image = s.world(dim, w);
+        if seen.contains(&(target, image.clone())) {
+            continue;
+        }
+        let run = simulate(target, &image);
+        if !runs_symmetric(dim, s, &base, &run) {
+            let id = format!("{id}-{}", s.tag());
+            lines.push((run.runs.len(), world_json(target, &image, id, &run)));
+        }
+        seen.push((target, image));
+    }
+    lines
+}
+
+fn write_lines(path: &std::path::Path, lines: &[&(usize, Value)]) {
+    let mut file = std::io::BufWriter::new(fs::File::create(path).unwrap());
+    for (_, line) in lines {
+        serde_json::to_writer(&mut file, line).unwrap();
+        file.write_all(b"\n").unwrap();
+    }
+    file.flush().unwrap();
+}
+
 /// Writes `target/lean-diff/p1-<box>.jsonl`: one line per symmetry class, plus
 /// one per symmetric image (all eight horizontal symmetries, into the swapped
 /// box when the box is not square) on which the Rust simulator does not give
@@ -1042,26 +1230,7 @@ fn p1_exhaustive_small_boxes_write_fixtures() {
             .canonical
             .par_iter()
             .enumerate()
-            .map(|(index, w)| {
-                let id = format!("{label}-{index:06}");
-                let base = simulate(dim, w);
-                let mut lines = vec![(base.runs.len(), world_json(dim, w, id.clone(), &base))];
-                let mut seen = vec![(dim, w.clone())];
-                for s in Sym::all() {
-                    let target = s.target(dim);
-                    let image = s.world(dim, w);
-                    if seen.contains(&(target, image.clone())) {
-                        continue;
-                    }
-                    let run = simulate(target, &image);
-                    if !runs_symmetric(dim, s, &base, &run) {
-                        let id = format!("{id}-{}", s.tag());
-                        lines.push((run.runs.len(), world_json(target, &image, id, &run)));
-                    }
-                    seen.push((target, image));
-                }
-                lines
-            })
+            .map(|(index, w)| world_lines(dim, w, format!("{label}-{index:06}")))
             .collect::<Vec<_>>();
         let lines = worlds.iter().flatten().collect::<Vec<_>>();
         let actual = Pinned {
@@ -1071,12 +1240,7 @@ fn p1_exhaustive_small_boxes_write_fixtures() {
             records: lines.iter().map(|(n, _)| n).sum(),
         };
         let path = dir.join(format!("p1-{label}.jsonl"));
-        let mut file = std::io::BufWriter::new(fs::File::create(&path).unwrap());
-        for (_, line) in &lines {
-            serde_json::to_writer(&mut file, line).unwrap();
-            file.write_all(b"\n").unwrap();
-        }
-        file.flush().unwrap();
+        write_lines(&path, &lines);
         println!("LEAN_DIFF box={label} {actual:?} path={}", path.display());
         assert_eq!(actual, expected, "P1 enumeration of {label} drifted");
     }
@@ -1102,6 +1266,526 @@ fn symmetry_classes_partition_admissible_worlds() {
             })
             .sum::<usize>();
         assert_eq!(total, enumeration.admissible, "{}", dim.label());
+    }
+}
+
+// ===== P2: seeded random worlds in a 4x4x3 box ================================
+//
+// docs/lean_differential_p2_p4.md. The box is too large to enumerate, so
+// admissible worlds are sampled with a fixed seed. Each world is written and
+// checked exactly like a P1 class (all three Rust paths, NBT round trip, and
+// every symmetric image simulated, asymmetric ones written as extra lines).
+
+const P2_DIM: Dim = Dim::new(4, 4, 3);
+const P2_SEED: u64 = 0x5EED_0002_4443;
+/// Distinct worlds (up to the box's symmetries) to sample.
+const P2_WORLDS: usize = P2_PINNED.worlds;
+/// `diff-check` enumerates `2^components` Lean assignments per lever
+/// assignment; these caps keep a world below a few milliseconds there.
+const P2_MAX_SWITCHES: usize = 3;
+const P2_MAX_COMPONENTS: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct P2Pinned {
+    worlds: usize,
+    samples: usize,
+    asymmetric_images: usize,
+    records: usize,
+}
+
+const P2_PINNED: P2Pinned = P2Pinned {
+    worlds: 10_000,
+    samples: 16_890,
+    asymmetric_images: 0,
+    records: 153_586,
+};
+
+/// SplitMix64: a fixed, dependency-free generator so the sample is the same on
+/// every machine.
+struct SplitMix64(u64);
+
+impl SplitMix64 {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+}
+
+/// Relative sampling weight of a kind (per orientation).
+fn p2_weight(kind: Kind) -> usize {
+    match kind {
+        Kind::Air => 24,
+        Kind::Solid => 24,
+        Kind::Dust => 16,
+        Kind::Torch(_) => 4,
+        Kind::Repeater(_) => 2,
+        Kind::Switch(_) => 2,
+    }
+}
+
+fn is_component(kind: Kind) -> bool {
+    matches!(kind, Kind::Torch(_) | Kind::Repeater(_))
+}
+
+/// One admissible world: every cell bottom-up from its Domain (respecting the
+/// solid-below rule), then cells that break Support, NoLock or SwitchGap turned
+/// into air until none does, then random levers and torches/repeaters turned
+/// into air down to the caps. Air never breaks another cell's rules, so the
+/// result is admissible. The distribution is not uniform over admissible
+/// worlds.
+fn p2_sample(dim: Dim, rng: &mut SplitMix64) -> Vec<Kind> {
+    let n = dim.cells();
+    let mut w = vec![Kind::Air; n];
+    for i in 0..n {
+        let below = kind_at(dim, &w, add(dim.pos(i), [0, 0, -1]));
+        let options = domain(dim, i)
+            .into_iter()
+            .filter(|&k| !needs_solid_below(k) || below == Kind::Solid)
+            .collect::<Vec<_>>();
+        let total = options.iter().map(|&k| p2_weight(k)).sum::<usize>();
+        let mut pick = rng.below(total);
+        for k in options {
+            if pick < p2_weight(k) {
+                w[i] = k;
+                break;
+            }
+            pick -= p2_weight(k);
+        }
+    }
+    loop {
+        let bad = (0..n)
+            .filter(|&i| !cell_admissible(dim, &w, i))
+            .collect::<Vec<_>>();
+        if bad.is_empty() {
+            break;
+        }
+        for i in bad {
+            w[i] = Kind::Air;
+        }
+    }
+    let mut trim = |w: &mut Vec<Kind>, class: fn(Kind) -> bool, cap: usize| loop {
+        let cells = (0..n).filter(|&i| class(w[i])).collect::<Vec<_>>();
+        if cells.len() <= cap {
+            break;
+        }
+        w[cells[rng.below(cells.len())]] = Kind::Air;
+    };
+    trim(&mut w, |k| matches!(k, Kind::Switch(_)), P2_MAX_SWITCHES);
+    trim(&mut w, is_component, P2_MAX_COMPONENTS);
+    debug_assert!(admissible(dim, &w));
+    w
+}
+
+fn canonical_codes(dim: Dim, w: &[Kind]) -> Vec<u8> {
+    let mut best: Option<Vec<u8>> = None;
+    let mut image = vec![0; w.len()];
+    for s in box_symmetries(dim) {
+        codes_under(dim, s, w, &mut image);
+        if best.as_ref().is_none_or(|b| image < *b) {
+            best = Some(image.clone());
+        }
+    }
+    best.unwrap()
+}
+
+/// Distinct sampled worlds (by symmetry class) that have at least one lever
+/// and one torch or repeater, and how many samples it took.
+fn p2_worlds() -> (Vec<Vec<Kind>>, usize) {
+    let mut rng = SplitMix64(P2_SEED);
+    let mut seen = std::collections::HashSet::new();
+    let mut worlds = Vec::new();
+    let mut samples = 0;
+    while worlds.len() < P2_WORLDS {
+        samples += 1;
+        let w = p2_sample(P2_DIM, &mut rng);
+        if !w.iter().any(|&k| matches!(k, Kind::Switch(_))) || !w.iter().any(|&k| is_component(k)) {
+            continue;
+        }
+        if seen.insert(canonical_codes(P2_DIM, &w)) {
+            worlds.push(w);
+        }
+    }
+    (worlds, samples)
+}
+
+/// Writes `target/lean-diff/p2-4x4x3.jsonl`.
+#[test]
+fn p2_random_4x4x3_write_fixtures() {
+    let dir = out_dir();
+    fs::create_dir_all(&dir).unwrap();
+    let started = std::time::Instant::now();
+    let (worlds, samples) = p2_worlds();
+    for w in &worlds {
+        assert!(admissible(P2_DIM, w));
+    }
+    let label = P2_DIM.label();
+    let lines = worlds
+        .par_iter()
+        .enumerate()
+        .map(|(index, w)| world_lines(P2_DIM, w, format!("p2-{label}-{index:05}")))
+        .collect::<Vec<_>>();
+    let lines = lines.iter().flatten().collect::<Vec<_>>();
+    let actual = P2Pinned {
+        worlds: worlds.len(),
+        samples,
+        asymmetric_images: lines.len() - worlds.len(),
+        records: lines.iter().map(|(n, _)| n).sum(),
+    };
+    let path = dir.join(format!("p2-{label}.jsonl"));
+    write_lines(&path, &lines);
+    println!(
+        "LEAN_DIFF p2 {actual:?} elapsed={:?} path={}",
+        started.elapsed(),
+        path.display()
+    );
+    assert_eq!(actual, P2_PINNED, "P2 sample drifted");
+}
+
+// ===== P3: the repository's NBT outputs ======================================
+//
+// Every `test/*.nbt` read with `NBTRoot::to_world` and, when its blocks are in
+// the Lean fragment, simulated along the P1 paths and written for `diff-check`.
+
+/// Why a world is outside the Lean v0 fragment, or `None`.
+#[allow(clippy::type_complexity)]
+fn p3_kinds(world: &World) -> Result<(Dim, Vec<Kind>, Vec<usize>, Vec<bool>), String> {
+    let dim = Dim::new(world.size.0, world.size.1, world.size.2);
+    let mut w = vec![Kind::Air; dim.cells()];
+    let mut delays = vec![1; dim.cells()];
+    let mut saved = vec![false; dim.cells()];
+    let attach = |d: Direction| match d {
+        Direction::Bottom => Some(Attach::Floor),
+        Direction::East => Some(Attach::Wall(Dir4::East)),
+        Direction::West => Some(Attach::Wall(Dir4::West)),
+        Direction::North => Some(Attach::Wall(Dir4::North)),
+        Direction::South => Some(Attach::Wall(Dir4::South)),
+        _ => None,
+    };
+    for (position, block) in &world.blocks {
+        let i = dim
+            .index([position.0 as i64, position.1 as i64, position.2 as i64])
+            .ok_or("block outside the world size")?;
+        w[i] = match block.kind {
+            BlockKind::Air => Kind::Air,
+            BlockKind::Cobble { .. } => Kind::Solid,
+            BlockKind::Redstone { .. } => Kind::Dust,
+            BlockKind::Torch { is_on } => {
+                saved[i] = is_on;
+                Kind::Torch(
+                    attach(block.direction).ok_or(format!("torch facing {:?}", block.direction))?,
+                )
+            }
+            BlockKind::Switch { .. } => Kind::Switch(
+                attach(block.direction).ok_or(format!("lever facing {:?}", block.direction))?,
+            ),
+            BlockKind::Repeater { delay, .. } => {
+                delays[i] = delay;
+                match attach(block.direction) {
+                    Some(Attach::Wall(d)) => Kind::Repeater(d),
+                    _ => return Err(format!("repeater facing {:?}", block.direction)),
+                }
+            }
+            BlockKind::RedstoneBlock => return Err("redstone block".into()),
+            BlockKind::Piston { .. } => return Err("piston".into()),
+        };
+    }
+    Ok((dim, w, delays, saved))
+}
+
+/// A repeater whose output faces the side of a perpendicular repeater: the
+/// second one can lock, which Lean v0 does not model.
+fn has_lock_geometry(dim: Dim, w: &[Kind]) -> bool {
+    (0..w.len()).any(|i| match w[i] {
+        Kind::Repeater(d) => matches!(
+            kind_at(dim, w, add(dim.pos(i), d.opposite().delta())),
+            Kind::Repeater(q) if d.is_perp(q)
+        ),
+        _ => false,
+    })
+}
+
+/// The limits the whole-decoder runners verify their long circuits with
+/// (`docs/whole_decoder_construct.md`); with the Exact verifier's defaults the
+/// long decoders do not settle.
+const P3_MAX_CYCLES: usize = 4_096;
+const P3_MAX_EVENTS: usize = 2_000_000;
+
+/// Worlds with at most this many levers get every assignment (2^levers);
+/// larger ones a seeded walk of `P3_WALK_LEN` assignments, then all off again.
+const P3_MAX_SWITCHES: usize = 8;
+const P3_WALK_LEN: usize = 64;
+/// Lever assignments are bit masks in a `usize`.
+const P3_MAX_WALK_SWITCHES: usize = 63;
+
+/// All off, all on, then random assignments (fixed seed per lever count).
+fn p3_walk(switches: usize) -> Vec<usize> {
+    let all = (1usize << switches) - 1;
+    let mut rng = SplitMix64(0x5EED_0003 ^ switches as u64);
+    let mut walk = vec![0, all];
+    while walk.len() < P3_WALK_LEN {
+        walk.push(rng.next() as usize & all);
+    }
+    walk.push(0);
+    walk
+}
+
+#[test]
+fn p3_repository_nbt_write_fixtures() {
+    let dir = out_dir();
+    fs::create_dir_all(&dir).unwrap();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test");
+    let mut paths = Vec::new();
+    let mut stack = vec![root.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|e| e == "nbt") {
+                paths.push(path);
+            }
+        }
+    }
+    paths.sort();
+    let mut admissible_lines = Vec::new();
+    let mut inadmissible_lines = Vec::new();
+    let mut outside = Vec::new();
+    let started = std::time::Instant::now();
+    let results = paths
+        .par_iter()
+        .map(|path| {
+            let name = path
+                .strip_prefix(&root)
+                .unwrap()
+                .with_extension("")
+                .to_string_lossy()
+                .replace('/', ":");
+            let bytes = fs::read(path).unwrap();
+            let nbt = match NBTRoot::from_nbt_bytes(&bytes) {
+                Ok(nbt) => nbt,
+                Err(error) => return (name, Err(format!("nbt read: {error}"))),
+            };
+            // `to_world` panics on a block name it does not know.
+            let world = match std::panic::catch_unwind(|| nbt.to_world()) {
+                Ok(world) => world,
+                Err(_) => return (name, Err("block unknown to NBTRoot::to_world".into())),
+            };
+            let (dim, w, delays, saved) = match p3_kinds(&world) {
+                Ok(v) => v,
+                Err(reason) => return (name, Err(reason)),
+            };
+            if has_lock_geometry(dim, &w) {
+                return (name, Err("repeater lock geometry".into()));
+            }
+            let switches = w.iter().filter(|k| matches!(k, Kind::Switch(_))).count();
+            if switches > P3_MAX_WALK_SWITCHES {
+                return (
+                    name,
+                    Err(format!("{switches} levers (> {P3_MAX_WALK_SWITCHES})")),
+                );
+            }
+            let walk = (switches > P3_MAX_SWITCHES).then(|| p3_walk(switches));
+            let run = simulate_with_delays(
+                dim,
+                &w,
+                &|i| delays[i],
+                walk.as_deref(),
+                (P3_MAX_CYCLES, P3_MAX_EVENTS),
+                Some(&saved),
+            );
+            let ok = admissible(dim, &w);
+            let delays_over_one = delays.iter().filter(|&&d| d > 1).count();
+            let line = (
+                run.runs.len(),
+                world_json(dim, &w, format!("p3-{name}"), &run),
+            );
+            (
+                name,
+                Ok((
+                    ok,
+                    line,
+                    dim,
+                    switches,
+                    delays_over_one,
+                    w.iter().filter(|&&k| is_component(k)).count(),
+                )),
+            )
+        })
+        .collect::<Vec<_>>();
+    for (name, result) in results {
+        match result {
+            Ok((ok, line, dim, switches, delays_over_one, components)) => {
+                println!(
+                    "LEAN_DIFF p3 {name} dim={} levers={switches} components={components} delay>1={delays_over_one} admissible={ok} records={}",
+                    dim.label(),
+                    line.0
+                );
+                if ok {
+                    admissible_lines.push(line);
+                } else {
+                    inadmissible_lines.push(line);
+                }
+            }
+            Err(reason) => {
+                println!("LEAN_DIFF p3 {name} outside: {reason}");
+                outside.push((name, reason));
+            }
+        }
+    }
+    write_lines(
+        &dir.join("p3-nbt.jsonl"),
+        &admissible_lines.iter().collect::<Vec<_>>(),
+    );
+    write_lines(
+        &dir.join("p3-nbt-inadmissible.jsonl"),
+        &inadmissible_lines.iter().collect::<Vec<_>>(),
+    );
+    println!(
+        "LEAN_DIFF p3 files={} admissible={} inadmissible={} outside={} elapsed={:?}",
+        paths.len(),
+        admissible_lines.len(),
+        inadmissible_lines.len(),
+        outside.len(),
+        started.elapsed()
+    );
+}
+
+// ===== P4: worlds of PR #69's physical-path regressions ======================
+//
+// `docs/alu_display_compiler_progress.md` "물리 경로에서 발견한 문제" 1, 8 and 9 were
+// fixed in the simulator with unit tests that drive a solid block or dust
+// directly (`externally_driven_cobble_survives_normalization_and_controls_torch`,
+// `normalized_dust_recovery_notifies_downstream_repeater`,
+// `normalized_cobble_release_notifies_both_downstream_repeaters`). Lean v0 has
+// levers as its only inputs, so each world is written with a lever in place of
+// the external drive and checked along the P1 paths (the transitions `j>k`
+// cover the unit tests' input sequences).
+
+fn p4_worlds() -> Vec<(&'static str, Dim, Vec<Kind>)> {
+    let east = Attach::Wall(Dir4::East);
+    // 1: a lever powers the support of a floor torch.
+    let one = Dim::new(2, 1, 3);
+    let w1 = fixture(
+        one,
+        &[
+            ([0, 0, 1], Kind::Switch(east)),
+            ([1, 0, 1], Kind::Solid),
+            ([1, 0, 2], Kind::Torch(Attach::Floor)),
+        ],
+    );
+    // 8: dust, dust, dust, repeater, dust on a row of solids; levers beside
+    // the first and the third dust.
+    let eight = Dim::new(7, 3, 3);
+    let mut blocks = Vec::new();
+    for x in 1..=5 {
+        blocks.push(([x, 1, 0], Kind::Solid));
+        blocks.push((
+            [x, 1, 1],
+            if x == 4 {
+                Kind::Repeater(Dir4::West)
+            } else {
+                Kind::Dust
+            },
+        ));
+    }
+    for x in [1, 3] {
+        blocks.push(([x, 2, 0], Kind::Solid));
+        blocks.push(([x, 2, 1], Kind::Switch(Attach::Floor)));
+    }
+    let w8 = fixture(eight, &blocks);
+    // 9: a lever powers a block read by two perpendicular repeaters.
+    let nine = Dim::new(5, 5, 2);
+    let w9 = fixture(
+        nine,
+        &[
+            ([1, 2, 1], Kind::Switch(east)),
+            ([2, 2, 1], Kind::Solid),
+            ([3, 2, 0], Kind::Solid),
+            ([3, 2, 1], Kind::Repeater(Dir4::West)),
+            ([2, 3, 0], Kind::Solid),
+            ([2, 3, 1], Kind::Repeater(Dir4::South)),
+        ],
+    );
+    vec![
+        ("pr69-1-lever-torch", one, w1),
+        ("pr69-8-lever-dust-repeater", eight, w8),
+        ("pr69-9-lever-two-repeaters", nine, w9),
+    ]
+}
+
+fn lit_at(sim: &Simulator, p: [usize; 3]) -> bool {
+    sim.world()[Position(p[0], p[1], p[2])].kind.is_powered()
+}
+
+/// Writes `target/lean-diff/p4-pr69.jsonl` and replays the unit tests' input
+/// sequences with levers, idling between inputs as the verifier does.
+#[test]
+fn p4_pr69_regressions_write_fixtures() {
+    let dir = out_dir();
+    fs::create_dir_all(&dir).unwrap();
+    let worlds = p4_worlds();
+    let lines = worlds
+        .iter()
+        .map(|(name, dim, w)| world_lines(*dim, w, format!("p4-{name}")))
+        .collect::<Vec<_>>();
+    let lines = lines.iter().flatten().collect::<Vec<_>>();
+    for (n, line) in &lines {
+        println!("LEAN_DIFF p4 {} records={n}", line["id"]);
+    }
+    assert_eq!(lines.len(), 3, "no asymmetric image");
+    write_lines(&dir.join("p4-pr69.jsonl"), &lines);
+
+    let start = |dim: Dim, w: &[Kind]| {
+        Simulator::from_settled_with_limits_and_trace(
+            &rust_world(dim, w, |_| false),
+            MAX_CYCLES,
+            MAX_EVENTS,
+            0,
+        )
+        .unwrap()
+    };
+    let step = |sim: &mut Simulator, inputs: Vec<(Position, bool)>| {
+        sim.advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES).unwrap();
+        sim.drive_inputs_with_limits(inputs, MAX_CYCLES, MAX_EVENTS)
+            .unwrap();
+    };
+    // 1: repeated ON/OFF of the torch's support.
+    let (_, dim, w) = &worlds[0];
+    let mut sim = start(*dim, w);
+    for on in [true, true, false, false, true, false] {
+        step(&mut sim, vec![(Position(0, 0, 1), on)]);
+        assert_eq!(lit_at(&sim, [1, 0, 2]), !on);
+        assert!(!sim.is_torch_burned_out(Position(1, 0, 2)));
+    }
+    // 8: both levers, then the right one released (the left keeps the chain
+    // lit), then the left one released.
+    let (_, dim, w) = &worlds[1];
+    let mut sim = start(*dim, w);
+    let (left, right) = (Position(1, 2, 1), Position(3, 2, 1));
+    for (inputs, lit) in [
+        (vec![(left, true), (right, true)], true),
+        (vec![(left, true), (right, false)], true),
+        (vec![(left, false), (right, false)], false),
+    ] {
+        step(&mut sim, inputs);
+        assert_eq!(lit_at(&sim, [3, 1, 1]), lit, "dust before the repeater");
+        assert_eq!(lit_at(&sim, [4, 1, 1]), lit, "repeater");
+        assert_eq!(lit_at(&sim, [5, 1, 1]), lit, "dust after the repeater");
+    }
+    // 9: both repeaters follow the block through ON, OFF, ON.
+    let (_, dim, w) = &worlds[2];
+    let mut sim = start(*dim, w);
+    for on in [true, false, true] {
+        step(&mut sim, vec![(Position(1, 2, 1), on)]);
+        assert_eq!(lit_at(&sim, [3, 2, 1]), on);
+        assert_eq!(lit_at(&sim, [2, 3, 1]), on);
     }
 }
 
@@ -1242,14 +1926,15 @@ fn divergence_burnout_is_permanent_after_release() {
 /// 3x1x3-047589-sym010 with both levers on, started fresh: the lever on
 /// (1,0,2) keeps the dust lit, so the dust on (2,0,1) powers that block and the
 /// torch on it must be dark; Lean has exactly that one settled state
-/// (`missedTorch_settled`). Rust leaves the torch lit (`missedTorch_rejects_rust`).
-/// During the start-up the block's power moves from the stale strong power of
-/// the torch below to the dust's weak power without the block's count ever
-/// reaching zero, so no event reaches the torch, and the closing normalization
-/// re-evaluates torches only when a count changed. In the mirrored box the
-/// events arrive in another order and the torch goes dark. Rust bug.
+/// (`missedTorch_settled`, `missedTorch_unique`). During the start-up the
+/// block's power moves from the stale strong power of the torch below to the
+/// dust's weak power without the block's count ever reaching zero, so no event
+/// reaches the torch. P1 found Rust leaving the torch lit in this orientation
+/// only (`missedTorch_rejects_rust` is that state). The closing normalization
+/// now also re-evaluates torches when one disagrees with its support, so both
+/// orientations agree with Lean.
 #[test]
-fn divergence_fresh_start_misses_torch_update_in_one_orientation() {
+fn fresh_start_reevaluates_torch_whose_support_changed_source() {
     let dim = Dim::new(3, 1, 3);
     let east = Attach::Wall(Dir4::East);
     let w = fixture(
@@ -1277,8 +1962,8 @@ fn divergence_fresh_start_misses_torch_update_in_one_orientation() {
     let sim = fresh(&w);
     assert_eq!(
         torch_state(&sim, [1, 0, 1]),
-        (true, false),
-        "torch left lit"
+        (false, false),
+        "torch on the dust-powered block is dark"
     );
     assert!(
         matches!(
