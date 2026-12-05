@@ -9,6 +9,7 @@ import RedstoneFormal.Certificate
 import RedstoneFormal.Observation
 import RedstoneFormal.TickExec
 import RedstoneFormal.PhiExamples
+import RedstoneFormal.DefaultMode
 import RedstoneFormal.SeqExamples
 
 /-!
@@ -927,6 +928,40 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 /-- info: 'RedstoneFormal.Geo.ring_no_timing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Geo.ring_no_timing
 
+/-! Default-mode G1 (`DefaultMode.lean`, `docs/lean_g1_default_mode.md`). -/
+
+/-- info: 'RedstoneFormal.Geo.gateAcyclic_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.gateAcyclic_of_check
+
+/-- info: 'RedstoneFormal.Geo.staged_of_gateAcyclic' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.staged_of_gateAcyclic
+
+/-- info: 'RedstoneFormal.Geo.g1_default' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_default
+
+/-- info: 'RedstoneFormal.Geo.g1_default_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_default_of_check
+
+/-- info: 'RedstoneFormal.Geo.gateAcyclic_of_timing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.gateAcyclic_of_timing
+
+/-- info: 'RedstoneFormal.Geo.timing_of_gateAcyclic' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.timing_of_gateAcyclic
+
+/-- info: 'RedstoneFormal.Geo.timing_iff_gateAcyclic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.timing_iff_gateAcyclic
+
+/-- info: 'RedstoneFormal.Geo.ring_not_gateAcyclic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_not_gateAcyclic
+
+/-- info: 'RedstoneFormal.Geo.ring_founded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_founded
+
+/-- info: 'RedstoneFormal.Geo.ring_founded_not_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_founded_not_unique
+
+/-- info: 'RedstoneFormal.Geo.inv_gateAcyclic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.inv_gateAcyclic
 /-! ## G1 for sequential circuits (state cut, hold/set/reset, SR latch fixture) -/
 
 /-- info: 'RedstoneFormal.Physics.cutSettled_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/

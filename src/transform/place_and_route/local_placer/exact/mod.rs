@@ -27,6 +27,7 @@ mod dimacs;
 mod dsl;
 mod encode;
 mod frat;
+mod gate_cycles;
 mod graph_corridors;
 mod graph_paths;
 mod graph_pack;
@@ -52,6 +53,8 @@ mod sweep_power;
 mod synthesis;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod default_mode_ring;
 mod tiling;
 mod timing;
 mod verify;
@@ -435,6 +438,10 @@ pub struct ExactTuning {
     pub refine_torch_functions: bool,
     /// Lean-proven implied clauses (C12, C17, C18); see `proven_pruning.rs`.
     pub proven_pruning: ProvenPruning,
+    /// Reject combinational layouts whose present relations (`Feeds`, not
+    /// only `Contrib`) close a cycle through a repeater or a torch support
+    /// (`gate_cycles.rs`). A restriction, not an implied clause: off by default.
+    pub gate_cycle_check: bool,
     /// Budget for preferring the NOR graph’s inversion levels before freeing them.
     pub prefer_logical_order: Option<Duration>,
     /// Maximum rounds of electrical clause generation before loading the full CNF.
@@ -550,6 +557,7 @@ impl Default for ExactTuning {
             stage_passive_closure: false,
             refine_torch_functions: false,
             proven_pruning: ProvenPruning::default(),
+            gate_cycle_check: false,
             prefer_logical_order: None,
             physical_cut_rounds: 0,
             solver_options: BTreeMap::new(),
@@ -653,6 +661,8 @@ pub struct ExactPlacerStats {
     pub loop_formulas: usize,
     pub feedback_cuts: usize,
     pub input_path_cuts: usize,
+    /// Structural gate-cycle clauses (`ExactTuning::gate_cycle_check`).
+    pub gate_cycle_cuts: usize,
     pub verified_source_prefix: Vec<String>,
     /// One independently simulated set of jointly correct public truth rows.
     pub simulated_case_mask: u64,
@@ -1043,6 +1053,7 @@ impl ExactLocalPlacer {
         stats.loop_formulas = lazy.loop_formulas;
         stats.feedback_cuts = lazy.feedback_cuts;
         stats.input_path_cuts = lazy.input_path_cuts;
+        stats.gate_cycle_cuts = lazy.gate_cycle_cuts;
         (stats.verified_segment_functions, stats.segment_witness) =
             shared.complete_segments.into_inner().unwrap();
         (stats.simulated_case_mask, stats.simulated_case_rcell, stats.verified_next_port_bits) =
@@ -1142,6 +1153,8 @@ impl ExactLocalPlacer {
             solver.set_option(name, value);
         }
         let index = acyclic::LazyIndex::new(encoding);
+        // Combinational layouts only: a state net's cut is an intended cycle.
+        let gate_cycle_check = config.tuning.gate_cycle_check && self.netlist.state.is_empty();
         let mut aux = acyclic::AuxVars::new(encoding);
         aux.explain_output_inputs = self.netlist.state.is_empty()
             && config.given_signals.is_empty()
@@ -1333,6 +1346,13 @@ impl ExactLocalPlacer {
                 total.input_path_cuts += worker_lazy.input_path_cuts;
                 continue;
             }
+            if gate_cycle_check {
+                let cuts = gate_cycles::refine(encoding, &mut solver);
+                if cuts > 0 {
+                    shared.lazy.lock().unwrap().gate_cycle_cuts += cuts;
+                    continue;
+                }
+            }
             let phase_started = profile.enabled.then(Instant::now);
             let mut decoded = verify::decode(encoding, &solver, &self.netlist);
             let world = verify::build_world(config.dim, &decoded.kinds);
@@ -1430,6 +1450,8 @@ impl ExactLocalPlacer {
             restart: None,
         };
         let index = acyclic::LazyIndex::new(encoding);
+        // Combinational layouts only: a state net's cut is an intended cycle.
+        let gate_cycle_check = config.tuning.gate_cycle_check && self.netlist.state.is_empty();
         let mut aux = acyclic::AuxVars::new(encoding);
         let mut softs = bound
             .objective
@@ -1524,6 +1546,13 @@ impl ExactLocalPlacer {
                         total.feedback_cuts += worker_lazy.feedback_cuts;
                         total.input_path_cuts += worker_lazy.input_path_cuts;
                         continue;
+                    }
+                    if gate_cycle_check {
+                        let cuts = gate_cycles::refine(encoding, &mut solver);
+                        if cuts > 0 {
+                            shared.lazy.lock().unwrap().gate_cycle_cuts += cuts;
+                            continue;
+                        }
                     }
                     let mut decoded = verify::decode(encoding, &solver, &self.netlist);
                     let world = verify::build_world(config.dim, &decoded.kinds);
