@@ -1,6 +1,7 @@
 import RedstoneFormal.Lemmas
 import RedstoneFormal.RegionCut
 import RedstoneFormal.Examples
+import RedstoneFormal.DiffFixtures
 
 /-!
 # Axiom audit
@@ -51,3 +52,49 @@ info: 'RedstoneFormal.Physics.torch_unlit_of_lever_on_support' depends on axioms
 
 /-- info: 'RedstoneFormal.Physics.inverter_rejects_wrong_torch' depends on axioms: [propext] -/
 #guard_msgs in #print axioms inverter_rejects_wrong_torch
+
+/-! Differential-test fixtures (`DiffFixtures.lean`); `decide +kernel` adds no axiom. -/
+
+open RedstoneFormal.Physics.DiffFixtures in
+/--
+info: 'RedstoneFormal.Physics.DiffFixtures.twoTorchLoop_settled' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms twoTorchLoop_settled
+
+open RedstoneFormal.Physics.DiffFixtures in
+/-- info: 'RedstoneFormal.Physics.DiffFixtures.twoTorchLoop_unique' depends on axioms: [propext] -/
+#guard_msgs in #print axioms twoTorchLoop_unique
+
+open RedstoneFormal.Physics.DiffFixtures in
+/--
+info: 'RedstoneFormal.Physics.DiffFixtures.leverClock_unsettled_on' depends on axioms: [propext]
+-/
+#guard_msgs in #print axioms leverClock_unsettled_on
+
+open RedstoneFormal.Physics.DiffFixtures in
+/--
+info: 'RedstoneFormal.Physics.DiffFixtures.burnoutWorld_settled_off' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms burnoutWorld_settled_off
+
+open RedstoneFormal.Physics.DiffFixtures in
+/--
+info: 'RedstoneFormal.Physics.DiffFixtures.burnoutWorld_rejects_rust' depends on axioms: [propext]
+-/
+#guard_msgs in #print axioms burnoutWorld_rejects_rust
+
+open RedstoneFormal.Physics.DiffFixtures in
+/--
+info: 'RedstoneFormal.Physics.DiffFixtures.missedTorch_settled' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms missedTorch_settled
+
+open RedstoneFormal.Physics.DiffFixtures in
+/-- info: 'RedstoneFormal.Physics.DiffFixtures.missedTorch_unique' depends on axioms: [propext] -/
+#guard_msgs in #print axioms missedTorch_unique
+
+open RedstoneFormal.Physics.DiffFixtures in
+/--
+info: 'RedstoneFormal.Physics.DiffFixtures.missedTorch_rejects_rust' depends on axioms: [propext]
+-/
+#guard_msgs in #print axioms missedTorch_rejects_rust
