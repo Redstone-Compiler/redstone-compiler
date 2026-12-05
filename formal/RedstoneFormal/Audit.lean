@@ -8,6 +8,7 @@ import RedstoneFormal.TickExamples
 import RedstoneFormal.Certificate
 import RedstoneFormal.Observation
 import RedstoneFormal.TickExec
+import RedstoneFormal.PhiExamples
 
 /-!
 # Axiom audit
@@ -854,3 +855,73 @@ info: 'RedstoneFormal.Physics.runFast_isRun' depends on axioms: [propext, Classi
 info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms startState_ok
+/-! S-a, geometry agreement, Φ ⇒ `Staged` and G1 for Exact solutions (`GeoPhi.lean` … `PhiExamples.lean`): standard axioms only. -/
+
+/-- info: 'RedstoneFormal.Geo.drivesDust_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.drivesDust_iff
+
+/-- info: 'RedstoneFormal.Geo.dustNeighbors_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.dustNeighbors_iff
+
+/-- info: 'RedstoneFormal.Geo.blockPowered_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.blockPowered_iff
+
+/-- info: 'RedstoneFormal.Geo.repeaterInput_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.repeaterInput_iff
+
+/-- info: 'RedstoneFormal.Geo.strongPowered_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.strongPowered_iff
+
+/-- info: 'RedstoneFormal.Geo.strong_eq' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.strong_eq
+
+/-- info: 'RedstoneFormal.Geo.decodeState_dustSettled' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.decodeState_dustSettled
+
+/-- info: 'RedstoneFormal.Geo.settled_of_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.settled_of_phi
+
+/-- info: 'RedstoneFormal.Geo.settled_of_phi_kind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.settled_of_phi_kind
+
+/-- info: 'RedstoneFormal.Geo.staged_of_timing' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.staged_of_timing
+
+/-- info: 'RedstoneFormal.Geo.g1_combinational' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_combinational
+
+/-- info: 'RedstoneFormal.Geo.g1_of_eager' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_of_eager
+
+/-- info: 'RedstoneFormal.Geo.phiSA_of_eager' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.phiSA_of_eager
+
+/-- info: 'RedstoneFormal.Geo.strongExplained_geo' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.strongExplained_geo
+
+/-- info: 'RedstoneFormal.Geo.inv_settled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.inv_settled
+
+/-- info: 'RedstoneFormal.Geo.inv_decoded' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.inv_decoded
+
+/-- info: 'RedstoneFormal.Geo.inv_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.inv_unique
+
+/-- info: 'RedstoneFormal.Geo.decode_inv' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.decode_inv
+
+/-- info: 'RedstoneFormal.Geo.ring_eager' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_eager
+
+/-- info: 'RedstoneFormal.Geo.ring_settled_off' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_settled_off
+
+/-- info: 'RedstoneFormal.Geo.ring_settled_on' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_settled_on
+
+/-- info: 'RedstoneFormal.Geo.ring_not_staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_not_staged
+
+/-- info: 'RedstoneFormal.Geo.ring_no_timing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.ring_no_timing
