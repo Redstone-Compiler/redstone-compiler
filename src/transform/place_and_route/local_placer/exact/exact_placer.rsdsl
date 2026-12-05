@@ -156,6 +156,10 @@ param canonical_source_ranks: bool = false;
 // NOR gate; the host computes it when optimizing). Implied, so it never
 // removes a layout; it only helps prove that cheaper layouts do not exist.
 param min_torches: int = 0;
+// Lower bound on non-air blocks (levers included) from the physical block
+// bound (`block_bound.rs`, Lean `Domain/BlockBound.lean`); the host sets it
+// only with `ExactTuning::static_block_bound`. Implied for staged layouts.
+param min_blocks: int = 0;
 // Torches, repeaters and dust must feed something (a chosen contribution) or
 // be an output observation. Removes dead wires from the search space; not
 // strictly sound, since a dead wire can still shape a neighboring dust line.
@@ -749,6 +753,12 @@ rule "구조적 하한: 토치 수와 그 받침 블록 수" {
     if min_torches > 0 {
         require count(Kind[c] is Torch(_) for c: Cell) >= min_torches;
         require count(Kind[c] is Solid for c: Cell) >= min_torches;
+    }
+}
+
+rule "물리 하한: 비공기 블록 수" {
+    if min_blocks > 0 {
+        require count(not Kind[c] is Air for c: Cell) >= min_blocks;
     }
 }
 

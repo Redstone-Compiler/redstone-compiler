@@ -17,6 +17,9 @@ import RedstoneFormal.Domain.Locality
 import RedstoneFormal.Domain.TorchBound
 import RedstoneFormal.CaseRelax
 import RedstoneFormal.Domain.Frontier
+import RedstoneFormal.Domain.OrClosure
+import RedstoneFormal.Domain.BlockSearch
+import RedstoneFormal.Domain.BlockBound
 import RedstoneFormal.Domain.Dominance
 
 /-!
@@ -1263,6 +1266,48 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.Domain.phi_relaxed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.phi_relaxed
+
+
+/-! ### Block lower bound: OR-closure and counting (docs/block_lower_bound.md) -/
+
+/-- info: 'RedstoneFormal.Domain.pstep_join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.pstep_join
+
+/-- info: 'RedstoneFormal.Domain.plfp_atoms'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.plfp_atoms'
+
+/-- info: 'RedstoneFormal.Domain.buildL_lvl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.buildL_lvl
+
+/-- info: 'RedstoneFormal.Domain.buildL_lvlWF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.buildL_lvlWF
+
+/-- info: 'RedstoneFormal.Domain.bound_of_trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.bound_of_trace
+
+/-- info: 'RedstoneFormal.Domain.torch_nor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.torch_nor
+
+/-- info: 'RedstoneFormal.Domain.output_or' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.output_or
+
+/-- info: 'RedstoneFormal.Domain.wire_of_far_torch' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.wire_of_far_torch
+
+/-- info: 'RedstoneFormal.Domain.block_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.block_bound_sound
+
+/-- info: 'RedstoneFormal.Domain.block_bound_staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.block_bound_staged
+
+/-- info: 'RedstoneFormal.Domain.blockBound_and2' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.blockBound_and2
+
+/-- info: 'RedstoneFormal.Domain.and2_needs_nine_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.and2_needs_nine_blocks
+
+/-- info: 'RedstoneFormal.Domain.xor2_needs_nine_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.xor2_needs_nine_blocks
 /-! ## Dominance (optimality-preserving) rules: `Domain/Dominance.lean` -/
 
 /-- info: 'RedstoneFormal.Domain.OptPreserving.budget' does not depend on any axioms -/

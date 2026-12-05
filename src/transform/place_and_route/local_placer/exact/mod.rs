@@ -16,6 +16,7 @@
 //! Design notes: `docs/exact_local_placer.md`.
 
 mod acyclic;
+pub mod block_bound;
 mod bus_origins;
 mod bus_power;
 mod cnf;
@@ -65,6 +66,8 @@ mod representation_loss;
 mod fast_opt_cases;
 #[cfg(test)]
 mod fast_opt_dp;
+#[cfg(test)]
+mod fast_opt_lower_bound;
 mod tiling;
 mod timing;
 mod verify;
@@ -458,6 +461,11 @@ pub struct ExactTuning {
     pub refine_torch_functions: bool,
     /// Lean-proven implied clauses (C12, C17, C18); see `proven_pruning.rs`.
     pub proven_pruning: ProvenPruning,
+    /// With `optimize`: seed the proven lower bound with the static block
+    /// bound (`block_bound.rs`, Lean `Domain/BlockBound.lean`), so a first
+    /// layout that meets it ends the search without an UNSAT proof, and add
+    /// the bound as a redundant floor on the cost.
+    pub static_block_bound: bool,
     /// Optimality-preserving dominance constraints (D1–D3); see `dominance.rs`.
     pub dominance: Dominance,
     /// Reject combinational layouts whose present relations (`Feeds`, not
@@ -583,6 +591,7 @@ impl Default for ExactTuning {
             stage_passive_closure: false,
             refine_torch_functions: false,
             proven_pruning: ProvenPruning::default(),
+            static_block_bound: false,
             dominance: Dominance::default(),
             gate_cycle_check: true,
             prefer_logical_order: None,
@@ -1018,6 +1027,28 @@ impl ExactLocalPlacer {
             config.tuning.case_cegis.is_none() || !config.core_guided,
             "case-subset CEGIS checks cases only in the direct search"
         );
+        // Static block bound (`block_bound.rs`, Lean `Domain/BlockBound.lean`):
+        // a cheaper layout cannot exist, so a budget below it is infeasible, the
+        // model gets it as a floor on the block count, and with `optimize` a
+        // layout that meets it is optimal without an UNSAT proof.
+        let floor = block_bound::static_floor(&self.netlist, config);
+        if let (Some(floor), Some(max_blocks)) = (floor, config.max_blocks) {
+            if max_blocks < floor {
+                tracing::info!(floor, max_blocks, "block budget below the static block bound");
+                return Ok((ExactOutcome::Infeasible, ExactPlacerStats::default()));
+            }
+        }
+        let floored;
+        let config = match floor {
+            Some(floor) if !config.model_params.contains_key("min_blocks") => {
+                let mut copy = config.clone();
+                copy.model_params
+                    .insert("min_blocks".to_owned(), rsdsl::IValue::from(floor));
+                floored = copy;
+                &floored
+            }
+            _ => config,
+        };
         let encode_started = Instant::now();
         let encoding = Encoding::build(&self.netlist, config)?;
         let mut stats = ExactPlacerStats {
@@ -1039,6 +1070,15 @@ impl ExactLocalPlacer {
             .objective
             .as_ref()
             .map(|_| Incumbent::new(config.solution_progress.clone()));
+        if let (Some(incumbent), Some(floor)) = (&incumbent, floor) {
+            let weight = block_bound::block_weight(config);
+            if weight > 0 {
+                incumbent
+                    .lower
+                    .store(weight * floor as i64, Ordering::Relaxed);
+                stats.lower_bound = Some(weight * floor as i64);
+            }
+        }
         let candidates = Mutex::new((0, None));
         let shared = WorkerShared {
             candidates: &candidates,
