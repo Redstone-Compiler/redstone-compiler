@@ -65,6 +65,7 @@
 - DFF cold-search profiling, canonical source-rank optimization and preservation checks: docs/dff_search_optimization.md
 - Cold global DFF placement without a fixed latch, six-gate topology constraints, reproducible solver model and independent NBT stress verification: `docs/global_dff_search.md`
 - Aeneas (Rust → Lean 4 via Charon) evaluation: supported subset, candidate pieces, the gate-cycle acceptance function `crates/stage-relax` translated and proved to give `GateAcyclic` (`formal-aeneas/`, separate Lake project with Mathlib), install and the adopt/adopt-later/reject decision: `docs/aeneas_evaluation.md`
+- A-tier optimum proven in ≤ 1 s: output-wire support block bound (Lean `Domain/SupportBound.lean`, NAND 7 → 8), `static_block_floor` split, the `ExactPlacerConfig::apply_fast_optimal` preset (merged dust + static bound + proven pruning) and its timing table: `docs/fast_optimal_a_tier.md`; harness `exact/fast_opt_n1.rs`.
 - Solver modeling DSL (rsdsl v2, crate `crates/rsdsl`): design and parity measurements `docs/solver_dsl_design.md`; grammar and language spec `docs/solver_dsl_grammar.md`; the exact placer's model is `src/transform/place_and_route/local_placer/exact/exact_placer.rsdsl` (grounded by `exact/dsl.rs`)
 
 When asked to create or preserve project documentation, add an appropriate file under `docs/` and link it from this file when it is useful for future agents.
