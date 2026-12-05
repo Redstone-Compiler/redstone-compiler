@@ -95,7 +95,10 @@ enum Setting {
     StructuralCheck,
 }
 
+/// Every setting except `StructuralCheck` studies the placer without the
+/// structural check, which is on by default since it closed the G1 gap.
 fn configure(mut config: ExactPlacerConfig, setting: Setting) -> ExactPlacerConfig {
+    config.tuning.gate_cycle_check = false;
     match setting {
         Setting::Default => {}
         Setting::NoSymmetry => config.box_symmetry = None,
@@ -135,7 +138,8 @@ fn run(name: &str, config: &ExactPlacerConfig) -> eyre::Result<(ExactOutcome, Ex
 /// the simulator's `1 -> 0` transition check rejects it.
 #[test]
 fn default_mode_output_latch_is_caught_by_transitions() -> eyre::Result<()> {
-    let (outcome, stats) = run("latch@out default", &dust_latch(Position(2, 0, 2)))?;
+    let config = configure(dust_latch(Position(2, 0, 2)), Setting::Default);
+    let (outcome, stats) = run("latch@out unchecked", &config)?;
     assert_eq!(stats.full_sat_candidates, 1, "Φ admits the ring");
     assert_eq!(stats.refinements, 1);
     let ExactOutcome::Unknown { last_rejection: Some(message) } = outcome else {
@@ -149,9 +153,25 @@ fn default_mode_output_latch_is_caught_by_transitions() -> eyre::Result<()> {
 /// although with the lever off the world has a second settled state (ring lit).
 #[test]
 fn default_mode_hidden_latch_is_placed() -> eyre::Result<()> {
-    let (outcome, stats) = run("latch hidden default", &dust_latch(Position(0, 0, 1)))?;
+    let (outcome, stats) = run("latch hidden unchecked", &configure(dust_latch(Position(0, 0, 1)), Setting::Default))?;
     assert!(matches!(outcome, ExactOutcome::Placed(_)), "{outcome:?}");
     assert_eq!(stats.refinements, 0);
+    Ok(())
+}
+
+/// With the default tuning (structural check on), both rings that pass the
+/// simulator unchecked are rejected before the simulator.
+#[test]
+fn default_tuning_rejects_hidden_rings() -> eyre::Result<()> {
+    for (name, config) in [
+        ("latch hidden default", dust_latch(Position(0, 0, 1))),
+        ("repeater ring default", repeater_ring()),
+    ] {
+        assert!(config.tuning.gate_cycle_check, "{name}: check is on by default");
+        let (outcome, stats) = run(name, &config)?;
+        assert!(!matches!(outcome, ExactOutcome::Placed(_)), "{name}: {outcome:?}");
+        assert!(stats.gate_cycle_cuts >= 1, "{name}");
+    }
     Ok(())
 }
 

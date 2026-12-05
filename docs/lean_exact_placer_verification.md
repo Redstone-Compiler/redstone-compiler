@@ -414,7 +414,7 @@ RankOn ≔ rank_levels > 0 ∧ ¬merged_dust(),  StageOn ≔ stage_levels > 0
 `docs/lean_g1_sa.md`. 기본 모드(`Contrib`만 순서)에서는 Φ ⇒ `Staged`가 거짓이다(리피터 고리 반례).
 기본 모드에서는 구조 가설 `GateAcyclic`(모든 `Feeds`·토치 받침에 단계 함수가 있음) 아래 G1을 증명했고
 (`g1_default`), timing이 잃는 해가 정확히 게이트 고리 해임을 보였다(`timing_iff_gateAcyclic`). 고리는 실제
-Exact에서 배치되고 출력에 안 보이면 시뮬레이터도 통과한다. 플래그 `gate_cycle_check`가 검사한다:
+Exact에서 배치되고 출력에 안 보이면 시뮬레이터도 통과한다. 플래그 `gate_cycle_check`(조합 넷리스트, 기본값 켬)가 검사한다:
 [lean_g1_default_mode.md](lean_g1_default_mode.md).
 
 ```text

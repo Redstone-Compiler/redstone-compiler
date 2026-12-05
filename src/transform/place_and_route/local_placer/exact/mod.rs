@@ -440,7 +440,10 @@ pub struct ExactTuning {
     pub proven_pruning: ProvenPruning,
     /// Reject combinational layouts whose present relations (`Feeds`, not
     /// only `Contrib`) close a cycle through a repeater or a torch support
-    /// (`gate_cycles.rs`). A restriction, not an implied clause: off by default.
+    /// (`gate_cycles.rs`). A restriction, not an implied clause, but it only
+    /// loses layouts with a structural gate cycle (Lean `timing_iff_gateAcyclic`)
+    /// and is what makes default-mode G1 hold (`g1_default`); on by default.
+    /// Only applies to combinational netlists.
     pub gate_cycle_check: bool,
     /// Budget for preferring the NOR graph’s inversion levels before freeing them.
     pub prefer_logical_order: Option<Duration>,
@@ -557,7 +560,7 @@ impl Default for ExactTuning {
             stage_passive_closure: false,
             refine_torch_functions: false,
             proven_pruning: ProvenPruning::default(),
-            gate_cycle_check: false,
+            gate_cycle_check: true,
             prefer_logical_order: None,
             physical_cut_rounds: 0,
             solver_options: BTreeMap::new(),
