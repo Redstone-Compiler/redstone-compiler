@@ -8,7 +8,7 @@
 | 파일 | 내용 |
 |---|---|
 | `src/transform/place_and_route/local_placer/exact/default_mode_ring.rs` | 고리 세계를 고정 칸으로 넣은 회귀 테스트, 설정별 조사, Φ 해 전수 조사, 배치기 A/B 벤치마크 |
-| `src/transform/place_and_route/local_placer/exact/gate_cycles.rs` | 구조적 게이트 고리 검사(`ExactTuning::gate_cycle_check`, 기본값 끔)와 단계 인증서 |
+| `src/transform/place_and_route/local_placer/exact/gate_cycles.rs` | 구조적 게이트 고리 검사(`ExactTuning::gate_cycle_check`, 2026-12-05부터 기본값 켬)와 단계 인증서 |
 | `formal/RedstoneFormal/DefaultMode.lean` | `GateAcyclic`, `g1_default`, `timing_iff_gateAcyclic`, `ring_founded_not_unique` |
 
 ## 1. 실제 위험 확인
@@ -139,9 +139,12 @@ and not timing`). `gate_cycle_check`는 CNF를 바꾸지 않고 해가 나올 �
 최적화 중에 나온 모든 개선 해에서도 고리 절은 0개였다. 측정한 범위에서 두 제한 모두 최소 블록 수를
 바꾸지 않았고 `gate_cycle_check`의 비용은 측정 잡음 안이다.
 
-**기본값은 바꾸지 않았다.** `gate_cycle_check`는 측정한 인스턴스에서 속도·품질 손실이 보이지 않았지만
-측정이 작고(시드 5개, 작은 상자) 부하가 높았다. 켜면 G1이 성립하므로 기본값으로 켤 후보다. 그 결정은
-더 큰 인스턴스(디코더·ALU 경로) 측정 뒤로 남긴다.
+처음 PR(#84)에서는 기본값을 바꾸지 않았다. 측정이 작고(시드 5개, 작은 상자) 부하가 높았기 때문이다.
+그 뒤 사용자 결정으로 **기본값을 켰다**(2026-12-05). 근거는 위 측정에서 속도·품질 손실이 보이지 않았고,
+잃는 해가 정확히 게이트 고리 해이며(`timing_iff_gateAcyclic`), 켜면 기본 모드 G1이 성립한다는 것이다.
+더 큰 인스턴스(디코더·ALU 경로)에서 고리 절이 실제로 생길 때의 비용은 아직 측정하지 않았다. 문제가 보이면
+`ExactTuning { gate_cycle_check: false, .. }`로 끌 수 있다. 1절의 조사 테스트는 검사를 명시적으로 끈 배치기를
+기록하고, `default_tuning_rejects_hidden_rings`가 기본 설정에서 두 고리가 거절되는지 고정한다.
 
 ## 3. Lean 정리 (`DefaultMode.lean`)
 
@@ -193,8 +196,8 @@ Lean 쪽은 그 단계 함수를 받는 검사기로 연결한다(`gateAcyclic_o
 2. `ExactTuning::gate_cycle_check = true`: Rust가 출력 전에 검사하고 단계 함수를 계산한다. Lean은
    `gateAcyclicCheck`로 그 인증서를 받는다(`g1_default_of_check`). Rust 검사기와 Lean 검사기의 일치는
    증명이 아니라 같은 정의를 옮긴 것이다(신뢰 기반).
-3. 둘 다 끈 기본 설정: G1의 S-b는 보장되지 않는다(1절의 Placed 사례). 출력은 단일 전이 시뮬레이션
-   검사만 받는다.
+3. 둘 다 끈 설정(2026-12-05 이전의 기본값): G1의 S-b는 보장되지 않는다(1절의 Placed 사례). 출력은 단일 전이
+   시뮬레이션 검사만 받는다. 지금 기본값은 2번이다.
 
 나머지 가설은 `docs/lean_g1_sa.md` 6절과 같다: `FiniteWorld`, `Support`, `ModeOK`(graph_mask_power 제외),
 case rank 없는 coverage 형태(`EagerPhi`), `given` 칸 없음, `Reach15`, 모든 경우 검사, `Physics.lean` v0.
