@@ -1,3 +1,5 @@
+import RedstoneFormal.Modes
+import RedstoneFormal.Encoding
 import RedstoneFormal.Phi
 import RedstoneFormal.Preservation
 import RedstoneFormal.Lemmas

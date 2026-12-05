@@ -1,7 +1,7 @@
 # Exact placer의 Lean 형식 검증 트랙
 
 Exact local placer(SAT 기반 셀 배치기)의 feasibility를 Lean 4로 형식화한다.
-이 문서는 트랙의 설계이며, 1단계(M0)에서 실제로 증명한 것과 아직 증명하지 않은
+이 문서는 트랙의 설계이며, M0·M1에서 실제로 증명한 것과 아직 증명하지 않은
 것을 구분해 기록한다. Lean 프로젝트는 [`formal/`](../formal)에 있다.
 
 기준: master `d7b0e68`(PR #69 머지 직후), Lean `v4.36.0`, Mathlib 없음.
@@ -34,13 +34,34 @@ M0에서 얻은 결과:
    lever→토치→가루 인버터를 커널에서 평가해 두 입력 모두 정착 상태임을 증명했고,
    틀린 상태 두 개는 거부된다. 물리판 C12·C32도 증명했다.
 
+M1에서 얻은 결과:
+
+1. **모드 표를 플래그 조합 전체에 대해 계산했다**(4.1절, `Modes.lean`). 규칙 "건전성"의
+   where 필터와 분기를 옮긴 `SoundFlags.mode`의 닫힌 꼴을 64개 조합 전부에서 증명했다.
+   `compact_signal_labels`·`share_pair_tests`는 모드를 바꾸지 않는다.
+2. **`graph_mask_power` 모드에서는 L1·C12가 규칙만으로 함의되지 않는다**
+   (`graphMask_L1_fails`, `graphMask_C12_fails`). solid sink가 grounding되지 않기 때문이다.
+   L1·C12·L2·C04가 어느 모드에서 성립하는지는 필요충분조건(`*_implied_iff`)으로 판정했다.
+3. **인코딩 lemma를 가설을 명시하고 증명했다**(`Encoding.lean`). Label 코드가
+   faithful·zero이고 Sig가 one-hot이면 `LabelsMatch ⇔` 모든 행의 전원 동치,
+   `SignalSubset ⇔` 검사 행의 경우별 forward, raw의 `RawClass`면 `Labelled`다. 이를 묶어
+   rsdsl 규칙의 각 분기와 `SoundnessOn checked mode`가 일대일임을 보였다
+   (`rule_iff_soundnessOn`). `refine_torch_functions`의 native 토치 절은 모든 행의
+   `TorchRule`과 동치다(`torchRule_iff_grouped`).
+4. Rust 쪽에서는 `signal_labels` 코드가 Lean의 코드 가설을 만족하는지 테스트로 확인하고
+   (`compact_codes_satisfy_the_lean_code_hypotheses`), Lean이 옮긴 rsdsl 규칙·정의가
+   바뀌면 `tests/lean_rule_drift.rs`가 실패한다.
+5. 명세 문서 [exact_placer_constraint_formula.md](exact_placer_constraint_formula.md)를
+   현재 모델(`Φₘ`, 플래그별 분기, native 절 분류)로 갱신했다.
+
 모든 정리는 `sorry` 없이 Lean의 표준 공리(`propext`, `Quot.sound`,
 `Classical.choice`)만 쓴다. `native_decide`도 쓰지 않는다. `formal/RedstoneFormal/Audit.lean`이
 `#guard_msgs`로 각 정리의 공리 목록을 고정하므로 `lake build`가 실패하면 드리프트다.
 
-증명하지 않은 것: G1 정리, rsdsl 모델과 Lean Φ의 일치, 인코딩(Label, raw truth
-bits)과 경우별 전원의 동치, Lean 물리 의미론과 Minecraft·Rust 시뮬레이터의 일치,
-C01–C48의 나머지.
+증명하지 않은 것: G1 정리, rsdsl 모델과 Lean Φ의 일치(손으로 옮김, 드리프트는
+해시로 감지), 인코딩 lemma의 가설이 Rust 구현에서 성립함(테스트로만 확인), native 절
+(`power_certificate`, `bus_power`, `sweep_power`, `bus_origins`, graph 마스크 등)이 해를
+자르지 않음, Lean 물리 의미론과 Minecraft·Rust 시뮬레이터의 일치, C01–C48의 나머지.
 
 ## 1. 현재 보장과 목표
 
@@ -49,7 +70,7 @@ C01–C48의 나머지.
 
 ```text
 Accepted(E) ⇔ Ψₙ(I,E) ∧ Verifier(decode(E))
-Ψₙ ≔ Φ ∧ (거절한 배치를 막는 절) ∧ Λₙ(acyclic.rs 루프 절)
+Ψₙ ≔ Φₘ ∧ Nₖ(설정이 켠 native 절) ∧ (거절한 배치를 막는 절) ∧ Λₙ(acyclic.rs 루프 절)
 ```
 
 - **soundness**는 사후 검사로 확보된다. `verify.rs`와
@@ -146,7 +167,7 @@ PR #69 문제 1)은 아직 v0 입력에 없다. 입력은 레버뿐이다.
 |---|---|---|
 | Lean 커널 + 표준 공리 | — | 신뢰. `Audit.lean`이 공리 목록 고정 |
 | Lean 물리 의미론 ↔ Minecraft | — | 신뢰(명세). Rust와 차등 테스트, 분쟁 시 인게임 확인 |
-| Lean Φ ↔ `exact_placer.rsdsl` | — | M0은 손으로 옮김(신뢰). M5의 export로 축소 |
+| Lean Φ ↔ `exact_placer.rsdsl` | — | 손으로 옮김(신뢰). M1부터 규칙 해시 드리프트 검사. M5의 export로 축소 |
 | rsdsl grounder·CNF·native emitter | soundness·completeness 모두 신뢰 | soundness에는 불필요(인증서). completeness 주장에는 계속 신뢰 |
 | SAT solver(CaDiCaL)의 SAT 답 | 사후 검사로 불신 | 인증서 검사로 불신 |
 | SAT solver의 UNSAT 답 | 신뢰("이 상자로는 불가능") | CaDiCaL FRAT(`frat.rs`)를 LRAT로 변환하면 검사 가능. Lean core에 건전성이 증명된 LRAT 검사기가 있다(`Std.Tactic.BVDecide.LRAT.check_sound`) |
@@ -155,7 +176,7 @@ PR #69 문제 1)은 아직 v0 입력에 없다. 입력은 레버뿐이다.
 
 ## 4. 정리 진술
 
-### 4.1 Φ 전기 조각 (`Phi.lean`)
+### 4.1 Φ 전기 조각과 모드 (`Phi.lean`, `Modes.lean`, `Encoding.lean`)
 
 기하는 추상화한다. `feeds : Feed Cell → Prop`는 임의 술어이므로, 이 위의 정리는
 모든 상자 크기와 모든 블록 배정에 대해 성립한다. 기하 사실이 필요하면 가설로 받는다.
@@ -172,19 +193,87 @@ Labelled   ≔ ∀q c. Powered(q,c) ⇔ on(sig c, q)
 ```
 
 `Mode`는 rsdsl 규칙 "건전성"이 어떤 함의를 grounding하는지 나타낸다.
+`Modes.lean`의 `SoundFlags.mode`는 규칙의 `where` 필터와 `if` 사슬을 그대로 옮겨
+여섯 플래그(`graph_mask_power`=gmp, `merged_dust()`=md, `bus_label_equality`=ble,
+`raw_truth_bits`=raw, `compact_signal_labels`=csl, `share_pair_tests`=spt)의 모든
+조합에서 모드를 계산한다. 닫힌 꼴은 다음과 같다. 64개 조합 전부를 증명했다(`SoundFlags.mode_spec`).
 
-| 모드 | forward | reverse | rsdsl 조건 |
-|---|---|---|---|
-| `Mode.formula` | 모두 | sink ≠ solid | 명세 문서(`3e9a4cc`), 모든 guard 활성 |
-| `Mode.mergedDust` | 모두 | sink = repeater | `merged_dust()`이고 `bus_label_equality = false` |
-| (미정의) | sink = repeater, 일부 dust | 같음 | `graph_mask_power`: solid sink soundness가 빠짐. L1·C12 불성립 가능 |
+```text
+In(f,j)      ≔ ¬gmp ∨ j=repeater ∨ (j=dust ∧ (¬md ∨ (ble ∧ f=dust)))      -- where 필터
+forward(f,j) ⇔ In(f,j)
+reverse(f,j) ⇔ In(f,j) ∧ (j=repeater ∨ (j=dust ∧ ¬md) ∨ (ble ∧ ¬raw ∧ f=dust ∧ j=dust))
+```
 
-`bus_label_equality`이면 가루→가루는 label 동치(양방향)다. 인코딩 경로
-(`compact_signal_labels`, `share_pair_tests`, `raw_truth_bits`)는 같은 함의를 다른
-변수로 쓴다. 이들이 경우별 진술과 동치라는 **인코딩 lemma**는 M1의 의무다(예:
-Label 코드가 단사이면 `LabelsMatch[s,t] ⇔ ∀k. Powered[k,s] ⇔ Powered[k,t]`).
-`CheckCase`, `omitted_electrical`이 일부 행을 빼는 실행은 그 행에 대해 아무것도
-보장하지 않는다. 정리는 검사한 행 집합 위에서만 성립한다.
+csl·spt는 모드에 나오지 않는다(`SoundFlags.mode_encoding_independent`). 둘은 같은
+함의를 다른 변수로 쓰는 인코딩 선택이다. 아래 표는 (source, sink)별 함의다.
+"모두"는 다섯 source 전부다. block→dust의 V는 `Strong`이다.
+
+| 플래그 | Lean 모드 (일치 정리) | forward | reverse | 실행 |
+|---|---|---|---|---|
+| ¬gmp, ¬md | `Mode.formula` (`formula_mode`, `mode_of_unmerged`) | 모두 | sink ≠ solid | 기본. 명세 문서의 기본 m |
+| ¬gmp, md, ¬ble | `Mode.mergedDust` (`merged_mode`) | 모두 | sink = repeater | `case_rank_levels > 0` 또는 `lazy_dust_merge` |
+| ¬gmp, md, ble, raw | `Mode.mergedDust` (`mode_raw_bus`) | 모두 | sink = repeater | raw이면 bus 분기를 건너뛴다 |
+| ¬gmp, md, ble, ¬raw | `Mode.busLabel` (`busLabel_mode`) | 모두 | repeater, dust→dust | bus label |
+| gmp, md, ¬ble | `Mode.graphMask` (`graphMask_mode`) | sink = repeater | sink = repeater | `graph_mask_power` |
+| gmp, md, ble, ¬raw | `Mode.graphMaskBus` (`graphMaskBus_mode`) | repeater, dust→dust | 같음 | gmp + bus label |
+| gmp, ¬md | (이름 없음, `mode_spec`) | sink ≠ solid | sink ≠ solid | Rust가 거부(gmp ⇒ `lazy_dust_merge`) |
+| gmp, md, ble, raw | (이름 없음, `mode_spec`) | repeater, dust→dust | sink = repeater | Rust가 거부(gmp ⇒ `graph_scope` ⇒ ¬raw) |
+
+포함 관계: `graphMask ≤ graphMaskBus ≤ busLabel ≤ formula`, `mergedDust ≤ busLabel`
+(`Mode.le`, `Electrical.soundness_mono`). 강한 모드의 Soundness가 약한 모드의 것을 함의한다.
+
+기존 정리가 각 모드에서 성립하는지는 다음 특성화로 판정한다. 모두 "모든 기하(임의
+`feeds`)에서 `Soundness m`만으로 함의되는가"에 대한 필요충분조건이다.
+
+- `L1Kind_implied_iff`, `C12Kind_implied_iff`: source 종류 f의 L1·C12 ⇔ `m.forward f solid`
+- `L2Kind_implied_iff`, `C04Kind_implied_iff`: sink ≠ solid이고 block→dust가 아닌 (f, j)의 L2·C04 ⇔ forward ∧ reverse
+
+| 모드 | L1·C12 | L2·C04, sink = repeater | L2·C04, 가루 아닌 f → dust | L2·C04, dust→dust |
+|---|---|---|---|---|
+| `formula` | 성립 (`formula_table`) | 성립 | 성립 | 성립 |
+| `mergedDust` | 성립 (`mergedDust_table`) | 성립 | **불성립** (`L2_not_preserving_mergedDust`, `mergedDust_C04_torch_dust_fails`) | 모드만으로는 불성립 (`mergedDust_L2_dust_dust_needs_geometry`). 양방향 Feeds 기하로 L2 성립 (`L2_dust_symm`) |
+| `busLabel` | 성립 (`busLabel_table`) | 성립 | **불성립** (`busLabel_L2_torch_dust_fails`) | 성립 (`busLabel_L2_dust_dust`) |
+| `graphMask` | **불성립** (`graphMask_L1_fails`, `graphMask_C12_fails`) | 성립 (`graphMask_table`) | 불성립(forward 없음) | 불성립(forward 없음) |
+| `graphMaskBus` | **불성립** (`graphMaskBus_table`) | 성립 | 불성립(forward 없음) | 성립 |
+
+"불성립"은 규칙 "건전성"만으로는 함의되지 않는다는 뜻이다. 반례는 추상 `Electrical`
+(`twoCell`, `twoIntoOne`)이며 실제 상자 안의 배치가 아니다. merged-dust의 torch→dust
+반례만 물리적으로도 정상인 배치(토치 두 개가 한 가루를 OR로 구동)다. `graph_mask_power`
+실행에서 L1·C12가 실제 해를 자르는지는 native 마스크 절(`graph_regions.rs`
+`prove_sources`)에 달려 있다. 코드 주석은 그 절이 빠진 순방향 조건을 대신한다고 하지만
+**증명하지 않았다**. 따라서 이 모드에서 L1·C12를 가지치기로 쓰면 안 된다.
+
+검사하는 행. `CheckCase`(`stage_input_cases`의 행 가정)와 `omitted_electrical`(raw·
+`output_care`에서 관측하지 않는 행)이 일부 행을 빼면 규칙은 남은 행에서만 제약한다.
+`Electrical.SoundnessOn E rows m`이 이 진술이고 제한한 `Electrical`의 `Soundness`와
+같다(`Electrical.soundnessOn_iff_restrict`). 그래서 위 정리는 모두 검사한 행에서만
+성립하고, 다른 행에 대해서는 아무것도 말하지 않는다(예: `C12_on`, `torchRuleOn_iff_restrict`).
+
+**인코딩 lemma** (`Encoding.lean`). 각 분기가 위 표의 경우별 함의와 같다는 것을
+가설을 명시하고 증명했다. 모델 쪽 기호는 `Encoded`(Electrical + `carries` + `checked`)다.
+
+| lemma | 진술 | 가설 |
+|---|---|---|
+| (a) `Encoded.labelsMatch_iff` | `LabelsMatch[s,t] ⇔ ∀k. Powered[k,s] ⇔ Powered[k,t]` | `ClassPowered`(Powered가 Sig에서 옴), `OneHot`(Sig가 one-hot), `CodeFaithful`(코드 같음 ⇔ 함수 같음), `CodeZero`(0 코드 ⇔ 꺼진 함수) |
+| `Encoded.perBit_iff_labelsMatch` | spt가 꺼진 label 분기(비트별 절) ⇔ `LabelsMatch` | 없음 |
+| `Encoded.labelComplement_iff` | 토치 label 규칙 `Label[c,b] ⇔ ¬Label[d,b]` ⇔ 경우별 반대 | `ClassPowered`, `OneHot`, `CodeComplement`, `CodeFull`, 비트·행이 하나 이상 |
+| (b) `Encoded.signalSubset_iff` | `SignalSubset[s,t]` ⇔ 검사한 행의 경우별 forward | feed가 block→dust가 아님(분기의 `not strong`) |
+| `soundnessOn_of_rule` | 모든 플래그에서 grounding된 규칙 ⇒ `SoundnessOn checked fl.mode` | class 모드(¬raw)에서만 `ClassEncoding`, 가루 source가 신호를 실음 |
+| `rule_of_soundnessOn` | 역방향 | ¬raw이고 ble ∨ csl이면 모든 행이 검사됨, 클래스 함수가 서로 다름, class 모드에서 dust→dust 도착 칸이 신호를 실음 |
+| `rule_iff_soundnessOn` | 위 둘의 동치. 각 모드의 Soundness가 rsdsl 경로와 일대일 | 위 가설의 합 |
+| `torchRuleOn_of_clauses` | `grouped_torch_truth`가 아니면 토치 규칙 ⇒ `TorchRuleOn checked` | label 변형에서 `CodeComplement`, `CodeFull` |
+| `torchRule_iff_grouped` | native `refine_torch_functions` 절 ⇔ 모든 행의 `TorchRule` | 토치는 켜지는 신호를 실음, 받침이 신호를 실음 |
+| (c) `labelled_of_rawClass`, `labelledOn_of_rawClass` | 모든 칸에 `RawClass[c, sig c]`이면 `Labelled` | 없음 |
+| `rawClass_of_labelledOn`, `rawClass_oneHot` | 역방향, 클래스 함수가 다르면 RawClass는 one-hot | 공기가 아닌 칸, 함수 단사 |
+| `L1_rawClass`, `L2_rawClass` | raw 모드에서 RawClass를 가진 두 칸 사이의 L1·L2(검사 행) | 해당 모드 함의 |
+| `raw_not_labelled` | raw에서 중간 파형(¬a)은 어휘 `{0, a}`로 `Labelled`가 될 수 없다 | — |
+
+코드 가설의 Rust 쪽 근거는 테스트다(증명 아님). `dsl.rs`
+`compact_codes_satisfy_the_lean_code_hypotheses`가 `signal_labels`로 2입력(4행, 마스크 15)의
+어휘 2¹⁶개 전부와 3입력(8행, 마스크 255) 어휘 2000개 표본에서 `CodeFaithful`·`CodeZero`·
+`CodeFull`·`CodeComplement`를 확인한다. rsdsl grounding이 `RuleGrounded`와 같다는 것은
+손으로 옮긴 것이다(신뢰). `tests/lean_rule_drift.rs`가 옮긴 규칙·정의의 해시를 확인해
+규칙이 바뀌면 실패한다(5절).
 
 ### 4.2 해 보존 (G2) — 증명한 것
 
@@ -288,8 +377,14 @@ A의 구체 형태: `lake exe redstone-check cert.json`. 인증서는 NBT를 다
 
 B의 구체 형태: `rsdsl` crate에 `export-lean` 하위 명령. 생성 파일을 저장소에 두고,
 CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 모델 ⇒ Φ 전기 조각"
-정리로 바뀐다. 그 전 단계로, `Phi.lean`이 옮긴 rsdsl 규칙 본문의 해시를 Rust
-테스트가 확인하면 규칙이 바뀔 때 Lean 쪽 갱신을 강제할 수 있다.
+정리로 바뀐다. 그 전 단계로 M1은 해시 드리프트 검사를 넣었다. `Phi.lean`의
+`transcribedRsdsl`이 Lean이 옮긴 rsdsl 항목(규칙 "건전성", 토치 규칙, 그 규칙이 읽는
+`Powered`·`RawClass`·`Carries`·`Label`·`LabelsMatch`·`SignalSubset`·`CheckCase`·`Cut`·
+`Strong`·`merged_dust`)의 FNV-1a 64 해시를 기록한다. 해시는 `//` 주석을 지우고 공백을
+하나로 줄인 본문에서 계산하므로 토큰이 바뀔 때만 달라진다. `tests/lean_rule_drift.rs`
+(`cargo test --release --test lean_rule_drift`)가 모델에서 항목을 다시 뽑아 비교하고,
+다르면 새 해시 줄을 출력하며 실패한다. Lean 쪽과 4.1절 표를 다시 확인한 뒤 그 줄을
+붙여 넣는다.
 
 ## 6. 차등 테스트 계획: Lean 의미론 ↔ Rust 시뮬레이터
 
@@ -346,7 +441,7 @@ M0에는 Lean 쪽 fixture 하나만 있다(`Examples.lean`의 인버터: 두 입
 | 단계 | 산출물 | 완료 기준 |
 |---|---|---|
 | M0 (이 문서) | Lean 프로젝트, Φ 전기 조각, L1/L2/C04/C12/region cut, 물리 v0 | `lake build` 통과, 공리 감사 |
-| M1 | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일 |
+| M1 (완료) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
 | M2 | 차등 테스트 P1·P2·P3 | 불일치 0 또는 분류·수정 완료 |
 | M3 | 인증서 검사기(A) | 기존 검증 NBT(디코더 등)를 Lean 검사기로 통과 |
 | M4 | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명 |
@@ -376,4 +471,7 @@ cd formal
 | `formal/RedstoneFormal/RegionCut.lean` | Supported/Founded, region cut 보존, 측도⇒Founded, 예전 절 반례 |
 | `formal/RedstoneFormal/Physics.lean` | 정착 상태 의미론 v0, 물리판 C12·C32 |
 | `formal/RedstoneFormal/Examples.lean` | 인버터 fixture의 커널 평가 |
+| `formal/RedstoneFormal/Modes.lean` | SoundFlags → Mode, 모드 표, 모드별 L1/L2/C04/C12 특성화, 검사 행 제한(`SoundnessOn`) |
+| `formal/RedstoneFormal/Encoding.lean` | 인코딩 lemma: LabelsMatch, SignalSubset, 규칙 분기 ⇔ SoundnessOn, 토치 규칙, RawClass |
 | `formal/RedstoneFormal/Audit.lean` | 공리 목록 고정 |
+| `tests/lean_rule_drift.rs` | Lean이 옮긴 rsdsl 규칙·정의의 해시 드리프트 검사 |
