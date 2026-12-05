@@ -10,6 +10,7 @@ import RedstoneFormal.Observation
 import RedstoneFormal.TickExec
 import RedstoneFormal.PhiExamples
 import RedstoneFormal.DefaultMode
+import RedstoneFormal.MergedDust
 import RedstoneFormal.SeqExamples
 import RedstoneFormal.Domain.Monotone
 import RedstoneFormal.Domain.Locality
@@ -1177,3 +1178,38 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 
 /-- info: 'RedstoneFormal.Domain.parity8_needs_three_torches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.parity8_needs_three_torches
+
+/-! Merged-dust mode G1 and preservation (`MergedDust.lean`, `docs/lean_merged_dust_mode.md`). -/
+
+/-- info: 'RedstoneFormal.Geo.g1_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_merged
+
+/-- info: 'RedstoneFormal.Geo.g1_merged_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_merged_of_check
+
+/-- info: 'RedstoneFormal.Geo.phys_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.phys_sound
+
+/-- info: 'RedstoneFormal.Geo.phys_phiSA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.phys_phiSA
+
+/-- info: 'RedstoneFormal.Geo.phys_dustCovered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.phys_dustCovered
+
+/-- info: 'RedstoneFormal.Geo.physical_founded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.physical_founded
+
+/-- info: 'RedstoneFormal.Geo.reach_of_founded' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.reach_of_founded
+
+/-- info: 'RedstoneFormal.Geo.physical_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.physical_merged
+
+/-- info: 'RedstoneFormal.Geo.physical_regionCut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.physical_regionCut
+
+/-- info: 'RedstoneFormal.Geo.merged_eager_not_physical' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.merged_eager_not_physical
+
+/-- info: 'RedstoneFormal.Geo.merged_keeps_or' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Geo.merged_keeps_or

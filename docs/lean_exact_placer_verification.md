@@ -407,7 +407,8 @@ RankOn ≔ rank_levels > 0 ∧ ¬merged_dust(),  StageOn ≔ stage_levels > 0
    해는 조합 `LazyIndex`의 region cut을 모두 만족한다(`certificate_regionCut`).
 
 형식화하지 않은 것: case rank coverage(`case_rank_levels > 0`, 경우별 블록 rank),
-`lazy_dust_merge`, `graph_mask_power`의 순서 변형. case rank 모드에도 strong graph 반례와
+`graph_mask_power`의 순서 변형. `lazy_dust_merge`(non-grouped 경우별 가루 절, rank 없음)는
+[lean_merged_dust_mode.md](lean_merged_dust_mode.md)에서 다룬다(`g1_merged`, `physical_merged`). case rank 모드에도 strong graph 반례와
 같은 간극이 있을 것으로 보이지만 증명하지 않았다.
 
 ### 4.4 soundness (G1) — 진술과 분해

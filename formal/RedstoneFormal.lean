@@ -26,6 +26,7 @@ import RedstoneFormal.PhiBridge
 import RedstoneFormal.PhiCheck
 import RedstoneFormal.PhiExamples
 import RedstoneFormal.DefaultMode
+import RedstoneFormal.MergedDust
 import RedstoneFormal.StateCut
 import RedstoneFormal.SeqObservation
 import RedstoneFormal.SeqExamples
