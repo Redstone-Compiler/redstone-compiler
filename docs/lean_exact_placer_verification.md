@@ -69,6 +69,9 @@ C01–C48 중 범위 밖 후보([exact_placer_derived_lemmas.md](exact_placer_de
 Rust 시뮬레이터와의 일치는 차등 테스트 P1로 작은 상자에서 **측정**만
 했다([`lean_differential_p1.md`](lean_differential_p1.md), 6절).
 
+장기 방향(물리 의미론 → 도메인 이론 → solver 모델의 층 분리, 증명 의무 표, 첫 Domain 정리)은
+[formal_layers_plan.md](formal_layers_plan.md)에 있다.
+
 ## 1. 현재 보장과 목표
 
 현재 받아들이는 배치는 다음 조건을 만족한다
