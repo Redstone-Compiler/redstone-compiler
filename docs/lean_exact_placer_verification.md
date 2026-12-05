@@ -407,7 +407,10 @@ RankOn ≔ rank_levels > 0 ∧ ¬merged_dust(),  StageOn ≔ stage_levels > 0
 `lazy_dust_merge`, `graph_mask_power`의 순서 변형. case rank 모드에도 strong graph 반례와
 같은 간극이 있을 것으로 보이지만 증명하지 않았다.
 
-### 4.4 soundness (G1) — 진술과 분해, 증명 안 함
+### 4.4 soundness (G1) — 진술과 분해
+
+조합 회로의 S1 의미론, S-b, S-c는 의미론적 가설 `Staged` 아래에서 증명했다(M4):
+`docs/lean_g1_combinational.md`. S-a와 Φ ⇒ `Staged`는 남았다.
 
 ```text
 S-a 고정점:  Φ_m(I,E) ∧ Adm ∧ Reach15 ⇒ ∀q. Settled(decode E, in(q), st_q)
@@ -548,7 +551,7 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 | M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
 | M2 (P1 완료, PR #72) | 차등 테스트 P1·P2·P3 | 불일치 0 또는 분류·수정 완료 |
 | M3 | 인증서 검사기(A) | 기존 검증 NBT(디코더 등)를 Lean 검사기로 통과 |
-| M4 | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명 |
+| M4 (S1·S-b·S-c 완료, `docs/lean_g1_combinational.md`) | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명. `Staged`·`FiniteWorld` 가설 아래 증명함; S-a, Φ ⇒ `Staged`, run 존재는 남음 |
 | M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
 
