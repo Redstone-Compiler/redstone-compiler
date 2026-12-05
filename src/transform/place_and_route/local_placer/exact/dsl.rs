@@ -792,9 +792,19 @@ impl Prepared {
             !staged_cases || config.tuning.logical_stage_budget.is_some(),
             "input-case stages need a stage budget"
         );
+        ensure!(
+            config.tuning.case_cegis.is_none()
+                || (!config.tuning.stage_input_cases && !config.tuning.project_port_rows),
+            "case-subset CEGIS gates cases itself; it excludes staged input cases"
+        );
+        ensure!(
+            config.tuning.case_cegis.is_none_or(|mask| self.cases >= 64 || mask >> self.cases == 0),
+            "case-subset CEGIS mask names a case outside the truth table"
+        );
+        let gated_cases = staged_cases || config.tuning.case_cegis.is_some();
         instance.domain(
             "WarmCase",
-            (0..if staged_cases { self.cases } else { 0 }).map(IValue::from),
+            (0..if gated_cases { self.cases } else { 0 }).map(IValue::from),
         );
         let functions = self
             .classes
@@ -1271,6 +1281,7 @@ impl Prepared {
             projected_ports: Vec::new(),
             port_waveforms: Vec::new(),
             projected_electrical_gates: Vec::new(),
+            case_gates: Vec::new(),
             block_lits: Vec::new(),
             sections: Vec::new(),
             relaxations: Vec::new(),
@@ -2227,6 +2238,17 @@ impl Encoding {
             && (!config.tuning.stage_input_cases || config.tuning.project_port_rows);
         if !stage_sources {
             require_sources(&mut program)?;
+        }
+        if let Some(mask) = config.tuning.case_cegis {
+            encoding.case_gates = (0..prepared.cases)
+                .map(|r| program.var_lit("CaseGate", &[r.into()])
+                    .ok_or_else(|| eyre!("model lacks a case gate for row {r}")))
+                .collect::<eyre::Result<_>>()?;
+            for (row, &gate) in encoding.case_gates.iter().enumerate() {
+                if mask & (1 << row) != 0 {
+                    program.add_clause(&[gate], "CEGIS 초기 입력 경우 활성화");
+                }
+            }
         }
         if config.tuning.stage_input_cases {
             // Greedily separate as many vocabulary pairs as possible at each step.

@@ -278,6 +278,8 @@ pub(super) struct Encoding {
     pub(super) projected_ports: Vec<(String, Vec<PortFunction>)>,
     pub(super) port_waveforms: Vec<PortWaveform>,
     pub(super) projected_electrical_gates: Vec<Lit>,
+    /// `tuning.case_cegis`: `CaseGate[k]` for every input case `k`.
+    pub(super) case_gates: Vec<Lit>,
     pub(super) block_lits: Vec<Lit>,
     pub(super) sections: Vec<(String, i32, usize)>,
     /// Per-relation soundness guards (only with `relax_soundness`).

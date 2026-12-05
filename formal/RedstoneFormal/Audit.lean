@@ -15,6 +15,7 @@ import RedstoneFormal.SeqExamples
 import RedstoneFormal.Domain.Monotone
 import RedstoneFormal.Domain.Locality
 import RedstoneFormal.Domain.TorchBound
+import RedstoneFormal.CaseRelax
 import RedstoneFormal.Domain.Frontier
 
 /-!
@@ -1215,6 +1216,33 @@ info: 'RedstoneFormal.Physics.startState_ok' depends on axioms: [propext, Classi
 /-- info: 'RedstoneFormal.Geo.merged_keeps_or' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Geo.merged_keeps_or
 
+/-! Case-subset relaxation (track T1, `CaseRelax.lean`). -/
+
+/-- info: 'RedstoneFormal.phiOn_of_eagerPhi' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.phiOn_of_eagerPhi
+
+/-- info: 'RedstoneFormal.phiOn_mono' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.phiOn_mono
+
+/-- info: 'RedstoneFormal.eagerPhi_of_phiOn_univ' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.eagerPhi_of_phiOn_univ
+
+/-- info: 'RedstoneFormal.eagerPhi_iff_cases' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.eagerPhi_iff_cases
+
+/-- info: 'RedstoneFormal.lower_bound_of_phiOn' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.lower_bound_of_phiOn
+
+/-- info: 'RedstoneFormal.infeasible_of_phiOn' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.infeasible_of_phiOn
+
+/-- info: 'RedstoneFormal.phiOn_strict' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.phiOn_strict
+
+/--
+info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Geo.g1_of_phiOn_univ
 -- Frontier DP (track T4, docs/frontier_dp_optimal.md)
 
 /-- info: 'RedstoneFormal.Domain.cellSettled_slocal' depends on axioms: [propext, Quot.sound] -/

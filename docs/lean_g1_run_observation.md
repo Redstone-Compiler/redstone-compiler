@@ -234,6 +234,16 @@ run 수(fresh는 세계 × 입력, trans는 세계 × 입력 쌍). 합계 fresh 
   - 따라서 P2 문서의 fresh "동기 진동 45"는 tick 단위로 보면 동기 갱신 13건(그중 trace까지
     일치 8)과 동기 갱신으로 설명되지 않는 32건으로 나뉜다. P1 상자의 5건은 모두 동기 갱신이다.
 
+### 추가 fixture: 병합 모드 리피터 버그 (2026-12-05)
+
+`p5-merged-dust-1x4x3.jsonl`(`p5_merged_dust_rejects_write_tick_fixtures`)은 병합 모드 측정에서 Rust 시뮬레이터가
+버린 1×4×3 배치 14개다. 수정 전에는 검증기 시작 상태에서 `1→2` 전이 18 run이 P5 처음의 `final-differs`였다.
+Rust 리피터가 같은 cycle에 입력 가장자리를 On→Off 순서로 받아 켜진 입력을 두고 꺼진 채 멈췄다(S0 위반).
+`Simulator::run_inner`가 정착 전에 stale 리피터를 다시 평가하도록 고친 뒤 이 파일은 fresh 56·trans 154
+`exact`, trans 14 `same-final`(`det t=3 repeater; sync t=3 repeater`, Rust 쪽 가짜 펄스)이다. 위 표의 다른
+파일은 수정 뒤에도 판정 수가 모두 같다. 자세한 기록은
+[`lean_merged_dust_mode.md`](lean_merged_dust_mode.md) 3.2절이다.
+
 ### 시간
 
 - Rust fixture 작성: `cargo test --release --test lean_tick_differential` 2.2 s(빌드 제외,

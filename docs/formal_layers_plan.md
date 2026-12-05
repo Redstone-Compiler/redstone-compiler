@@ -161,7 +161,7 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 | | complete: UNSAT·하한 주장 | **미착수** | CaDiCaL FRAT 기록(`frat.rs`)은 있으나 LRAT 검사로 잇지 않음(`lean_exact_placer_verification.md` 3절). core-guided 하한(`stats.lower_bound`)은 검사 없이 신뢰 |
 | 해 보존(가지치기) | sound: 절 추가는 해를 만들지 않음 | 자명 | |
 | | complete: 절이 Φ의 해를 자르지 않음(상대적 보존) | **부분** | 증명: L1, L2(모드별), C04, C12, C17, C18, region cut(`regionCut_preserving`), C01–C48 판정(`Candidates`). 미증명: native 절(`power_certificate`, `bus_power`, `sweep_power`, `bus_origins`, graph 마스크), 대칭 제거, 구조적 하한 `min_torches`(어휘 표현 안에서만 의미). 반례로 확인된 비보존: L2·C04의 merged-dust 모드, 예전 region cut |
-| | complete: 절이 물리적으로 유효한 배치를 자르지 않음(물리적 보존) | **부분(병합 모드의 전기·lazy 부분)** | `physical_merged`, `physical_regionCut`: `GateAcyclic`·`WireFed`·`NoDecay`인 물리 배치의 전원 배정은 eager 병합 Φ, 병합 가루 절, 모든 region cut을 만족한다. 그래서 lazy 루프 절·gate-cycle 검사의 손실은 게이트 고리 배치로 한정된다. 어휘(`R`)·죽은 선(`U`)·꺼진 토치 제한과 native 절은 미전사. Rust 대조: [`lean_merged_dust_mode.md`](lean_merged_dust_mode.md) 3절. 기본 모드는 병합 OR에서 거짓(`merged_keeps_or`) |
+| | complete: 절이 물리적으로 유효한 배치를 자르지 않음(물리적 보존) | **부분(병합 모드의 전기·lazy 부분)** | `physical_merged`, `physical_regionCut`: `GateAcyclic`·`WireFed`·`NoDecay`인 물리 배치의 전원 배정은 eager 병합 Φ, 병합 가루 절, 모든 region cut을 만족한다. 그래서 lazy 루프 절·gate-cycle 검사의 손실은 게이트 고리 배치로 한정된다. 어휘(`R`)·죽은 선(`U`)·꺼진 토치 제한과 native 절은 미전사. Rust 대조: [`lean_merged_dust_mode.md`](lean_merged_dust_mode.md) 3절(시뮬레이터 수정 뒤 사후 단계가 버린 CNF∖V는 lazy/gate 단계뿐, 시뮬레이터 0). 기본 모드는 병합 OR에서 거짓(`merged_keeps_or`) |
 | 최적성 보존 | sound: "최적"이라고 보고한 배치가 정말 그 문제의 최솟값 | **부분(표현 상대)** | 아래 3.3절 |
 | | complete: 최적해가 탐색 공간에 남음 | **부분** | 상대적 해 보존이 증명된 절만 쓴 모델에서는 Φ_m의 최적값이 그대로다(해 집합이 같으므로). native 절·하한 절이 들어가면 보장 없음 |
 
@@ -170,7 +170,7 @@ X 묶음(Φ → 물리 다리)은 (C)의 해가 (A)에서 무엇을 뜻하는지
 | 의무 | 상태 | 근거 / 가정 |
 |---|---|---|
 | Lean 물리 v0 ↔ Minecraft(Java) | **미착수**(인게임 대조 없음) | 바닐라 소스 요약을 손으로 옮김(`Physics.lean` 머리말). 모델링 가정: 부품은 solid·가루·토치·리피터·레버뿐, 리피터 잠금·펄스 연장 없음, 토치 burnout 없음, quasi-connectivity 없음, 가루 "점" 모양 없음, 비교기·옵저버·피스톤 없음. 같은 tick 안 갱신 순서는 임의(정리는 모든 순서에 대해) |
-| Lean 물리 ↔ Rust 시뮬레이터 | **측정만** | P1(작은 상자 전수), P2–P4(표본·저장 NBT·변이), P5(tick 추적). 불일치는 Rust fresh-start 버그(수정), burnout, 진동, 시간 의존으로 분류 |
+| Lean 물리 ↔ Rust 시뮬레이터 | **측정만** | P1(작은 상자 전수), P2–P4(표본·저장 NBT·변이), P5(tick 추적). 불일치는 Rust fresh-start 버그(수정), burnout, 진동, 시간 의존으로 분류. 병합 모드 측정의 1×4×3 OR/NOR 18개(두 레버 동시 전이 뒤 리피터가 켜진 입력을 두고 꺼진 채 정착 보고, S0 위반)는 Lean S1과 `final-differs`였고 Rust 버그로 분류해 고침(정착 시 stale 리피터 재평가, [`lean_merged_dust_mode.md`](lean_merged_dust_mode.md) 3.2절). 남은 차이: 같은 전이의 Rust 가짜 펄스(정착 상태는 같음) |
 | Rust 시뮬레이터 ↔ Minecraft | **신뢰** | 별도 검증 대상. 도메인 정리의 물리적 의미는 이 행에 묶여 있다 |
 | 정착 상태 선택(다중 정착 상태) | **부분** | `Staged`·`GateAcyclic` 아래 유일(S-b), 순차는 state cut. 5.1은 다중 정착 상태를 `ImplementsAll`(모든 정착 상태)과 `ImplementsLeast`(최소 정착 상태)로 명시 |
 
