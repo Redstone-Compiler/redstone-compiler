@@ -40,7 +40,8 @@ M0에서 얻은 결과:
 
 증명하지 않은 것: G1 정리, rsdsl 모델과 Lean Φ의 일치, 인코딩(Label, raw truth
 bits)과 경우별 전원의 동치, Lean 물리 의미론과 Minecraft·Rust 시뮬레이터의 일치,
-C01–C48의 나머지.
+C01–C48의 나머지. Rust 시뮬레이터와의 일치는 차등 테스트 P1로 작은 상자에서 **측정**만
+했다([`lean_differential_p1.md`](lean_differential_p1.md), 6절).
 
 ## 1. 현재 보장과 목표
 
@@ -133,8 +134,16 @@ PR #69 문제 1)은 아직 v0 입력에 없다. 입력은 레버뿐이다.
   리피터는 읽는다. 바닐라에서는 그 블록이 꺼져 있다. 모델은 rule
   "스위치 옆 블록의 약전원은 토치는 무시하고 리피터는 받음 → 그런 배치 금지"로
   차이가 관측되는 배치를 막는다.
-- Rust 가루는 저장된 `state`로 방향을 정한다. Lean은 이웃에서 모양을 계산한다.
-  NBT의 모양이 계산값과 다르면 두 의미론이 갈린다.
+- 가루 모양. 처음에는 "Rust 가루는 저장된 `state`로 방향을 정한다"고 적었는데,
+  이는 틀렸다.
+  - 시뮬레이터는 `from_*` 생성자에서 `initialize_redstone_states`로 모양을 이웃에서
+    다시 계산한다. 저장된 `state`는 시뮬레이션에 쓰이지 않는다.
+  - 저장 모양이 의미를 갖는 곳은 Minecraft로 내보내는 NBT다.
+  - P1에서 NBT 왕복 뒤 모양 27,242칸이 Lean `points`와 같았다.
+- `from_settled_*`는 모든 토치를 켠 채 시작한다. 정착 상태가 하나뿐인 두 토치 고리도
+  이 시작에서는 동기 진동한다(P1, 11건).
+- P1에서 Rust 버그 하나를 찾았다. 레버를 켠 채 fresh 시작하면 토치 갱신을 놓치고,
+  이는 방향에 따라 다르다(26건). 고치지 않았다.
 - Rust의 시간 단위는 이벤트 cycle이며 game tick이 아니다. burnout은
   `TORCH_BURNOUT_*` 상수로 근사한다.
 - PR #69 문제 8·9는 정착 값이 아니라 **전이 중 이벤트 전달**의 버그였다. 따라서
@@ -334,12 +343,28 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 확인한다.
 
 **실행**: `cargo test --release --test lean_differential`이 fixture를 쓰고
-`lake exe diff-check target/lean-diff`가 판정한다. 둘 다 release·오프라인이다.
+`formal/`에서 `lake exe diff-check ../target/lean-diff`가 판정한다. 둘 다 release·오프라인이다.
 보고에는 세계 수, 분류별 불일치 수, 덮은 상호작용 종류를 적는다. 성능은 목표가
 아니다.
 
-M0에는 Lean 쪽 fixture 하나만 있다(`Examples.lean`의 인버터: 두 입력에서 정착,
-틀린 토치·레벨 거부). Rust 쪽 대조는 아직 하지 않았다.
+**P1 결과**([`lean_differential_p1.md`](lean_differential_p1.md))
+
+- 실제 fixture 형식은 위 예시를 확장한 JSON lines다(`target/lean-diff/p1-<상자>.jsonl`).
+- 상자는 3×1×2, 2×2×2, 3×1×3, 4×1×2다. 3×2×2는 하지 않았다.
+- 허용 세계 170,514개를 동치류 70,821개로 줄였다. 비대칭 이미지 20개를 더해 Rust
+  기록 881,361건을 판정했다.
+- 판정 결과는 다음과 같다.
+  - `agree` 874,226건
+  - `both-unstable` 5,642건
+  - 불일치 1,493건
+    - Rust 버그 26건: fresh 시작의 방향 의존 토치 갱신 누락
+    - 시간 의존 1,467건: all-off 클럭 1,367, burnout 89, 전부 켜진 시작의 동기 진동 11
+    - Lean 명세 버그 0건
+    - 허용 조각 밖 0건
+- 정착 상태가 둘 이상인 (세계, 입력)은 없다.
+- 확정된 불일치는 Rust `divergence_*` 테스트와 Lean `DiffFixtures.lean`에 양쪽
+  fixture로 남겼다.
+- 결과는 Lean v0와 Rust의 일치다. Minecraft와의 일치는 확인하지 않았다.
 
 ## 7. 로드맵
 
@@ -363,6 +388,13 @@ cd formal
 ~/.elan/bin/lake build
 ```
 
+차등 테스트 P1은 fixture를 먼저 만든 뒤 판정한다. `lake build`가 `diff-check`도 빌드한다.
+
+```sh
+cargo test --release --test lean_differential
+cd formal && ~/.elan/bin/lake exe diff-check ../target/lean-diff
+```
+
 새 머신에서는 [elan](https://github.com/leanprover/elan) 설치 후 같은 명령을 쓴다.
 외부 의존성(Mathlib 등)이 없어 툴체인 하나만 내려받는다. 빌드는 수 초다.
 
@@ -376,4 +408,7 @@ cd formal
 | `formal/RedstoneFormal/RegionCut.lean` | Supported/Founded, region cut 보존, 측도⇒Founded, 예전 절 반례 |
 | `formal/RedstoneFormal/Physics.lean` | 정착 상태 의미론 v0, 물리판 C12·C32 |
 | `formal/RedstoneFormal/Examples.lean` | 인버터 fixture의 커널 평가 |
+| `formal/RedstoneFormal/DiffFixtures.lean` | 차등 테스트 P1의 불일치 세계(정착·유일성·Rust 상태 거부) |
 | `formal/RedstoneFormal/Audit.lean` | 공리 목록 고정 |
+| `formal/DiffCheck.lean` | `lake exe diff-check`: `target/lean-diff/*.jsonl` 판정 |
+| `tests/lean_differential.rs` | P1 세계 열거, Rust 정착·전이·NBT 기록, 불일치 고정 |

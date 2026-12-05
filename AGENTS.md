@@ -33,6 +33,7 @@
 - Full adder with operand switches on the same boundary: `docs/full_adder_input_boundary.md`
 - Exact SAT-based local placer, survey, and construct/compact pipeline: `docs/exact_local_placer.md`
 - Lean 4 formal verification track for the Exact placer (semantics scope, trusted base, theorem statements, Rust connection choice, differential test plan; proofs of L1/L2/C04/C12 and region cuts, including the merged-dust counterexample to L2): `docs/lean_exact_placer_verification.md`; Lean project: `formal/` (build with `cd formal && ~/.elan/bin/lake build`).
+- Differential test P1 (Lean `settledOn` vs the Rust simulator on every admissible world in small boxes): measured agreement, classified divergences (Rust fresh-start bug, burnout, oscillation), fixture format and reproduction: `docs/lean_differential_p1.md`; Rust `tests/lean_differential.rs`, Lean `formal/DiffCheck.lean` (`lake exe diff-check ../target/lean-diff`).
 - Symbolic constraint specification of the current exact placer (physical relations, representation restrictions, optional policies, and unproved preservation obligations): `docs/exact_placer_constraint_formula.md`
 - Derived pruning lemmas, counterexamples, preservation checks, and Python/Z3 iteration lab: `docs/exact_placer_derived_lemmas.md`; runner: `tools/pruning_lab/run.py`.
 - Exact boundary continuation experiments, unsafe summaries, and lossless MDD compression on tiny circuits: `docs/exact_boundary_representation.md`; runner: `tools/pruning_lab/boundary.py`.

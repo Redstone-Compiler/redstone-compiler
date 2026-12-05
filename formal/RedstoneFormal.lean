@@ -4,4 +4,5 @@ import RedstoneFormal.Lemmas
 import RedstoneFormal.RegionCut
 import RedstoneFormal.Physics
 import RedstoneFormal.Examples
+import RedstoneFormal.DiffFixtures
 import RedstoneFormal.Audit

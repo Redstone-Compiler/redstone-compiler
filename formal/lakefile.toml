@@ -1,9 +1,14 @@
 name = "RedstoneFormal"
 version = "0.1.0"
-defaultTargets = ["RedstoneFormal"]
+defaultTargets = ["RedstoneFormal", "diff-check"]
 
 [leanOptions]
 autoImplicit = false
 
 [[lean_lib]]
 name = "RedstoneFormal"
+
+# Differential test P1: judges `target/lean-diff/*.jsonl` (see docs/lean_differential_p1.md).
+[[lean_exe]]
+name = "diff-check"
+root = "DiffCheck"
