@@ -1288,6 +1288,7 @@ impl Prepared {
             coverage_relaxations: Vec::new(),
             proven_clauses: [0; 3],
             dominance_clauses: [0; 4],
+            class_cnf: None,
             observed: self
                 .observations
                 .iter()
@@ -2782,6 +2783,10 @@ impl Encoding {
                 &encoding,
                 &mut program,
             );
+        }
+        if config.tuning.class_cnf {
+            // Class-level layer (class_cnf.rs): implied node and cost links.
+            encoding.class_cnf = super::class_cnf::encode(netlist, config, &encoding, &mut program);
         }
         let mut total = 0;
         encoding.sections = program

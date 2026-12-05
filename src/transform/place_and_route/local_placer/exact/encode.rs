@@ -290,6 +290,8 @@ pub(super) struct Encoding {
     pub(super) proven_clauses: [usize; 3],
     /// Clauses added by each dominance family (D1, D1′, D2, D3; `dominance.rs`).
     pub(super) dominance_clauses: [usize; 4],
+    /// The class-level layer (`class_cnf.rs`), when added.
+    pub(super) class_cnf: Option<super::class_cnf::ClassCnfStats>,
     /// Required observations as `(name, function)`.
     pub(super) observed: Vec<(String, u64)>,
     /// The grounded rsdsl program behind `cnf`.

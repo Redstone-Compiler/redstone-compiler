@@ -49,6 +49,7 @@ mod progress;
 mod proven_pruning;
 pub use proven_pruning::ProvenPruning;
 mod class_bound;
+mod class_cnf;
 mod dominance;
 pub use dominance::Dominance;
 #[cfg(test)]
@@ -75,6 +76,8 @@ mod fast_opt_lower_bound;
 mod fast_opt_n1;
 #[cfg(test)]
 mod fast_opt_xor;
+#[cfg(test)]
+mod fast_opt_n3;
 #[cfg(test)]
 mod fast_opt_library;
 mod tiling;
@@ -486,6 +489,20 @@ pub struct ExactTuning {
     /// netlist's vocabulary; the larger of the two floors is used. The
     /// argument is in `docs/fast_optimal_xor.md`; it is not a Lean theorem.
     pub class_network_bound: bool,
+    /// Put the class network into the placement CNF (`class_cnf.rs`,
+    /// `docs/fast_optimal_class_cnf.md`): node literals tied to the cells and
+    /// the network cost tied to the block objective. Implied (removes no
+    /// placement) by the projection argument of `docs/fast_optimal_xor.md`.
+    pub class_cnf: bool,
+    /// Cap on the embedded network's rank levels (0: `cells - inputs`).
+    /// A cap below the node count of some solution's network is not implied.
+    pub class_cnf_levels: usize,
+    /// With `class_cnf`: a cube of network node literals
+    /// `(kind, class, strong mask, present)`, kind `T`, `S`, `D` or `R`; the
+    /// mask is 0 except for solids. Unlisted nodes stay free. A family of
+    /// cubes that covers every network within a budget
+    /// (`class_bound::node_sets`) splits that budget (`fast_opt_n3_cubes`).
+    pub class_cnf_cube: Option<Vec<(char, usize, u64, bool)>>,
     /// With `optimize`: answer from a certified-optimum library directory
     /// (`library.rs`) before searching. A hit is re-solved with every cell
     /// fixed (so it is decoded and simulator-verified like any layout) and
@@ -624,6 +641,9 @@ impl Default for ExactTuning {
             static_block_bound: false,
             static_block_floor: true,
             class_network_bound: false,
+            class_cnf: false,
+            class_cnf_levels: 0,
+            class_cnf_cube: None,
             library: None,
             library_lean: None,
             dominance: Dominance::default(),
