@@ -5,6 +5,7 @@ import RedstoneFormal.Examples
 import RedstoneFormal.DiffFixtures
 import RedstoneFormal.Candidates
 import RedstoneFormal.TickExamples
+import RedstoneFormal.Certificate
 
 /-!
 # Axiom audit
@@ -671,3 +672,26 @@ info: 'RedstoneFormal.Physics.latch_not_staged' depends on axioms: [propext, Cla
 info: 'RedstoneFormal.Physics.clock_no_settled' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms clock_no_settled
+/-! Certificate checker (M3, `Certificate.lean`): standard axioms only. -/
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.check_sound
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.check_inputs_levers' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.check_inputs_levers
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.inverter_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.inverter_check
+
+/--
+info: 'RedstoneFormal.Certificate.Certificate.inverter_wrong_rejected' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms RedstoneFormal.Certificate.Certificate.inverter_wrong_rejected

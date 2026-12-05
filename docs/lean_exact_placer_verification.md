@@ -550,7 +550,7 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 | M0 (완료, PR #71) | Lean 프로젝트, Φ 전기 조각, L1/L2/C04/C12/region cut, 물리 v0 | `lake build` 통과, 공리 감사 |
 | M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
 | M2 (P1 완료, PR #72) | 차등 테스트 P1·P2·P3 | 불일치 0 또는 분류·수정 완료 |
-| M3 | 인증서 검사기(A) | 기존 검증 NBT(디코더 등)를 Lean 검사기로 통과 |
+| M3 (완료, [lean_certificate_checker.md](lean_certificate_checker.md)) | 인증서 검사기(A): `check_sound`, `lake exe cert-check` | 인증서 39개 중 38 통과, 1 조각 밖(천장 레버), 실패 0. 정착 상태 존재까지이고 S-b·S-c는 M4 |
 | M4 (S1·S-b·S-c 완료, `docs/lean_g1_combinational.md`) | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명. `Staged`·`FiniteWorld` 가설 아래 증명함; S-a, Φ ⇒ `Staged`, run 존재는 남음 |
 | M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
@@ -592,5 +592,6 @@ cd formal && ~/.elan/bin/lake exe diff-check ../target/lean-diff
 | `formal/RedstoneFormal/Encoding.lean` | 인코딩 lemma: LabelsMatch, SignalSubset, 규칙 분기 ⇔ SoundnessOn, 토치 규칙, RawClass |
 | `formal/RedstoneFormal/Audit.lean` | 공리 목록 고정 |
 | `formal/DiffCheck.lean` | `lake exe diff-check`: `target/lean-diff/*.jsonl` 판정 |
+| `formal/RedstoneFormal/Certificate.lean`, `formal/CertCheck.lean`, `tests/lean_certificates.rs` | M3 인증서 검사기와 soundness, `lake exe cert-check`, 인증서 writer ([lean_certificate_checker.md](lean_certificate_checker.md)) |
 | `tests/lean_differential.rs` | P1 세계 열거, Rust 정착·전이·NBT 기록, 불일치 고정 |
 | `tests/lean_rule_drift.rs` | Lean이 옮긴 rsdsl 규칙·정의의 해시 드리프트 검사 |
