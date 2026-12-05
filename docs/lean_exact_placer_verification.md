@@ -543,13 +543,26 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
   fixture로 남겼다.
 - 결과는 Lean v0와 Rust의 일치다. Minecraft와의 일치는 확인하지 않았다.
 
+**P2–P4 결과**([`lean_differential_p2_p4.md`](lean_differential_p2_p4.md))
+
+- P1의 Rust 버그(fresh 시작 토치 갱신 누락)를 `run_inner`에서 고쳤다. P1 재실행에서
+  Rust 버그 0건, 비대칭 이미지 0개다.
+- P2: 4×4×3 무작위 10,000개 세계, 기록 153,586건이다. 불일치 767건은 모두 시간
+  의존이다.
+- P3: 저장소 NBT 67개 중 60개를 판정했다(조각 밖 3, 레버 수 범위 밖 4). 기록
+  2,665건 중 시간 의존 35, 판정 불가 1이다.
+- P4: PR #69 문제 1·8·9를 레버 세계 3개로 넣었고 27건 모두 일치한다.
+  - 수정을 되돌린 변이에서 S0 판정은 문제 9만 잡았다(디코더 전이 16건). 1과 8은
+    잡지 못했다.
+- 네 단계 모두 Rust 버그와 Lean 명세 버그는 0건이다.
+
 ## 7. 로드맵
 
 | 단계 | 산출물 | 완료 기준 |
 |---|---|---|
 | M0 (완료, PR #71) | Lean 프로젝트, Φ 전기 조각, L1/L2/C04/C12/region cut, 물리 v0 | `lake build` 통과, 공리 감사 |
 | M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
-| M2 (P1 완료, PR #72) | 차등 테스트 P1·P2·P3 | 불일치 0 또는 분류·수정 완료 |
+| M2 (완료, P1 PR #72, P2–P4 PR #78) | 차등 테스트 P1–P4, P1의 Rust 버그 수정 | 불일치 0 또는 분류·수정 완료: 남은 불일치는 모두 시간 의존(P3 판정 불가 1) |
 | M3 (완료, [lean_certificate_checker.md](lean_certificate_checker.md)) | 인증서 검사기(A): `check_sound`, `lake exe cert-check` | 인증서 39개 중 38 통과, 1 조각 밖(천장 레버), 실패 0. 정착 상태 존재까지이고 S-b·S-c는 M4 |
 | M4 (S1·S-b·S-c 완료, `docs/lean_g1_combinational.md`) | S-b 유일성, S1 의미론, S-c 수렴(조합 회로) | G1을 조합 회로에 대해 증명. `Staged`·`FiniteWorld` 가설 아래 증명함; S-a, Φ ⇒ `Staged`, run 존재는 남음 |
 | M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
