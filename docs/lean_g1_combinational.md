@@ -151,6 +151,9 @@ S1 진동 run 자체는 만들지 않았다.
    `output_delay`는 상한을 임계 경로로 좁혀야 한다.
 5. **모델 충실도**: 리피터 펄스 연장·잠금, 토치 burnout, 같은 tick 안의 예약 시점(여기서는
    tick 경계) — Rust 시뮬레이터와의 S1 전이 차등 테스트(설계 문서 6절 P2·P3)로 확인할 일이다.
+   3–5는 [`lean_g1_run_observation.md`](lean_g1_run_observation.md)(M4c)에서 다뤘다: run 존재
+   (`converges_runWith`, `settled_exists`), S2 관측과 도착 시각 상한(`s2_observe`,
+   `s2_by_delay`), tick 단위 차등 테스트 P5. 리피터 펄스 연장·잠금과 burnout은 여전히 S1 밖이다.
 6. **순차 회로**: 래치·플립플롭은 정착 상태가 여럿이다. state cut(저장 상태를 입력으로 보는
    분할) 의미를 따로 정의해야 한다.
 

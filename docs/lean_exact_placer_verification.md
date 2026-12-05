@@ -556,6 +556,14 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
     잡지 못했다.
 - 네 단계 모두 Rust 버그와 Lean 명세 버그는 0건이다.
 
+**P5 결과**([`lean_g1_run_observation.md`](lean_g1_run_observation.md) 4절)
+
+- tick 단위 비교. Lean 쪽은 `runFast`(= `runDet`, 증명된 run)이고 `lake exe tick-check`가
+  P1(4개 상자 전부)·P2 세계의 Rust cycle trace와 매 tick 비교한다. 955,643 run 중
+  불일치는 Rust의 동기 cycle, 리피터 펄스 복제, burnout, Rust만의 진동(P2 45건, 그중 32건은
+  동기 갱신으로도 설명되지 않고 확인한 1건은 Rust 가루 글리치)이다. 정착 상태가 다른 run과
+  Lean만 정착하지 못한 run은 0건이다. Rust 리피터 지연 d는 d+2 cycle로 맞췄다.
+
 ## 7. 로드맵
 
 | 단계 | 산출물 | 완료 기준 |
@@ -564,7 +572,7 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 | M1 (완료, PR #74) | Φ 명세 갱신(PR #69의 raw truth bits, bus power, `power_certificate`, checkpoint), Mode 표 완성, 인코딩 lemma, 규칙 해시 드리프트 검사 | 각 모드의 Soundness가 rsdsl 경로와 일대일: `rule_iff_soundnessOn`(인코딩 가설 아래). native 절은 분류만 했다 |
 | M2 (완료, P1 PR #72, P2–P4 PR #78) | 차등 테스트 P1–P4, P1의 Rust 버그 수정 | 불일치 0 또는 분류·수정 완료: 남은 불일치는 모두 시간 의존(P3 판정 불가 1) |
 | M3 (완료, [lean_certificate_checker.md](lean_certificate_checker.md)) | 인증서 검사기(A): `check_sound`, `lake exe cert-check` | 인증서 39개 중 38 통과, 1 조각 밖(천장 레버), 실패 0. 정착 상태 존재까지이고 S-b·S-c는 M4 |
-| M4 (S1·S-b·S-c, `docs/lean_g1_combinational.md`; S-a·Φ ⇒ `Staged`, `docs/lean_g1_sa.md`) | S-b 유일성, S1 의미론, S-c 수렴, S-a, Φ ⇒ `Staged`(조합 회로) | G1을 조합 회로에 대해 증명. `g1_combinational`: `Support`·`PhiSA`·`Reach15`·timing 단계 아래 증명함(기본 모드는 반례); run 존재·출력 관측은 남음 |
+| M4 (S1·S-b·S-c, `docs/lean_g1_combinational.md`; S-a·Φ ⇒ `Staged`, `docs/lean_g1_sa.md`; run 존재·S2·P5, [lean_g1_run_observation.md](lean_g1_run_observation.md)) | S-b 유일성, S1 의미론, S-c 수렴, S-a, Φ ⇒ `Staged`, run 존재, S2 관측(조합 회로) | G1을 조합 회로에 대해 증명. `g1_combinational`: `Support`·`PhiSA`·`Reach15`·timing 단계 아래 증명함(기본 모드는 반례). run 존재·S2 관측과 P5 tick 차등 테스트는 M4c |
 | M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
 
