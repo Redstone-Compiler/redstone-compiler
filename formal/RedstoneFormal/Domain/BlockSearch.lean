@@ -560,4 +560,12 @@ example : blockBound 2 [0b0110] 4 = 9 := by decide +kernel    -- XOR
 example : blockBound 2 [0b1001] 5 = 11 := by decide +kernel   -- XNOR
 example : blockBound 2 [0b0110, 0b1000] 5 = 11 := by decide +kernel  -- half adder (sum, carry)
 
+/-- Every function of one and two inputs; `block_bound.rs` asserts the same table. -/
+theorem blockBound_table1 : (List.range 4).map (fun f => blockBound 1 [f] 6) = [3, 3, 3, 3] := by
+  decide +kernel
+
+theorem blockBound_table2 : (List.range 16).map (fun f => blockBound 2 [f] 6) =
+    [4, 4, 6, 4, 6, 4, 9, 7, 9, 11, 4, 5, 4, 5, 4, 4] := by
+  decide +kernel
+
 end RedstoneFormal.Domain
