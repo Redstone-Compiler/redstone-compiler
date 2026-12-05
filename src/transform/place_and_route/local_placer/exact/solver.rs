@@ -80,6 +80,10 @@ pub(super) struct SatSolver {
     proof: *mut c_void,
     /// Learned-clause counter (`count_learned`), a conflict proxy for benchmarks.
     learned: Option<Box<std::sync::atomic::AtomicU64>>,
+    /// Every literal handed to the solver (clauses separated by 0), when
+    /// `record_clauses` is on: the CNF a traced proof refutes, lazily added
+    /// clauses included (`certify.rs`).
+    record: Option<Vec<Lit>>,
 }
 
 extern "C" fn learn_callback(state: *mut c_void, _clause: *mut c_int) {
@@ -107,6 +111,7 @@ impl SatSolver {
             polarity: Vec::new(),
             proof: std::ptr::null_mut(),
             learned: None,
+            record: None,
         };
         solver.set_option("seed", seed as i32);
         solver
@@ -162,8 +167,23 @@ impl SatSolver {
         self.add_stream(cnf.literals());
     }
 
+    /// Keeps a copy of every clause added from now on (`recorded`). Only
+    /// without a polarity substitution, so the copy is the solver's input.
+    pub(super) fn record_clauses(&mut self) {
+        assert!(self.polarity.is_empty(), "recording needs the identity polarity");
+        self.record = Some(Vec::new());
+    }
+
+    /// The recorded clauses as a flat 0-terminated stream.
+    pub(super) fn recorded(&self) -> Option<&[Lit]> {
+        self.record.as_deref()
+    }
+
     pub(super) fn add_stream(&mut self, literals: &[Lit]) {
         debug_assert!(literals.is_empty() || literals.last() == Some(&0));
+        if let Some(record) = &mut self.record {
+            record.extend_from_slice(literals);
+        }
         if self.polarity.is_empty() {
             for &lit in literals {
                 // SAFETY: literals are nonzero except clause terminators.
@@ -178,6 +198,10 @@ impl SatSolver {
     }
 
     pub(super) fn add_clause(&mut self, clause: &[Lit]) {
+        if let Some(record) = &mut self.record {
+            record.extend_from_slice(clause);
+            record.push(0);
+        }
         for &lit in clause {
             // SAFETY: see `add_cnf`.
             unsafe { ccadical_add(self.raw, self.mapped(lit)) };

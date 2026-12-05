@@ -21,6 +21,7 @@ import RedstoneFormal.Domain.OrClosure
 import RedstoneFormal.Domain.BlockSearch
 import RedstoneFormal.Domain.BlockBound
 import RedstoneFormal.Domain.Dominance
+import RedstoneFormal.OptCertificate
 
 /-!
 # Axiom audit
@@ -1408,3 +1409,44 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.Domain.Mirror.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Mirror.implementsAll_mirror
+
+/-! ## Optimality certificates and library normalisation: `OptCertificate.lean` -/
+
+/-- info: 'RedstoneFormal.OptCert.cnf_unsat_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.cnf_unsat_of_check
+
+/-- info: 'RedstoneFormal.OptCert.no_layout_within_budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.no_layout_within_budget
+
+/-- info: 'RedstoneFormal.OptCert.optimal_of_certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.optimal_of_certificate
+
+/-- info: 'RedstoneFormal.OptCert.SymEquiv.budget_iff' does not depend on any axioms -/
+#guard_msgs in #print axioms OptCert.SymEquiv.budget_iff
+
+/-- info: 'RedstoneFormal.OptCert.SymEquiv.optimal_transport' does not depend on any axioms -/
+#guard_msgs in #print axioms OptCert.SymEquiv.optimal_transport
+
+/-- info: 'RedstoneFormal.OptCert.lookup_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.lookup_sound
+
+/-- info: 'RedstoneFormal.OptCert.rsum_reflect' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.rsum_reflect
+
+/-- info: 'RedstoneFormal.OptCert.boxCost_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.boxCost_mirror
+
+/-- info: 'RedstoneFormal.OptCert.implementsAll_mirrorBox' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.implementsAll_mirrorBox
+
+/-- info: 'RedstoneFormal.OptCert.sol_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.sol_mirror
+
+/-- info: 'RedstoneFormal.OptCert.phys_budget_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.phys_budget_mirror
+
+/-- info: 'RedstoneFormal.OptCert.phys_budget_relabel' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.phys_budget_relabel
+
+/-- info: 'RedstoneFormal.OptCert.mirrorInst_mirrorInst' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms OptCert.mirrorInst_mirrorInst
