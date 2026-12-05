@@ -1275,6 +1275,7 @@ impl Prepared {
             sections: Vec::new(),
             relaxations: Vec::new(),
             coverage_relaxations: Vec::new(),
+            proven_clauses: [0; 3],
             observed: self
                 .observations
                 .iter()
@@ -2711,6 +2712,50 @@ impl Encoding {
                     .inversion_groups
                     .push(start..program.literals().len());
             }
+        }
+        if config.tuning.proven_pruning.any() {
+            // Lean-proven implied clauses (proven_pruning.rs); each is
+            // emitted only in the modes where its `…_preserving` theorem holds.
+            let staged_cases = config.tuning.stage_input_cases
+                && (!config.tuning.project_port_rows || config.tuning.project_electrical_rows);
+            let modes = super::proven_pruning::Modes::of(config, &encoding, staged_cases);
+            let geometry = encoding.geometry;
+            let given = (0..geometry.len())
+                .map(|c| config.given_signals.contains_key(&geometry.position(c)))
+                .collect::<Vec<_>>();
+            let contrib = encoding
+                .relations
+                .iter()
+                .map(|e| {
+                    let from = match e.source_kind {
+                        SourceKind::Dust => "FromDust",
+                        SourceKind::Torch => "FromTorch",
+                        SourceKind::Repeater => "FromRepeater",
+                        SourceKind::Solid => "FromSolid",
+                        SourceKind::Switch => "FromSwitch",
+                    };
+                    let to = match e.sink_kind {
+                        SinkKind::Dust => "DustSink",
+                        SinkKind::Repeater => "RepeaterSink",
+                        SinkKind::Solid => "SolidSink",
+                    };
+                    let key = [
+                        cell_value(&geometry, e.source),
+                        cell_value(&geometry, e.sink),
+                        IValue::sym(from),
+                        IValue::sym(to),
+                    ];
+                    program.var_lit("Contrib", &key).unwrap_or(-1)
+                })
+                .collect::<Vec<_>>();
+            encoding.proven_clauses = super::proven_pruning::encode(
+                config.tuning.proven_pruning,
+                modes,
+                &given,
+                &contrib,
+                &encoding,
+                &mut program,
+            );
         }
         let mut total = 0;
         encoding.sections = program

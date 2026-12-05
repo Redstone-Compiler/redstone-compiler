@@ -437,6 +437,9 @@ L1/L2를 중복 추가했을 때 RS latch에서 오히려 느려진 기록이 �
 주고 속도는 주지 않는다. 증명된 성질을 이용해 기존 절을 **대체**하는 C35 같은
 변환이 더 유망하다. 대체는 양방향 동치 증명이 필요하다.
 
+첫 G3 측정(C12, C17, C18을 플래그 뒤에 구현, 현황표·안전성 점검·A/B):
+[exact_proven_pruning_speed.md](exact_proven_pruning_speed.md).
+
 ## 5. Rust와의 연결 방식 비교
 
 | | A. 인증서 검사 | B. rsdsl → Lean export | C. 추출(Lean 코드 실행) |
@@ -573,7 +576,7 @@ CI가 재생성 결과와 비교한다. 손으로 쓴 `Phi.lean`은 "생성된 �
 | M2 (완료, P1 PR #72, P2–P4 PR #78) | 차등 테스트 P1–P4, P1의 Rust 버그 수정 | 불일치 0 또는 분류·수정 완료: 남은 불일치는 모두 시간 의존(P3 판정 불가 1) |
 | M3 (완료, [lean_certificate_checker.md](lean_certificate_checker.md)) | 인증서 검사기(A): `check_sound`, `lake exe cert-check` | 인증서 39개 중 38 통과, 1 조각 밖(천장 레버), 실패 0. 정착 상태 존재까지이고 S-b·S-c는 M4 |
 | M4 (S1·S-b·S-c, `docs/lean_g1_combinational.md`; S-a·Φ ⇒ `Staged`, `docs/lean_g1_sa.md`; run 존재·S2·P5, [lean_g1_run_observation.md](lean_g1_run_observation.md)) | S-b 유일성, S1 의미론, S-c 수렴, S-a, Φ ⇒ `Staged`, run 존재, S2 관측(조합 회로) | G1을 조합 회로에 대해 증명. `g1_combinational`: `Support`·`PhiSA`·`Reach15`·timing 단계 아래 증명함(기본 모드는 반례). run 존재·S2 관측과 P5 tick 차등 테스트는 M4c |
-| M5 (후보 판정 C01–C48 완료, PR #73) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
+| M5 (후보 판정 C01–C48 완료, PR #73; G3 첫 측정 [exact_proven_pruning_speed.md](exact_proven_pruning_speed.md)) | rsdsl export(B), C01–C32 스키마 증명, G3 후보 측정 | 생성 모델 위의 해 보존 증명 |
 | M6 | 물리적 completeness(표현 lemma)를 조각별로 | `∀L. Valid L ⇒ ∃E. Rep(E,L) ∧ Φ(E)`의 부분 증명 |
 
 ## 8. 빌드와 재현
