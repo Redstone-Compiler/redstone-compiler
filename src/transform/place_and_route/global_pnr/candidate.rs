@@ -31,10 +31,34 @@ use crate::world::simulator::Simulator;
 use crate::world::{World, World3D};
 
 mod clustering;
+#[cfg(not(target_arch = "wasm32"))]
 mod exact;
+#[cfg(not(target_arch = "wasm32"))]
 mod exact_adapter;
+#[cfg(not(target_arch = "wasm32"))]
 mod exact_validation;
 mod io_diodes;
+
+/// The Exact SAT placer (`local_placer::exact`) is native-only, so the WASM viewer build
+/// can only run Global PnR without Exact candidates.
+#[cfg(target_arch = "wasm32")]
+mod exact {
+    use super::*;
+
+    pub(super) fn generate(
+        _module_name: &str,
+        _graph: &Graph,
+        _ports: &[CandidatePort],
+        config: &UnitCandidateConfig,
+        _input_mode: CandidateInputMode,
+    ) -> eyre::Result<Vec<LayoutCandidate>> {
+        eyre::ensure!(
+            config.exact.is_none(),
+            "Exact candidates require a native build"
+        );
+        Ok(Vec::new())
+    }
+}
 #[cfg(test)]
 mod local_diagnostic;
 pub mod nary;
