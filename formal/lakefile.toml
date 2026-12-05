@@ -22,3 +22,9 @@ root = "CertCheck"
 [[lean_exe]]
 name = "tick-check"
 root = "TickCheck"
+
+# Data for the /formal page (see docs/formal_site_design.md). Not a default target.
+[[lean_exe]]
+name = "site-export"
+root = "SiteExport"
+supportInterpreter = true
