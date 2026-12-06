@@ -61,6 +61,9 @@ import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.GeoMergedNet
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.SurvivorWitness
+import RedstoneFormal.Domain.GeoCert
+import RedstoneFormal.Domain.GeoCertBound
+import RedstoneFormal.Domain.GeoCertExamples
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchQuota
