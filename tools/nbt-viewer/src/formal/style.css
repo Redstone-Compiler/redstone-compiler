@@ -504,6 +504,7 @@ body.col-resizing .graph { pointer-events: none; }
   cursor: pointer;
 }
 .btn.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.btn:disabled { opacity: 0.5; cursor: default; }
 
 .dep-section { border-left: 2px solid transparent; padding-left: 6px; margin-left: -8px; }
 .dep-section.sky { border-left-color: color-mix(in srgb, var(--sky) 50%, transparent); }

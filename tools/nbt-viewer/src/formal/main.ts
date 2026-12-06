@@ -109,6 +109,11 @@ let ego: EgoLayout | null = null;
 let egoNodes = new Set<number>();
 let egoDist = new Map<number, number>();
 let egoEdges: Edge[] = [];
+/** The node whose neighbourhood the ego view shows. Selection is separate: a single click
+ *  in the ego view only selects, a double click re-centres the view on the node. */
+let egoCenter: number | null = null;
+/** Bumped by every ego request and by leaving the ego view, so a stale layout is dropped. */
+let egoRequest = 0;
 
 // Current (animated) positions and per-node visibility.
 let px: Float64Array;
@@ -357,8 +362,10 @@ function draw() {
 }
 
 function focusSet(): { node: number; deps: Set<number>; users: Set<number> } | null {
-  // In the ego view the whole picture is the selection's neighbourhood: only hover focuses.
-  const f = state.mode === 'ego' ? state.hover : (state.hover ?? state.selected);
+  // In the ego view the whole picture is the centre's neighbourhood, so the centre itself
+  // does not focus; any other selected node does, like in the global view.
+  const sel = state.mode === 'ego' && state.selected === egoCenter ? null : state.selected;
+  const f = state.hover ?? sel;
   if (f === null || !visible[f]) return null;
   const deps = new Set<number>(), users = new Set<number>();
   for (const ei of G.out[f]) { const e = G.edges[ei]; if (edgeOk(e) && visible[e.dst]) deps.add(e.dst); }
@@ -487,10 +494,11 @@ function render() {
       const w = label.length * 7.2 * k + 22 * k, hh = 23 * k;
       ctx.beginPath();
       ctx.roundRect(x - w / 2, y - hh / 2, w, hh, 6 * k);
-      ctx.fillStyle = withAlpha(color, i === state.selected ? 0.32 : 0.14);
+      const sel = i === state.selected, center = i === egoCenter;
+      ctx.fillStyle = withAlpha(color, sel || center ? 0.32 : 0.14);
       ctx.fill();
-      ctx.strokeStyle = i === state.selected ? palette.accent : withAlpha(color, 0.8);
-      ctx.lineWidth = i === state.selected ? 2 : 1;
+      ctx.strokeStyle = sel ? palette.accent : withAlpha(color, center ? 1 : 0.8);
+      ctx.lineWidth = sel || center ? 2 : 1;
       ctx.stroke();
     } else {
       const r = Math.max(1.6, L.radius[i] * Math.min(1.6, Math.sqrt(k)));
@@ -634,7 +642,7 @@ function bindCanvas() {
   c.addEventListener('dblclick', e => {
     const r = c.getBoundingClientRect();
     const hit = pick(e.clientX - r.left, e.clientY - r.top);
-    if (hit !== null) { select(hit, { center: false }); void enterEgo(); }
+    if (hit !== null) { select(hit, { center: false, refocus: false }); void enterEgo(hit); }
   });
   c.addEventListener('wheel', e => {
     e.preventDefault();
@@ -664,8 +672,14 @@ function showTooltip(i: number | null, mx: number, my: number) {
 
 // ---------------------------------------------------------------- selection, ego, URL
 
-function select(i: number | null, opts: { center?: boolean; push?: boolean } = {}) {
+/**
+ * Select a declaration. In the ego view this does not re-centre the picture on it, unless the
+ * node is outside the picture (picked from the rail, search or a detail link) and `refocus`
+ * is not false: then the view moves to its neighbourhood, since there is nothing to show.
+ */
+function select(i: number | null, opts: { center?: boolean; push?: boolean; refocus?: boolean } = {}) {
   state.selected = i;
+  if (i === null) egoRequest++;
   if (i !== null && opts.center !== false) {
     if (state.mode === 'global' && !visible[i]) {
       // Reveal a filtered-out node rather than focusing on nothing.
@@ -675,27 +689,35 @@ function select(i: number | null, opts: { center?: boolean; push?: boolean } = {
     }
     centerOn(i);
   }
-  if (state.mode === 'ego' && i !== null) void enterEgo();
+  if (state.mode === 'ego' && i !== null && !egoNodes.has(i) && opts.refocus !== false) void enterEgo(i);
   renderDetail();
+  renderSegments();
   renderCrumbs();
   renderRailSelection();
   if (opts.push !== false) writeHash();
   draw();
 }
 
-async function enterEgo() {
-  if (state.selected === null) return;
-  const c = state.selected;
+/** Show the ego view centred on `center` (by default the selection). */
+async function enterEgo(center: number | null = state.selected) {
+  if (center === null) return;
+  const c = center;
+  const req = ++egoRequest;
   const hubSet = new Set(state.egoHubs ? [] : G.hubs.slice(0, 8));
   const nodeOk = (i: number) => i === c || !hubSet.has(i);
   const up = reach(G, c, state.egoUp, 'up', edgeOk, nodeOk);
   const down = reach(G, c, state.egoDown, 'down', edgeOk, nodeOk);
-  egoDist = new Map([...up].map(([k, v]) => [k, -v]));
-  for (const [k2, v] of down) if (!egoDist.has(k2)) egoDist.set(k2, v);
-  egoNodes = new Set(egoDist.keys());
-  egoEdges = G.edges.filter(e => egoNodes.has(e.src) && egoNodes.has(e.dst) && edgeOk(e));
-  const layout = await egoLayout(G, [...egoNodes], egoEdges, c);
-  if (state.selected !== c) return;
+  const dist = new Map([...up].map(([k, v]) => [k, -v]));
+  for (const [k2, v] of down) if (!dist.has(k2)) dist.set(k2, v);
+  const nodes = new Set(dist.keys());
+  const edges = G.edges.filter(e => nodes.has(e.src) && nodes.has(e.dst) && edgeOk(e));
+  const layout = await egoLayout(G, [...nodes], edges, c);
+  if (req !== egoRequest) return;
+  egoDist = dist; egoNodes = nodes; egoEdges = edges;
+  egoCenter = c;
+  // A selection the new picture no longer contains (smaller UP/DOWN, a click that raced the
+  // layout) falls back to the centre, so the detail panel always describes a visible node.
+  if (state.selected === null || !nodes.has(state.selected)) { state.selected = c; renderRailSelection(); }
   ego = layout;
   // Place the ego picture where the selected node currently is, to keep the eye anchored.
   const ox = px[c] - (ego.x.get(c) ?? 0), oy = py[c] - (ego.y.get(c) ?? 0);
@@ -714,9 +736,11 @@ async function enterEgo() {
 let egoInfo = '';
 
 async function leaveEgo() {
+  egoRequest++;
   if (state.mode !== 'ego') return;
   state.mode = 'global';
   egoEdges = [];
+  egoCenter = null;
   recomputeVisible();
   renderSegments(); renderTools(); renderCrumbs(); renderDetail(); writeHash();
   const ids = [...Array(px.length).keys()].filter(i => visible[i]);
@@ -730,7 +754,10 @@ async function leaveEgo() {
 function writeHash() {
   const p = new URLSearchParams();
   if (state.selected !== null) p.set('decl', G.data.decls[state.selected].name);
-  if (state.mode === 'ego') p.set('ego', `${state.egoUp},${state.egoDown}`);
+  if (state.mode === 'ego') {
+    p.set('ego', `${state.egoUp},${state.egoDown}`);
+    if (egoCenter !== null && egoCenter !== state.selected) p.set('center', G.data.decls[egoCenter].name);
+  }
   const s = p.toString();
   const url = s ? `#${s}` : location.pathname + location.search;
   if (location.hash.slice(1) !== s) history.replaceState(null, '', url);
@@ -738,8 +765,8 @@ function writeHash() {
 
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const name = p.get('decl');
-  const i = name ? (G.byName.get(name) ?? G.byName.get(`RedstoneFormal.${name}`)) : undefined;
+  const byName = (name: string | null) => name ? (G.byName.get(name) ?? G.byName.get(`RedstoneFormal.${name}`)) : undefined;
+  const i = byName(p.get('decl'));
   const egoP = p.get('ego');
   if (egoP) {
     const [u, d] = egoP.split(',').map(Number);
@@ -747,8 +774,8 @@ function readHash() {
     if (Number.isFinite(d)) state.egoDown = Math.max(0, Math.min(6, d));
   }
   if (i !== undefined) {
-    select(i, { push: false, center: !egoP });
-    if (egoP) void enterEgo();
+    select(i, { push: false, center: !egoP, refocus: false });
+    if (egoP) void enterEgo(byName(p.get('center')) ?? i);
   }
 }
 
@@ -919,12 +946,14 @@ function renderSegments() {
     'All declarations', h('span', { class: 'seg-count' }, String(G.data.decls.length)));
   all.onclick = () => void leaveEgo();
   segs.push(all);
-  if (state.selected !== null) {
-    const d = G.data.decls[state.selected];
-    const egoBtn = h('button', { class: `seg ${state.mode === 'ego' ? 'active' : ''}`, type: 'button', title: 'Dependencies and users of the selection (E)' },
+  // In the ego view the segment names the centre, which a single click no longer moves.
+  const egoOf = state.mode === 'ego' ? egoCenter : state.selected;
+  if (egoOf !== null) {
+    const d = G.data.decls[egoOf];
+    const egoBtn = h('button', { class: `seg ${state.mode === 'ego' ? 'active' : ''}`, type: 'button', title: 'Dependencies and users of the selection (E, or double-click a node)' },
       'Ego ', h('span', { class: 'mono' }, shortName(d.name).split('.').pop()!),
       h('span', { class: 'seg-count' }, state.mode === 'ego' ? String(egoNodes.size) : '·'));
-    egoBtn.onclick = () => void enterEgo();
+    egoBtn.onclick = () => void enterEgo(egoOf);
     segs.push(h('span', { class: 'chevron' }, '›'), egoBtn);
   }
   els.segments.replaceChildren(...segs);
@@ -940,7 +969,7 @@ function stepper(label: string, value: number, set: (v: number) => void): HTMLEl
 
 function renderTools() {
   const tools: HTMLElement[] = [];
-  const reEgo = () => { renderTools(); if (state.mode === 'ego') void enterEgo(); else { draw(); updateStatus(); } };
+  const reEgo = () => { renderTools(); if (state.mode === 'ego') void enterEgo(egoCenter); else { draw(); updateStatus(); } };
   tools.push(toggleBtn('Statement', state.edgeStatement, () => { state.edgeStatement = !state.edgeStatement; reEgo(); }),
     toggleBtn('Proof', state.edgeProof, () => { state.edgeProof = !state.edgeProof; reEgo(); }));
   if (state.mode === 'ego') {
@@ -1135,7 +1164,10 @@ function renderDetail() {
   const doc = h('div', { class: 'doc' });
   if (d.doc) doc.innerHTML = markdown(d.doc);
   else doc.append(h('span', { class: 'muted' }, 'No docstring.'));
-  const egoBtn = h('button', { class: 'btn primary', type: 'button' }, state.mode === 'ego' ? 'Refocus ego' : 'Ego graph (E)');
+  const isCenter = state.mode === 'ego' && state.selected === egoCenter;
+  const egoBtn = h('button', { class: 'btn primary', type: 'button', title: 'Or double-click the node in the graph' },
+    state.mode === 'ego' ? (isCenter ? 'Ego centre' : 'Refocus ego') : 'Ego graph (E)');
+  if (isCenter) (egoBtn as HTMLButtonElement).disabled = true;
   egoBtn.onclick = () => void enterEgo();
   const users = G.inc[d.id].map(ei => G.edges[ei].src);
   const stmtDeps = d.typeDeps;
@@ -1327,7 +1359,10 @@ function openPalette() {
     else if (e.key === 'ArrowUp') { paletteIndex = Math.max(0, paletteIndex - 1); renderResults(); e.preventDefault(); }
     else if (e.key === 'Enter') {
       const i = paletteResults[paletteIndex];
-      if (i !== undefined) { closePalette(); select(i); if (e.shiftKey) void enterEgo(); }
+      if (i !== undefined) {
+        closePalette();
+        if (e.shiftKey) { select(i, { refocus: false }); void enterEgo(i); } else select(i);
+      }
     } else if (e.key === 'Escape') closePalette();
   };
   els.palette.onclick = e => { if (e.target === els.palette) closePalette(); };
