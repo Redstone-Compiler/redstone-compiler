@@ -1,6 +1,7 @@
 import AeneasBridge.Stages
 import AeneasBridge.GateAcyclic
 import AeneasBridge.ExactCoreProp
+import AeneasBridge.ExactCoreBound
 
 /-! Axiom audit: the bridge theorems use only Lean's standard axioms (no `sorry`,
 no axiom from the Aeneas standard-library models). The build fails if this list
@@ -29,3 +30,15 @@ and is sound (`docs/exact_core_aeneas.md`). -/
 
 /-- info: 'RedstoneAeneas.ExactCoreBridge.rust_propagate_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.rust_propagate_sound
+
+/-! The bound bridge `BoundAgrees`: Rust `block_bound_supp` = Lean `Domain.blockBoundSupp`
+(`AeneasBridge/ExactCoreBound.lean`). -/
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.boundAgrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.boundAgrees
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.block_bound_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.block_bound_spec
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.covers_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.covers_exists

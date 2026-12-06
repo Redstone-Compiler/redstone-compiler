@@ -46,6 +46,24 @@ pub(super) struct GeoProblem {
 pub(super) struct Options {
     /// Count the support overload (`GeoSupport.lean`).
     pub(super) support: bool,
+    /// Contributor interference (`GeoInterfere.lean`, `ContribStrong`): dust that weakly
+    /// powers a block lies next to it, so the block's strong mask is inside the dust's
+    /// class (`h ⊆ x`).
+    pub(super) interference: bool,
+    /// Torch support interference (`GeoInterfere.lean`, `clash`): the support of a torch
+    /// under a block has no dust on top (counted with the support overload).
+    pub(super) torch_support: bool,
+    /// Tight XOR2 survivors (`GeoTight.lean`, `xor2_survivor_bound`): on the XOR2 instance
+    /// (levers `0xa`, `0xc`), a network whose nodes are among the G2 survivors' nodes and
+    /// include `S(0xd,0xd)` and `S(0xb,0xb)` needs `levers + nodes + 1` blocks.
+    pub(super) xor_tight: bool,
+    /// Merged mode only: a repeater node `R x` (`x ⊆ d`, ranked before the dust) is a
+    /// dust source without a `rep_dust` target, so it adds no cost (`MergedNet.RepSrcM`,
+    /// `formal/RedstoneFormal/Domain/GeoMergedNet.lean`). The value is then a lower bound
+    /// over `ClassNetM`, which `phys_projects_to_merged_network` /
+    /// `phi_class_network_bound_merged` make sound for merged Φ solutions without the
+    /// `WireRanked` hypothesis (a relaxation: never larger than the plain value).
+    pub(super) merged_rep_src: bool,
     /// Stop after this many visits (0: no limit); the result is then a partial lower bound.
     pub(super) max_visits: u64,
 }
@@ -101,11 +119,30 @@ pub(super) struct Search<'a> {
     hs: Vec<(u64, Vec<u64>)>,
     /// Least number of torch classes any network needs (OR-closure relaxation).
     min_torches: usize,
-    /// When set, leaves within the budget are collected (distinct node sets) instead of
-    /// tightening the budget.
-    collect: Option<Vec<Vec<Nd>>>,
+    /// When set, leaves within the budget are collected (distinct node sets with their
+    /// least value) instead of tightening the budget.
+    collect: Option<Vec<(Vec<Nd>, usize)>>,
     pub(super) stats: Stats,
 }
+
+/// `Tight.xorNodes`: the nodes of the four XOR2 survivors of G2 (`h` is 0 off blocks).
+const XOR_NODES: [(Kind, u64, u64); 15] = [
+    (Kind::S, 6, 6),
+    (Kind::S, 10, 10),
+    (Kind::S, 11, 11),
+    (Kind::S, 12, 12),
+    (Kind::S, 13, 13),
+    (Kind::T, 2, 0),
+    (Kind::T, 3, 0),
+    (Kind::T, 4, 0),
+    (Kind::T, 5, 0),
+    (Kind::R, 10, 0),
+    (Kind::R, 12, 0),
+    (Kind::R, 2, 0),
+    (Kind::R, 4, 0),
+    (Kind::R, 6, 0),
+    (Kind::D, 6, 0),
+];
 
 fn sub(a: u64, b: u64) -> bool {
     a & !b == 0
@@ -389,19 +426,44 @@ impl<'a> Search<'a> {
             return;
         }
         self.stats.leaves += 1;
-        let value = self.bound(&st) + if self.opt.support { self.overload(&st) } else { 0 };
+        let mut value = self.bound(&st)
+            + if self.opt.torch_support {
+                self.overload_torch(&st)
+            } else if self.opt.support {
+                self.overload(&st)
+            } else {
+                0
+            };
+        if self.opt.xor_tight && self.xor_survivor(&st) {
+            value = value.max(self.p.inputs.len() + st.nodes.len() + 1);
+        }
         if value < self.best {
             if let Some(sets) = self.collect.as_mut() {
                 let mut key = st.nodes.clone();
                 key.sort();
-                if !sets.contains(&key) {
-                    sets.push(key);
+                match sets.iter_mut().find(|(k, _)| *k == key) {
+                    Some(e) => e.1 = e.1.min(value),
+                    None => sets.push((key, value)),
                 }
                 return;
             }
             self.best = value;
             self.witness = st.nodes.clone();
         }
+    }
+
+    /// The hypotheses of `Tight.xor2_survivor_bound` that a leaf can check: the XOR2
+    /// levers, nodes among `xorNodes`, and the blocks `S(0xd,0xd)`, `S(0xb,0xb)`. Sound for
+    /// the projection's node set `R ⊇ L`: if `R = L` the theorem applies; otherwise
+    /// `blocks ≥ levers + |R| ≥ levers + |L| + 1` (`Tight.nodes_count`).
+    fn xor_survivor(&self, st: &State) -> bool {
+        let mut inputs = self.p.inputs.clone();
+        inputs.sort();
+        self.p.cases == 4
+            && inputs == [0xa, 0xc]
+            && st.nodes.iter().all(|x| XOR_NODES.contains(&(x.kind, x.c, x.h)))
+            && st.nodes.contains(&Nd { kind: Kind::S, c: 0xd, h: 0xd })
+            && st.nodes.contains(&Nd { kind: Kind::S, c: 0xb, h: 0xb })
     }
 
     fn class_ok(&self, kind: Kind, c: u64) -> bool {
@@ -423,6 +485,94 @@ impl<'a> Search<'a> {
                 && !st.nodes.iter().any(|y| y.kind == Kind::S && self.dust_fit(x.c, y.c, y.h)))
             .then_some(x.c)
         })
+    }
+
+    /// Least overload of a support plan that also places one support of every torch
+    /// that stands under a block (`GeoInterfere.lean`, `torch_under_not_dust_top`): such a
+    /// torch's support cell has no dust on top. A block node `Y` with `dU` dust units,
+    /// `rU` repeater units and a torch unit then needs `dU + max(rU, 1)` cells, without a
+    /// torch unit `max(1, dU + rU)`. Exhaustive over dust and torch choices (small).
+    fn overload_torch(&self, st: &State) -> usize {
+        let blocks: Vec<usize> = (0..st.nodes.len()).filter(|&i| st.nodes[i].kind == Kind::S).collect();
+        let dusts: Vec<u64> = st.nodes.iter().filter(|x| x.kind == Kind::D).map(|x| x.c).collect();
+        let rep_units: usize = (0..st.nodes.len())
+            .filter(|&i| st.nodes[i].kind == Kind::R)
+            .map(|i| st.rep_targets[i].len().max(1))
+            .sum();
+        // Torch nodes that stand under some block node.
+        let torches: Vec<u64> = (0..st.nodes.len())
+            .filter(|&i| st.nodes[i].kind == Kind::T && st.under.iter().any(|u| *u == Some(i)))
+            .map(|i| st.nodes[i].c)
+            .collect();
+        let dust_opts: Vec<Vec<usize>> = dusts
+            .iter()
+            .map(|&d| {
+                (0..blocks.len())
+                    .filter(|&b| {
+                        let y = st.nodes[blocks[b]];
+                        self.dust_fit(d, y.c, y.h)
+                    })
+                    .collect()
+            })
+            .collect();
+        let torch_opts: Vec<Vec<usize>> = torches
+            .iter()
+            .map(|&t| {
+                let c = !t & self.full;
+                (0..blocks.len()).filter(|&b| st.nodes[blocks[b]].c == c).collect()
+            })
+            .collect();
+        if dust_opts.iter().chain(torch_opts.iter()).any(|o| o.is_empty()) {
+            return self.overload(st); // no plan of this shape (cannot happen at a leaf)
+        }
+        let mut best = usize::MAX;
+        let mut du = vec![0usize; blocks.len()];
+        let mut tu = vec![false; blocks.len()];
+        self.overload_torch_rec(&dust_opts, &torch_opts, 0, &mut du, &mut tu, rep_units, &mut best);
+        best
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn overload_torch_rec(
+        &self,
+        dust_opts: &[Vec<usize>],
+        torch_opts: &[Vec<usize>],
+        k: usize,
+        du: &mut Vec<usize>,
+        tu: &mut Vec<bool>,
+        rep_units: usize,
+        best: &mut usize,
+    ) {
+        if k < dust_opts.len() {
+            for &b in &dust_opts[k] {
+                du[b] += 1;
+                self.overload_torch_rec(dust_opts, torch_opts, k + 1, du, tu, rep_units, best);
+                du[b] -= 1;
+            }
+            return;
+        }
+        let j = k - dust_opts.len();
+        if j < torch_opts.len() {
+            for &b in &torch_opts[j] {
+                let old = tu[b];
+                tu[b] = true;
+                self.overload_torch_rec(dust_opts, torch_opts, k + 1, du, tu, rep_units, best);
+                tu[b] = old;
+            }
+            return;
+        }
+        // Cells: every block node keeps one cell; dust-topped cells are separate; a torch
+        // unit or an otherwise empty node offers one free top for a repeater.
+        let mut cells = 0;
+        let mut free = 0;
+        for b in 0..du.len() {
+            cells += (du[b] + usize::from(tu[b])).max(1);
+            if du[b] == 0 || tu[b] {
+                free += 1;
+            }
+        }
+        let total = cells + rep_units.saturating_sub(free);
+        *best = (*best).min(total - du.len());
     }
 
     /// Least overload of a support plan: units minus a maximum matching onto distinct
@@ -568,7 +718,14 @@ impl<'a> Search<'a> {
             return;
         }
         let k = low_bit(rest);
-        let ds: Vec<u64> = self.p.vocab.iter().copied().filter(|&d| d & k != 0 && sub(d, y.c)).collect();
+        let strong_in = self.opt.interference;
+        let ds: Vec<u64> = self
+            .p
+            .vocab
+            .iter()
+            .copied()
+            .filter(|&d| d & k != 0 && sub(d, y.c) && (!strong_in || sub(y.h, d)))
+            .collect();
         for d in ds {
             self.with_node(&st, Nd { kind: Kind::D, c: d, h: 0 }, &mut |me, mut s2, j| {
                 if Self::before(&mut s2, j, i) {
@@ -668,9 +825,10 @@ impl<'a> Search<'a> {
                 me.dust_cover(s2, i, next);
             }
         });
+        let free_rep = self.opt.merged_rep_src;
         self.with_node(&st, Nd { kind: Kind::R, c: x, h: 0 }, &mut |me, mut s2, j| {
             if Self::before(&mut s2, j, i) {
-                if !s2.rep_targets[j].contains(&i) {
+                if !free_rep && !s2.rep_targets[j].contains(&i) {
                     s2.rep_targets[j].push(i);
                 }
                 me.dust_cover(s2, i, next);
@@ -768,7 +926,7 @@ fn min_torch_classes(p: &GeoProblem, full: u64) -> usize {
 
 /// Every distinct node set of a network (with a support plan when `opt.support`) whose
 /// value is at most `budget`.
-pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (Vec<Vec<Nd>>, Stats) {
+pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (Vec<(Vec<Nd>, usize)>, Stats) {
     let mut s = Search::new(p, opt, budget + 1);
     s.collect = Some(Vec::new());
     let st = State {
@@ -854,8 +1012,48 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, merged_rep_src: false, max_visits: 0 }, 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
+            }
+        }
+    }
+
+    /// Soundness smoke test of the interference terms: on the A-tier instances the bound
+    /// with every term stays at the known optimum (`docs/fast_optimal_a_tier.md`).
+    #[test]
+    fn interference_bound_within_known_optima_small() {
+        // (name, default optimum, merged optimum)
+        let optima = [("not", 3, 3), ("nor2", 4, 4), ("or2", 4, 4), ("and2", 9, 9), ("nand2", 9, 8)];
+        for (name, a) in instances().into_iter().take(5) {
+            let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
+            for merged in [false, true] {
+                let p = of_class_problem(&problem(&a, merged));
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, merged_rep_src: false, max_visits: 0 };
+                let v = geo_bound(&p, opt, 41).exact.unwrap();
+                let known = if merged { opt_merged } else { opt_default };
+                assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
+            }
+        }
+    }
+
+    /// `merged_rep_src` (`MergedNet.ClassNetM`) relaxes the merged class network: its
+    /// value never exceeds the plain merged value, stays within the known merged optima,
+    /// and changes nothing in default mode.
+    #[test]
+    fn merged_rep_src_is_a_relaxation_small() {
+        let optima = [("not", 3), ("nor2", 4), ("or2", 4), ("and2", 9), ("nand2", 8)];
+        for (name, a) in instances().into_iter().take(5) {
+            let known = optima.iter().find(|o| o.0 == name).unwrap().1;
+            for (support, interference, torch_support) in [(false, false, false), (true, true, true)] {
+                let base = Options { support, interference, torch_support, xor_tight: false, merged_rep_src: false, max_visits: 0 };
+                let relaxed = Options { merged_rep_src: true, ..base };
+                let pm = of_class_problem(&problem(&a, true));
+                let plain = geo_bound(&pm, base, 41).exact.unwrap();
+                let v = geo_bound(&pm, relaxed, 41).exact.unwrap();
+                assert!(v <= plain, "{name}: relaxed {v} > plain {plain}");
+                assert!(v <= known, "{name}: relaxed {v} exceeds merged optimum {known}");
+                let pd = of_class_problem(&problem(&a, false));
+                assert_eq!(geo_bound(&pd, base, 41).exact, geo_bound(&pd, relaxed, 41).exact, "{name} default");
             }
         }
     }
@@ -870,10 +1068,20 @@ mod tests {
         let a = instances().into_iter().find(|(n, _)| *n == name).unwrap().1;
         let p = of_class_problem(&problem(&a, merged));
         let t = std::time::Instant::now();
-        let (sets, stats) = node_sets_within(&p, Options { support: true, max_visits: 0 }, budget);
+        let flag = |n: &str| std::env::var(n).map(|v| v == "1").unwrap_or(false);
+        let both = flag("GEO_INTERFERE");
+        let opt = Options {
+            support: true,
+            interference: both || flag("GEO_CONTRIB"),
+            torch_support: both || flag("GEO_TORCH"),
+            xor_tight: flag("GEO_XOR_TIGHT"),
+            merged_rep_src: flag("GEO_MERGED_REP"),
+            max_visits: 0,
+        };
+        let (sets, stats) = node_sets_within(&p, opt, budget);
         println!("GEOSETS {name} merged={merged} budget={budget} sets={} visits={} time={:.3}s", sets.len(), stats.visits, t.elapsed().as_secs_f64());
-        for set in &sets {
-            println!("GEOSET {}", fmt(set));
+        for (set, value) in &sets {
+            println!("GEOSET value={value} nodes={} {}", set.len(), fmt(set));
         }
     }
 
@@ -888,6 +1096,7 @@ mod tests {
             _ => vec![false, true],
         };
         let sat_on = std::env::var("GEO_SAT").map(|v| v == "1").unwrap_or(false);
+        let merged_rep_src = std::env::var("GEO_MERGED_REP").map(|v| v == "1").unwrap_or(false);
         for (name, a) in instances() {
             if only.as_deref().is_some_and(|o| !o.split(',').any(|x| x == name)) {
                 continue;
@@ -903,12 +1112,20 @@ mod tests {
                     "-".to_string()
                 };
                 let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-                for support in [false, true] {
+                // (support, contributor interference, torch support interference)
+                // (support, contributor interference, torch support interference, xor tight)
+                let configs: Vec<(bool, bool, bool, bool)> = match std::env::var("GEO_CONFIGS").ok().as_deref() {
+                    Some("i") => vec![(true, true, true, false)],
+                    Some("t") => vec![(true, true, true, true)],
+                    Some("parts") => vec![(true, true, false, false), (true, false, true, false), (true, true, true, false)],
+                    _ => vec![(false, false, false, false), (true, false, false, false), (true, true, true, false)],
+                };
+                for (support, interference, torch_support, xor_tight) in configs {
                     let t = std::time::Instant::now();
-                    let r = geo_bound(&p, Options { support, max_visits: cap }, 41);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, merged_rep_src, max_visits: cap }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} support={support} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
                         r.exact,
                         r.lower,
                         r.stats.visits,
