@@ -544,3 +544,104 @@ Lean 인증은 아직 없다**. 정확 잎의 Lean 일치는 아래 예산 7 인
 - 측정함: Rust 쌍둥이와 Lean의 일치 — `xdrv`는 NAND 예산 7 VERIFIED 인증서의 836개 잎에서 동의. `xsem`/`xcomp`는 Lean으로 검사한 인증서에 나온 적이 없다(9.3).
   Rust 단위 시험 `s5_or132_drive`(Lean `or132_xdrv`와 같은 배정), `s5_nand8_not_exact`(Lean `nand8_not_exact`와 같은 세계).
 - 하지 않음: `DustExact`의 거울 불변(그래서 `mref` 없음), 빠른 검사기(PR #124, 미병합)의 배열 쌍둥이(과제 5: 건너뜀).
+## 8. 빠른 검사기 `checkFast` (`search-check-fast`)
+
+S3 인증서 검사를 1초 목표 안으로 넣는 작업이다. 같은 인증서(`s3-search-tree/1`, `s2-search-tree/1`)를 받고, 같은 노드 의미로
+검사하며, **직접 건전성**을 증명했다: `checkFast_sound : checkFast I b lemmas root threads par = true → NoLayoutWithin I b`
+(증명함, `sorry`/`native_decide` 없음, 감사 `Audit.lean` "Fast S3 checker"). `SearchCheckS3.lean`, `SearchCheckS2.lean`,
+`fast_opt_s2.rs`, `s3_sem.rs`는 건드리지 않았다(가져다 쓰기만 함).
+
+| 파일 | 내용 |
+|---|---|
+| `formal/RedstoneFormal/SearchCheckFast.lean` | 병렬 `parAll`, 배열 전파 쌍둥이, 셈 잎·의미 잎 쌍둥이, `chk`, `checkFast`, 건전성 |
+| `formal/RedstoneFormal/SearchTreeFormat.lean` | JSON과 이진 형식 읽기(신뢰 기반, `search-check`의 읽기와 같은 지위) |
+| `formal/SearchFastCheck.lean` | `lake exe search-check-fast [-t 스레드] [-p 깊이] 파일...`(`.s3b`는 이진, 그 밖은 JSON) |
+| `formal/SearchProfile.lean` | `lake exe search-profile`: S3 검사기의 노드 종류별 시간(측정 도구, 신뢰 기반 아님) |
+| `src/.../exact/s3_bin.rs` | JSON → 이진 변환기 `s3-search-tree-bin/1`, 시험 `s3_bin_convert_and_check`(무시됨) |
+
+### 8.1 시간이 어디로 갔나 (측정함)
+
+`search-profile`로 NAND2 2x4x3 예산 7 트리(2,014,982 노드, 보조정리 73,029)를 S3 검사기 그대로 걸었다(walk 28.1 s).
+
+| 부분 | 호출 | 시간 |
+|---|---|---|
+| `fix`(전파, 리스트 위) | 363,178 | 13.1 s |
+| 할당량 잎 | 451,364 | 6.7 s |
+| 의미 잎(`detOk` 1.6 + `kindsArr` 1.3 + `levRes` 2.5 + σ 1.9) | 204,072 | 7.3 s |
+| 분할·잎·ref·mref | — | 0.45 s |
+| JSON 구문 분석 + 트리 구성 | — | 0.77 + 0.58 s |
+
+원인은 세 가지였다(측정과 `sample` 프로파일로 확인함).
+
+1. **리스트**: 배정이 `List Nat`이라 `a[j]!`와 `set`이 O(칸 수)다. 전파는 칸마다 이웃을 열 번쯤 읽는다.
+2. **GMP**: 컴파일된 `Nat.pow`와 `<<<`는 작은 값도 GMP(`mpz`)를 거쳐 `malloc`/`free`를 부른다. `needWall d = 2^(4+d) ||| 2^(13+d)`가
+   전파의 매 칸에서, `decided`/`maskKind`가 칸마다 17번, `maskFn`이 출력 함수 호출마다 거듭제곱을 계산했다. 시스템 `malloc`은
+   스레드 사이에서 직렬화되어 병렬화도 막았다.
+3. **공유 객체의 참조 횟수**: `Task`가 잡은 객체는 다중 스레드 표시가 되어 참조 횟수 연산이 원자적이 된다. 세계 함수
+   `arrWorld I.box ks`가 호출마다 공유된 `I.box`의 참조 횟수를 올리고 내려, 스레드를 늘리면 CPU 시간만 늘었다
+   (스레드를 늘려도 벽시계는 줄지 않고 user 시간만 늘었다, 측정함).
+
+### 8.2 무엇을 바꿨나 (모두 증명된 등식 또는 정의상 같음)
+
+- **병렬 보조정리.** `checkS3`는 보조정리를 순서대로, 앞선 것들만 보며 검사한다. `checkFast`는 보조정리 `i`를 전체 표와 함께
+  한계 `lim = i`로 검사하고(`ref j`/`mref j`는 `j < lim`일 때만), 연속 구간으로 나눈 `Task`들에서 돌린다(`parAll`).
+  건전성은 `i`에 대한 강한 귀납(`lemmas_refuted`). `Task.get (Task.spawn f) = f ()`가 `rfl`이므로 병렬 코드가 증명에 비용을
+  더하지 않는다. 뿌리 트리는 깊이 `par`까지 `no` 쪽을 `Task`로 돈다.
+- **배열 전파**: `propagateA`와 그 하위 함수는 `SearchCore.lean` 전파의 `Array` 쌍둥이다. `propagateA_eq`(증명함): 결과가
+  `a.toList`에 대한 리스트 전파와 같다. 제자리 갱신.
+- **GMP 제거**: `needWallF`(표, `needWallF_eq`는 `decide`), `pows`(2의 거듭제곱 표, `pows_eq`는 `decide`)로 `decidedF`,
+  `maskKindF = if decidedF m then kindOf m.log2 else air`(`maskKindF_eq`, `Nat.log2_two_pow`). `maskFn`은 작은 `n`에 리터럴
+  나머지(읽기 쪽, 신뢰 기반).
+- **셈 잎**: `Box.cells = (range size).map posOf`(`cells_eq`, 증명함)로 `toDom`을 거친 칸 세기를 배열 세기로 바꿨다
+  (`forcedA_eq`, `overlapA_eq`, `quotaA_eq`, `detOkA_eq`, `kindsA_eq`).
+- **의미 잎**: `worldRefutedF`는 칸 목록과 `2^n`을 인자로 받는다(`cells = I.box.cells`, `N = 2^I.n`일 때 `worldRefuted`와
+  같음, `worldRefutedF_eq`). `arrWorldF`/`arrStateF`는 좌표를 `Int.ofNat`과 한 번 맞춰 칸 번호를 얻는다(`idxF_spec`,
+  `arrWorldF_eq`, `arrStateF_eq`, `candidateF_eq`). 물리(`settledOn`, `cellSettled` 등)는 원래 정의 그대로다.
+- **스레드별 사본**: 보조정리마다 `cpI I i`(`sx + i - i` 꼴, 컴파일러가 원래 객체로 되돌리지 못함)와 그 칸 목록을 새로 만든다.
+  `cpI_eq`, `cpQ_eq`(증명함). `@&`(빌림) 표시로 `chk`의 매개변수 참조 횟수 연산을 없앴다(컴파일러 지시, 증명과 무관).
+- **이진 형식** `s3-search-tree-bin/1`: LEB128 varint, 좌표는 zigzag(`s3_bin.rs` 머리 주석에 문법). NAND 트리 86 MB → 18.7 MB.
+  읽기는 할당 없는 한 번의 루프(`vget`/`vnext`, 꼬리 재귀). 끝 위치가 파일 크기와 정확히 같아야 받는다.
+  Rust 변환기와 파이썬 쌍둥이의 출력이 바이트 단위로 같음을 확인했다(측정함).
+
+### 8.3 측정 (Apple M 계열 16코어, release; 다른 세션 부하 load avg 13–20 아래라 벽시계는 흔들림)
+
+NAND2 2x4x3 예산 7, `QuotaSem` 트리. 모두 VERIFIED.
+
+| 검사기 | 입력 | 스레드 | 읽기 | 검사 | 벽시계 |
+|---|---|---|---|---|---|
+| `search-check`(S3) | JSON | 1 | 1.70 s | 31.9 s | 33.8 s |
+| `search-check-fast` | JSON | 1 | 1.77 s | 5.10 s | 6.94 s |
+| `search-check-fast` | JSON | 12 | 1.45 s | 0.62 s | 2.12 s |
+| `search-check-fast` | 이진 | 1 | 0.17 s | 4.2 s | 4.4 s |
+| `search-check-fast` | 이진 | 8 | 0.17 s | 0.72–1.15 s | 0.94–1.40 s |
+| `search-check-fast` | 이진 | 12 | 0.17 s | 0.63–0.93 s | 0.84–1.16 s |
+| `search-check-fast` | 이진 | 16 | 0.18 s | 0.75–0.83 s | 0.99–1.06 s |
+
+- 같은 트리에서 단일 스레드 검사 31.9 s → 4.2 s(약 7.6배), 벽시계 33.8 s → 1 s 안팎(부하가 적을 때 0.84 s).
+- 1초 목표: 이진 입력, 스레드 8–16에서 **탐색 1.29 s(문서 7.4) + 검사 약 1 s**. 검사 단독은 부하에 따라 1 s 아래·위를 오간다.
+- 변환(JSON → 이진, Rust) 0.71 s. 드라이버가 이진을 직접 쓰면 없어지는 비용이다(`fast_opt_s2.rs`는 이 작업에서 손대지 않음).
+- A 등급 12개 트리(`fast_opt_s3_a_tier`의 `s2-search-tree/1` 출력, 모두 1–2 노드): 두 검사기 모두 VERIFIED, 0–10 ms.
+- 변형 시험(측정함, 두 검사기가 모두 같은 판정): 예산 7 → 8 REJECTED(최적이 8), 첫 `ref` 번호 +1 REJECTED, 출력을 XOR로 바꿈
+  REJECTED, 첫 분할 마스크에서 가루 비트를 뒤집음 VERIFIED(여전히 맞는 증명).
+
+남은 단일 스레드 시간(이진, 4.2 s)의 분포(`sample`): 의미 잎의 `levRes`(일반 물리 `settledOn`) 39%, 전파 30%, σ 13%, 할당량 5%,
+나머지 트리 순회·좁히기 13%.
+
+### 8.4 증명된 것과 아닌 것
+
+증명함: `checkFast_sound`와 그것이 쓰는 등식들(`propagateA_eq`, `cells_eq`, `quotaA_eq`, `detOkA_eq`, `kindsA_eq`,
+`maskKindF_eq`, `semA_eq`, `arrWorldF_eq`, `arrStateF_eq`, `candidateF_eq`, `worldRefutedF_eq`), `parAll_sound`, `chk_sound`,
+`lemmas_refuted`.
+
+신뢰 기반: JSON/이진 → `T3` 읽기(`SearchTreeFormat.lean`)와 출력 마스크 → 함수(`maskFn`), 그리고 Lean 런타임의 `Task`
+구현(`Task.spawn`/`Task.get`이 순차 의미를 지킨다는 것; `search-check`도 같은 컴파일러·런타임을 신뢰한다).
+
+하지 않음: `checkFast = true ↔ checkS3 = true`의 동치(필요 없음; 직접 건전성). 커널 예제(`decide +kernel`)는 `Array.all`의
+정초 재귀에서 멈춰 넣지 않았다. S0/S1 형식(`prop`, `noOut` 등 S1 노드는 `leaf`로 들어오지만 `s1` 형식 파일 자체는 받지 않음).
+
+### 8.5 다음 단계
+
+1. 물리의 배열 쌍둥이: `settledOn`/`cellSettled`/`dustTarget`을 이웃 표 위에서 계산하고 `arrWorldF` 위의 원래 정의와 같음을 증명
+   (남은 시간의 39%).
+2. 전파의 이웃 표(`neighbor`의 나눗셈 제거, 30%).
+3. 드라이버(`fast_opt_s2.rs`)가 `s3-search-tree-bin/1`을 직접 쓰기(변환 0.71 s 제거).

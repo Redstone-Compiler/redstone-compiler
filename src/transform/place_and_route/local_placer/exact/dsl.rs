@@ -1496,6 +1496,16 @@ fn mirror_tuples(config: &ExactPlacerConfig) -> Vec<(usize, usize, Position, Pos
     tuples
 }
 
+/// The rsdsl instance `Encoding::build_dsl` grounds, for the CNF grounding
+/// check (`cnf_grounding.rs`, `docs/cnf_grounding_check.md`).
+#[cfg(test)]
+pub(super) fn grounding_instance(
+    netlist: &NorNetlist,
+    config: &ExactPlacerConfig,
+) -> eyre::Result<Instance> {
+    Prepared::new(netlist, config)?.instance(config)
+}
+
 /// Grounds the configured model (the built-in one unless `model_file` is set).
 fn ground(
     config: &ExactPlacerConfig,

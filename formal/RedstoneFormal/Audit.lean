@@ -39,14 +39,23 @@ import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.SearchCheckS4
 
+import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
+import RedstoneFormal.Domain.GeoTight4
+import RedstoneFormal.Domain.GeoTight5R
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.Domain.GeoMergedNet
+import RedstoneFormal.CnfSound
+import RedstoneFormal.CnfCompose
+import RedstoneFormal.CnfPhi
+import RedstoneFormal.Domain.GeoTightMerged
+import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
 import RedstoneFormal.SearchCheckS5
+import RedstoneFormal.Domain.SurvivorWitness
 
 /-!
 # Axiom audit
@@ -2049,6 +2058,81 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 /-- info: 'RedstoneFormal.Domain.Tight.phi_xor2_survivor_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight.phi_xor2_survivor_bound
 
+/-! ### Track G4: tight XOR2 node sets beyond the survivors (`Domain/GeoTight4.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xb_z' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xb_z
+
+/-- info: 'RedstoneFormal.Domain.Tight4.c_geom_TT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.c_geom_TT
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorC_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorC_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.da_geom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.da_geom
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDa_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDa_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.nodeOf_sw' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.nodeOf_sw
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDc_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDc_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.bound_of_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.bound_of_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorC_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorC_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDa_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDa_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDc_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDc_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.phi_xorC_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.phi_xorC_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.phi_xorDa_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.phi_xorDa_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.phi_xorDc_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.phi_xorDc_bound
+
+/-! ### Track G5a: tight XOR2 node sets with `R(5)`/`R(3)` (`Domain/GeoTight5R.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.HU.odd' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.HU.odd
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.rt_geom_1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.rt_geom_1
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.rt_geom_2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.rt_geom_2
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.rt_geom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.rt_geom
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC5_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC5_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC3_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC3_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC5_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC5_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC3_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.phi_xorC5_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.phi_xorC5_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.phi_xorC3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.phi_xorC3_bound
 /-! ## Track L2: search-tree certificates in the library (`TreeLibrary.lean`) -/
 
 /-- info: 'RedstoneFormal.Search.Lib.ttInst_periodic' depends on axioms: [propext, Quot.sound] -/
@@ -2287,6 +2371,102 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
+
+/-! Track V-CNF: the encoder mirror and the final-CNF trace checker (`docs/cnf_grounding_check.md`). -/
+
+/-- info: 'RedstoneFormal.CnfGround.F.flatten_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.flatten_spec
+
+/-- info: 'RedstoneFormal.CnfGround.F.eval_junction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.eval_junction
+
+/-- info: 'RedstoneFormal.CnfGround.F.eval_neg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.eval_neg
+
+/-- info: 'RedstoneFormal.CnfGround.childLits_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.childLits_spec
+
+/-- info: 'RedstoneFormal.CnfGround.litVal_litOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.litVal_litOf
+
+/-- info: 'RedstoneFormal.CnfGround.normClause_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.normClause_sound
+
+/-- info: 'RedstoneFormal.CnfGround.require_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.require_sound
+
+/-- info: 'RedstoneFormal.CnfGround.cardValid_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.cardValid_sound
+
+/-- info: 'RedstoneFormal.CnfGround.checkTrace_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.checkTrace_sound
+
+/-- info: 'RedstoneFormal.CnfGround.expectedFinal_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.expectedFinal_sound
+
+/-- info: 'RedstoneFormal.CnfGround.resolve_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.resolve_sound
+
+/-- info: 'RedstoneFormal.CnfGround.itemClauses_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.itemClauses_sound
+
+/-- info: 'RedstoneFormal.CnfGround.families_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.families_sound
+
+/-- info: 'RedstoneFormal.CnfGround.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.check_sound
+
+/-- info: 'RedstoneFormal.CnfGround.no_valuation_of_lrat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_valuation_of_lrat
+
+/-- info: 'RedstoneFormal.CnfGround.decl_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.decl_hold
+
+/-- info: 'RedstoneFormal.CnfGround.fits_of_phi' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.fits_of_phi
+
+/-- info: 'RedstoneFormal.CnfGround.early_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.early_hold
+
+/-- info: 'RedstoneFormal.CnfGround.late_live' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.late_live
+
+/-- info: 'RedstoneFormal.CnfGround.no_phi_layout_of_lrat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_phi_layout_of_lrat
+
+/-- info: 'RedstoneFormal.CnfGround.no_phi_layout_of_lrat_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_phi_layout_of_lrat_wf
+/-! ## Fast S3 checker (`SearchCheckFast.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Fast.parAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.parAll_sound
+
+/-- info: 'RedstoneFormal.Search.Fast.propagateA_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.propagateA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.cells_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.cells_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.quotaA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.quotaA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.detOkA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.detOkA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.maskKindF_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.maskKindF_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.semA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.semA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.chk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.chk_sound
+
+/-- info: 'RedstoneFormal.Search.Fast.lemmas_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.lemmas_refuted
+
+/-- info: 'RedstoneFormal.Search.Fast.checkFast_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.checkFast_sound
 
 /-! ## Track G-merged: merged-mode XOR2 survivors and the 14-block witness (`Domain/GeoTightMerged.lean`) -/
 
@@ -2700,3 +2880,29 @@ info: 'RedstoneFormal.Domain.PhiMirrorTrust.rust_mirror_rule_preserving' depends
 
 /-- info: 'RedstoneFormal.Search.Core.or132_lemma' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.or132_lemma
+/-! ## Track W: witnesses from enumerator survivors (`Domain/SurvivorWitness.lean`) -/
+
+/--
+info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.SurvivorWitness.Wit.certified_of_check
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.xor14_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.xor14_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.xnor15_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.xnor15_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.and3_12_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.and3_12_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.mux17_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.mux17_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.muxD18_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.muxD18_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.xorAuto14_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.xorAuto14_certified
