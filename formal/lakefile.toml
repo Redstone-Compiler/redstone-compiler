@@ -1,6 +1,6 @@
 name = "RedstoneFormal"
 version = "0.1.0"
-defaultTargets = ["RedstoneFormal", "diff-check", "cert-check", "tick-check", "lrat-check"]
+defaultTargets = ["RedstoneFormal", "diff-check", "cert-check", "tick-check", "lrat-check", "opt-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -38,3 +38,22 @@ supportInterpreter = true
 [[lean_exe]]
 name = "search-check"
 root = "SearchTreeCheck"
+
+# Track V-CNF: compares the Rust Φ CNF with the Lean regrounding (see docs/cnf_grounding_check.md).
+[[lean_exe]]
+name = "cnf-check"
+root = "CnfCheck"
+# Measurement: per-node-kind time of the S3 checker (see docs/search_driver.md §8).
+[[lean_exe]]
+name = "search-profile"
+root = "SearchProfile"
+
+# Fast S3 checker: parallel lemmas, array propagation (see docs/search_driver.md §8).
+[[lean_exe]]
+name = "search-check-fast"
+root = "SearchFastCheck"
+
+# Track L2: checks library optimality certificates of both kinds (see docs/certified_optimum_library.md §8).
+[[lean_exe]]
+name = "opt-check"
+root = "OptCheck"
