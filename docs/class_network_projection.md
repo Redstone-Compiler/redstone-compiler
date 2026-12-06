@@ -143,7 +143,7 @@ theorem class_network_bound_sound ... {L : Nat}
 | D7 | Rust `dust_in(x, S)`(비용 없음)와 기여자 변수 `c`를 Lean은 `contrib` 안의 존재로 접었다. `under`도 at-most-one 대신 `Option` | 없음(같은 해 집합의 사영) |
 | D8 | 비용: Rust는 클래스마다 `at_least(targets).skip(1)`, Lean은 `nodeCost = 1 + (대상 수 − 1)`. 대상 수는 Lean에서 "있는 노드 중 간선이 참인 것의 수"다 | 없음. Rust 간선은 노드 리터럴을 함의하므로 없는 노드로 가는 간선은 거짓 |
 | D9 | Rust `network_mode`의 적용 조건(`model_file` 없음, 상태·carry 없음, `given_signals` 없음, `allow_unpowered_wires = false` 등)은 Lean에 없다. Lean은 대신 1.3절의 가정을 쓴다. 특히 죽은 선 금지는 Lean에 필요 없다(죽은 칸은 노드가 되지 않는다) | Rust 쪽이 더 좁다. 안전 |
-| D10 | Φ 해 → (S0 세계, 안정 상태, 클래스 일치)는 G1(`g1_default`, `g1_merged`)이 준다. "Φ의 `Powered` = 물리 `cls`"(`cls_phiSel`), `DustUniform`(두 모드), `WireRanked`(기본 모드)는 8절에서 증명 | 기본 모드 **닫힘**(`phi_projects_to_network_default`). 병합 모드는 `WireRanked`가 Φ에서 거짓이라 가정으로 남음(8.3절, 반례) |
+| D10 | Φ 해 → (S0 세계, 안정 상태, 클래스 일치)는 G1(`g1_default`, `g1_merged`)이 준다. "Φ의 `Powered` = 물리 `cls`"(`cls_phiSel`), `DustUniform`(두 모드), `WireRanked`(기본 모드)는 8절에서 증명 | 기본 모드 **닫힘**(`phi_projects_to_network_default`). 병합 모드는 `WireRanked`가 Φ에서 거짓이라 가정으로 남음(8.3절, 반례). 9절: 병합 모드는 완화 네트워크 `ClassNetM`으로 **닫힘**(`phi_class_network_bound_merged`) |
 | D11 | Lean 출력은 `(칸, 마스크)` 목록이고 마스크 ≠ 0이다. Rust `outputs`는 어휘 인덱스이고 상수 출력은 `of_netlist`가 거부한다 | 없음 |
 
 차분 시험 제안: Rust가 `class_bound`의 증인 네트워크(노드, 순위, 간선)를 JSON으로 내보내고, `ClassNet`의 결정 가능 판
@@ -298,3 +298,104 @@ cd formal && ~/.elan/bin/lake exe site-export
 ```
 
 측정: `GeoPhiBridge.lean` 단독 검사 0.9 s(의존 모듈 캐시 있음). site-export: `sorry 0, native 0, audited 501/501`. CPU 잠금이 필요한 측정은 없다.
+
+## 9. 병합 모드: `WireRanked` 없이 닫기 (D10b)
+
+2026-12-06 추가. Lean: `formal/RedstoneFormal/Domain/GeoMergedNet.lean`(네임스페이스 `RedstoneFormal.Domain.MergedNet`).
+공리 가드: `Audit.lean` 끝의 "Merged-mode class network without `WireRanked` (D10b)" 절(21개, 모두 표준 공리만). `sorry`, `native_decide` 없음.
+SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). 측정은 SAT 없는 `geo_bound`만 썼다.
+
+### 9.1 고친 방향 (8.4의 두 번째, 네트워크 쪽)
+
+8.4절의 권장(블록 구동자를 그 블록의 강전원 원천으로 바꾼다)을 끝까지 밀었다. 남아 있던 **리피터 → 블록 → 가루** 경우는
+네트워크에 선택지 하나를 더해서 닫았다.
+
+- **`RepSrcM`**(병합 모드만): 리피터 노드 `R x`가 있고 `x ⊆ d`, `rank (R x) < rank (D d)`이면 `D d`의 경우 `k` 원천이 된다.
+  `repDust`와 달리 **인접 간선이 없고 비용도 없다**(리피터는 가루가 아니라 블록을 향한다). 토치(`T x`)와 레버(입력)는
+  원래 `DustSrc`에서 인접을 요구하지 않으므로 리피터만 새로 필요했다.
+- `DustSrcM = DustSrc ∨ RepSrcM`, `ClassNetM`은 `ClassNet`에서 가루 절만 `DustSrcM`으로 바꾼 것이다.
+  - `classNetM_of_classNet`(**증명됨**): 완화다. 그래서 `ClassNetM` 위 최소 비용 ≤ `ClassNet` 위 최소 비용이다.
+  - `classNet_of_classNetM_default`(**증명됨**): 기본 모드에서는 새 선택지가 꺼져 `ClassNet`과 같다.
+  - `compress_classNetM`, `contribStrong_compressM`(**증명됨**): 순위 압축(Rust 범위 `1..cost`)이 그대로 된다.
+- 순위: 블록 구동자를 쓰지 않으므로 "구동 블록이 가루보다 먼저"가 필요 없다. `ρ = mρ`(가루 0, 블록 1, `K = 2`),
+  즉 같은 단계에서 모든 가루가 모든 블록보다 먼저다. 약전원 조항(가루 → 블록)은 이것으로 충분하다.
+
+Φ 규칙은 바꾸지 않았다(8.4의 첫 방향은 물리적으로 정상인 배치를 잃으므로 버렸다).
+
+### 9.2 결과
+
+| 무엇 | 상태 | Lean |
+|---|---|---|
+| 켜진 가루는 같은 선(`DustConn`)을 따라 비가루 원천이 구동하는 칸에 닿는다(유한 세계의 안정 상태, 모드 무관) | **증명됨** | `dust_reaches_driver` |
+| 블록 구동자는 경우 `k`에 그 블록을 강전원으로 만든 문(토치·리피터·레버)으로 바꿀 수 있다. 문은 단계가 가루 이하이고, 켜질 때마다 가루를 켠다 | **증명됨** | `gate_driver` |
+| 사영이 `ClassNetM`이고 `레버 + 비용 ≤ 블록`(가정: 유한, `Support`, `GateAcyclic`, 안정 상태, `DustUniform`, 인스턴스 모양). **`WireRanked` 없음** | **증명됨** | `phys_projects_to_merged_network` |
+| 같은 것 + `ContribStrong` + 받침 계획 + 토치 계획(`+ overload + clash ≤ 블록`) | **증명됨** | `phys_projects_merged_interference` |
+| 하한 형태(`ClassNetM`, 받침만, 간섭 전부) | **증명됨** | `merged_class_network_bound_sound`, `merged_support_bound_sound`, `merged_interference_bound_sound` |
+| 병합 Φ 해(G1 가정 `EagerPhi Mode.mergedDust`, `given` 없음, `Reach15`, `GateAcyclic`)마다 위 사영·하한. `DustUniform`도 Φ에서 유도(`dustUniform_of_phi`) | **증명됨** | `phi_projects_to_merged_network`, `phi_class_network_bound_merged`, `phi_interference_bound_merged` |
+| 8.3의 반례 `cxW_`(어떤 `ρ`로도 `WireRanked` 아님)도 `ClassNetM`으로 사영되고 `2 + cost ≤ 6` | **증명됨** | `cx_projects_merged` (`cx_leverList`, `cx_dustUniform`) |
+
+결론: **병합 모드 클래스 네트워크 하한(`ClassNetM` 위)도 이제 Φ 해에 대해 Lean 정리다.** 남은 가정은 기본 모드와 같다:
+Φ의 Lean 옮겨 적기(`lean_rule_drift`), Rust 평가기와 `ClassNetM`의 차이(4절 D1–D9, D11과 같은 종류), 열거의 완전성(논증,
+`docs/geometric_network_bound.md` 3절). `phys_projects_to_merged_network`는 Φ 없이도 `DustUniform`인 모든 `GateAcyclic` S0
+배치에 대해 성립한다(`physical_merged`가 다루는 배치 포함; `DustUniform`은 물리 법칙이 아니라 "선 하나에 클래스 하나" 제한이다).
+
+증명의 고리(`proj_dust_m`): 대표 가루 `c`가 경우 `k`에 켜져 있으면 `dust_reaches_driver`로 같은 선의 `c'`와 구동자 `σ`를 얻는다.
+`gate_driver`가 `σ`(문이면 그대로, 블록이면 `strongPowered_iff`의 강전원 원천)를 문 `g`로 바꾼다. `g`가 켜진 경우마다
+`c'`가 켜지고(`dust_driven`), `DustUniform`으로 `c`도 켜지므로 `cls g ⊆ d`다. 단계는 `g ≤ σ ≤ c' = c`이고 문은 선보다 키가 작다
+(`key_lt_gate_wire`). 토치면 `T` 선택지, 레버면 입력 선택지(`0 < rank`), 리피터면 새 `RepSrcM`이다.
+
+### 9.3 Rust: `geo_bound.rs`의 `merged_rep_src`
+
+`Options::merged_rep_src`(기본 꺼짐, 측정 테스트에서는 `GEO_MERGED_REP=1`): 병합 모드 `dust_source_merged`에서 리피터 원천을
+고를 때 `rep_targets`에 가루를 넣지 않는다(비용 없음). 이렇게 찾는 네트워크는 `repDust` 간선이 없는 `ClassNetM`이다.
+
+- **건전성(증명됨 + 논증).** `ClassNetM`에서 `repDust` 간선을 지워도 `ClassNetM`이다(가루 원천은 `RepSrcM`이 대신한다)
+  그리고 비용·`demand`·`overload`는 늘지 않는다(**논증**). 그러므로 `ClassNetM` 위 최솟값은 `repDust` 없는 네트워크에서
+  얻어지고, 평가기가 그것을 빠짐없이 본다면(완전성, **논증**) 값은 `merged_*_bound_sound` /
+  `phi_*_bound_merged`로 블록 하한이다.
+- `xor_tight`(G3)는 병합 모드에서 근거가 없으므로 아래 측정에서는 껐다.
+- 새 단위 테스트 `merged_rep_src_is_a_relaxation_small`(**측정**): A 등급 5개에서 켠 값 ≤ 끈 값, ≤ 알려진 병합 최적,
+  기본 모드에서는 값이 같음.
+
+### 9.4 측정 (병합 모드, `geo_bound`, SAT 없음)
+
+명령: `GEO_MERGED=1 GEO_MERGED_REP=1 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
+(`GEO_MERGED_REP=0`으로 비교, A 등급은 `GEO_CONFIGS=i`). 단일 스레드, CPU 잠금 안, load average 8–10(다른 세션).
+"한도"는 3천만 방문에서 멈춘 것(그때까지 빈 예산 + 1).
+
+| 인스턴스 | 받침 없음: rep_src 켬 / 끔 | 받침: 켬 / 끔 | 받침+간섭 전부: 켬 / 끔 | 알려진 병합 최적 (문서) |
+|---|---|---|---|---|
+| NOT / NOR2 / OR2 | 3 / 4 / 4 (같음) | 같음 | 3 / 4 / 4 (<1 ms, 같음) | 3 / 4 / 4 |
+| AND2 | 9 / 9 | 9 / 9 | 9 / 9 (<1 ms) | 9 |
+| NAND2 | 8 / 8 | 8 / 8 | 8 / 8 (1 ms) | 8 |
+| AND3 | | | 12 / 12 (2 ms) | |
+| XNOR2 | | | 15 / 15 (4.2 s / 4.1 s) | |
+| XOR2 | 14 / 14 (35.9 s / 35.3 s) | 14 / 14 (36.0 s / 34.7 s) | 14 / 14 (23.7 s / 22.9 s) | [14, 17] (`fast_optimal_class_cnf.md`) |
+| 반가산기 | 15 / 15 (19.7 s / 19.1 s) | ≥ 15 / ≥ 15 (한도) | ≥ 15 / ≥ 15 (한도) | 모름 |
+| MUX | ≥ 16 / ≥ 16 (한도); 한도 없이 켬 **17** (168.5 s, 1.38억 방문), 끔 17 (169 s, `geometric_network_bound.md` 3절) | ≥ 16 / ≥ 16 (한도); 한도 없이 켬 **17** (167.8 s) | ≥ 16 / ≥ 16 (한도) | 모름 |
+
+읽는 법:
+
+- **값은 하나도 바뀌지 않았다**(**측정**). 리피터가 둘 이상의 대상을 갖는 경우(첫 대상은 비용 1에 포함)에만 차이가 날 수 있는데,
+  이 인스턴스들의 최적 네트워크에는 그런 리피터가 없다. 그래서 측정한 병합 값(NOT 3, NOR2 4, OR2 4, AND2 9, NAND2 8,
+  AND3 12, XNOR2 15, XOR2 14, 반가산기 15, MUX 17)은 이제 Lean이 받치는 병합 Φ 블록 하한이다(평가기 완전성은 논증).
+- 알려진 병합 최적(A 등급, XOR2 ≤ 17)을 넘는 값은 없다(**측정**, 건전성 점검).
+- 방문 수는 켬 쪽이 약간 많다(XOR2 2799만 vs 2698만): 리피터 원천이 비용 없이 열려 가지가 조금 는다. 시간 차이는 잡음 수준.
+- 병합 XOR2는 여전히 [14, 17]이다. 이번 작업은 값이 아니라 **근거**를 바꾼다(가정 `WireRanked` 제거).
+
+### 9.5 남은 틈
+
+- **D10**: 두 모드 모두 닫힘(기본 8절, 병합 9절). 병합 쪽은 `ClassNet`이 아니라 완화된 `ClassNetM`에 대한 정리이고,
+  `ClassNet` 자체(=`merged_rep_src` 끈 값)의 병합 건전성은 여전히 `WireRanked`(Φ에서 거짓) 아래에서만 증명돼 있다.
+  측정상 두 값이 같으므로 실제 하한은 잃지 않았다.
+- 평가기 쪽: `repDust` 지우기가 `overload`/`clash`를 늘리지 않는다는 것, 그리고 열거의 완전성은 **논증**이다(Lean 미증명).
+- `xor_tight`(G3, `GeoTight.lean`)의 병합 모드 버전은 없다.
+- D1–D9, D11: 변화 없음.
+
+### 9.6 재현
+
+```bash
+cd formal && ~/.elan/bin/lake build
+cargo test --release --lib geo_bound
+GEO_MERGED=1 GEO_MERGED_REP=1 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+```
