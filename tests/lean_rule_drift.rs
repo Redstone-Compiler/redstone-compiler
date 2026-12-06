@@ -52,13 +52,16 @@ fn normalize(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The text of a `rule "<label>" { … }` block or a `def`/`fact` item up to its `;`.
+/// The text of a `rule "<label>" { … }` block, a `choice <Var>[…] { … }` block, or a
+/// `def`/`fact`/`fn` item up to its `;`.
 fn extract(model: &str, item: &str) -> Option<String> {
     let (kind, name) = item.split_once(' ')?;
     let header = match kind {
         "rule" => format!("rule \"{name}\" {{"),
         "def" => format!("def {name}["),
         "fact" => format!("fact {name}("),
+        "fn" => format!("fn {name}("),
+        "choice" => format!("choice {name}["),
         _ => return None,
     };
     let start = model
@@ -91,11 +94,13 @@ fn extract(model: &str, item: &str) -> Option<String> {
                 '(' | '[' | '{' => depth += 1,
                 ')' | ']' | '}' => {
                     depth -= 1;
-                    if kind == "rule" && ch == '}' && depth == 0 {
+                    if matches!(kind, "rule" | "choice") && ch == '}' && depth == 0 {
                         return Some(rest[..=i].to_owned());
                     }
                 }
-                ';' if kind != "rule" && depth == 0 => return Some(rest[..=i].to_owned()),
+                ';' if !matches!(kind, "rule" | "choice") && depth == 0 => {
+                    return Some(rest[..=i].to_owned())
+                }
                 _ => {}
             }
         }
@@ -160,6 +165,10 @@ fn extraction_finds_whole_items() {
         normalize(&fact),
         "fact merged_dust() := case_rank_levels > 0 or lazy_dust_merge;"
     );
+    let choice = extract(MODEL, "choice Kind").unwrap();
+    assert!(choice.ends_with('}') && choice.contains("Repeater(d: Dir4)") && choice.contains("switch_site(c, a, k)"));
+    let func = extract(MODEL, "fn dir").unwrap();
+    assert!(func.ends_with(';') && func.contains("South => South"));
     assert_eq!(normalize("a  // b { c\n  d"), "a d");
     // Comments and layout do not count; tokens do.
     assert_eq!(fnv1a(&normalize("x  -> y; // why")), fnv1a(&normalize("x -> y;")));

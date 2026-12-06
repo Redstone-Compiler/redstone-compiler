@@ -220,6 +220,23 @@ pub struct Encoder {
     fixed: Vec<i8>,
     /// Variables the final unit propagation leaves open (`@nofold`).
     protected: Vec<bool>,
+    /// Sequential counters of `at_most`: `(literals, k, first auxiliary)`.
+    /// Recorded only for the CNF grounding check; the encoding is unchanged.
+    pub counters: Vec<(Vec<Lit>, usize, Lit)>,
+    /// The clauses and provenance ids before `propagate_units`, kept only
+    /// when `keep_unpropagated(true)` was set on this thread (CNF grounding
+    /// check). The encoding is unchanged.
+    pub unpropagated: Option<(Vec<Lit>, Vec<u32>, Vec<i8>)>,
+}
+
+thread_local! {
+    static KEEP_UNPROPAGATED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Makes the next groundings on this thread keep a copy of their clauses
+/// before the final unit propagation (`Encoder::unpropagated`).
+pub fn keep_unpropagated(on: bool) {
+    KEEP_UNPROPAGATED.with(|k| k.set(on));
 }
 
 impl Default for Encoder {
@@ -246,6 +263,8 @@ impl Encoder {
             or_as_negated_and: true,
             fixed: Vec::new(),
             protected: Vec::new(),
+            counters: Vec::new(),
+            unpropagated: None,
         };
         let t = encoder.new_var(VarOrigin::True);
         debug_assert_eq!(t, 1);
@@ -295,6 +314,13 @@ impl Encoder {
     /// before a unit was known shrink too. Stops without changes on a
     /// conflict (the solver reports it).
     pub fn propagate_units(&mut self) {
+        if KEEP_UNPROPAGATED.with(|k| k.get()) {
+            self.unpropagated = Some((
+                self.literals.clone(),
+                self.clause_origin.clone(),
+                self.fixed.clone(),
+            ));
+        }
         let vars = self.num_vars as usize + 1;
         let mut value = vec![0i8; vars];
         for (var, &v) in self.fixed.iter().enumerate().take(vars) {
@@ -388,6 +414,16 @@ impl Encoder {
         self.clause_origin = origins;
         self.clause_count = count;
         self.fixed = value;
+    }
+
+    /// Every Tseitin junction as `(lit, is_and, sorted children)`: `lit` is
+    /// equivalent to the conjunction (`is_and`) or disjunction of the
+    /// children, in the directions its clauses encode. Read-only; used by the
+    /// CNF grounding check (`docs/cnf_grounding_check.md`).
+    pub fn junction_definitions(&self) -> Vec<(Lit, bool, Vec<Lit>)> {
+        let ands = self.and_cache.iter().map(|(k, e)| (e.lit, true, k.clone()));
+        let ors = self.or_cache.iter().map(|(k, e)| (e.lit, false, k.clone()));
+        ands.chain(ors).collect()
     }
 
     /// `lit` as a formula, folded to a constant when its value is fixed.
@@ -693,6 +729,7 @@ impl Encoder {
         }
         let k = k as usize;
         let origin = self.origin;
+        self.counters.push((lits.clone(), k, self.num_vars + 1));
         if k == 1 {
             let prefix: Vec<Lit> = (0..n - 1)
                 .map(|_| self.new_var(VarOrigin::Aux(origin)))
