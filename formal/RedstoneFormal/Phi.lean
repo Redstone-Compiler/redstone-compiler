@@ -184,6 +184,19 @@ def transcribedRsdsl : List (String × UInt64) :=
     ("def Conn", 0x6914735c60e5abc6),
     ("def Points", 0x5068c57deccad9ec),
     ("def Hard", 0xbda007e89d9ce27c),
+    -- T3b/T3c mirror closure (Domain/PhiMirror.lean, Domain/PhiMirrorTrust.lean)
+    ("rule 리피터가 다른 리피터 옆구리를 치면 잠김 → 금지", 0x665c624a7e46f503),
+    ("rule 스위치 옆 블록의 약전원은 토치는 무시하고 리피터는 받음 → 그런 배치 금지", 0x0a1026b53a5e11f7),
+    ("fact switch_attach", 0xa0c3c3871c762f18),
+    ("fn dir", 0x1bb7e5f3a4c56878),
+    ("fn perp", 0xcae1e84e79b8b005),
+    ("rule 입력마다 스위치는 정확히 하나", 0x97a2c54c2436e3b6),
+    ("rule 출력: 허용된 위치에서 관측", 0xe2f77f9fd5e262bf),
+    ("def Observe", 0xd29d0820c02cc08d),
+    ("choice Kind", 0x5c0fe0fa292f234e),
+    ("fact outward_ok", 0x8e378d51d32a6f97),
+    ("fact mirror", 0x3c16fd950d6a5f73),
+    ("rule 대칭 제거: 상자를 뒤집은 배치 가운데 사전순으로 앞선 것만", 0xf10491c1adf5cdbd),
   ] -- END rsdsl-hashes
 
 end RedstoneFormal
