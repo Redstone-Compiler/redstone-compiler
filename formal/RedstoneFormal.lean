@@ -58,3 +58,4 @@ import RedstoneFormal.SearchQuota
 import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
+import RedstoneFormal.SearchCheckS4
