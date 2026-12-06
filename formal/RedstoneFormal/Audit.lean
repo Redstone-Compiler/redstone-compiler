@@ -41,6 +41,7 @@ import RedstoneFormal.SearchCheckS4
 
 import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
+import RedstoneFormal.Domain.GeoTight4
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.Domain.GeoMergedNet
@@ -2050,6 +2051,49 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 /-- info: 'RedstoneFormal.Domain.Tight.phi_xor2_survivor_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight.phi_xor2_survivor_bound
 
+/-! ### Track G4: tight XOR2 node sets beyond the survivors (`Domain/GeoTight4.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xb_z' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xb_z
+
+/-- info: 'RedstoneFormal.Domain.Tight4.c_geom_TT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.c_geom_TT
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorC_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorC_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.da_geom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.da_geom
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDa_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDa_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.nodeOf_sw' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.nodeOf_sw
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDc_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDc_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.bound_of_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.bound_of_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorC_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorC_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDa_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDa_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.xorDc_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.xorDc_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.phi_xorC_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.phi_xorC_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.phi_xorDa_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.phi_xorDa_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight4.phi_xorDc_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight4.phi_xorDc_bound
 /-! ## Track L2: search-tree certificates in the library (`TreeLibrary.lean`) -/
 
 /-- info: 'RedstoneFormal.Search.Lib.ttInst_periodic' depends on axioms: [propext, Quot.sound] -/
