@@ -1,7 +1,8 @@
 import RedstoneFormal.Domain.GeoTight4
+import RedstoneFormal.Domain.GeoTight5R
 
 /-!
-# Track G5b: one spare cell (`docs/geometric_network_bound.md` 11절)
+# Track G5b: one spare cell (`docs/geometric_network_bound.md` 13절)
 
 At the default-Φ budget 16, G4 leaves XOR2 node sets whose value is `levers + nodes + 1 = 16`
 with 13 nodes: group A (the four G3 survivors, `xorA`) and group B (lever `a`'s block
@@ -21,7 +22,9 @@ cell, a second cell of a node, or the cell of one arbitrary extra node.
   `S(6,6)`'s two strong cases need the torches `~a&b`, `a&~b` that hang on `S(11,11)` and
   `S(13,13)` at most one level above it. A second `R(a)`/`R(c)` dies by heights or a chain
   geometry, class-`a`/`c` dust by the G4 window, an extra block by the support cells. The
-  torch repeaters `R(3)`/`R(5)` (G5a's sets) enter as a hypothesis `TightFree`.
+  torch repeaters `R(3)`/`R(5)` (G5a's sets) enter as a hypothesis `TightFreeC`, discharged
+  by G5a's `xorC5_tight_false`/`xorC3_tight_false` (`tightFree_R5`, `tightFree_R3`,
+  unconditional `xorA_set_bound'`, `phi_xorA_set_bound'`).
 -/
 
 namespace RedstoneFormal.Domain.Tight5
@@ -2191,5 +2194,55 @@ theorem phi_xorA_set_bound (H5 : TightFreeC (.R 5)) (H3 : TightFreeC (.R 3)) {r 
     hll hln (by rw [hcls]; exact hcla) (by rw [hcls]; exact hclb) hmem
 
 end Phi
+
+/-! ### Discharging `TightFreeC` with G5a (`GeoTight5R.lean`)
+
+G5a proves that the tight 14-node XOR2 sets `xorNodesC ++ [R 5]` and `xorNodesC ++ [R 3]` have no
+layout. With those, group A holds unconditionally. -/
+
+section Unconditional
+
+/-- `TightFreeC (R 5)` is G5a's `xorC5_tight_false`. -/
+theorem tightFree_R5 : TightFreeC (.R 5) :=
+  fun _ _ _ _ _ hS hsel hla hlb hlev hcla hclb hn hu hsd hsb =>
+    Tight5R.xorC5_tight_false ⟨hS, hsel, hla, hlb, hlev, hcla, hclb, hn, hu, hsd, hsb⟩
+
+/-- `TightFreeC (R 3)` is G5a's `xorC3_tight_false`. -/
+theorem tightFree_R3 : TightFreeC (.R 3) :=
+  fun _ _ _ _ _ hS hsel hla hlb hlev hcla hclb hn hu hsd hsb =>
+    Tight5R.xorC3_tight_false hS hsel hla hlb hlev hcla hclb hn hu hsd hsb
+
+variable {w : World} {sel : Nat → State} {enc : Nat → Pos → Bool} {cells : List Pos}
+  {la lb : Pos}
+
+/-- **The four group A sets: 17 blocks, unconditionally** (`xorA_set_bound` with G5a). -/
+theorem xorA_set_bound' {r : Nat} {o : Node} (hr : r = 2 ∨ r = 4) (ho : o = .D 6 ∨ o = .R 6)
+    (hfin : FiniteWorld w cells) (hS : Support w)
+    (hsel : ∀ k, k < 4 → Settled w (sel k) (enc k)) (hll : LeverList w [la, lb])
+    (hln : [la, lb].Nodup) (hcla : cls w sel 4 la = 10) (hclb : cls w sel 4 lb = 12)
+    (hmem : ∀ x ∈ xorA r o, x ∈ nodesOf w sel 4 cells) : 17 ≤ blocks w cells :=
+  xorA_set_bound tightFree_R5 tightFree_R3 hr ho hfin hS hsel hll hln hcla hclb hmem
+
+end Unconditional
+
+section PhiUnconditional
+
+open RedstoneFormal RedstoneFormal.Domain.PhiNet
+
+variable {w : World} {pw : Nat → Pos → Bool} {cells : List Pos} {cfg : OrderConfig}
+  {J : Justification Pos} {la lb : Pos}
+
+/-- **Default-mode Φ version** of `xorA_set_bound'`. -/
+theorem phi_xorA_set_bound' {r : Nat} {o : Node} (hr : r = 2 ∨ r = 4) (ho : o = .D 6 ∨ o = .R 6)
+    (hfin : FiniteWorld w cells) (hS : Support w)
+    (hΦ : EagerPhi Mode.formula cfg (kindsOf w) (torchesOf w) (toElectrical w pw) J)
+    (hgiven : ∀ c, ¬ J.given c) (h15 : Reach15 w pw)
+    (hll : LeverList w [la, lb]) (hln : [la, lb].Nodup)
+    (hcla : toMask (fun k => pw k la) 4 = 10) (hclb : toMask (fun k => pw k lb) 4 = 12)
+    (hmem : ∀ x ∈ xorA r o, x ∈ nodesOf w (phiSel w pw) 4 cells) : 17 ≤ blocks w cells :=
+  phi_xorA_set_bound tightFree_R5 tightFree_R3 hr ho hfin hS hΦ hgiven h15 hll hln hcla hclb
+    hmem
+
+end PhiUnconditional
 
 end RedstoneFormal.Domain.Tight5
