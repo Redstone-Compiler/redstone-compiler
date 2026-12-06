@@ -40,6 +40,7 @@ import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.Domain.GeoMergedNet
+import RedstoneFormal.Domain.PhiMirrorTrust
 
 /-!
 # Axiom audit
@@ -2147,3 +2148,72 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
+
+-- Φ mirror-closure trust items (`Domain/PhiMirrorTrust.lean`, track T3c)
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.phiSet_restrict_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.phiSet_restrict_iff
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.split_budget' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.split_budget
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.split_refutes' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.split_refutes
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.leaderClosed_of_optPreserving' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.leaderClosed_of_optPreserving
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzRestrict_map_x' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzRestrict_map_x
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzRestrict_map_y' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzRestrict_map_y
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzRestrict_map_xy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzRestrict_map_xy
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzGroups_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzGroups_cover
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_sites_fixed' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_sites_fixed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_x_fixed' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_x_fixed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_y_paired' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_y_paired
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_y_moved' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_y_moved
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_xy_paired' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_xy_paired
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_xy_moved' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_xy_moved
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_zgroups_fixed' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_zgroups_fixed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.chainSat_iff_lexLe' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.chainSat_iff_lexLe
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.lexLe_filter' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.lexLe_filter
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.chainSat_iff_key' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.chainSat_iff_key
+
+/--
+info: 'RedstoneFormal.Domain.PhiMirrorTrust.rust_mirror_rule_preserving' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.rust_mirror_rule_preserving
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.leaderClosed_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.leaderClosed_free
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yz_split_refutes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yz_split_refutes
