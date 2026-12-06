@@ -37,7 +37,10 @@ dominance) 규칙을 다룬다. 배치를 버려도 되지만, 버린 배치마�
   사실은 측정이다. 작은 상자 10개에서 S를 전수 열거해 고체 제거·평행 이동·입력 교환의
   상이 모두 S 안에 있음을 확인했다(반례 0). 거울 대칭은 S0 쪽을 x·y·xy 모두 증명했다
   (`Mirror.settled_mirror_iff`, `MirrorY.settled_mirror_iff`, `MirrorXY.settled_mirror_iff`).
-  Φ가 거울에 닫혀 있다는 것은 측정이다([`mirror_yxy.md`](mirror_yxy.md) 3절).
+  Φ가 거울에 닫혀 있다는 것은 측정이었다([`mirror_yxy.md`](mirror_yxy.md) 3절).
+  **후속(T3b):** Lean으로 옮긴 Φ에 대해서는 증명됐다(`PhiMirror.phiSet_closed`,
+  `PhiMirror.mirror_rule_preserving`, [`mirror_yxy.md`](mirror_yxy.md) 6절). 기본·merged
+  모드 모두다. 남은 것은 Rust CNF와 Lean 전사의 일치다.
 - **속도.** 1초 목표에 기여하지 못했다. 2×4×3 AND/NAND의 최적 증명은 규칙을 다 켜도
   2.3–6.4초이고, 대부분이 최적−1 예산의 마지막 UNSAT(약 5.5초)이다. 이 UNSAT은 규칙에
   따라 ±10–20% 안에서만 움직인다. D2가 가장 일관되게 줄였고(UNSAT 5–20%), D3는 단독으로
@@ -84,7 +87,7 @@ OptPreserving S R cost := ∀ x ∈ S, ∃ y ∈ S, R y ∧ cost y ≤ cost x
 | D1′ 읽히지 않는 고체 | `Solid(c) ⇒` 이웃 가루 ∨ c에 붙은 토치·레버 ∨ c에서 입력을 읽는 리피터 ∨ c 위 리피터 | c를 공기로: cost −1 | **증명됨** `unread_solid_settled_iff` | **측정** 반례 0 |
 | D2 평행 이동 앵커 | 바닥(z=0)에 블록. x면(x=0 또는 x=dx−1)에 블록 또는 x=1·dx−2에 x축 리피터. y도 같음 | 한 칸 낮은 면 쪽으로 이동: cost 같음 | **증명됨** `settled_comp_iff`, `implementsAll_translate` | **측정** 반례 0(수정 후) |
 | D3 입력 교환 | 넷리스트 자기동형이 a↔b를 바꾸면: b 레버가 칸 c에 있으면 a 레버가 c보다 앞 칸에 | a, b 레버 교환: cost 같음 | 입력 재명명 `implementsAll_swap_symmetric`(자명) | **측정** 반례 0 |
-| (기존) 거울 lex-leader | `mirror_tuples`, 토치 위치 비교 | x, y, xy 거울 | **증명됨** x `Mirror.settled_mirror_iff`, y `MirrorY.settled_mirror_iff`, xy `MirrorXY.settled_mirror_iff`(S0) | **측정** 반례 0(`mirror_closure.rs`, [`mirror_yxy.md`](mirror_yxy.md)) |
+| (기존) 거울 lex-leader | `mirror_tuples`, 토치 위치 비교 | x, y, xy 거울 | **증명됨** x `Mirror.settled_mirror_iff`, y `MirrorY.settled_mirror_iff`, xy `MirrorXY.settled_mirror_iff`(S0) | **증명됨**(Lean Φ, `PhiMirror.phiSet_closed`, [`mirror_yxy.md`](mirror_yxy.md) 6절). Rust CNF 쪽은 **측정** 반례 0(`mirror_closure.rs`) |
 
 적용 범위:
 
@@ -157,7 +160,8 @@ z=0이 비어 있을 수 없다.
 | B 거울 | `Mirror.{conn,points,strongPowered,dustPowered,drivesDust,dustNeighbors,dustTarget,repeaterInput,cellSettled}_mirror`, `Mirror.settled_mirror_iff`, `Mirror.implementsAll_mirror`(x ↦ −x, 동↔서 방향 재명명). `dustNeighbors`는 순서가 바뀌므로 순열(`List.Perm`)로 말하고 `foldl max`의 순열 불변(`foldl_max_perm`)으로 넘긴다 | 증명됨 |
 | 반례 | `DominanceExamples.e_settled_with_solid`, `e_unsettled_without_solid` | 증명됨(`decide`) |
 | B 거울 y·xy | `MirrorY.{conn,points,strongPowered,dustPowered,blockPowered,drivesDust,dustNeighbors,dustTarget,repeaterInput,cellSettled}_mirror`, `MirrorY.settled_mirror_iff`, `MirrorY.implementsAll_mirror`(y ↦ −y, 남↔북), `MirrorXY.mw_eq`(180° 회전 = x거울 ∘ y거울), `MirrorXY.settled_mirror_iff`, `MirrorXY.implementsAll_mirror`. `Domain/MirrorY.lean`, [`mirror_yxy.md`](mirror_yxy.md) | 증명됨 |
-| 미착수 | Φ가 각 사상에 닫혀 있음(거울 포함) | 측정만 |
+| 미착수 | Φ가 각 사상에 닫혀 있음(거울 제외) | 측정만 |
+| Φ 거울 | `PhiMirror.{eagerPhi_map,founded_strong_map,PhiSol.map,phiSet_closed,blocks_mirror,mirror_rule_preserving}`: Lean Φ가 x·y·xy 상자 거울에 닫혀 있고 거울 lex-leader가 Lean Φ 위에서 최적성 보존([`mirror_yxy.md`](mirror_yxy.md) 6절) | 증명됨 |
 
 모두 `sorry`·`native_decide` 없이 `lake build`를 통과한다. `Audit.lean`에 공리 가드를
 더했다(`propext`, `Classical.choice`, `Quot.sound` 이하).

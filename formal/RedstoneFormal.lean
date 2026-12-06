@@ -54,6 +54,8 @@ import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.Domain.GeoTight
+import RedstoneFormal.Domain.GeoMergedNet
+import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchQuota
@@ -61,3 +63,5 @@ import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.TreeLibrary
+import RedstoneFormal.Domain.PhiMirror
+import RedstoneFormal.Domain.PhiMirrorTrust

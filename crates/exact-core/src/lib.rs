@@ -28,9 +28,9 @@
 //!
 //! **Bound.** `block_bound_supp` is Lean `Domain.blockBoundSupp` for `n ≤ 2`
 //! inputs (sets of truth-table masks as `u32` bitsets); it returns 0 for
-//! `n > 2`. For `1 ≤ n ≤ 2`, masks below `2^2^n` and every fuel, its Aeneas
-//! translation is proved to return exactly `blockBoundSupp` without failing
-//! (`formal-aeneas/AeneasBridge/ExactCoreBound.lean`, `boundAgrees`).
+//! `n > 2` or masks `≥ 2^2^n`. Its Aeneas translation is proved to never fail
+//! and to return exactly that (`boundTotal`, `boundAgreesLe2`, `n = 0` included;
+//! `formal-aeneas/AeneasBridge/ExactCoreBound.lean`), so it is ≤ the Lean bound.
 
 /// Number of block kinds.
 pub const NUM_KINDS: u32 = 17;
