@@ -1155,6 +1155,7 @@ mod tests {
             torch_support: !env_flag("SW_NO_SUPPORT"),
             xor_tight: !merged && name == "xor2",
             xor_tight4: false,
+            xor_tight5r: false,
             merged_rep_src: merged,
             max_visits: 0,
         };
