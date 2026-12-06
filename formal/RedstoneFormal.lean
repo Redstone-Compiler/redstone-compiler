@@ -43,3 +43,5 @@ import RedstoneFormal.Domain.Dominance
 import RedstoneFormal.ClassNetwork
 import RedstoneFormal.ClassCnf
 import RedstoneFormal.OptCertificate
+import RedstoneFormal.SearchSpec
+import RedstoneFormal.SearchCheck

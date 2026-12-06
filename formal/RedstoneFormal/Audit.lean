@@ -25,6 +25,7 @@ import RedstoneFormal.Domain.Dominance
 import RedstoneFormal.ClassNetwork
 import RedstoneFormal.ClassCnf
 import RedstoneFormal.OptCertificate
+import RedstoneFormal.SearchCheck
 
 /-!
 # Axiom audit
@@ -1533,3 +1534,41 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.OptCert.mirrorInst_mirrorInst' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms OptCert.mirrorInst_mirrorInst
+
+/-! ## Search proof trees (track S0): `SearchSpec.lean`, `SearchCheck.lean` -/
+
+/-- info: 'RedstoneFormal.Search.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.check_sound
+
+/-- info: 'RedstoneFormal.Search.checkWith_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.checkWith_sound
+
+/-- info: 'RedstoneFormal.Search.checkAt_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.checkAt_sound
+
+/-- info: 'RedstoneFormal.Search.optimal_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.optimal_of_check
+
+/-- info: 'RedstoneFormal.Search.ext_baseDom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.ext_baseDom
+
+/-- info: 'RedstoneFormal.Search.Box.cells_nodup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Box.cells_nodup
+
+/-- info: 'RedstoneFormal.Search.noTorch_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.noTorch_sound
+
+/-- info: 'RedstoneFormal.Search.bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.bound_sound
+
+/-- info: 'RedstoneFormal.Search.inverter132_no_two_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.inverter132_no_two_blocks
+
+/-- info: 'RedstoneFormal.Search.inverter111_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.inverter111_none
+
+/-- info: 'RedstoneFormal.Search.pruneUnsupported' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.pruneUnsupported
+
+/-- info: 'RedstoneFormal.Search.forceSupport' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.forceSupport

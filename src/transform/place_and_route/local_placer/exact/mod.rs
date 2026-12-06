@@ -82,6 +82,8 @@ mod fast_opt_n3;
 mod fast_opt_n4;
 #[cfg(test)]
 mod fast_opt_library;
+#[cfg(test)]
+mod fast_opt_s0;
 mod tiling;
 mod timing;
 mod verify;
