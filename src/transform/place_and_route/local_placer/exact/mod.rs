@@ -92,6 +92,8 @@ mod geo_bound;
 mod mirror_closure;
 #[cfg(test)]
 mod fast_opt_s1;
+#[cfg(test)]
+mod fast_opt_s2;
 mod tiling;
 mod timing;
 mod verify;

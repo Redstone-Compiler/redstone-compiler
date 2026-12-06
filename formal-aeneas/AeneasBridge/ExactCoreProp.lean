@@ -688,20 +688,17 @@ theorem rust_propagate_sound {I : Instance} {w : RedstoneFormal.Physics.World} (
   rw [← hl] at this
   simpa using this
 
-/-! ## The bound leaf (not proved here)
+/-! ## The bound leaf
 
-`exact_core::block_bound_supp` is meant to equal `Domain.blockBoundSupp` for
-`n ≤ 2` and masks below `2^(2^n)`. That equality is **not** proved: the
-Aeneas translation's loops are `partial_fixpoint` definitions, which the kernel
-cannot evaluate, and a loop-by-loop proof against the list-based Lean
-definitions is left open (`docs/exact_core_aeneas.md`, section "남은 간극"). It is
-stated here so the gap has a name. The checker never runs the Rust bound (its
-`bound` leaf evaluates the Lean `blockBoundSupp`), so a mismatch can only make
-the checker reject a tree, never accept a wrong one. The Rust tests compare the
-two on every function of one and two inputs and on every pair of two-input
-functions. -/
+`exact_core::block_bound_supp` equals `Domain.blockBoundSupp` for `1 ≤ n ≤ 2`
+inputs and masks below `2^(2^n)`, for every fuel, without failure. The
+statement is `BoundAgrees`; it is proved in `AeneasBridge/ExactCoreBound.lean`
+(`boundAgrees`), loop by loop against folds over `List.range'` / `List.drop`
+(`docs/exact_core_aeneas.md`, section 2.4). The checker still evaluates the Lean
+`blockBoundSupp` itself in its `bound` leaf; the proof makes the emitter's Rust
+value provably the same, so a `bound` leaf the emitter writes is never rejected. -/
 
-/-- The open bridge statement for the bound leaf. -/
+/-- The bridge statement for the bound leaf (proved as `boundAgrees`). -/
 def BoundAgrees : Prop :=
   ∀ (n : U32) (fs : Slice U32) (fuel : U32), n.val ≤ 2 → 1 ≤ n.val →
     (∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val) →

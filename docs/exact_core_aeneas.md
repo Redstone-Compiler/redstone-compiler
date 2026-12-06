@@ -12,7 +12,8 @@ SAT는 이 트랙에서 쓰지 않는다.
 |---|---|
 | `crates/exact-core/src/lib.rs` | 순수 Rust: 상자·이웃, `prune_support`/`prune_attach`/`force_toward`/`sweep_cell`/`sweep`/`propagate`/`fix_fuel`, 하한 `block_bound_supp`(n ≤ 2, u32 비트집합) |
 | `formal-aeneas/ExactCore.lean` | Aeneas가 만든 번역(`./extract.sh`, `--check`로 최신 여부 확인) |
-| `formal-aeneas/AeneasBridge/ExactCoreProp.lean` | 번역 = 쌍둥이 증명, `rust_propagate_sound`, 하한 다리 명제 `BoundAgrees`(미증명) |
+| `formal-aeneas/AeneasBridge/ExactCoreProp.lean` | 번역 = 쌍둥이 증명, `rust_propagate_sound`, 하한 다리 명제 `BoundAgrees` |
+| `formal-aeneas/AeneasBridge/ExactCoreBound.lean` | `BoundAgrees`의 증명 `boundAgrees`(Rust `block_bound_supp` = Lean `blockBoundSupp`, 2.4절) |
 | `formal/RedstoneFormal/SearchCore.lean` | Lean 쌍둥이 `Search.Core`(Rust와 같은 모양의 목록 함수), 위치↔색인 보조정리, `propagate_sound` |
 | `formal/RedstoneFormal/SearchCheckS1.lean` | 칸 목록 검사기 `checkL`/`checkS1`, `checkS1_sound`, 커널 예제 |
 | `formal/RedstoneFormal/SearchCheck.lean` | `Tree`에 `fix t`, `dead` 생성자 추가(S0 검사기는 이 둘을 거부) |
@@ -103,16 +104,58 @@ theorem checkS1_sound {I b t} (h : checkS1 I b t = true) : NoLayoutWithin I b
 `#print axioms` 가드(`formal-aeneas/AeneasBridge.lean`, `formal/RedstoneFormal/Audit.lean`): 모두
 `[propext, Classical.choice, Quot.sound]` 또는 그 부분집합이다. `sorry`, `native_decide`, Aeneas 모델의 공리는 없다.
 
+### 2.4 하한 잎: Rust `block_bound_supp` = `blockBoundSupp` (`formal-aeneas/AeneasBridge/ExactCoreBound.lean`)
+
+```lean
+def BoundAgrees : Prop :=
+  ∀ (n : U32) (fs : Slice U32) (fuel : U32), n.val ≤ 2 → 1 ≤ n.val →
+    (∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val) →
+    block_bound_supp n fs fuel ⦃ r =>
+      r.val = RedstoneFormal.Domain.blockBoundSupp n.val (vals fs.val) fuel.val ⦄
+
+theorem boundAgrees : BoundAgrees
+```
+
+즉 입력 1–2개, 마스크가 `2^2^n` 미만인 임의의 목록, **임의의 연료**(`u32` 전체)에서 Rust 하한 함수는
+실패(패닉, 넘침, 범위 밖 색인) 없이 끝나고 Lean 명세 `blockBoundSupp`(`Domain/SupportBound.lean`)와 같은 값을 낸다.
+명세 자체를 바꾸지 않았고, 쌍둥이 함수도 두지 않았다. Aeneas 번역을 명세에 직접 잇는다.
+
+증명의 짜임.
+
+- **루프마다 접기(fold) 한 개.** 횟수 루프(`in_mask`, `add_or`, `input_clo`, `closure`, `any_one`, `expand_into`, `meets_all`)는
+  `List.range' i (N − i)` 위의 `foldl`/`any`/`all`로, 슬라이스·벡터 루프(`push_unique`, `next_level`, `all_in`, `covers_at`,
+  `wire_forced`, `any_supp`, `support_forced`, `masks_ok`)는 `List.drop i` 위의 것으로 적고, 루프 명세는
+  `termination_by` 위의 재귀 정리 하나다(전파 쪽 `sweep_loop_spec`과 같은 방식). 비트 검사 `(c >> x) & 1 == 1`은
+  `Nat.testBit`로 바꾼다(`bit_one_iff`, `bit_zero_iff`). 이 접기들이 명세의 `toMask`, `addOr`, `cloOf`, `closure`,
+  `members` 필터, `(0 :: members).any`와 같다는 것은 순수 보조정리(`toMask_foldl`, `addOr_eq`, `cloOf_inputs`,
+  `closure_eq`, `anyOne_eq`)다.
+- **수준(level)은 집합으로만 같다.** Rust는 `push_unique`("없으면 뒤에 붙임")로 다음 수준을 만들고 명세는
+  `flatMap … |>.eraseDups`다. 목록 순서는 증명하지 않고, Rust 수준 `lvlR`의 원소가 `lvl`/`lvlWF`의 원소와 같다는 것만
+  증명한다(`mem_lvlR_false`, `mem_lvlR_true`). `coversAt`, `wireForced`, `supportForced`는 수준을 `any`/`all`로만 읽으므로
+  이것으로 충분하다(`any_congr_mem`, `all_congr_mem`).
+- **`Vec::push`의 길이 조건.** Aeneas의 `push`는 `len < usize::MAX`를 요구한다. 수준 목록은 중복이 없고 원소가
+  `2^16` 미만(`Inv`)이므로 길이가 `2^16` 이하다(`Inv.length_le`, `List.Nodup.length_le_of_subset`).
+- **연료 넘침.** `min_gates`는 아무 수준도 덮지 못하면 `fuel + 1`을 돌려준다. `fuel = u32::MAX`면 넘친다.
+  그런데 어떤 마스크 목록이든 `d₀ ≤ 6`인 수준이 덮는다(`covers_exists`): `n = 2`는 여섯 단계
+  `¬a, ¬b, ¬a∧¬b, a∧b, a∧¬b, ¬a∧b`(마스크 5, 3, 1, 8, 2, 4, 각 단계는 `mem_lvl_step` + `decide +kernel`)의 OR 폐포가
+  16개 마스크 전부이고, `n = 1`은 인버터 하나로 충분하다. 그래서 루프는 `d₀`에서 멈추고(`min_gates_loop_spec`,
+  `minGates_le`), `N ≤ 6`이라 `n + N + max 1 N + w + supp ≤ 17`도 넘치지 않는다.
+- 공리 가드: `boundAgrees`, `block_bound_spec`, `covers_exists` 모두 `[propext, Classical.choice, Quot.sound]`
+  (`formal-aeneas/AeneasBridge.lean`).
+
+**Rust 변경(동작 동일).** `num_masks`와 `in_mask`의 `1 << n`, 루프 변수 `x`에 타입 표기가 없어 Rust가 `i32`로 추론했고,
+번역에 부호 있는 시프트(`1#i32 <<< n`, `1#u32 <<< (i : I32)`)가 생겼다. 부호 있는 시프트의 Aeneas 의미론(비트벡터 기반,
+음수 시프트 실패)을 다루는 대신 `let cases: u32 = 1 << n;`, `let mut x: u32 = 0;`으로 `u32`를 명시했다. 값은 `n ≤ 2`에서
+같고, 공개 함수 이름과 시그니처는 그대로다. `extract.sh`로 다시 번역했고(`--check` 통과), 전파 쪽 증명은 손대지 않고 그대로 선다.
+
 ## 3. 남은 간극 (정직하게)
 
-1. **하한 잎 `block_bound_supp` = `blockBoundSupp`는 증명하지 않았다.** `BoundAgrees`라는 이름으로 명제만 적어 두었다.
-   Aeneas 번역의 루프(`in_mask`, `closure`, `expand_into`, `level`, `min_gates`, `support_forced` 등 열다섯 개 남짓)는
-   `partial_fixpoint` 정의라 `decide +kernel`로 표를 평가하는 지름길이 없고, 목록 기반 Lean 정의(`lvl`, `lvlWF`)와
-   루프마다 집합 동치를 세워야 한다. 이번 세션 범위를 넘었다.
-   - 건전성에는 영향이 없다. 검사기의 `bound` 잎은 Lean `blockBoundSupp`를 스스로 계산한다. Rust 값이 틀리면 방출기가
-     거부될 트리를 낼 뿐이다.
-   - 차분 시험으로 대신 묶었다. `exact-core`의 단위 시험이 Lean의 `blockBoundSupp_table1/2`와 반가산기 값(11)을 그대로 확인하고,
-     `fast_opt_s1_bound_matches_block_bound`가 n=1 함수 4개와 n=2 함수 쌍 256개 전부에서 `block_bound.rs`와 비교한다.
+1. **하한 잎은 이제 증명으로 선다**(2.4절, `boundAgrees`). 남은 가정은 아래 2의 신뢰 기반(Charon/Aeneas 번역의 충실성)과
+   적용 범위다: 정리는 `1 ≤ n ≤ 2`만 말한다. `n = 0`은 증명하지 않았고, `n > 2`에서 Rust는 0("하한 없음")을 낸다
+   (검사기는 Lean 값을 쓰므로 건전성과 무관하다).
+   검사기의 `bound` 잎이 Lean `blockBoundSupp`를 스스로 계산하는 구조는 그대로다. 증명이 더하는 것은 완전성이다:
+   방출기가 Rust 값으로 고른 `bound` 잎은 검사기가 거부하지 않는다. 차분 시험(`exact-core` 단위 시험,
+   `fast_opt_s1_bound_matches_block_bound`)은 회귀 시험으로 남긴다.
 2. **검사기가 도는 것은 쌍둥이다.** 쌍둥이와 Aeneas 번역의 동치는 증명했지만, Aeneas/Charon 번역이 Rust 의미론을
    충실히 옮긴다는 것은 신뢰 기반이다(stage-relax와 같음, `docs/aeneas_evaluation.md`).
 3. `formal/`은 `formal-aeneas`를 가져오지 않는다. 연결은 `formal-aeneas` 쪽의 `rust_propagate_sound` 한 방향이다.
