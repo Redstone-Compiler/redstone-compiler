@@ -45,3 +45,5 @@ import RedstoneFormal.ClassCnf
 import RedstoneFormal.OptCertificate
 import RedstoneFormal.SearchSpec
 import RedstoneFormal.SearchCheck
+import RedstoneFormal.Domain.GeoNetwork
+import RedstoneFormal.Domain.GeoProjection
