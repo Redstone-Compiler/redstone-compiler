@@ -37,6 +37,7 @@ import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoMergedNet
+import RedstoneFormal.Domain.GeoTightMerged
 
 /-!
 # Axiom audit
@@ -2031,3 +2032,35 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
+
+/-! ## Track G-merged: merged-mode XOR2 survivors and the 14-block witness (`Domain/GeoTightMerged.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.TightM.xor_tight_false_h' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.xor_tight_false_h
+
+/-- info: 'RedstoneFormal.Domain.TightM.xor2_survivor_bound_h' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.xor2_survivor_bound_h
+
+/-- info: 'RedstoneFormal.Domain.TightM.phi_xor2_survivor_bound_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.phi_xor2_survivor_bound_merged
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_support' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_support
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_settled' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_settled
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_gateAcyclic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_gateAcyclic
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_merged_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_merged_phi
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_blocks' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_blocks
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_xor' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_xor
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_levers' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_levers
