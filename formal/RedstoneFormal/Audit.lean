@@ -32,6 +32,7 @@ import RedstoneFormal.Domain.GeoSupport
 import RedstoneFormal.Domain.GeoLocal
 import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
+import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.SearchCheckS1
 
 /-!
@@ -1836,3 +1837,41 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Search.Core.dust111_dead' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.dust111_dead
+
+/-! ## Track G2: interference constraints (`Domain/GeoInterfere.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Interf.feeds_dust_solid_adj' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.feeds_dust_solid_adj
+
+/-- info: 'RedstoneFormal.Domain.Interf.smask_sub_cls_of_feeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.smask_sub_cls_of_feeds
+
+/-- info: 'RedstoneFormal.Domain.Interf.torch_under_not_dust_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.torch_under_not_dust_top
+
+/-- info: 'RedstoneFormal.Domain.Interf.proj_contribStrong' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.proj_contribStrong
+
+/-- info: 'RedstoneFormal.Domain.Interf.contribStrong_compress' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.contribStrong_compress
+
+/-- info: 'RedstoneFormal.Domain.Interf.proj_support_extra' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.proj_support_extra
+
+/-- info: 'RedstoneFormal.Domain.Interf.proj_torchPlan' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.proj_torchPlan
+
+/-- info: 'RedstoneFormal.Domain.Interf.clashCell_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.clashCell_spec
+
+/-- info: 'RedstoneFormal.Domain.Interf.proj_interference_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.proj_interference_count
+
+/-- info: 'RedstoneFormal.Domain.Interf.phys_projects_interference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.phys_projects_interference
+
+/-- info: 'RedstoneFormal.Domain.Interf.class_interference_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.class_interference_bound_sound
+
+/-- info: 'RedstoneFormal.Domain.Interf.phi_interference_bound_default' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Interf.phi_interference_bound_default

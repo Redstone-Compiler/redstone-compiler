@@ -52,5 +52,6 @@ import RedstoneFormal.Domain.GeoSupport
 import RedstoneFormal.Domain.GeoLocal
 import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
+import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
