@@ -266,30 +266,35 @@ structure St where
 def St.fixedVal (S : St) (l : Lit) : Option Bool :=
   (S.fixed.get? l.natAbs).map fun b => if l > 0 then b else !b
 
+/-- The value of an atom outside the box (rsdsl `@outside(Air)`, `none` cells). -/
+def outsideOf (I : Inst) : Atom → Option Bool
+  | .kind c m => if I.inside c then none else some (m == .air)
+  | .sig c j => if I.inside c then none else some j.isNone
+  | .rank c _ | .stage c _ => if I.inside c then none else some false
+  | .contrib s t _ _ => if I.inside s && I.inside t then none else some false
+  | .same _ _ => none
+
+/-- Resolve an atom: a constant outside the box, a fixed value, or its confirmed literal. -/
+def resolveAtom (I : Inst) (T : Tables) (S : St) (x : Atom) : G F :=
+  match outsideOf I x with
+  | some b => pure (.const b)
+  | none =>
+    match T.atomVar.get? x.key with
+    | none => throw s!"atom {x.key} is not in the dump"
+    | some l =>
+      match T.meaning[l.natAbs]? with
+      | some (some (.atom y pos)) =>
+        if y == x && pos == decide (l > 0) then
+          match S.fixedVal l with
+          | some b => pure (.const b)
+          | none => pure (.lit l)
+        else throw s!"atom {x.key} names literal {l}, which is {repr y}"
+      | _ => throw s!"atom {x.key}: literal {l} is not registered"
+
 /-- Resolve a raw formula to rsdsl's `F`, folding fixed literals (`lit_f`). -/
 def resolve (I : Inst) (T : Tables) (S : St) : RF → G F
   | .c b => pure (.const b)
-  | .atom x => do
-    let outside : Option Bool := match x with
-      | .kind c m => if I.inside c then none else some (m == .air)
-      | .sig c j => if I.inside c then none else some j.isNone
-      | .rank c _ | .stage c _ => if I.inside c then none else some false
-      | .contrib s t _ _ => if I.inside s && I.inside t then none else some false
-      | .same _ _ => none
-    match outside with
-    | some b => pure (.const b)
-    | none =>
-      match T.atomVar.get? x.key with
-      | none => throw s!"atom {x.key} is not in the dump"
-      | some l =>
-        match T.meaning[l.natAbs]? with
-        | some (some (.atom y pos)) =>
-          if y == x && pos == decide (l > 0) then
-            match S.fixedVal l with
-            | some b => pure (.const b)
-            | none => pure (.lit l)
-          else throw s!"atom {x.key} names literal {l}, which is {repr y}"
-        | _ => throw s!"atom {x.key}: literal {l} is not registered"
+  | .atom x => resolveAtom I T S x
   | .not f => do pure (← resolve I T S f).neg
   | .and fs => do pure (F.mkAnd (← fs.attach.mapM fun ⟨f, _⟩ => resolve I T S f))
   | .or fs => do pure (F.mkOr (← fs.attach.mapM fun ⟨f, _⟩ => resolve I T S f))
@@ -302,7 +307,8 @@ def resolve (I : Inst) (T : Tables) (S : St) : RF → G F
     | _ => pure (.lit (← needLit T.J g))
 
 /-- rsdsl `fix_lit` (sibling options are not fixed: no supported instance fixes an option). -/
-def St.fix (S : St) (l : Lit) : St := { S with fixed := S.fixed.insert l.natAbs (l > 0) }
+def St.fix (S : St) (l : Lit) : St :=
+  if l == 0 then S else { S with fixed := S.fixed.insert l.natAbs (l > 0) }
 
 /-! ### Cardinality clauses, accepted by meaning -/
 
@@ -350,36 +356,41 @@ def cardValid (T : Tables) (lits : List Lit) (k : Int) (c : List Lit) : Bool :=
 /-- A clause and, for cardinality clauses, the demand `count(lits) ≤ k` it is accepted under. -/
 abbrev Tagged := List Lit × Option (List Lit × Int)
 
-/-- rsdsl `F::card` folding, then `Encoder::card`. -/
-def cardClauses (J : Junctions) (C : Counters) (items : List F) (op : CardOp) (k : Int)
-    (pairwise : Bool) : G (List Tagged × Option F) := do
+/-- rsdsl `F::card` folding: the demand as one formula when it is trivial or extreme. -/
+def cardFold (items : List F) (op : CardOp) (k : Int) : Option F :=
   let n : Int := items.length
   let all := F.mkAnd items
   let none := F.mkAnd (items.map F.neg)
-  let folded : Option F := match op with
-    | .le => if k < 0 then some (.const false) else if k ≥ n then some (.const true)
-             else if k == 0 then some none else Option.none
-    | .ge => if k ≤ 0 then some (.const true) else if k > n then some (.const false)
-             else if k == n then some all else if k == 1 then some (F.mkOr items) else Option.none
-    | .eq => if k < 0 || k > n then some (.const false) else if k == 0 then some none
-             else if k == n then some all else Option.none
-  let tag (d : List Lit × Int) (cs : List (List Lit)) : List Tagged := cs.map (·, some d)
-  match folded with
+  match op with
+  | .le => if k < 0 then some (.const false) else if k ≥ n then some (.const true)
+           else if k == 0 then some none else Option.none
+  | .ge => if k ≤ 0 then some (.const true) else if k > n then some (.const false)
+           else if k == n then some all else if k == 1 then some (F.mkOr items) else Option.none
+  | .eq => if k < 0 || k > n then some (.const false) else if k == 0 then some none
+           else if k == n then some all else Option.none
+
+/-- `at_most` clauses, each tagged with the demand `count(lits) ≤ k` it is accepted under. -/
+def tagAtMost (C : Counters) (lits : List Lit) (k : Int) (pairwise : Bool) : G (List Tagged) := do
+  return (← atMost C lits k pairwise).map (·, some (lits, k))
+
+/-- rsdsl `F::card` folding, then `Encoder::card`. -/
+def cardClauses (J : Junctions) (C : Counters) (items : List F) (op : CardOp) (k : Int)
+    (pairwise : Bool) : G (List Tagged × Option F) := do
+  match cardFold items op k with
   | some f => return ((← require J f).map (·, Option.none), some f)
   | Option.none =>
+    let n : Int := items.length
     let lits ← items.mapM (needLit J)
     let neg := lits.map (- ·)
+    let atLeastOne : List Tagged := (normClause lits).toList.map (·, Option.none)
+    -- `count(lits) ≤ k` and `count(¬lits) ≤ n - k`, each clause tagged with its demand
+    let upper := tagAtMost C lits k pairwise
+    let lower := tagAtMost C neg (n - k) pairwise
     match op with
-    | .le => return (tag (lits, k) (← atMost C lits k pairwise), Option.none)
-    | .ge =>
-      if k == 1 then return ((normClause lits).toList.map (·, Option.none), Option.none)
-      else return (tag (neg, n - k) (← atMost C neg (n - k) pairwise), Option.none)
-    | .eq =>
-      if k == 1 then
-        return ((normClause lits).toList.map (·, Option.none) ++
-          tag (lits, 1) (← atMost C lits 1 pairwise), Option.none)
-      else return (tag (lits, k) (← atMost C lits k pairwise) ++
-          tag (neg, n - k) (← atMost C neg (n - k) pairwise), Option.none)
+    | .le => return (← upper, Option.none)
+    | .ge => if k == 1 then return (atLeastOne, Option.none) else return (← lower, Option.none)
+    | .eq => if k == 1 then return (atLeastOne ++ (← upper), Option.none)
+             else return ((← upper) ++ (← lower), Option.none)
 
 /-- The literals `require` fixes: a literal, or the literals of a conjunction. -/
 def fixedBy : F → List Lit
@@ -415,30 +426,36 @@ def itemClauses (I : Inst) (T : Tables) (S : St) : Item → G (List Tagged × St
     let pairs := (lits.zip (lits.drop 1)).filterMap fun (prev, l) => normClause [-l, prev]
     return (pairs.map (·, none), S)
 
-/-- Reground one family; failures are counted, not fatal. -/
-def St.family (S : St) (I : Inst) (T : Tables) (fam : Family) : St := Id.run do
-  let (label, items) := fam
-  let mut S := S
-  let mut ok := 0
-  let mut bad := 0
-  let mut msg := ""
-  for it in items do
+/-- Is a regrounded clause accepted (a cardinality clause only when `cardValid` says so)? -/
+def taggedOk (T : Tables) : Tagged → Bool
+  | (c, some (lits, k)) => cardValid T lits k c
+  | (_, none) => true
+
+/-- Record the clauses of one item: accepted ones go into `S.clauses` under `label`. -/
+def St.addClauses (T : Tables) (label : String) :
+    St × Nat × String → List Tagged → St × Nat × String
+  | acc, [] => acc
+  | (S, bad, msg), t :: rest =>
+    if !taggedOk T t then
+      St.addClauses T label (S, bad + 1,
+        if msg.isEmpty then s!"cardinality clause {t.1} not accepted by meaning" else msg) rest
+    else if S.clauses.contains t.1 then St.addClauses T label (S, bad, msg) rest
+    else St.addClauses T label ({ S with clauses := S.clauses.insert t.1 label }, bad, msg) rest
+
+/-- One item of a family (functional form of the regrounding loop). -/
+def St.item (I : Inst) (T : Tables) (label : String) :
+    St × Nat × Nat × String → Item → St × Nat × Nat × String
+  | (S, ok, bad, msg), it =>
     match itemClauses I T S it with
     | .ok (cls, S') =>
-      S := S'
-      ok := ok + 1
-      for (c, demand) in cls do
-        let accepted := match demand with
-          | some (lits, k) => cardValid T lits k c
-          | none => true
-        if !accepted then
-          bad := bad + 1
-          if msg.isEmpty then msg := s!"cardinality clause {c} not accepted by meaning"
-        else if !S.clauses.contains c then S := { S with clauses := S.clauses.insert c label }
-    | .error e =>
-      bad := bad + 1
-      if msg.isEmpty then msg := e
-  return { S with stats := S.stats.push (label, ok, bad, msg) }
+      let (S'', bad', msg') := St.addClauses T label (S', bad, msg) cls
+      (S'', ok + 1, bad', msg')
+    | .error e => (S, ok, bad + 1, if msg.isEmpty then e else msg)
+
+/-- Reground one family; failures are counted, not fatal. -/
+def St.family (S : St) (I : Inst) (T : Tables) (fam : Family) : St :=
+  let (S, ok, bad, msg) := fam.2.foldl (St.item I T fam.1) (S, 0, 0, "")
+  { S with stats := S.stats.push (fam.1, ok, bad, msg) }
 
 /-- `Feeds` tuples: contributions grouped by key in first-contribution order. -/
 def feedTuples (I : Inst) : List ((Pos × Pos × Source × Sink) × RF) := Id.run do
@@ -462,35 +479,71 @@ structure Report where
   /-- Regrounded clauses the Rust CNF does not contain (per Lean family). -/
   omitted : Array (String × Nat) := #[]
   fixedAgree : Bool := false
+  /-- The replayed unit propagation reproduces the final CNF, without extra clauses. -/
   propagateAgree : Bool := false
+  /-- Clauses after the reproduced prefix (`dsl.rs` native suffix); must be 0. -/
   nativeSuffix : Nat := 0
   preTotal : Nat := 0
   accepted : Nat := 0
-  /-- Every junction's children and every counter's literals use smaller variables,
-  so the meaning assignment (`docs/cnf_grounding_check.md`) is well founded. -/
+  /-- `Tables.meaningOk`: every junction's children and every counter's literals use
+  smaller variables, variable 1 is the constant true and variable 0 means nothing, so
+  the meaning assignment (`CnfCompose.asg`) is well founded. -/
   wellFounded : Bool := false
+  /-- Every `Feeds` tuple dropped as dead (folds to false) also folds to false under the
+  final tables (`Prepared.deadOk`). -/
+  deadAgree : Bool := false
+  /-- The verdict `cnf-check` exits on; `CnfCompose.check_sound` states what it means. -/
+  ok : Bool := false
   deriving Inhabited
 
-/-- The definition clauses of every junction, normalised. -/
-def junctionClauses (T : Tables) : Std.HashSet (List Lit) := Id.run do
-  let mut out : Std.HashSet (List Lit) := {}
-  for (key, l) in T.junc.toList do
-    let (isAnd, cs) := key
-    let defs : List (List Lit) :=
-      if isAnd then (cs.map fun c => [-l, c]) ++ [l :: cs.map (- ·)]
-      else [(-l) :: cs] ++ (cs.map fun c => [l, -c])
-    for c in defs do
-      if let some c := normClause c then out := out.insert c
-  return out
+/-- The definition clauses of a junction literal `l ≡ AND/OR cs`. -/
+def junctionDefs (l : Lit) (isAnd : Bool) (cs : List Lit) : List (List Lit) :=
+  if isAnd then (cs.map fun c => [-l, c]) ++ [l :: cs.map (- ·)]
+  else [(-l) :: cs] ++ (cs.map fun c => [l, -c])
 
-def check (d : Dump) (finalCnf : Array (List Lit)) (numVars : Nat) : Except String Report := do
+/-- The definition clauses of every junction confirmed by the meaning table, normalised. -/
+def junctionClauses (T : Tables) : Std.HashSet (List Lit) :=
+  Std.HashSet.ofList (T.junc.toList.flatMap fun (key, l) =>
+    if T.J.ok l key.1 key.2 then (junctionDefs l key.1 key.2).filterMap normClause else [])
+
+/-- What the soundness proof reads off the meaning table, checked at run time. -/
+def Tables.meaningOk (T : Tables) : Bool :=
+  (match T.meaning[0]? with | some none => true | _ => false) &&
+  (match T.meaning[1]? with | some (some Meaning.tru) => true | _ => false) &&
+  (List.range T.meaning.size).all fun v => match T.meaning[v]? with
+    | some (some (.junc _ _ cs)) => cs.all (·.natAbs < v)
+    | some (some (.ctr L _ _)) => L.all (·.natAbs < v)
+    | _ => true
+
+/-- A tuple formula that folds to false (the `Feeds` tuple does not exist). -/
+def isDead (I : Inst) (T : Tables) (r : RF) : Bool :=
+  match resolve I T {} r with
+  | .ok (.const false) => true
+  | _ => false
+
+abbrev Tuple := (Pos × Pos × Source × Sink) × RF
+
+/-- All rule families of a supported instance, given the live `Feeds` tuples. -/
+def allFamilies (I : Inst) (live : List Tuple) : List Family :=
+  declFamilies I ++ earlyFamilies I ++ lateFamilies I live
+
+/-- The regrounding state after all families. -/
+structure Prepared where
+  /-- The tables before `Contrib` (they decide which tuples are live). -/
+  T0 : Tables
+  T : Tables
+  tuples : List Tuple
+  live : List Tuple
+  S : St
+  /-- Every tuple dead under the base tables is dead under the final ones. -/
+  deadOk : Bool
+
+def prepare (d : Dump) (numVars : Nat) : Except String Prepared := do
   let I := d.inst
-  let probs := configProblems d
-  if !probs.isEmpty then return { problems := probs }
   let syms := ((d.domains.lookup "Sym").getD []).filterMap String.toNat?
   let orders := ((d.domains.lookup "Order").getD []).filterMap String.toNat?
   let same := syms.flatMap fun g => orders.map fun i => (g, i)
-  let mut T ← baseTables d numVars same
+  let T0 ← baseTables d numVars same
   -- the order of `Feeds` tuples only decides which conjunction rsdsl distributes;
   -- take it from the dump (the order of its `Contrib` atoms), the tuples themselves from Lean
   let feedRank : Std.HashMap String Nat := Id.run do
@@ -498,22 +551,39 @@ def check (d : Dump) (finalCnf : Array (List Lit)) (numVars : Nat) : Except Stri
     for (_, key) in d.atoms do
       if key.startsWith "Contrib " && !m.contains key then m := m.insert key m.size
     return m
-  let rankOf (t : (Pos × Pos × Source × Sink) × RF) : Nat :=
+  let rankOf (t : Tuple) : Nat :=
     let ((s, t', f, j), _) := t
     feedRank.getD (Atom.contrib s t' f j).key feedRank.size
   let tuples := (feedTuples I).mergeSort (fun a b => rankOf a ≤ rankOf b)
   -- which tuples exist: the contribution formula does not fold to false
-  let S0 : St := {}
-  let live := tuples.filter fun (_, r) => match resolve I T S0 r with
-    | .ok (.const false) => false
-    | _ => true
-  T ← T.addAtoms (live.map fun ((s, t, f, j), _) => Atom.contrib s t f j)
-  let mut S : St := {}
-  for fam in declFamilies I do S := S.family I T fam
-  for fam in earlyFamilies I do S := S.family I T fam
-  for fam in lateFamilies I live do S := S.family I T fam
-  let defs := junctionClauses T
-  -- accept the pre-propagation clauses
+  let live := tuples.filter fun x => !isDead I T0 x.2
+  let T ← T0.addAtoms (live.map fun ((s, t, f, j), _) => Atom.contrib s t f j)
+  let S := (allFamilies I live).foldl (fun S fam => S.family I T fam) {}
+  return { T0, T, tuples, live, S, deadOk := tuples.all fun x => !isDead I T0 x.2 || isDead I T x.2 }
+
+/-- A pre-propagation clause is accepted: regrounded, the constant `[1]`, or a junction definition. -/
+def acceptKey (S : St) (defs : Std.HashSet (List Lit)) (c : List Lit) : Bool :=
+  let key := (normClause c).getD c
+  S.clauses.contains key || key == [1] || defs.contains key
+
+/-- The final CNF is the traced unit propagation of `pre` (strict, prefix, suffix length). -/
+def finalVerdict (fixed : List Lit) (pre : List (List Lit)) (finalCnf : Array (List Lit))
+    (numVars : Nat) : Bool × Bool × Nat :=
+  match propagate numVars fixed pre.toArray with
+  | some (_, _, trace) =>
+    -- the proved checker, not `propagate`, decides
+    match checkTrace (Std.HashSet.ofList fixed) (Std.HashSet.ofList pre) trace.toList {} with
+    | some asg =>
+      let expected := expectedFinal pre asg numVars
+      let n := expected.length
+      (finalCnf.toList == expected, n ≤ finalCnf.size && finalCnf.toList.take n == expected,
+       finalCnf.size - n)
+    | none => (false, false, 0)
+  | none => (finalCnf.toList == pre, finalCnf.toList == pre, 0)
+
+/-- Per-label counts for the report (not part of the verdict). -/
+def labelCounts (d : Dump) (S : St) (defs : Std.HashSet (List Lit)) :
+    Std.HashMap Nat (Nat × Nat × Nat) × Nat × Std.HashMap String Nat := Id.run do
   let mut byLabel : Std.HashMap Nat (Nat × Nat × Nat) := {}
   let mut seen : Std.HashSet (List Lit) := {}
   let mut accepted := 0
@@ -532,26 +602,31 @@ def check (d : Dump) (finalCnf : Array (List Lit)) (numVars : Nat) : Except Stri
   let mut omitted : Std.HashMap String Nat := {}
   for (c, fam) in S.clauses.toList do
     if !seen.contains c then omitted := omitted.insert fam (omitted.getD fam 0 + 1)
+  return (byLabel, accepted, omitted)
+
+def check (d : Dump) (finalCnf : Array (List Lit)) (numVars : Nat) : Except String Report := do
+  let I := d.inst
+  let probs := configProblems d
+  if !probs.isEmpty then return { problems := probs }
+  let P ← prepare d numVars
+  let T := P.T
+  let S := P.S
+  let defs := junctionClauses T
+  let (byLabel, accepted, omitted) := labelCounts d S defs
   -- fixed values and the final unit propagation
   let leanFixed := S.fixed.toList.map (fun (v, b) => if b then (v : Int) else -(v : Int))
   let fixedAgree := sortLits leanFixed == sortLits d.fixed
   let pre := (d.pre.map (·.2)).toList
-  let (propOk, suffix) := match propagate numVars d.fixed (d.pre.map (·.2)) with
-    | some (_, _, trace) =>
-      -- the proved checker, not `propagate`, decides
-      match checkTrace (Std.HashSet.ofList d.fixed) (Std.HashSet.ofList pre) trace.toList {} with
-      | some asg =>
-        let expected := expectedFinal pre asg numVars
-        let n := expected.length
-        (n ≤ finalCnf.size && finalCnf.toList.take n == expected, finalCnf.size - n)
-      | none => (false, 0)
-    | none => (finalCnf.toList == pre, 0)
+  let (strict, prefixOk, suffix) := finalVerdict d.fixed pre finalCnf numVars
+  let allAccepted := pre.all (acceptKey S defs)
+  let meaningOk := T.meaningOk
+  -- DIMACS has no literal 0 inside a clause; the LRAT bridge needs it (`dimacsCnf_eval`)
+  let finalNoZero := finalCnf.toList.all fun c => !c.contains 0
   return { byLabel := byLabel.toList.toArray.map (fun (id, (n, g, j)) => (d.labels.getD id s!"#{id}", n, g, j)),
            familyStats := S.stats, omitted := omitted.toList.toArray,
-           fixedAgree, propagateAgree := propOk, nativeSuffix := suffix,
+           fixedAgree, propagateAgree := prefixOk, nativeSuffix := suffix,
            preTotal := d.pre.size, accepted,
-           wellFounded :=
-             d.juncs.all (fun (l, _, cs) => cs.all fun c => c.natAbs < l.natAbs) &&
-             d.ctrs.all (fun c => c.lits.all fun l => l.natAbs < c.first) }
+           wellFounded := meaningOk, deadAgree := P.deadOk,
+           ok := allAccepted && fixedAgree && strict && meaningOk && P.deadOk && finalNoZero }
 
 end RedstoneFormal.CnfGround

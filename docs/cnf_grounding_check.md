@@ -29,8 +29,11 @@ CNF의 모델이 있다"는 뜻이다. 그 CNF는 `exact/dsl.rs`가 `exact_place
 | rsdsl `F::junction`·`F::not`·`lit_of`·`require`의 Lean 거울이 Boolean 의미를 보존 | `eval_junction`, `eval_neg`, `litVal_litOf`, `require_sound` | 증명됨 |
 | 카운터·쌍 단위 AMO 절의 의미 검증기 `cardValid` | `cardValid_sound` | 증명됨 |
 | 최종 CNF(단위 전파 후)의 추적 검사기 | `checkTrace_sound`, `expectedFinal_sound` | 증명됨 |
-| 위 조각들을 `check`(명령형 루프)를 거쳐 하나의 정리로 묶기 | 아래 4절의 논증 | 논증 |
-| Lean 규칙 전사(`CnfRules.lean`) ↔ `Phi.lean`의 `PhiSol`/`EagerPhi` | 미착수(6절) | 가정 |
+| 위 조각들을 `check`를 거쳐 하나의 정리로 묶기 | `check_sound`, `no_valuation_of_lrat`(4절) | 증명됨 |
+| `PhiSol` 배치(+ 어휘 제한, 예산) → `Feeds`를 읽지 않는 규칙 족 전부 성립 | `decl_hold`, `early_hold`(7절) | 증명됨 |
+| 죽은 튜플을 버려도 `Feeds` 규칙 족 유지 | `late_live` | 증명됨 |
+| `PhiSol` 배치 → `Feeds` 규칙 족(건전성·정당화·덮개) 성립 | `LateHold`(7.3절) | 가정 |
+| 끝에서 끝: `cnf-check` 수락 + `Inst.wf` + `LRAT.check` 수락 → 예산 안의 `PhiSol` 배치 없음 | `no_phi_layout_of_lrat(_wf)`(7절), 가정 `Vocab`·`LateHold` | 증명됨(가정 포함) |
 | 검사 시간 | 인버터 15 ms, A 등급 2x4x3 0.3 s, XOR2 1.6–1.7 s | 측정 |
 
 ## 1. 접근 선택: (a) 재접지와 (b) 절 단위 정당화의 혼합
@@ -83,6 +86,8 @@ CNF의 모델이 있다"는 뜻이다. 그 CNF는 `exact/dsl.rs`가 `exact_place
 | `formal/RedstoneFormal/CnfRules.lean` | `exact_placer.rsdsl` 기본 모드 규칙의 Lean 전사(`RF`, `Item`, 규칙 족) |
 | `formal/RedstoneFormal/CnfCheckLib.lean` | 덤프 파서, 의미 표, `resolve`, `cardValid`, 규칙 족 재접지, 대조 `check` |
 | `formal/RedstoneFormal/CnfSound.lean` | 건전성 정리(3절) |
+| `formal/RedstoneFormal/CnfCompose.lean` | 조각의 결합: 의미 할당 `asg`, `resolve_sound`, 규칙 족 루프의 불변식, `check_sound`, LRAT 연결(4절) |
+| `formal/RedstoneFormal/CnfPhi.lean` | `PhiSol` 배치의 원자 값매김 `nuOf`, 어휘 제한 `Vocab`, 규칙 족 성립, 끝에서 끝 정리(7절) |
 | `formal/CnfCheck.lean` | `lake exe cnf-check DIR/NAME` |
 
 `.vcnf` 줄 형식은 다음과 같다.
@@ -123,32 +128,46 @@ for n in not nor2 nor2_big or2 and2 nand2 xor2; do ./.lake/build/bin/cnf-check .
   추적의 모든 리터럴을 참으로 만든다. 따라서 `expectedFinal`(줄어든 미충족 절과 단위 절)의
   모든 절도 참이다. `cnf-check`는 최종 CNF가 `expectedFinal`과 같은지 비교한다.
 
-## 4. 조각을 잇는 논증 (논증, 증명 아님)
+## 4. 조각의 결합 (증명됨, `CnfCompose.lean`)
 
-원자 값매김 `ν`가 모든 `Item`을 만족한다고 하자. **의미 할당** `asg`를 변수 번호 순서로
-정의한다.
+V-CNF2에서 4절의 논증을 Lean 정리로 바꿨다. 모두 `Audit.lean`에서
+`[propext, Classical.choice, Quot.sound]`로 고정했다.
 
-* 변수 1은 참이다.
-* 원자 변수는 `ν`의 값이다(음수 리터럴이면 부정).
-* 접합 변수는 자식 리터럴들의 AND/OR다.
-* 카운터 변수는 정의대로 센 값이다.
+**검사기를 함수형으로 다시 썼다(동작은 같음, 측정으로 확인).** `CnfCheckLib.lean`의 명령형
+루프를 `foldl`과 작은 함수로 바꿨다.
 
-자식과 카운터 입력은 항상 더 작은 번호를 쓴다. `cnf-check`는 이것을 매번 확인하고
-`meaning order well founded: true`로 출력한다. 그래서 `asg`는 잘 정의된다.
+* 규칙 족 루프는 `St.item`/`St.family`의 `foldl`이다.
+* 카드 요구는 `cardFold`와 `tagAtMost`로 나눴다.
+* 판정은 `acceptKey`, `finalVerdict`, `labelCounts`가 한다.
+* 상자 밖 원자의 규약은 `outsideOf`로 뽑아냈다.
 
-* `asg`는 정의상 `JRespects`와 `CtrRespects`를 만족한다.
-* `resolve`는 상자 밖 원자를 Φ의 규약대로 상수로 바꾼다(밖은 공기, 신호 없음, 기여 없음).
-  고정된 변수도 상수로 접는다. 고정 리터럴은 앞선 `Item`의 단위 요구에서만 생기고 `ν`가 그
-  `Item`을 만족한다. 그래서 `asg`와 어긋나지 않는다. 따라서 `resolve r`의 값은 `r.eval ν`와 같다.
-* 그러면 수락된 전파 전 절은 `asg`에서 모두 참이다.
-  * (가)는 `require_sound` 덕분이다. 카드 요구가 상수로 접히면 역시 `require_sound`가 적용된다.
-  * (나)는 `asg`의 정의 덕분이다. 접합 정의 절(양방향의 어느 쪽이든)이 참이다.
-  * (다)는 `cardValid_sound` 덕분이다.
-* 고정 리터럴도 참이다. 그래서 `checkTrace_sound`와 `expectedFinal_sound`에 의해 최종 CNF가
-  참이다.
+판정 `Report.ok`는 다음 여섯 가지의 논리곱이다. 증명이 필요로 해서 앞의 둘을 새로 넣었다.
 
-이 논증을 Lean 정리 하나로 만들려면 `check`의 명령형 루프(`HashMap`, `for`)를 함수형 명세로
-바꾸고, `resolve`의 정리와 고정 리터럴 불변식을 증명해야 한다. 이 작업은 남아 있다.
+* 최종 CNF가 정확히 기대한 것이다(접두 일치 대신 `strict`).
+* 의미 표가 잘 정의된다(`meaningOk`: 0번은 없음, 1번은 참, 자식이 더 작음).
+* 수락, 고정 리터럴 일치.
+* 죽은 튜플이 최종 표에서도 죽음(`deadOk`).
+* 최종 CNF에 리터럴 0이 없음.
+
+`needLit`은 리터럴 0을 거부한다.
+
+**정리.**
+
+* `asg T ν`: 변수 번호 순서로 정의한 의미 할당이다.
+  * 1번 변수는 참이다(`asg_one`).
+  * 원자는 `ν`, 접합은 자식의 AND/OR, 카운터는 센 값이다.
+  * 그래서 `JRespects`와 `CtrRespects`를 만족한다(`jRespects`, `ctrRespects`).
+* `resolve_sound`: `FixInv`(고정된 변수는 `asg`와 같은 값) 아래에서 `resolve r`는 `r.eval ν`와
+  같은 값을 낸다. 상자 밖 원자는 규약 `Outside`대로 상수가 된다. 리터럴 0도 없다.
+* `itemClauses_sound`, `families_sound`: 원자 값매김 `ν`가 규칙 항목(`Item.Holds`)을 모두
+  만족하면 규칙 족 `foldl`의 불변식 `StInv`가 유지된다. `StInv`는 "모든 태그 절이 참이고(카드
+  절은 `count ≤ k`), `FixInv`가 성립한다"는 뜻이다.
+* `check_sound`: `check … = .ok r`이고 `r.ok`이면 다음이 성립한다. 상자 밖 규약을 따르고 재접지한
+  규칙 족(`allFamilies`, 살아 있는 튜플)을 모두 만족하는 `ν`마다, `asg P.T ν`가 최종 CNF의 모든
+  절을 참으로 만든다.
+* `no_valuation_of_lrat`: 위에 더해 Lean의 검증된 `LRAT.check`가 `dimacsCnf finalCnf`
+  (`lrat-check`가 DIMACS를 읽는 방식: 리터럴 `v` ↦ 원자 `|v|-1`)의 반박을 수락하면, 그런 `ν`는
+  없다.
 
 ## 5. 측정
 
@@ -221,16 +240,115 @@ parse + check다. 모두 단일 스레드이고, 다른 세션과 CPU를 나눠 
 
 **신뢰 목록.**
 
-1. 가정: `CnfRules.lean`이 Φ를 말한다. 이 파일은 rsdsl 텍스트를 사람이 전사한 것이다.
-   `Phi.lean`의 `PhiSol`(+ 어휘 제한)에서 원자 값매김 `ν`를 만들고 각 규칙 족을 만족시킨다는
-   증명은 아직 없다. 특히 `Contrib`·`Rank`·`Stage`·`Same` 원자는 증거(witness)를 골라야 한다.
-   G1 쪽의 `Rank`/정당화와 대칭 제거의 lex-leader 논증(`mirror_yxy.md` 6–7절)이 그 재료다.
-   이것이 `BudgetFaithful`에서 남은 반쪽이다.
-2. 논증: 4절의 결합. `check`가 수락하면 의미 할당이 최종 CNF를 만족한다는 것이다.
+1. 가정: `CnfRules.lean`이 rsdsl 텍스트를 옮긴 것이다. 이 전사가 Rust CNF와 맞는다는 것은
+   `cnf-check`가 인스턴스마다 측정한다.
+2. 증명됨(7절): `Feeds`를 읽지 않는 규칙 족은 `PhiSol` 배치에서 성립한다.
+3. 가정(7.3절): `LateHold`. `Feeds`를 읽는 세 규칙 족이 `PhiSol` 배치의 값매김에서 성립한다는
+   것이다. 이것이 `BudgetFaithful`에서 남은 부분이다.
+4. 가정(7.2절): 어휘 제한 `Vocab`. 이것은 Φ가 아니라 CNF가 배치에 더 요구하는 것이다.
+   레버·토치·출력의 신호 라벨링, 거울 lex-leader가 여기에 든다. 따라서 끝에서 끝 정리는
+   "Φ 배치 중 이 어휘로 라벨링되고 lex-leader인 것"이 없다는 뜻이다. 거울 궤도가 lex-leader를
+   하나씩 갖는다는 것은 `mirror_yxy.md`·`PhiMirror`가 다루고, 여기서는 잇지 않았다.
 3. 가정: Lean 컴파일러와 `lake exe`의 실행. 검사기는 커널 평가가 아니라 컴파일된 코드로 돈다.
    이것은 `lrat-check`, `cert-check`와 같은 수준이다.
-4. 증명됨: 3절의 조각들.
+5. 증명됨: 3절의 조각들, 4절의 결합.
 
 `tests/lean_rule_drift.rs`의 텍스트 감지는 그대로 둔다. 규칙 텍스트가 바뀌면 이제 그 감지에
 더해 `cnf-check`도 `UNCOVERED` 또는 `lean-only`로 실패한다. 따라서 `CnfRules.lean`을 함께
 고쳐야 한다.
+
+## 7. `PhiSol` 배치에서 규칙 족으로 (V-CNF2, `CnfPhi.lean`)
+
+### 7.1 끝에서 끝 정리 (증명됨)
+
+```
+no_phi_layout_of_lrat_wf
+  (h : check d finalCnf numVars = .ok r) (hok : r.ok = true) (hwf : d.inst.wf = true)
+  (hl : LRAT.check proof (dimacsCnf finalCnf.toList) = true)
+  (hP : PhiSol m d.inst.cfg fl d.inst.pins κ pw J) (hV : Vocab d.inst κ pw J sg)
+  (hcost : ∀ b, d.inst.maxBlocks = some b → cost d.inst κ ≤ b)
+  (hL : LateHold d.inst (nuOf d.inst κ sg J)) : False
+```
+
+이 정리의 모양은 LRAT 라이브러리 인증서(`OptCert.cnf_unsat_of_check`)와 같다. 가정은 셋으로
+나뉜다.
+
+* 계산된 판정 셋: `cnf-check`의 `ok`, `Inst.wf`, `lrat-check`.
+  * `cnf-check`는 이제 `Inst.wf`(칸이 상자 안이고 서로 다름, 종류·스위치 자리·거울 행이 서로
+    다름)도 출력한다. 종료 코드 판정에도 넣었다.
+* 배치 쪽 가정 둘: `Vocab`과 `LateHold`. 아래에서 설명한다.
+* 나머지는 정리 안에서 만든다.
+  * `cfg`는 기본 모드 순서 설정(`merged = false`)이다.
+  * `m`과 `fl`은 아무것이나 된다. 쓰이는 `PhiSol` 필드는 `box`, `support`, `repeaterBox`,
+    `inputs`/`unique`/`site`, `noLock`, `noSwitchSide`, `eager.torch`, `eager.bounded`,
+    `eager.torchStage`뿐이다.
+
+원자 값매김 `nuOf I κ sg J`는 다음과 같다.
+
+* `Kind`: 배치의 종류. 상자 밖은 공기다.
+* `Sig`: 라벨 `sg`.
+* `Rank`·`Stage`: `J`의 순위·단계를 순서 부호화한 것이다.
+* `Contrib`: `J.contrib`.
+* `Same[g,i]`: 앞 `i`개 거울 행의 비트가 같음.
+
+이 값매김은 상자 밖 규약 `Outside`를 만족한다(`nuOf_outside`).
+
+### 7.2 증명된 규칙 족
+
+* `decl_hold`: 선택(`Kind`·`Sig`가 정확히 하나)과 `Rank`/`Stage` 사슬. `fits_of_phi`가 `PhiSol`과
+  `Vocab`에서 종류가 rsdsl 영역(`kindDomain`)에 드는 것을 보인다.
+* `early_hold`: `earlyFamilies`의 13개 족 전부를 다룬다.
+  * 지지 블록, 벽 부착.
+  * 입력마다 레버 하나: `inputs`·`unique`·`site`와 `switchSite`가 서로 다름.
+  * 블록 상한: `cost ≤ b`.
+  * 차 있는 칸의 신호, 꺼짐 신호는 블록만, 레버·토치 신호.
+  * 리피터 잠김: `noLock`.
+  * 레버 옆 약전원: `noSwitchSide`. 상자 밖은 rsdsl의 `none` 칸으로 다룬다.
+  * 토치 규칙(`EagerPhi.torch`를 라벨로 옮김)과 단계 `Stage[받침] < Stage[토치]`
+    (`torchStage`, 순서 부호화 `eval_stageLt`).
+  * 거울 lex-leader(`Same` 사슬).
+  * 출력.
+* `late_live`: `LateHold`(모든 접지 튜플 위의 `Feeds` 규칙)가 성립하면, 검사기가 남긴 살아 있는
+  튜플 위에서도 성립한다. 덮개 규칙의 OR가 줄어들어도 괜찮다. 쓰인 기여는 정당화 규칙 때문에 튜플
+  공식을 참으로 만들고, 공식이 참인 튜플은 살아 있기 때문이다(`live_complete`).
+
+`Vocab`(가정)은 CNF가 `PhiSol`에 더 요구하는 것을 모은 것이다.
+
+* 칸마다 인스턴스의 클래스 하나를 붙인 라벨 `sg`. `pw`가 그 라벨의 진리표다.
+* 꺼짐 클래스는 블록에만 붙는다.
+* 레버는 자기 입력 클래스, 토치는 꺼짐이 아닌 클래스를 갖는다.
+* 주어진(`given`) 칸은 없다.
+* 각 출력은 허용된 칸·종류에서 자기 클래스로 관측된다.
+* 거울 lex-leader.
+
+이것은 "어휘 안의 배치"라는 Exact 탐색 공간의 정의다. Φ 자체의 결과는 아니다.
+
+### 7.3 남은 가정 `LateHold`
+
+`LateHold I ν`는 `lateFamilies I (feedTuples I)`(건전성, 정당화, 켜진 것의 원천)가 `ν`에서
+성립한다는 것이다. 증명하려면 두 가지가 필요하다.
+
+1. `feedContribs`의 튜플 공식(가루·계단·약전원·토치·리피터 연결)이 `GeoPhi`의 `Feeds` 관계와
+   맞는다는 것.
+2. `EagerPhi`의 건전성·정당화·덮개 규칙을 그 튜플로 옮기는 것.
+
+`J.contrib`를 증거로 쓴다. 다만 상자 밖 튜플은 Lean이 접지 전에 버린다. 그래서 그 경우에는
+`Contrib`의 상자 안 제한이 맞는지도 보여야 한다. 이번 트랙에서는 하지 않았다.
+
+### 7.4 측정
+
+함수형으로 다시 쓴 검사기를 7개 덤프에 다시 돌렸다(`Inst.wf` 포함). 결과는 다음과 같다.
+
+* 7개 모두 `ALL ACCEPTED`이고 `well formed: true`다.
+* 시간은 5.1절과 같다. not은 16 ms, A 등급 2x4x3은 0.32–0.33 s, nor2_big은 0.47 s, xor2는 1.67 s다.
+* not 인스턴스의 최종 CNF에서 8개 절의 첫 리터럴 부호를 하나씩 뒤집은 변이 8개는 모두
+  거부되었다.
+
+### 7.5 덮지 않은 것
+
+* 병합 가루 모드(`merged = true`)와 `symmetry_breaking` 설정은 `configProblems`가 거부한다.
+  그래서 7절 정리도 기본 모드만 말한다.
+* `opt-check`와의 연결은 하지 않았다. `opt-check`는 라이브러리 인증서의 `encoding.cnf`를 읽는다.
+  이 정리를 쓰려면 같은 CNF의 `.vcnf` 덤프를 함께 저장해야 한다. 덤프한 CNF가 인증서 CNF와
+  같다는 것은 측정(`cnf_grounding_dump_matches_certificate_cnf`)이다.
+  `dimacsCnf`가 `LratCheck.parseDimacs`와 같은 CNF를 만든다는 것은 글로 된 논증이다.
