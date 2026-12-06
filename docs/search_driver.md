@@ -174,3 +174,101 @@ cd formal && ~/.elan/bin/lake build search-check && .lake/build/bin/search-check
 2. **x 거울 `mref`**(5절)로 트리 절반 공유.
 3. **예산 사이 공유.** 예산 `b`에서 반박한 보조정리는 `b' ≤ b`에서도 참이다. 증명은 `Refuted`의 예산 단조성 한 줄이고,
    여러 예산을 한 인증서에서 다루면 재사용이 생긴다.
+
+## 7. 트랙 S3: 의미 잎, 정착 없음 반박, x 거울 `mref`
+
+6절의 1(a)와 2를 구현했다. 인증서 형식은 `s3-search-tree/1`이고 검사기는 `checkS3`(`checkS3_sound`)다.
+S2 트리는 그대로 `checkS2`로 검사된다(형식 문자열로 분기). 모든 정리는 `sorry`/`native_decide` 없이 닫혔다.
+
+| 파일 | 내용 |
+|---|---|
+| `formal/RedstoneFormal/SearchCheckS3.lean` | 결정된 세계 `detWorld`, 시뮬레이터, `worldRefuted`, `noSettled`, `semOk`, 트리 `T3`, `checkS3`, 커널 예제 |
+| `formal/RedstoneFormal/SearchMirror.lean` | 상자 x 거울(`OptCert.mirrorWorld`)에 대한 `Staged`·정착·`Realizes`·블록 수 불변, `mirrorList`, `ExtA.mirror` |
+| `formal/SearchTreeCheck.lean` | `"sem"` 잎(선택적 `"states"` 힌트)과 `{"mref": i}` 구문 분석, `s3-search-tree/1` 분기 |
+| `src/.../exact/s3_sem.rs` | Lean 물리의 Rust 쌍둥이(시뮬레이션, 반박, 힌트 JSON, `no_settled`) |
+| `src/.../exact/fast_opt_s2.rs` | `Leaves::Sem`, `Leaves::QuotaSem`, `Node::Sem`, `Node::MRef`, `Config.mirror`, 시험 `fast_opt_s3_*` |
+
+### 7.1 의미 잎 (`sem`)
+
+부분 배정 `d`가 **결정되었다**(`detOk`)는 것은 칸마다 한 종류만 허용하거나, 공기를 허용하면서 이미 강제된 비공기 칸 수가
+예산 이상이라는 뜻이다. 후자의 칸은 `blocks < b`(엄격) 때문에 공기일 수밖에 없다(`det_world`). 그러면 세계가 하나로
+정해지고(`detWorld`), `worldRefuted`가 그 세계를 물리로 반박한다.
+
+- 스위치 수가 `n`이 아니면 반박(`switches_length`: `Realizes`의 `LeverList`가 상자 안 스위치 전부).
+- 아니면 모든 비트 사상 σ: 스위치 → `[0,n)`(`tuples`)마다 다음 중 하나가 성립해야 한다.
+  (a) 어떤 출력 함수 f에 대해, 출력 종류 칸(가루·횃불·중계기) 하나하나가 어떤 입력 x에서 f x와 다른 값을 보이는 **정착 상태**를 가진다.
+  `ImplementsAll`은 *모든* 정착 상태가 f x를 보이라고 하므로 정착 상태 하나로 충분하다. 유일성이나 `Staged`가 필요 없다.
+  (b) 어떤 입력 x에서 **정착 상태가 아예 없다**(`noSettled`). 이것은 `Realizes`의 "∀x ∃ 정착 상태"와 모순된다.
+- 정착 상태 후보는 레버 벡터(2^n개)마다 한 번 계산해 모든 σ가 공유한다(`levRes`). 후보는 인증서의 힌트
+  (`[켜진 게이트 비트마스크, [가루 세기...]]`)이거나, 힌트가 틀리면 Lean 시뮬레이터(`simulate`)의 결과다.
+  어느 쪽이든 `settledOn`으로 다시 확인하므로 힌트는 신뢰 기반이 아니다.
+
+`noSettled`(`noSettled_sound`): 가루 상태는 게이트 출력이 정하면 유일하다(`dust_unique`). 그러므로 게이트 칸(횃불·중계기·스위치)의
+켜짐을 모두 열거하고, 가루를 0에서 이완해 가루가 정착했는지 확인한 뒤 게이트 중 하나라도 불안정하면 그 배정은 정착 상태가 아니다.
+모든 배정이 그러면 정착 상태가 없다. 커널 예제 `clock124_noSettled`(1x2x4 횃불 시계)가 있다.
+
+### 7.2 x 거울 참조 (`mref`)
+
+`realizes_mirror : Realizes I w → Realizes I (mirrorWorld I.box.sx w)`와 `blocks_mirror`(블록 수 불변)를 증명했다.
+`Staged`는 `Mirror.settled_mirror_iff`와 평행이동(`settled_comp_iff`)의 합성으로 옮겼고, 레버·출력 칸·`LeverBits`는
+칸 치환으로 옮긴다. `mirrorList`는 칸 순서를 뒤집고 종류 마스크의 동서 비트(벽 횃불·벽 스위치·중계기의 동/서)를 바꾼다.
+`ExtA.mirror`로 `mref i`는 "이 배정의 거울이 보조정리 `i`의 부분 배정"이라는 뜻이 되고, 건전성은 `ref`와 같은 논법이다.
+드라이버는 memo(거울이 정확히 같은 배정)와 조상 경로의 반박된 `yes` 형제 보조정리에 대해 거울 포함을 확인한다.
+병렬 작업 안에서는 끈다.
+
+### 7.3 검사기 속도
+
+처음 NAND 트리(아래) 검사는 1,725 s였다. 다음 세 가지로 28 s(이후 `noSettled` 추가 후 34 s)가 되었다.
+
+1. 레버 벡터별 시뮬레이션 공유(σ마다가 아니라).
+2. 인증서 상태 힌트(시뮬레이션 대신 `settledOn` 한 번): 869 s.
+3. 컴파일된 코드의 재계산 제거: `detWorld`를 eta 전개하면 종류 배열을 칸마다 다시 만든다 → `let ks := kindsArr ..; arrWorld ks`.
+   할당량 잎의 `minGatesUpTo`를 잎마다 다시 계산하던 것을 `checkS3` 시작에서 한 번(`quotaPre`, `quotaFast_eq : rfl`).
+
+### 7.4 측정 (Apple M 계열, release, 공유 CPU 잠금 아래)
+
+A 등급(`fast_opt_s3_a_tier`, `Sem`와 `QuotaSem` 두 방식): 12개 모두 VERIFIED.
+`Sem`은 모두 뿌리 `bound` 한 노드로 닫힌다(퇴행 없음). `QuotaSem`은 inverter, NOR2 ×2, OR2, AND2를 뿌리 할당량으로 닫는다.
+
+NAND2 2x4x3 예산 7, `QuotaSem`(정적 블록 하계 없이): 블록 하계와 독립인 **의미 증명**이다.
+
+| 항목 | 값 |
+|---|---|
+| 노드 / 보조정리 / `mref` | 2,014,982 / 73,029 / 489 |
+| 잎 | sem 204,072, quota 451,364, levers 72,591, budget 49,540, no_torch 7,524, no_out 3,808 |
+| 탐색 / 쓰기 | 1.29 s / 0.14 s (4 스레드) |
+| Lean 검사 | VERIFIED, 구문 분석 1.27 s + 검사 34.5 s |
+
+거울을 끄면(`S3_MIRROR=0`) 2,069,907 노드, 보조정리 74,678, 검사 28.9 s(VERIFIED)다. `mref`는 노드를 2.7%만 줄인다.
+병렬 작업 안에서는 꺼져 있고, 거울 짝이 조상 형제 보조정리에 들어가는 경우만 잡기 때문이다. 검사 시간 차이는 측정 시 부하 차이 범위다.
+
+XOR2 2x6x4 (`Sem`, lookahead, 4 스레드, 노드 상한 5백만): 예산 9, 12, 15, 16, 17, 18, 19 모두 **Cap**(각 4.2–5.0 s).
+예산 9를 한 스레드, 상한 1억으로 돌려도 **Cap**(242 s, 의미 잎 호출 약 1,670만 번, 그중 시간 50 s).
+중요한 관찰: S2에서 예산 9를 막던 **Open 잎**(정착 상태가 없는 횃불 시계 세계)은 `noSettled`가 반박했고,
+이후 모든 실행에서 반박되지 않은 결정 세계는 **0개**였다. 즉 S3의 잎은 기능적으로 충분하지만, 잎이 결정된 세계에서만
+작동하므로 트리가 1억 노드를 넘는다. XOR의 남은 문제는 잎의 힘이 아니라 **잎에 닿기 전 가지치기**다.
+
+### 7.5 증명된 것과 아닌 것
+
+증명함(Lean, 감사 `Audit.lean` "Track S3"):
+
+- `det_world`, `worldRefuted_sound`, `noSettled_sound`, `semOk_sound`: 결정된 배정의 의미 반박이 `Realizes`를 배제한다.
+- `realizes_mirror`, `blocks_mirror`, `staged_box`, `ExtA.mirror`: x 거울 불변.
+- `checkT3_sound`, `checkS3_sound`: S3 인증서 통과 ⇒ `NoLayoutWithin I b`.
+- 커널 예제 `copy132_sem`, `copy132_lemma`, `inverter211_mref`, `clock124_noSettled`.
+
+증명하지 않음 / 신뢰 기반 / 하지 않음:
+
+- Rust 쌍둥이(`s3_sem.rs`)와 Lean의 일치(완전성 쪽). NAND 트리의 204,072 의미 잎 전부에서 Lean이 동의했다.
+  `noSettled` 쪽은 VERIFIED 트리에 등장한 사례가 없고 커널 예제와 XOR 탐색(Rust 측)에서만 쓰였다.
+- **부분 의미 잎**(과제 2): "어떤 레버에서도 닿지 않는 출력", "입력이 상수로 강제된 횃불" 같은 규칙은 미결정 칸의 영향을
+  막는 국소성 정리(`Domain/Locality.lean`의 읽기 반경, G2의 `GeoLocal*`)를 부분 배정의 잎으로 옮겨야 한다. 하지 않았다.
+  구현된 부분성은 "예산이 남은 칸을 공기로 강제"(`detOk`)뿐이다.
+- y/xy 거울(PR #109)과 병렬 작업 안의 `mref`.
+
+### 7.6 다음 단계
+
+1. 부분 배정 잎: 출력 칸에서 읽기 반경 안의 칸이 모두 결정되면 그 부분만으로 정착값을 계산하는 국소 잎
+   (`Domain/Locality.lean`의 비간섭 정리 사용). XOR 트리가 큰 이유는 결정 세계까지 내려가야 하기 때문이다.
+2. 레버별 도달 가능성 잎: 스위치에서 출력까지 연결 가능한 칸이 없으면 반박(공기로 강제된 칸만으로 차단 증명).
+3. 예산 사이 보조정리 공유(6절 3).

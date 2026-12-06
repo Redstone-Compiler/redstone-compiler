@@ -2,6 +2,7 @@ import Lean.Data.Json
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
+import RedstoneFormal.SearchCheckS3
 
 /-!
 # `lake exe search-check`: judge S0 search proof trees
@@ -102,6 +103,55 @@ def parseProblem2 (j : Json) (inst : Instance) (budget : Nat) : Except String Pr
     lemmas := lemmas.push (dom, ← get (← nat l "root"))
   return ⟨inst, budget, lemmas.toList, ← get (← nat j "root"), nodes.size⟩
 
+/-- An S3 node (`s3-search-tree/1`, `docs/search_driver.md` §7): an S2 node or `sem`. -/
+def parseNode3 (built : Array Core.T3) (j : Json) : Except String Core.T3 := do
+  let child3 (k : String) : Except String Core.T3 := do
+    let i ← nat j k
+    if h : i < built.size then return built[i] else throw s!"node refers forward to {i}"
+  if let .ok leaf := j.getObjValAs? String "leaf" then
+    match leaf with
+    | "quota" => return .quota (← nat j "fuel")
+    | "sem" =>
+      -- Optional state hints: `"states": [[litMask, [dust levels]], ...]`, one per lever vector.
+      let hints ← match j.getObjVal? "states" with
+        | .ok arr => (← arr.getArr?).toList.mapM fun (h : Json) => do
+            match (← h.getArr?).toList with
+            | [m, ls] => return ((← m.getNat?), ← (← ls.getArr?).toList.mapM fun (l : Json) => l.getNat?)
+            | _ => throw "a state hint is [litMask, levels]"
+        | .error _ => pure []
+      return .sem hints
+    | _ => return .leaf (← parseNode #[] j)
+  else if (j.getObjVal? "fix").isOk then
+    return .fix (← child3 "fix")
+  else if (j.getObjVal? "ref").isOk then
+    return .ref (← nat j "ref")
+  else if (j.getObjVal? "mref").isOk then
+    return .mref (← nat j "mref")
+  else if let .ok cell := j.getObjVal? "split" then
+    return .split (← parsePos cell) (← nat j "mask") (← child3 "yes") (← child3 "no")
+  else throw "an S3 node is a leaf, fix, ref, mref or split"
+
+/-- An S3 certificate: lemmas and a root. -/
+structure Problem3 where
+  inst : Instance
+  budget : Nat
+  lemmas : List (List Nat × Core.T3)
+  root : Core.T3
+  nodes : Nat
+
+def parseProblem3 (j : Json) (inst : Instance) (budget : Nat) : Except String Problem3 := do
+  let nodes ← (← j.getObjVal? "nodes").getArr?
+  let mut built : Array Core.T3 := #[]
+  for node in nodes do
+    built := built.push (← parseNode3 built node)
+  let get (i : Nat) : Except String Core.T3 :=
+    if h : i < built.size then pure built[i] else throw s!"no node {i}"
+  let mut lemmas : Array (List Nat × Core.T3) := #[]
+  for l in ← (← j.getObjVal? "lemmas").getArr? do
+    let dom ← (← (← l.getObjVal? "dom").getArr?).toList.mapM fun m => m.getNat?
+    lemmas := lemmas.push (dom, ← get (← nat l "root"))
+  return ⟨inst, budget, lemmas.toList, ← get (← nat j "root"), nodes.size⟩
+
 structure Problem where
   /-- `s1-search-tree/1`: checked by `Core.checkS1` (cell lists, `fix`/`dead` nodes). -/
   s1 : Bool
@@ -149,6 +199,26 @@ def main (args : List String) : IO UInt32 := do
     let text ← IO.FS.readFile f
     let t0 ← IO.monoMsNow
     if let .ok j := Json.parse text then
+      if (match j.getObjValAs? String "format" with | .ok f => f == "s3-search-tree/1" | .error _ => false) then
+        let r : Except String Problem3 := do
+          let box ← match (← (← j.getObjVal? "box").getArr?).toList with
+            | [x, y, z] => pure (Box.mk (← x.getNat?) (← y.getNat?) (← z.getNat?))
+            | _ => throw "box has three sizes"
+          let n ← nat j "inputs"
+          let outs ← (← (← j.getObjVal? "outputs").getArr?).toList.mapM fun (m : Json) => do
+            return maskFn n (← m.getNat?)
+          parseProblem3 j ⟨box, n, outs⟩ (← nat j "budget")
+        match r with
+        | .error e =>
+          bad := bad + 1
+          IO.println s!"REJECTED {f}: parse error: {e}"
+        | .ok p =>
+          let t1 ← IO.monoMsNow
+          let ok := Core.checkS3 p.inst p.budget p.lemmas p.root
+          let t2 ← IO.monoMsNow
+          if !ok then bad := bad + 1
+          IO.println s!"{if ok then "VERIFIED" else "REJECTED"} {f}: budget {p.budget}, {p.nodes} nodes, {p.lemmas.length} lemmas, parse {t1 - t0} ms, check {t2 - t1} ms"
+        continue
       if (match j.getObjValAs? String "format" with | .ok f => f == "s2-search-tree/1" | .error _ => false) then
         let r : Except String Problem2 := do
           let box ← match (← (← j.getObjVal? "box").getArr?).toList with

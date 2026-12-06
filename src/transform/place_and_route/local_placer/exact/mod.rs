@@ -94,6 +94,8 @@ mod mirror_closure;
 mod fast_opt_s1;
 #[cfg(test)]
 mod fast_opt_s2;
+#[cfg(test)]
+mod s3_sem;
 mod tiling;
 mod timing;
 mod verify;
