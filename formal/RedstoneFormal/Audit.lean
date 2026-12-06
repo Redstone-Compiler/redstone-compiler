@@ -42,6 +42,8 @@ import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.Domain.GeoMergedNet
 import RedstoneFormal.CnfSound
+import RedstoneFormal.CnfCompose
+import RedstoneFormal.CnfPhi
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 
@@ -2259,6 +2261,39 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.CnfGround.expectedFinal_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms CnfGround.expectedFinal_sound
+
+/-- info: 'RedstoneFormal.CnfGround.resolve_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.resolve_sound
+
+/-- info: 'RedstoneFormal.CnfGround.itemClauses_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.itemClauses_sound
+
+/-- info: 'RedstoneFormal.CnfGround.families_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.families_sound
+
+/-- info: 'RedstoneFormal.CnfGround.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.check_sound
+
+/-- info: 'RedstoneFormal.CnfGround.no_valuation_of_lrat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_valuation_of_lrat
+
+/-- info: 'RedstoneFormal.CnfGround.decl_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.decl_hold
+
+/-- info: 'RedstoneFormal.CnfGround.fits_of_phi' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.fits_of_phi
+
+/-- info: 'RedstoneFormal.CnfGround.early_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.early_hold
+
+/-- info: 'RedstoneFormal.CnfGround.late_live' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.late_live
+
+/-- info: 'RedstoneFormal.CnfGround.no_phi_layout_of_lrat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_phi_layout_of_lrat
+
+/-- info: 'RedstoneFormal.CnfGround.no_phi_layout_of_lrat_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_phi_layout_of_lrat_wf
 /-! ## Track G-merged: merged-mode XOR2 survivors and the 14-block witness (`Domain/GeoTightMerged.lean`) -/
 
 /-- info: 'RedstoneFormal.Domain.TightM.xor_tight_false_h' depends on axioms: [propext, Classical.choice, Quot.sound] -/

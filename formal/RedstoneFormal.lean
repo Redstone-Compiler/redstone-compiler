@@ -65,4 +65,6 @@ import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.CnfSound
+import RedstoneFormal.CnfCompose
+import RedstoneFormal.CnfPhi
 import RedstoneFormal.Domain.PhiMirrorTrust

@@ -1,4 +1,4 @@
-import RedstoneFormal.CnfCheckLib
+import RedstoneFormal.CnfPhi
 
 /-!
 # `lake exe cnf-check`: compare the Rust Φ CNF with the Lean regrounding
@@ -8,8 +8,10 @@ import RedstoneFormal.CnfCheckLib
 families in Lean (`CnfRules.lean`) and reports, per Rust rule label, how many
 clauses the regrounding accounts for. See `docs/cnf_grounding_check.md`.
 
-Exit code 0 when every pre-propagation clause is accepted, the fixed literals
-agree and the replayed unit propagation reproduces the final CNF; 1 otherwise.
+Exit code 0 when `Report.ok` holds (every pre-propagation clause accepted, the fixed literals
+agree, the replayed unit propagation reproduces the final CNF exactly, the meaning table is
+well founded and dead tuples stay dead; `CnfCompose.check_sound`) and the instance is well
+formed (`Inst.wf`, read by `CnfPhi.no_phi_layout_of_lrat_wf`); 1 otherwise.
 -/
 
 open RedstoneFormal.CnfGround
@@ -60,8 +62,12 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"  fixed literals agree: {report.fixedAgree}"
   IO.println s!"  unit propagation reproduces the final CNF: {report.propagateAgree} (native suffix {report.nativeSuffix})"
   IO.println s!"  meaning order well founded: {report.wellFounded}"
+  IO.println s!"  dead Feeds tuples stay dead under the final tables: {report.deadAgree}"
   IO.println s!"  time: parse {t1 - t0} ms, check {t2 - t1} ms, total {t2 - t0} ms"
-  let ok := report.accepted == report.preTotal && report.fixedAgree && report.propagateAgree &&
-    report.wellFounded
+  let wf := dump.inst.wf
+  IO.println s!"  instance well formed (cells inside and distinct, domains distinct): {wf}"
+  -- `report.ok` is the verdict `CnfCompose.check_sound` is about, `wf` the extra one
+  -- `CnfPhi.no_phi_layout_of_lrat_wf` reads
+  let ok := report.ok && wf
   IO.println (if ok then "ALL ACCEPTED" else "NOT ALL ACCEPTED")
   return (if ok then 0 else 1)
