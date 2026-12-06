@@ -10,10 +10,10 @@ SAT는 이 트랙에서 쓰지 않는다.
 
 | 파일 | 내용 |
 |---|---|
-| `crates/exact-core/src/lib.rs` | 순수 Rust: 상자·이웃, `prune_support`/`prune_attach`/`force_toward`/`sweep_cell`/`sweep`/`propagate`/`fix_fuel`, 하한 `block_bound_supp`(n ≤ 2, u32 비트집합) |
+| `crates/exact-core/src/lib.rs` | 순수 Rust: 상자·이웃, `prune_support`/`prune_attach`/`force_toward`/`sweep_cell`/`sweep`/`propagate`/`fix_fuel`, 하한 `block_bound_supp`(n ≤ 2, u32 비트집합, 그 밖은 0) |
 | `formal-aeneas/ExactCore.lean` | Aeneas가 만든 번역(`./extract.sh`, `--check`로 최신 여부 확인) |
 | `formal-aeneas/AeneasBridge/ExactCoreProp.lean` | 번역 = 쌍둥이 증명, `rust_propagate_sound`, 하한 다리 명제 `BoundAgrees` |
-| `formal-aeneas/AeneasBridge/ExactCoreBound.lean` | `BoundAgrees`의 증명 `boundAgrees`(Rust `block_bound_supp` = Lean `blockBoundSupp`, 2.4절) |
+| `formal-aeneas/AeneasBridge/ExactCoreBound.lean` | `BoundAgrees`의 증명 `boundAgrees`(Rust `block_bound_supp` = Lean `blockBoundSupp`, 2.4절), 표현 범위 전체 `boundAgreesLe2`, 모든 입력 `boundTotal`/`boundLe`, 이어 붙인 건전성 `rust_bound_sound`(2.5절) |
 | `formal/RedstoneFormal/SearchCore.lean` | Lean 쌍둥이 `Search.Core`(Rust와 같은 모양의 목록 함수), 위치↔색인 보조정리, `propagate_sound` |
 | `formal/RedstoneFormal/SearchCheckS1.lean` | 칸 목록 검사기 `checkL`/`checkS1`, `checkS1_sound`, 커널 예제 |
 | `formal/RedstoneFormal/SearchCheck.lean` | `Tree`에 `fix t`, `dead` 생성자 추가(S0 검사기는 이 둘을 거부) |
@@ -148,14 +148,70 @@ theorem boundAgrees : BoundAgrees
 음수 시프트 실패)을 다루는 대신 `let cases: u32 = 1 << n;`, `let mut x: u32 = 0;`으로 `u32`를 명시했다. 값은 `n ≤ 2`에서
 같고, 공개 함수 이름과 시그니처는 그대로다. `extract.sh`로 다시 번역했고(`--check` 통과), 전파 쪽 증명은 손대지 않고 그대로 선다.
 
+### 2.5 트랙 S1b: 표현 범위 전체와 모든 입력 (`ExactCoreBound.lean` 끝)
+
+2.4절은 `1 ≤ n ≤ 2`만 다뤘다. S1b는 다리를 Rust 함수가 받는 **모든 입력**으로 넓혔다. Rust 코드는 바꾸지 않았다
+(모듈 문서 주석 다섯 줄만 같은 줄 수로 고쳤고, `extract.sh --check`로 번역이 그대로임을 확인했다).
+
+```lean
+def BoundAgreesLe2 : Prop :=        -- n = 0 포함
+  ∀ (n : U32) (fs : Slice U32) (fuel : U32), n.val ≤ 2 →
+    (∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val) →
+    block_bound_supp n fs fuel ⦃ r => r.val = blockBoundSupp n.val (vals fs.val) fuel.val ⦄
+
+def BoundTotal : Prop :=            -- 모든 u32 입력
+  ∀ (n : U32) (fs : Slice U32) (fuel : U32),
+    block_bound_supp n fs fuel ⦃ r =>
+      r.val = if n.val ≤ 2 ∧ ∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val then
+        blockBoundSupp n.val (vals fs.val) fuel.val else 0 ⦄
+
+def BoundLe : Prop :=
+  ∀ n fs fuel, block_bound_supp n fs fuel ⦃ r => r.val ≤ blockBoundSupp n.val (vals fs.val) fuel.val ⦄
+
+theorem boundAgreesLe2 : BoundAgreesLe2      -- 증명
+theorem boundAgrees : BoundAgrees            -- 이제 boundAgreesLe2의 특수한 경우(진술은 그대로)
+theorem boundTotal : BoundTotal              -- 증명
+theorem boundLe : BoundLe                    -- 증명
+theorem rust_bound_sound ... :               -- 증명: block_bound_support의 가설 아래
+    block_bound_supp n fs fuel ⦃ r => r.val ≤ blocks w cells ⦄
+```
+
+- **`n = 0`(증명).** 2.4절의 증명에서 `1 ≤ n`을 쓴 곳은 `covers_exists`(어떤 수준이 덮는다) 하나였다. `n = 0`은 입력 없는
+  토치 하나(마스크 1, `S0_mem`)의 폐포가 두 마스크를 모두 덮는다(`S0_full`, `decide +kernel`). 이것으로
+  `covers_exists_le2`, `min_gates_spec_le2`, `block_bound_spec_le2`를 얻고, 옛 `min_gates_spec`/`block_bound_spec`/`boundAgrees`는
+  진술을 바꾸지 않은 채 새 정리에서 한 줄로 따라 나온다.
+- **모든 입력(증명).** `n > 2`면 Rust는 첫 비교에서 0을 돌려준다(`num_masks`의 `1 << (1 << n)`은 부르지 않는다).
+  `n ≤ 2`인데 범위 밖 마스크가 있으면 `masks_ok`가 거짓이다(`masks_ok_spec_le2`: 결과가 참 ⇔ 모든 마스크 `< 2^2^n`).
+  그래서 Rust 함수는 **어떤 `u32` 입력에서도 실패(패닉, 넘침, 범위 밖 색인) 없이 끝나고**, 값은 Lean 값 또는 0이다.
+- **건전성까지(증명).** `rust_bound_sound`는 `boundLe`와 `Domain.block_bound_support`(`n ≥ 1`, 유한 세계, 부착, 가루 받침,
+  모든 출력 구현)를 이어, Rust가 돌려준 값이 블록 수 이하임을 말한다. 즉 Rust 하한을 어디에 쓰든(방출기, S2 탐색기의
+  가지치기) 최적해를 잃지 않는다는 것이 이제 차분 시험이 아니라 정리다.
+
+**왜 "모든 n에서 같음"이 아닌가(논증).** 다리를 `n ≥ 3`의 등식으로 넓히려면 Rust를 바꿔야 하는데, 실패 없는 등식은
+얻을 수 없다고 판단했다.
+
+1. 마스크 집합은 `2^2^n`비트 비트집합이다. `n = 3`이면 256비트라 `u32`/`u64`/`u128` 어느 기계 정수에도 들어가지 않는다.
+   "u64 폭"으로 넓혀도 표현 범위는 `n ≤ 2` 그대로다(`2^2^2 = 16 ≤ 32`가 이미 u32 안이다).
+2. 여러 단어 비트집합(`Vec<u64>` 등)으로 바꾸면 수준 목록(`Vec<집합>`)의 `push`가 Aeneas 모델에서 `len < usize::MAX`를
+   요구한다. 지금은 "중복 없음 + 원소 `< 2^16`"으로 길이 `≤ 2^16`을 얻지만, `n = 3`이면 같은 논증의 상한이 `2^256`이라
+   `usize::MAX`를 넘는다. 실패 없음을 증명하려면 수준 크기 자체의 상한(예: `n = 4`, 깊이 20에서 `C(65536, 20) ≈ 2^259` 후보)을
+   따로 증명해야 하는데, 그런 상한은 참인지조차 모른다. 마스크 자체가 `u32`이므로 어떤 경우든 `n ≤ 4`(`numMasks 5 = 2^32`)가 끝이다.
+3. 실용 가치가 없다. Lean 검사기의 `bound` 잎은 `blockBoundSupp`를 스스로 계산하는데, `n = 3`에서 `lvl 3 d`는 256개 마스크의
+   `d`원소 부분집합을 훑으므로 커널이 끝내지 못한다. Rust 사용처(S1 방출기 `fast_opt_s1.rs`, S2 가지치기 `fast_opt_s2.rs`)도
+   `n ≤ 2` 인스턴스뿐이고, `n > 2`면 0이라 아무것도 자르지 않는다(`boundLe`, 건전).
+
+그래서 S1b의 결론은 "crate가 표현하는 범위(`n ≤ 2`) 전체에서 등식, 그 밖에서는 0이라 항상 `≤`"이고, 이것으로 검사기의
+하한 잎과 Rust 하한의 모든 사용처가 차분 시험 없이 선다.
+
 ## 3. 남은 간극 (정직하게)
 
-1. **하한 잎은 이제 증명으로 선다**(2.4절, `boundAgrees`). 남은 가정은 아래 2의 신뢰 기반(Charon/Aeneas 번역의 충실성)과
-   적용 범위다: 정리는 `1 ≤ n ≤ 2`만 말한다. `n = 0`은 증명하지 않았고, `n > 2`에서 Rust는 0("하한 없음")을 낸다
-   (검사기는 Lean 값을 쓰므로 건전성과 무관하다).
-   검사기의 `bound` 잎이 Lean `blockBoundSupp`를 스스로 계산하는 구조는 그대로다. 증명이 더하는 것은 완전성이다:
-   방출기가 Rust 값으로 고른 `bound` 잎은 검사기가 거부하지 않는다. 차분 시험(`exact-core` 단위 시험,
-   `fast_opt_s1_bound_matches_block_bound`)은 회귀 시험으로 남긴다.
+1. **하한 잎은 증명으로 선다**(2.4–2.5절). Rust `block_bound_supp`는 모든 입력에서 실패 없이 끝나고, `n ≤ 2`(0 포함)이고
+   마스크가 범위 안이면 Lean `blockBoundSupp`와 같으며, 그 밖에서는 0이다(`boundTotal`). `n ≥ 3`의 등식은 증명하지 않았고
+   표현상 불가능하다고 논증했다(2.5절). 검사기의 `bound` 잎이 Lean `blockBoundSupp`를 스스로 계산하는 구조는 그대로다.
+   증명이 더하는 것은 완전성(방출기가 Rust 값으로 고른 `bound` 잎을 검사기가 거부하지 않음)과, Rust 값을 직접 쓰는 곳의
+   건전성(`rust_bound_sound`)이다. 차분 시험(`exact-core` 단위 시험, `fast_opt_s1_bound_matches_block_bound`)은 회귀 시험으로 남긴다.
+   **하한 쪽 신뢰 기반**: Lean 커널, Charon/Aeneas 번역의 충실성(아래 2), Aeneas 표준 라이브러리 모델(`U32`, `Slice`, `Vec`)의
+   충실성. 차분 시험은 더 이상 신뢰 기반에 없다.
 2. **검사기가 도는 것은 쌍둥이다.** 쌍둥이와 Aeneas 번역의 동치는 증명했지만, Aeneas/Charon 번역이 Rust 의미론을
    충실히 옮긴다는 것은 신뢰 기반이다(stage-relax와 같음, `docs/aeneas_evaluation.md`).
 3. `formal/`은 `formal-aeneas`를 가져오지 않는다. 연결은 `formal-aeneas` 쪽의 `rust_propagate_sound` 한 방향이다.

@@ -42,3 +42,22 @@ and is sound (`docs/exact_core_aeneas.md`). -/
 
 /-- info: 'RedstoneAeneas.ExactCoreBridge.covers_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.covers_exists
+
+/-! Track S1b: the bound bridge for every size the crate represents (`n ≤ 2`, with
+`n = 0`), totality on every `u32` input, and the chained soundness of the Rust value
+(`docs/exact_core_aeneas.md`, section 2.5). -/
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.boundAgreesLe2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.boundAgreesLe2
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.boundTotal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.boundTotal
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.boundLe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.boundLe
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.rust_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.rust_bound_sound
+
+/-- info: 'RedstoneAeneas.ExactCoreBridge.covers_exists_le2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneAeneas.ExactCoreBridge.covers_exists_le2
