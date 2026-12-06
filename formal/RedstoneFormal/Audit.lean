@@ -38,6 +38,7 @@ import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.Domain.GeoTight
+import RedstoneFormal.Domain.GeoMergedNet
 
 /-!
 # Axiom audit
@@ -1982,3 +1983,96 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Domain.Tight.phi_xor2_survivor_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight.phi_xor2_survivor_bound
+
+/-! ## Merged-mode class network without `WireRanked` (D10b): `Domain/GeoMergedNet.lean` (docs/class_network_projection.md 9절) -/
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.classNetM_of_classNet' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.MergedNet.classNetM_of_classNet
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.classNet_of_classNetM_default' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.MergedNet.classNet_of_classNetM_default
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.compress_classNetM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.compress_classNetM
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.contribStrong_compressM' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.contribStrong_compressM
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.dust_reaches_driver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.dust_reaches_driver
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.weak_dust' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.weak_dust
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.gate_driver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.gate_driver
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.proj_contrib_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.proj_contrib_m
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.proj_dust_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.proj_dust_m
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.proj_contribStrong_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.proj_contribStrong_m
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phys_projects_to_merged_network' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phys_projects_to_merged_network
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phys_projects_merged_interference' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phys_projects_merged_interference
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.merged_interference_bound_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.merged_interference_bound_sound
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.merged_support_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.merged_support_bound_sound
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.merged_class_network_bound_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.merged_class_network_bound_sound
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phi_projects_to_merged_network' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phi_projects_to_merged_network
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phi_class_network_bound_merged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phi_class_network_bound_merged
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phi_interference_bound_merged
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.cx_leverList' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.cx_leverList
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.cx_dustUniform' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.cx_dustUniform
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
