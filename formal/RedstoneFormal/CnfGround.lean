@@ -201,7 +201,7 @@ abbrev G := Except String
 
 def needLit (J : Junctions) (f : F) : G Lit :=
   match litOf J f with
-  | some l => pure l
+  | some l => if l == 0 then throw "literal 0" else pure l
   | none => throw s!"no junction for {repr f}"
 
 /-- A flat part of the distributed conjunction: a literal or a flat disjunction. -/
