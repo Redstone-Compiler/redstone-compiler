@@ -24,7 +24,8 @@ y·xy는 가정이었다. 이 문서는 그 가정을 정리로 바꾼 결과와
   최솟값을 바꾸지 않음도 확인한다.
   **후속(트랙 T3b, 6절):** Lean으로 옮긴 Φ에 대해서는 이제 증명이다
   (`PhiMirror.PhiSol.map`, `PhiMirror.mirror_rule_preserving`). 기본 모드와 merged-dust
-  모드, timing, 지연 루프 절을 모두 덮는다. 남은 신뢰는 6.4절에 적었다.
+  모드, timing, 지연 루프 절을 모두 덮는다. 남은 신뢰는 6.4절에 적었다. 그중 새 전사의
+  해시 감시, 입력 자리 분할, 탐색 키는 7절(트랙 T3c)에서 닫았다.
 - **시뮬레이터의 "거울 비대칭"(exact_dominance.md 4.3절)은 물리 비대칭이 아니었다.**
   리피터가 낡은 값을 남기던 Rust 시뮬레이터 버그(99b75e9, merged-dust 18건과 같은 버그)
   때문이었다. 버그는 레버 두 개를 한 번에 바꿀 때 **구동 순서**에 반응했다. 거울과는
@@ -213,7 +214,8 @@ DOM_V_DEBUG=1 REPR_BOXES=1x4x3:2 cargo test --release --lib dominance_v_census -
 - 이것이 `lexLe_iff_bin_le`로 `K κ ≤ K (g κ)`가 된다.
 - dx = 1이나 dy = 1이면 거울을 건너뛴다. 이것은 gs가 부분 목록인 경우다.
 
-이 대응 자체는 **논증**이다(절의 비트 사슬은 Lean으로 전사하지 않았다).
+이 대응 자체는 처음에 **논증**이었다. 7.3절에서 비트 사슬을 전사해 **증명**했다
+(`PhiMirrorTrust.chainSat_iff_key`, `rust_mirror_rule_preserving`).
 
 ### 6.2 모드
 
@@ -233,6 +235,11 @@ DOM_V_DEBUG=1 REPR_BOXES=1x4x3:2 cargo test --release --lib dominance_v_census -
 자리 목록에 대한 유한 사실이다. N4·L0의 구체적 자리 집합에 대해서는 이번에 확인하지 않았다
 ([`fast_optimal_xor_closed.md`](fast_optimal_xor_closed.md)의 기존 논증 그대로).
 
+**후속(7.2절):** 확인했다. (y, z) 조각은 x거울에만 고정되고 y·xy거울에는 고정되지 않는다.
+그래도 분할은 건전하다. 거울 규칙이 조각마다가 아니라 전체 자유 인스턴스의 규칙이기
+때문이다(`PhiMirrorTrust.split_budget`). 조각마다 `P.map H = P`를 요구하는 위 문장의 조건은
+충분조건일 뿐 필요조건이 아니다.
+
 ### 6.4 남은 신뢰
 
 정확한 목록이다. 앞의 것일수록 무겁다.
@@ -248,7 +255,8 @@ DOM_V_DEBUG=1 REPR_BOXES=1x4x3:2 cargo test --release --lib dominance_v_census -
      접지(`dsl.rs`)가 규칙을 문면대로 펼치는지도 가정이다. `mirror_closure.rs` 측정(3절)이
      이 가정의 교차 확인이다.
 2. **이번에 새로 전사한 항목 (가정, 해시 감시 없음).** `transcribedRsdsl`에 넣지 않았다. 넣으려면
-   Rust 테스트가 출력하는 해시가 필요하다.
+   Rust 테스트가 출력하는 해시가 필요하다. **후속(7.1절):** rsdsl에 있는 항목은 모두 해시
+   감시에 넣었다. 자리 정의만 Rust 코드라 남았다.
    - `NoRepeaterLock`, `NoSwitchSide`
    - "입력마다 스위치는 정확히 하나"
    - "출력: 허용된 위치에서 관측"(클래스 진리표와 같은 전원으로 단순화)
@@ -282,3 +290,131 @@ DOM_V_DEBUG=1 REPR_BOXES=1x4x3:2 cargo test --release --lib dominance_v_census -
 - 바뀐 것: 거울 lex-leader 규칙이 기대던 "Φ가 x·y·xy 거울에 닫혀 있음"이 측정에서 정리가
   됐다. Lean 전사된 Φ에 대해, 기본·merged·timing·지연 루프 모든 모드에서다.
 - 남은 것: 전사의 충실성(1, 2), 전사 밖 규칙의 대칭(3, 논증)이다.
+
+## 7. 남은 신뢰 항목 정리 (트랙 T3c, 2026-12-06)
+
+6.4절 목록 가운데 싼 항목 세 개를 닫았다. SAT는 쓰지 않았다. 새 파일은
+`formal/RedstoneFormal/Domain/PhiMirrorTrust.lean`이다. 기존 정리는 고치지 않았다. import와
+공리 가드(`Audit.lean` 21개)만 더했다. `sorry`·`native_decide` 없이 `lake build`와
+`lake exe site-export`(master 병합 후 sorry 0, native 0, audited 636/636)를 통과한다.
+
+### 7.1 새 전사의 해시 감시 (6.4절 항목 2)
+
+`Phi.lean`의 `transcribedRsdsl`에 rsdsl 항목 12개를 더했다. 이제 `tests/lean_rule_drift.rs`가
+본문을 감시한다.
+
+| rsdsl 항목 | Lean 전사 |
+|---|---|
+| `rule 리피터가 다른 리피터 옆구리를 치면 잠김 → 금지` | `NoRepeaterLock` |
+| `rule 스위치 옆 블록의 약전원은 …` | `NoSwitchSide` |
+| `fact switch_attach`, `fn dir`, `fn perp` | 위 두 금지 규칙이 읽는 정의 |
+| `rule 입력마다 스위치는 정확히 하나` | `PhiSol.inputs`, `PhiSol.unique` |
+| `rule 출력: 허용된 위치에서 관측`, `def Observe` | `PhiSol.output` |
+| `choice Kind`, `fact outward_ok` | `PhiSol.box`, `PhiSol.repeaterBox`, `PhiSol.site` |
+| `fact mirror`, `rule 대칭 제거: 상자를 뒤집은 배치 가운데 사전순으로 앞선 것만` | `rustXs`, `rustYs`, `ChainHolds`(7.3절) |
+
+테스트의 추출기에 `choice <이름>[…] { … }`와 `fn <이름>(…) …;` 두 형태를 더했다.
+`cargo test --release --test lean_rule_drift`가 통과한다(**측정**).
+
+해시가 잡지 못하는 것(**가정**)은 다음과 같다.
+
+- 자유 인스턴스의 자리 정의. Rust 코드(`encode::default_input_sites`, 모든 칸이 출력 자리)라
+  rsdsl 해시 대상이 아니다. 다만 `XorSplit.defaultInputSites`가 같은 함수를 전사했고, 2×6×4에서
+  세 거울이 그 목록을 고정함을 `decide`로 확인했다(`xor_sites_fixed`, **증명**).
+- `PhiSol.output`은 `Observe`를 단순화한 것이다. 칸 종류 제한(가루·리피터·토치)을 빼고
+  `Carries` 대신 경우별 전원을 쓴다. 빠진 종류 제한은 `gK`가 보존하는 술어라 거울에
+  닫혀 있다(**논증**). 손 검토는 해시 감시로 바뀌지 않는다.
+- `choice Kind`의 정의역은 자유 인스턴스(고정·주어진 칸 없음, 구동 출력 없음)에서
+  `PhiSol`의 `box`/`repeaterBox`/`site`와 받침 규칙으로 줄어든다. `outward_ok`는 자유
+  인스턴스에서 거짓이다(**논증**, 코드 읽기).
+
+### 7.2 입력 자리 분할 (항목 7): 판정
+
+질문은 이것이었다. N4와 L0은 예산 19 반박을 입력 `a`의 스위치 자리 (y, z)로 24조각
+나누고, 조각마다 거울 규칙을 켠 채 풀었다. 이것이 건전하려면 조각마다 자리 집합이 거울에
+불변이어야 하는가?
+
+**사실(증명, `decide`).** 2×6×4 자유 인스턴스의 (y, z) 조각은 다음과 같다.
+
+| 거울 | 조각 (y, z)의 상 | 정리 |
+|---|---|---|
+| x | 자기 자신 | `xor_groups_x_fixed`, 추상형 `yzRestrict_map_x` |
+| y | (5 − y, z), 자기 자신은 아님 | `xor_groups_y_paired`, `xor_groups_y_moved`, `yzRestrict_map_y` |
+| xy | (5 − y, z), 자기 자신은 아님 | `xor_groups_xy_paired`, `xor_groups_xy_moved`, `yzRestrict_map_xy` |
+
+그래서 "조각마다 `P.map H = P`"는 y·xy거울에서 **거짓**이다. N4 단위 테스트가 쓰는 z만의
+분할은 세 거울 모두에 고정된다(`xor_zgroups_fixed`).
+
+**그래도 분할은 건전하다(증명, Lean Φ 기준).** 거울 규칙은 조각의 규칙이 아니라 전체 자유
+인스턴스의 규칙이다. Rust에서 `mirror_tuples`는 `dominance::free_instance`로 대칭을
+판정한다. 이 판정은 `input_sites`만 보고 `split_input_sites`는 보지 않는다. 분할은 그 뒤
+`dsl.rs`의 스위치 후보 계산 끝에서 후보만 거른다(**논증**, 코드 읽기). 그래서 조각의 해 집합은
+"전체 Φ ∩ 거울 규칙 ∩ {`a`의 레버가 조각 안}"이다.
+
+- `phiSet_restrict_iff`: 제한한 인스턴스의 Φ 집합은 전체 Φ 집합에 "`k0` 레버가 G 안"을
+  더한 것과 같다.
+- `split_budget`, `split_refutes`: R이 전체 인스턴스에서 최적성 보존이고 조각들이 `k0`의
+  레버 자리를 덮으면, 예산 b가 전체 Φ에서 가능할 때 어떤 조각이 **같은 R과 함께** 가능하다.
+  조각에 대한 불변 조건은 없다. 증명은 다음 순서다.
+  1. 전체 해를 R을 만족하는 해로 바꾼다(비용은 늘지 않는다).
+  2. 그 해의 `a` 레버는 정확히 하나다.
+  3. 그 레버가 있는 조각이 그 해를 담는다.
+- `yz_split_refutes`: 위를 자유 인스턴스, Rust 거울 규칙(7.3절), (y, z) 조각에 적용한 형태다.
+- `leaderClosed_free`: L0의 `XorSplit.LeaderClosed` 가정을 Lean Φ 기준으로 이 정리가
+  채운다. L0의 축소 집합이 "Φ ∧ 거울 규칙"이기 때문이다.
+
+**XOR2 = 20 주장에 대한 결과.** 무너지지 않는다. 조각이 거울에 불변이 아니어도 된다.
+[`fast_optimal_xor_closed.md`](fast_optimal_xor_closed.md) 1절 4번의 문장("같은 대칭 축소
+문제를 나눈다")이 바른 논증이었고, 이제 Lean Φ에 대한 정리다. 근거 사슬에서 거울 고리의
+상태는 다음과 같이 바뀐다.
+
+- 이전: y·xy거울과 Φ 닫힘은 측정/가정
+- 지금: Lean Φ 기준 **증명**(`yz_split_refutes`)
+
+남는 가정은 거울과 무관한 것들이다.
+
+- Rust CNF = Lean 전사(6.4절 항목 1)
+- 전사 밖 규칙의 대칭(6.4절 항목 3, **논증**)
+- N3 덮기와 사영(`ProjectionFaithful`, `LeafFaithful`)
+- CaDiCaL, 또는 L0에서 인증서가 없는 117개 잎
+
+조각마다 거울 규칙을 **다시 판정하는** 구현이었다면 문제가 됐을 것이다. 예를 들어
+`input_sites`로 조각을 넘기면 인스턴스가 비대칭으로 판정되어 규칙이 꺼진다. 그 경우는
+건전하지만 느리다. 반대로 조각마다 다른 거울 규칙을 쓰면 위 정리가 적용되지 않는다. 현재
+코드는 둘 다 아니다.
+
+### 7.3 탐색 키 (항목 6)
+
+rsdsl 규칙 "대칭 제거: 상자를 뒤집은 배치 가운데 사전순으로 앞선 것만"을 그대로 옮겼다.
+
+- `rustXs`, `rustYs`: 거울 H가 옮기는 칸(c ≠ σ c)을 `cells` 순서로 놓고, 각 칸의 비트
+  `bit (κ c)`와 거울 칸의 비트 `bit (κ (σ c))`를 늘어놓는다. 이것이 `mirror_tuples`의
+  `(g, i, c, m)`이다.
+- `ChainHolds`: 다음 세 절이다.
+  - `Same[g, 0]`: 튜플이 있을 때만 접지된다.
+  - `Same ∧ x → y`
+  - `Same ∧ (x ↔ y) → Same[g, i + 1]`
+
+  마지막 `Same[g, n]`은 자유다. `dsl.rs`가 `Order` 정의역을 최대 순번 + 1까지 잡는다.
+- `chainSat_iff_lexLe`: 절이 만족 가능할 필요충분조건은 `lexLe xs ys`다.
+- `lexLe_filter`: 두 비트가 같은 칸(거울이 고정하는 칸)을 빼도 비교 결과가 같다.
+- `chainSat_iff_key`: 위 둘과 `lexLe_iff_bin_le`를 합쳐, 사슬이 만족 가능할 필요충분조건은
+  `key κ ≤ key (H.kmap κ)`다. key는 모든 칸의 비트를 이진수로 읽은 값이다.
+- `rust_mirror_rule_preserving`: 이 Rust 규칙이 자유 인스턴스의 Lean Φ 위에서 최적성
+  보존이다. 다음 모든 경우를 덮는다.
+  - 임의의 칸 순서: 높이 우선, `length_first`
+  - 거울이 보존하는 임의의 비트: `torchBit`(기본 `torches: true`), `fillBit`
+  - 세 거울의 임의 부분 목록: `x_only`, 폭 1인 축 건너뛰기
+
+남은 고리는 rsdsl 규칙에서 CNF로 가는 접지가 문면대로라는 것이다(6.4절 항목 1과 같은 가정).
+`mirror_tuples`가 위 `rustXs`/`rustYs`의 순서와 거르기를 만든다는 것은 코드 읽기 **논증**이다.
+
+### 7.4 남은 신뢰 (갱신)
+
+6.4절 목록에서 바뀐 것만 적는다.
+
+- 항목 2(새 전사): rsdsl 부분은 해시 감시로 바뀌었다. 남은 것은 자리 정의(Rust 코드)와
+  `Observe` 단순화의 손 검토다.
+- 6.1절 끝의 "비트 사슬 대응은 논증"은 **증명**으로 바뀌었다(7.3절).
+- 6.3절의 고정 핀 조건은 필요하지 않음이 **증명**됐다(7.2절).
+- 항목 1, 3–6은 그대로다.

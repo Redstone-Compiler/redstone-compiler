@@ -390,6 +390,8 @@ SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). 측정�
   측정상 두 값이 같으므로 실제 하한은 잃지 않았다.
 - 평가기 쪽: `repDust` 지우기가 `overload`/`clash`를 늘리지 않는다는 것, 그리고 열거의 완전성은 **논증**이다(Lean 미증명).
 - `xor_tight`(G3, `GeoTight.lean`)의 병합 모드 버전은 없다.
+- **갱신(트랙 G-merged):** 병합 XOR2는 14에서 닫혔다. 14블록 병합 Φ 해가 있다(`GeoTightMerged.lean`의 `mx_merged_phi`,
+  `docs/geometric_network_bound.md` 10절). 위 표의 `[14, 17]`은 이제 14다.
 - D1–D9, D11: 변화 없음.
 
 ### 9.6 재현
