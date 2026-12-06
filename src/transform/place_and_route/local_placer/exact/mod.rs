@@ -100,6 +100,9 @@ mod fast_opt_s2;
 mod s3_sem;
 #[cfg(test)]
 mod cnf_grounding;
+mod s4_comp;
+mod cnf_grounding;
+mod s3_bin;
 #[cfg(test)]
 mod fast_opt_status;
 #[cfg(test)]
