@@ -62,6 +62,11 @@ pub(super) struct Options {
     /// the lists `XOR_NODES_C`, `XOR_NODES_DA` (with `D(0xa)`),
     /// `XOR_NODES_DC` (with `D(0xc)`) needs `levers + nodes + 1` blocks. Subsumes `xor_tight`.
     pub(super) xor_tight4: bool,
+    /// Tight G5a node sets (`GeoTight5R.lean`, `xorC5_bound`, `xorC3_bound`): on the XOR2
+    /// instance, a network with `S(0xd,0xd)`, `S(0xb,0xb)` whose nodes lie in
+    /// `XOR_NODES_C + R(5)` or `XOR_NODES_C + R(3)` needs `levers + nodes + 1` blocks.
+    /// Subsumes the `XOR_NODES_C` case of `xor_tight4`.
+    pub(super) xor_tight5r: bool,
     /// Stop after this many visits (0: no limit); the result is then a partial lower bound.
     pub(super) max_visits: u64,
 }
@@ -493,7 +498,10 @@ impl<'a> Search<'a> {
             } else {
                 0
             };
-        if (self.opt.xor_tight && self.xor_survivor(&st)) || (self.opt.xor_tight4 && self.xor_tight4(&st)) {
+        if (self.opt.xor_tight && self.xor_survivor(&st))
+            || (self.opt.xor_tight4 && self.xor_tight4(&st))
+            || (self.opt.xor_tight5r && self.xor_tight5r(&st))
+        {
             value = value.max(self.p.inputs.len() + st.nodes.len() + 1);
         }
         if value < self.best {
@@ -545,6 +553,26 @@ impl<'a> Search<'a> {
         within(&XOR_NODES_C)
             ||(within(&XOR_NODES_DA) && has(Kind::D, 0xa, 0))
             || (within(&XOR_NODES_DC) && has(Kind::D, 0xc, 0))
+    }
+
+    /// The hypotheses of the G5a tight theorems (`GeoTight5R.lean`): on the XOR2 instance, the
+    /// leaf's nodes include `S(0xd,0xd)` and `S(0xb,0xb)` and lie in `XOR_NODES_C` plus `R(5)`
+    /// (`xorC5_bound`) or `XOR_NODES_C` plus `R(3)` (`xorC3_bound`). A strictly larger
+    /// projection gives `levers + nodes + 1` by `Tight.nodes_count` (as `xor_survivor`).
+    fn xor_tight5r(&self, st: &State) -> bool {
+        let mut inputs = self.p.inputs.clone();
+        inputs.sort();
+        if self.p.cases != 4 || inputs != [0xa, 0xc] {
+            return false;
+        }
+        let has = |k: Kind, c: u64, h: u64| st.nodes.contains(&Nd { kind: k, c, h });
+        if !(has(Kind::S, 0xd, 0xd) && has(Kind::S, 0xb, 0xb)) {
+            return false;
+        }
+        let within_plus = |extra: (Kind, u64, u64)| {
+            st.nodes.iter().all(|x| XOR_NODES_C.contains(&(x.kind, x.c, x.h)) || (x.kind, x.c, x.h) == extra)
+        };
+        within_plus((Kind::R, 5, 0)) || within_plus((Kind::R, 3, 0))
     }
 
     fn class_ok(&self, kind: Kind, c: u64) -> bool {
@@ -1092,7 +1120,7 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, xor_tight5r: false, max_visits: 0 }, 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
             }
         }
@@ -1108,7 +1136,7 @@ mod tests {
             let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
             for merged in [false, true] {
                 let p = of_class_problem(&problem(&a, merged));
-                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, max_visits: 0 };
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, xor_tight5r: true, max_visits: 0 };
                 let v = geo_bound(&p, opt, 41).exact.unwrap();
                 let known = if merged { opt_merged } else { opt_default };
                 assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
@@ -1134,6 +1162,7 @@ mod tests {
             torch_support: both || flag("GEO_TORCH"),
             xor_tight: flag("GEO_XOR_TIGHT"),
             xor_tight4: flag("GEO_XOR_TIGHT4"),
+            xor_tight5r: flag("GEO_XOR_TIGHT5R"),
             max_visits: 0,
         };
         let (sets, stats) = node_sets_within(&p, opt, budget);
@@ -1175,16 +1204,19 @@ mod tests {
                     Some("i") => vec![(true, true, true, false)],
                     Some("t") => vec![(true, true, true, true)],
                     Some("t4") => vec![(true, true, true, true)],
+                    Some("t5r") => vec![(true, true, true, true)],
                     Some("parts") => vec![(true, true, false, false), (true, false, true, false), (true, true, true, false)],
                     _ => vec![(false, false, false, false), (true, false, false, false), (true, true, true, false)],
                 };
                 for (support, interference, torch_support, xor_tight) in configs {
                     let t = std::time::Instant::now();
-                    let xor_tight4 = std::env::var("GEO_CONFIGS").ok().as_deref() == Some("t4");
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, max_visits: cap }, 41);
+                    let cfg = std::env::var("GEO_CONFIGS").ok();
+                    let xor_tight4 = matches!(cfg.as_deref(), Some("t4") | Some("t5r"));
+                    let xor_tight5r = cfg.as_deref() == Some("t5r");
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, max_visits: cap }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
                         r.exact,
                         r.lower,
                         r.stats.visits,

@@ -37,6 +37,7 @@ import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
+import RedstoneFormal.Domain.GeoTight5R
 
 /-!
 # Axiom audit
@@ -1982,3 +1983,35 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Domain.Tight4.phi_xorDc_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight4.phi_xorDc_bound
+
+/-! ### Track G5a: tight XOR2 node sets with `R(5)`/`R(3)` (`Domain/GeoTight5R.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.HU.odd' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.HU.odd
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.rt_geom_1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.rt_geom_1
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.rt_geom_2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.rt_geom_2
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.rt_geom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.rt_geom
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC5_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC5_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC3_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC3_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC5_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC5_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.xorC3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.xorC3_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.phi_xorC5_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.phi_xorC5_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5R.phi_xorC3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5R.phi_xorC3_bound
