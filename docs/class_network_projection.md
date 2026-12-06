@@ -17,7 +17,10 @@ N2(`docs/fast_optimal_xor.md` 4.2절)의 "모든 배치는 클래스 네트워�
 | 순위 범위(Rust는 `1..levels`) | **증명됨**(`compress_classNet`) |
 | 클래스 하한이 블록 하한이라는 결론 | **증명됨**(`class_network_bound_sound`) |
 | 기본 모드 사영이 물리만으로 성립 | **거짓**. 8블록 NAND가 반례(2.3절) |
-| Φ 해가 두 가정을 만족 | **논증**(Lean 미연결, 5절) |
+| Φ 해가 `DustUniform`을 만족(두 모드) | **증명됨**(`dustUniform_of_phi`, 8절) |
+| 기본 모드 Φ 해가 `WireRanked`를 만족(`ρ = Rank`) | **증명됨**(`wireRanked_of_phi_default`, 8절) |
+| 기본 모드 Φ 해: 레버 + 비용 ≤ 블록, 클래스 하한 = 블록 하한 | **증명됨**(`phi_projects_to_network_default`, `phi_class_network_bound_default`) |
+| 병합 모드 Φ 해가 `WireRanked`를 만족 | **거짓**. 6블록 반례(`cx_not_wireRanked`, 8.3절) |
 
 결론적으로 N2·N3·N4의 "사영 논증" 고리는 이제 Lean 정리다. 대신 물리가 아닌 Φ의 표현 제한 두 개가
 이름 붙은 가정으로 드러났다. 기본 모드의 클래스 하한(NAND 9, XOR 15 등)은 **Φ 상대** 하한이고, 물리 하한이 아니다.
@@ -140,7 +143,7 @@ theorem class_network_bound_sound ... {L : Nat}
 | D7 | Rust `dust_in(x, S)`(비용 없음)와 기여자 변수 `c`를 Lean은 `contrib` 안의 존재로 접었다. `under`도 at-most-one 대신 `Option` | 없음(같은 해 집합의 사영) |
 | D8 | 비용: Rust는 클래스마다 `at_least(targets).skip(1)`, Lean은 `nodeCost = 1 + (대상 수 − 1)`. 대상 수는 Lean에서 "있는 노드 중 간선이 참인 것의 수"다 | 없음. Rust 간선은 노드 리터럴을 함의하므로 없는 노드로 가는 간선은 거짓 |
 | D9 | Rust `network_mode`의 적용 조건(`model_file` 없음, 상태·carry 없음, `given_signals` 없음, `allow_unpowered_wires = false` 등)은 Lean에 없다. Lean은 대신 1.3절의 가정을 쓴다. 특히 죽은 선 금지는 Lean에 필요 없다(죽은 칸은 노드가 되지 않는다) | Rust 쪽이 더 좁다. 안전 |
-| D10 | Φ 해 → (S0 세계, 안정 상태, 클래스 일치)는 G1(`g1_default`, `g1_merged`)이 주지만 "Φ의 클래스 변수 = 물리 `cls`"와 `DustUniform`·`WireRanked`의 Lean 유도는 없다 | **남은 고리**(5절) |
+| D10 | Φ 해 → (S0 세계, 안정 상태, 클래스 일치)는 G1(`g1_default`, `g1_merged`)이 준다. "Φ의 `Powered` = 물리 `cls`"(`cls_phiSel`), `DustUniform`(두 모드), `WireRanked`(기본 모드)는 8절에서 증명 | 기본 모드 **닫힘**(`phi_projects_to_network_default`). 병합 모드는 `WireRanked`가 Φ에서 거짓이라 가정으로 남음(8.3절, 반례) |
 | D11 | Lean 출력은 `(칸, 마스크)` 목록이고 마스크 ≠ 0이다. Rust `outputs`는 어휘 인덱스이고 상수 출력은 `of_netlist`가 거부한다 | 없음 |
 
 차분 시험 제안: Rust가 `class_bound`의 증인 네트워크(노드, 순위, 간선)를 JSON으로 내보내고, `ClassNet`의 결정 가능 판
@@ -158,7 +161,7 @@ N3/N4의 "층이 해를 지우지 않는다"(`ClassCnf.Implied`의 네트워크 
 가루 사슬의 정당화가 Rank를 따라 줄어드므로, 사슬 끝의 구동자는 출발 가루보다 Rank가 작다(**논증**).
 
 병합 모드: Φ에 전역 Rank가 없다(`merged_rankOff`). lazy 루프 절은 경우마다 founded만 보장한다.
-그래서 `WireRanked`의 전역 `ρ`는 병합 모드에서 **가정**으로 남는다. 이전 문서의 "병합 모드는 미검증 가정 하나를 더 진다"가
+그래서 `WireRanked`의 전역 `ρ`는 병합 모드에서 **가정**으로 남는다. (8.3절: 이 가정은 실제로 거짓인 Φ 해가 있다.) 이전 문서의 "병합 모드는 미검증 가정 하나를 더 진다"가
 바로 이 가정이다. 이번에 그 내용이 정확히 적혔다.
 
 한계: `WireRanked`는 필요 이상으로 강하다. 레버 a가 붙은 블록 B 옆 가루 W가 다른 레버 c로도 구동되고 B를 가리킨다고 하자.
@@ -168,7 +171,7 @@ N3/N4의 "층이 해를 지우지 않는다"(`ClassCnf.Implied`의 네트워크 
 
 ## 6. 다음 단계
 
-1. Φ ⇒ `DustUniform` ∧ `WireRanked`(기본 모드)를 `PhiBridge`/`GeoAgree` 위에서 Lean으로 증명한다. 그러면 기본 모드 클래스 하한이 Φ 해에 대해 가정 없이 Lean 근거를 가진다.
+1. ~~Φ ⇒ `DustUniform` ∧ `WireRanked`(기본 모드)를 Lean으로 증명한다.~~ 완료(8절).
 2. `WireRanked`의 블록 구동자 조항을 "강전원 원천이 토치·레버면 그것을 원천으로" 쓰도록 약하게 한다. 남는 경우는 리피터 → 블록 → 가루뿐이다.
 3. 물리만으로 증명되는 부분을 분리한다. 켜진 가루마다 같은 선의 구동자가 존재한다는 것은 레벨 감소 귀납으로 물리에서 나온다(`ρ` 조건 없이). 그러면 가정은 순서와 정확성만 남는다.
 4. 4절의 차분 시험(증인 네트워크 JSON → Lean 검사기)과 `encode_network`의 Aeneas 번역 검토. `HashMap`·`BTreeMap`을 쓰므로 바로 옮길 수는 없다. 절 목록을 만드는 순수 함수로 떼어 내야 한다.
@@ -185,3 +188,113 @@ cd formal && ~/.elan/bin/lake exe site-export
 ```
 
 측정(의존 모듈 캐시 있음, `lake env lean` 단독 검사): `GeoNetwork.lean` 0.56 s, `GeoProjection.lean` 0.82 s. CPU 잠금이 필요한 측정은 없다.
+
+## 8. Φ 해에서 두 가정 유도 (D10 닫기)
+
+2026-12-06 추가. Lean: `formal/RedstoneFormal/Domain/GeoPhiBridge.lean`(네임스페이스 `RedstoneFormal.Domain.PhiNet`).
+공리 가드: `Audit.lean` 끝의 "Φ solutions satisfy the projection hypotheses (D10)" 절(17개, 모두 표준 공리만). `sorry`, `native_decide` 없음.
+SAT은 쓰지 않았다. 반례는 커널 `decide`로 검사한다.
+
+### 8.1 결과
+
+| 무엇 | 모드 | 상태 | Lean |
+|---|---|---|---|
+| Φ 상태 `sel k = decodeState w (pw k)`에서 칸이 보이는 값 = `Powered[k, c]` | 두 모드 | **증명됨** | `onSt_phiSel`, `cls_phiSel` |
+| `DustUniform` | 두 모드(`ModeOK`이면 전부) | **증명됨** | `dustUniform_of_phi` |
+| `WireRanked`(`ρ = Rank`, `K = rank_levels + 1`) | 기본 | **증명됨** | `dust_driver`, `wireRanked_of_phi_default` |
+| 사영 정리(가정 없이) | 기본 | **증명됨** | `phi_projects_to_network_default` |
+| 클래스 하한 ⇒ 블록 하한 | 기본 | **증명됨** | `phi_class_network_bound_default` |
+| 사영 정리(`DustUniform`만 제거) | 병합 | **증명됨**, `WireRanked`는 가정 | `phi_projects_to_network_merged` |
+| `WireRanked` | 병합 | **거짓**(반례) | `cx_merged_phi`, `cx_not_wireRanked` |
+
+### 8.2 기본 모드 증명
+
+주 정리의 가정은 G1(`g1_default`)과 같고, 순위 순서가 켜져 있다는 조건 하나가 더 붙는다.
+
+```lean
+theorem phi_projects_to_network_default (hfin : FiniteWorld w cells) (hS : Support w)
+    (hΦ : EagerPhi Mode.formula cfg (kindsOf w) (torchesOf w) (toElectrical w pw) J)
+    (hgiven : ∀ c, ¬ J.given c) (hrank : cfg.RankOn) (h15 : Reach15 w pw)
+    (hga : GateAcyclic w stage) (hll : LeverList w ls) (hln : ls.Nodup)
+    (hlin : ∀ p ∈ ls, ∀ q ∈ ls, (∀ k, k < N → pw k p = pw k q) → p = q)
+    (hout : ∀ o ∈ outs, OutCell w o.1 ∧ o.2 ≠ 0 ∧ toMask (fun k => pw k o.1) N = o.2)
+    (hvoc : ∀ c, w c ≠ .air → vocab (toMask (fun k => pw k c) N)) :
+    ClassNet (probOf w (phiSel w pw) N ls (outs.map (·.2)) false vocab)
+        (proj w (phiSel w pw) N cells (key w stage J.rank (cfg.rankLevels + 1)) ls false) ∧
+      ls.length + cost (proj ...) ≤ blocks w cells
+```
+
+출력 마스크와 어휘 조건은 이제 물리 `cls`가 아니라 Φ의 `Powered` 진리표로 적는다(`cls_phiSel`이 둘이 같음을 보인다).
+
+증명의 고리:
+
+1. **Φ 상태 = Powered.** 블록은 `solid_iff`, 가루는 `level_pos_iff`(S-a), 문은 `decodeState`의 정의, 공기는 `KindsCover`(`air_off`).
+2. **`DustUniform`.** 가루→가루 관계는 대칭이다(`feeds_dust_symm`). 순방향 함의만으로 양쪽 값이 같다. 그래서 병합 모드에서도 성립한다.
+3. **`WireRanked.dust`.** 기본 모드의 건전성은 가루로 들어가는 관계마다 순방향과 역방향을 둘 다 준다. 즉 "보내는 값 = 가루 값"이다(`formula_dust_eq`). 켜진 가루는 `Unpowered`가 아니므로 커버리지가 기여 관계를 준다. 정당화 규칙으로 기여자의 `Rank`가 더 작다. 기여자가 가루이면 `Rank` 귀납으로 내려간다(`dust_driver`). 처음 만나는 가루 아닌 원천이 구동자다. 같은 선(`DustConn`) 위에 있고, `Rank`가 출발 가루보다 작고, 지나온 관계가 모두 값을 복사하므로 모든 경우에 정확히 가루의 값을 보낸다. 이것이 정확성 조항 (3)이다.
+4. **`WireRanked.weak`.** 켜진 블록의 커버리지 기여자는 그 경우에 켜져 있다. 토치·리피터·레버라면 블록이 강전원이 되어 가정과 모순이다. 블록→블록 관계는 없다. 남는 것은 켜진 가루이고 `Rank`가 더 작다.
+5. `ρ < K`는 `Bounded`(`Rank ≤ rank_levels`)에서 온다.
+
+필요한 Φ 규칙: 건전성(`Mode.formula`), 정당화(`OrderRules`, `RankOn`), 커버리지, `UnpoweredOff`, `KindsCover`, `Bounded`. 물리 쪽은 S-a(`settled_of_phi`)만 쓴다.
+
+결론: **기본 모드 클래스 네트워크 하한은 이제 Φ 해에 대해 Lean 정리다**(N2·N3·N4의 기본 모드 값, 예를 들어 NAND2 9, XOR2 2x6x4의 20과 MUX 3x6x4의 18의 "사영 논증" 고리). 남은 신뢰 지점은 Φ의 Lean 옮겨 적기(`lean_rule_drift`가 감시)와 Rust `encode_network`와 `ClassNet`의 차이(4절 D1–D9, D11)다.
+
+### 8.3 병합 모드 반례
+
+```
+z = 1:   A  B  W  C  D        A, C: 서쪽 면에 붙은 레버(A는 B에, C는 D에)
+z = 0:         S              S: 가루 W의 받침
+```
+
+경우 비트 0은 레버 `A`, 비트 1은 레버 `C`다(4경우).
+
+- 경우 `A`(k = 1): `A`가 `B`를 강전원으로 만들고, `B`가 옆 가루 `W`를 구동한다. `W`를 구동하는 다른 원천은 꺼져 있다(`cx_driver_A`).
+- 경우 `C`(k = 2): `C`가 `W`를 켠다. `W`는 `C` 쪽으로 이어진 선이라 서쪽 `B`를 가리키고, `B`는 약전원만 받는다.
+- 클래스(`cx_classes`): `W`와 `B`는 `A ∨ C`(0b1110), `B`의 강전원 마스크는 `A`(0b1010).
+
+`cx_merged_phi`(`physical_merged`의 적용)는 이 배치가 병합 Φ 해임을 보인다. 즉 eager 병합 Φ, `lazy_dust_merge`의 경우별 가루 절(`DustCovered`), 모든 경우의 강전원 그래프 foundedness(그래서 모든 lazy 루프 절)를 만족한다. `GateAcyclic`(단계 0)도 성립한다.
+그러나 `cx_not_wireRanked : ¬ WireRanked cxW_ cxSt 4 ρ K true`다(모든 `ρ`, `K`).
+경우 `A`의 가루 조항은 `ρ B < ρ W`를, 경우 `C`의 약전원 조항은 `ρ W < ρ B`를 요구한다. 5절 "한계"에서 예상한 배치가 실제로 Φ 해다.
+
+**사영 결론은 이 배치에서 참이다.** 네트워크 노드 `D(1110)`, `S(1110, 1010)`(B), `S(1110, 0)`(S), `S(1100, 1100)`(D)에 순위 D=1, B=2, S=2, `S(1100,1100)`=1을 주면 된다.
+`D`의 원천은 경우 1에서 입력 `A`(`DustSrc`의 입력 선택지, `Sub A (A ∨ C)`, 순위 > 0), 경우 2와 3에서 입력 `C`다. `B`의 기여는 경우 2에서 `D`다.
+비용은 2 + 4 = 6 ≤ 6블록이다. 깨지는 것은 결론이 아니라 `WireRanked`라는 증명 수단이다.
+
+### 8.4 가장 약한 고치기
+
+두 방향을 비교했다.
+
+| 방향 | 내용 | 반례 처리 | 비용 |
+|---|---|---|---|
+| Φ 규칙 추가 | 병합 모드에서도 블록이 끼는 기여(블록→가루, 가루→블록)에 `Rank` 순서를 강제 | 반례를 Φ에서 지운다 | 물리적으로 정상이고 `GateAcyclic`인 배치를 잃는다(`physical_merged`의 보존 성질이 깨짐). 병합 모드의 최적값이 바뀔 수 있다 |
+| 가정 약화(네트워크 쪽) | `WireRanked.dust`에서 구동자가 블록이면 대신 그 블록의 **강전원 원천**을 원천으로 쓸 수 있게 한다 | 레버면 `DustSrc`의 입력 선택지(순위 > 0만 필요), 바닥 토치면 `T x` 선택지 | Φ를 바꾸지 않는다 |
+
+권장은 두 번째다(**논증**, Lean 미증명). 근거:
+
+- 블록 `B`가 경우 `k`에 가루를 구동하면 `B`는 그 경우에 강전원이고, 켜진 강전원 원천(토치·리피터·레버)이 있다(`strongPowered_iff`).
+- 레버: `DustSrc`의 입력 선택지는 물리 인접을 요구하지 않는다. 병합 모드 조건은 `Sub (레버 클래스) d`다. 순방향 건전성 두 번(레버→블록 강전원, 블록→가루)으로 성립한다. 순위 조건은 `0 < rank (D d)`뿐이고 가루 키는 항상 양수다(`key_pos_wire`).
+- 바닥 토치: 토치→블록→가루가 모두 `FeedsStaged`라서 단계가 단조이고, 같은 단계에서는 문이 선보다 키가 작다(`key_lt_gate_wire`). 그래서 `rank T < rank D`다.
+- 남는 경우는 **리피터 → 블록 → 가루**다. `DustSrc`에는 리피터를 블록 너머의 원천으로 쓰는 선택지가 없다(`repDust`는 리피터 출력 칸이 가루일 때만). 여기에는 `ρ B < ρ W`가 계속 필요하다. 이 경우까지 없애려면 `DustSrc`에 "블록 노드를 향한 리피터 클래스 `x`, `rank (R x) < rank (D d)`" 선택지를 넣어야 하고, 이것은 Rust `encode_network`의 절을 바꾸는 일이다(하한이 약해질 수 있다).
+
+그래서 병합 모드에 남는 가정은 "리피터가 강전원으로 만든 블록이 구동하는 가루가 다른 경우에 그 블록에 약전원을 주지 않는다(전역 순서가 있다)"로 좁힐 수 있다. 이것을 증명하려면 `proj_dust`를 바꿔야 하므로 `GeoProjection.lean` 수정이 필요하다(이번 범위 밖, 다음 단계).
+
+### 8.5 표 4의 변화
+
+- D10: 기본 모드 닫힘. 병합 모드는 `DustUniform`만 닫힘, `WireRanked`는 반례가 있어 가정으로 남음.
+- D1–D9, D11: 변화 없음. 이번 작업은 Lean 술어와 Rust 절의 차이가 아니라 Φ와 사영 가정 사이의 고리만 다룬다.
+
+### 8.6 다음 단계
+
+1. 8.4의 약화된 `WireRanked'`(블록 구동자를 강전원 원천으로 바꿀 수 있음)로 `proj_dust`를 다시 증명하고, 병합 모드 Φ 해에서 리피터 경우만 남기는 정리를 만든다. 남은 리피터 경우가 Φ에서 거짓인지(반례가 있는지)도 같은 방식으로 확인한다.
+2. 차분 시험(4절)과 묶어서, Rust 기본 모드 해마다 `phi_class_network_bound_default`의 가정(`EagerPhi` 등)을 `PhiCheck`의 유한 검사기로 확인한다.
+
+### 8.7 재현
+
+```bash
+cd formal && ~/.elan/bin/lake build
+```
+
+```bash
+cd formal && ~/.elan/bin/lake exe site-export
+```
+
+측정: `GeoPhiBridge.lean` 단독 검사 0.9 s(의존 모듈 캐시 있음). site-export: `sorry 0, native 0, audited 501/501`. CPU 잠금이 필요한 측정은 없다.
