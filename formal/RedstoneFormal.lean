@@ -55,6 +55,7 @@ import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
+import RedstoneFormal.Domain.GeoTight5AB
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchQuota
