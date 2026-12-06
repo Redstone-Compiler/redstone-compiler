@@ -1,4 +1,4 @@
-"""Abstract-geometry experiments behind G4 (`docs/geometric_network_bound.md` 10절).
+"""Abstract-geometry experiments behind G4 (`docs/geometric_network_bound.md` 11절).
 
 Each model lists the adjacency facts that the Lean files derive from S0 (torch under / beside
 its block, repeater reads its back and drives its front, lever hangs on a block, repeater and

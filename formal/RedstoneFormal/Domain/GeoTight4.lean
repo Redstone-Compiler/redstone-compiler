@@ -1,7 +1,7 @@
 import RedstoneFormal.Domain.GeoTight
 
 /-!
-# Track G4: tight XOR2 node sets beyond the G3 survivors (`docs/geometric_network_bound.md` 10절)
+# Track G4: tight XOR2 node sets beyond the G3 survivors (`docs/geometric_network_bound.md` 11절)
 
 At the default-Φ budget 16 the G3 evaluator leaves 32 XOR2 node sets. Twenty of them have
 14 nodes, so a 16-block layout realising one of them is tight (`Tight.tight_unique`): every
@@ -26,7 +26,7 @@ open RedstoneFormal.Physics RedstoneFormal.Geo RedstoneFormal.Domain RedstoneFor
 
 /-- The G3 survivors' nodes plus the extra blocks `S(2,2)`, `S(4,4)`. (The torch repeaters
 `R(3)`, `R(5)` are not covered: with them the adjacency facts alone admit placements, see
-`docs/geometric_network_bound.md` 10절.) -/
+`docs/geometric_network_bound.md` 11절.) -/
 def xorNodesC : List Node :=
   [.S 6 6, .S 10 10, .S 11 11, .S 12 12, .S 13 13, .S 2 2, .S 4 4, .T 2, .T 3, .T 4, .T 5,
     .R 10, .R 12, .R 2, .R 4, .R 6, .D 6]

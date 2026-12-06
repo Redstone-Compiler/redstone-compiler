@@ -90,6 +90,7 @@ fn lean_backed(merged: bool, max_visits: u64) -> Options {
         torch_support: true,
         xor_tight: !merged,
         xor_tight4: !merged,
+        xor_tight5r: !merged,
         merged_rep_src: merged,
         max_visits,
     }
