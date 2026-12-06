@@ -35,6 +35,8 @@ import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
+import RedstoneFormal.SearchMirror
+import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoMergedNet
 
@@ -1904,6 +1906,49 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 /-- info: 'RedstoneFormal.Search.Core.inverter111_lemma' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.inverter111_lemma
 
+/-! ## Track S3: semantic leaf and box-mirror references (`SearchCheckS3.lean`, `SearchMirror.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Core.det_world' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.det_world
+
+/-- info: 'RedstoneFormal.Search.Core.worldRefuted_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.worldRefuted_sound
+
+/-- info: 'RedstoneFormal.Search.Core.semOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.semOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.staged_box' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.staged_box
+
+/-- info: 'RedstoneFormal.Search.Core.realizes_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.realizes_mirror
+
+/-- info: 'RedstoneFormal.Search.Core.blocks_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.blocks_mirror
+
+/-- info: 'RedstoneFormal.Search.Core.ExtA.mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.ExtA.mirror
+
+/-- info: 'RedstoneFormal.Search.Core.noSettled_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.noSettled_sound
+
+/-- info: 'RedstoneFormal.Search.Core.clock124_noSettled' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.clock124_noSettled
+
+/-- info: 'RedstoneFormal.Search.Core.checkT3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkT3_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS3_sound
+
+/-- info: 'RedstoneFormal.Search.Core.copy132_sem' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.copy132_sem
+
+/-- info: 'RedstoneFormal.Search.Core.copy132_lemma' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.copy132_lemma
+
+/-- info: 'RedstoneFormal.Search.Core.inverter211_mref' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.inverter211_mref
 /-! ## Track G3: tight layouts and the XOR2 survivors (`Domain/GeoTight.lean`) -/
 
 /-- info: 'RedstoneFormal.Domain.Tight.extra_cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
