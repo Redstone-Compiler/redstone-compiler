@@ -28,6 +28,7 @@ import RedstoneFormal.OptCertificate
 import RedstoneFormal.XorSplit
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.Domain.GeoProjection
+import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.SearchCheckS1
 
@@ -1693,6 +1694,31 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 /-- info: 'RedstoneFormal.Domain.Proj.wireRanked_of_no_dust' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Proj.wireRanked_of_no_dust
 
+-- y and xy mirrors of S0 (`Domain/MirrorY.lean`)
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.dustNeighbors_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.dustNeighbors_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.dustTarget_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.dustTarget_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.cellSettled_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.cellSettled_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.settled_mirror_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.settled_mirror_iff
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.implementsAll_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorXY.mw_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorXY.mw_eq
+
+/-- info: 'RedstoneFormal.Domain.MirrorXY.settled_mirror_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorXY.settled_mirror_iff
+
+/-- info: 'RedstoneFormal.Domain.MirrorXY.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorXY.implementsAll_mirror
 /-! ## Φ solutions satisfy the projection hypotheses (D10): `Domain/GeoPhiBridge.lean` (docs/class_network_projection.md 8절) -/
 
 /-- info: 'RedstoneFormal.Domain.PhiNet.air_off' depends on axioms: [propext, Quot.sound] -/

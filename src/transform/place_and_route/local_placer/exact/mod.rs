@@ -87,6 +87,8 @@ mod fast_opt_l0;
 #[cfg(test)]
 mod fast_opt_s0;
 #[cfg(test)]
+mod mirror_closure;
+#[cfg(test)]
 mod fast_opt_s1;
 mod tiling;
 mod timing;

@@ -30,13 +30,14 @@ dominance) 규칙을 다룬다. 배치를 버려도 되지만, 버린 배치마�
   - 물리층(S0): 평행 이동 불변성(`settled_comp_iff`), 읽히지 않는 고체의 무영향
     (`unread_solid_settled_iff`, D1′와 D1의 물리 근거).
   - 물리층(S0): x거울 불변성(`Mirror.settled_mirror_iff`, `Mirror.implementsAll_mirror`).
-    기존 거울 lex-leader 규칙의 물리 근거 중 x축 절반이다.
+    y거울·xy거울은 후속 작업에서 증명했다(`MirrorY`, `MirrorXY`,
+    [`mirror_yxy.md`](mirror_yxy.md)). 기존 거울 lex-leader 규칙의 S0 근거가 모두 정리다.
   - 반례 하나: 가루 옆 고체는 지울 수 없다.
 - **증명하지 않은 것.** Φ(배치기가 실제로 찾는 집합 S)가 이 사상들에 닫혀 있다는
   사실은 측정이다. 작은 상자 10개에서 S를 전수 열거해 고체 제거·평행 이동·입력 교환의
-  상이 모두 S 안에 있음을 확인했다(반례 0). 거울 대칭은 S0 쪽만 x거울(동↔서)에 대해
-  증명했다(`Mirror.settled_mirror_iff`). y거울·xy거울은 같은 방식이지만 Lean으로 옮기지
-  않았고, Φ가 거울에 닫혀 있다는 것은 측정이다.
+  상이 모두 S 안에 있음을 확인했다(반례 0). 거울 대칭은 S0 쪽을 x·y·xy 모두 증명했다
+  (`Mirror.settled_mirror_iff`, `MirrorY.settled_mirror_iff`, `MirrorXY.settled_mirror_iff`).
+  Φ가 거울에 닫혀 있다는 것은 측정이다([`mirror_yxy.md`](mirror_yxy.md) 3절).
 - **속도.** 1초 목표에 기여하지 못했다. 2×4×3 AND/NAND의 최적 증명은 규칙을 다 켜도
   2.3–6.4초이고, 대부분이 최적−1 예산의 마지막 UNSAT(약 5.5초)이다. 이 UNSAT은 규칙에
   따라 ±10–20% 안에서만 움직인다. D2가 가장 일관되게 줄였고(UNSAT 5–20%), D3는 단독으로
@@ -49,6 +50,8 @@ dominance) 규칙을 다룬다. 배치를 버려도 되지만, 버린 배치마�
      의 수치는 다시 재야 한다.
   2. Rust 시뮬레이터의 전이 검사는 거울 대칭이 아니다. 1×4×3 NOR의 V 배치 2개는
      정착 함수가 정확히 거울상인데도 거울상이 전이 검사에서 떨어진다(4.3절).
+     **후속:** 원인은 리피터 버그(99b75e9)의 레버 구동 순서 의존이었고 고친 뒤 거울
+     반례는 0이다([`mirror_yxy.md`](mirror_yxy.md) 4절).
 
 ## 1. 최적성 보존의 뜻 (Lean 추상층)
 
@@ -81,7 +84,7 @@ OptPreserving S R cost := ∀ x ∈ S, ∃ y ∈ S, R y ∧ cost y ≤ cost x
 | D1′ 읽히지 않는 고체 | `Solid(c) ⇒` 이웃 가루 ∨ c에 붙은 토치·레버 ∨ c에서 입력을 읽는 리피터 ∨ c 위 리피터 | c를 공기로: cost −1 | **증명됨** `unread_solid_settled_iff` | **측정** 반례 0 |
 | D2 평행 이동 앵커 | 바닥(z=0)에 블록. x면(x=0 또는 x=dx−1)에 블록 또는 x=1·dx−2에 x축 리피터. y도 같음 | 한 칸 낮은 면 쪽으로 이동: cost 같음 | **증명됨** `settled_comp_iff`, `implementsAll_translate` | **측정** 반례 0(수정 후) |
 | D3 입력 교환 | 넷리스트 자기동형이 a↔b를 바꾸면: b 레버가 칸 c에 있으면 a 레버가 c보다 앞 칸에 | a, b 레버 교환: cost 같음 | 입력 재명명 `implementsAll_swap_symmetric`(자명) | **측정** 반례 0 |
-| (기존) 거울 lex-leader | `mirror_tuples`, 토치 위치 비교 | x, y, xy 거울 | x거울: **증명됨** `Mirror.settled_mirror_iff`(S0). y·xy: 가정. V 측정은 4.3절 | 기존 가정 |
+| (기존) 거울 lex-leader | `mirror_tuples`, 토치 위치 비교 | x, y, xy 거울 | **증명됨** x `Mirror.settled_mirror_iff`, y `MirrorY.settled_mirror_iff`, xy `MirrorXY.settled_mirror_iff`(S0) | **측정** 반례 0(`mirror_closure.rs`, [`mirror_yxy.md`](mirror_yxy.md)) |
 
 적용 범위:
 
@@ -153,7 +156,8 @@ z=0이 비어 있을 수 없다.
 | B 고체 | `cellSettled_iso`, `unread_solid_settled_iff`, `IsolatedSwap.unread`, `isolated_solid_settled_iff`, `implementsAll_remove_{unread,isolated}_solid`, `isolatedSwap_removeAt` | 증명됨 |
 | B 거울 | `Mirror.{conn,points,strongPowered,dustPowered,drivesDust,dustNeighbors,dustTarget,repeaterInput,cellSettled}_mirror`, `Mirror.settled_mirror_iff`, `Mirror.implementsAll_mirror`(x ↦ −x, 동↔서 방향 재명명). `dustNeighbors`는 순서가 바뀌므로 순열(`List.Perm`)로 말하고 `foldl max`의 순열 불변(`foldl_max_perm`)으로 넘긴다 | 증명됨 |
 | 반례 | `DominanceExamples.e_settled_with_solid`, `e_unsettled_without_solid` | 증명됨(`decide`) |
-| 미착수 | S0의 y거울·xy거울(같은 증명 틀로 가능), Φ가 각 사상에 닫혀 있음 | 측정만 |
+| B 거울 y·xy | `MirrorY.{conn,points,strongPowered,dustPowered,blockPowered,drivesDust,dustNeighbors,dustTarget,repeaterInput,cellSettled}_mirror`, `MirrorY.settled_mirror_iff`, `MirrorY.implementsAll_mirror`(y ↦ −y, 남↔북), `MirrorXY.mw_eq`(180° 회전 = x거울 ∘ y거울), `MirrorXY.settled_mirror_iff`, `MirrorXY.implementsAll_mirror`. `Domain/MirrorY.lean`, [`mirror_yxy.md`](mirror_yxy.md) | 증명됨 |
+| 미착수 | Φ가 각 사상에 닫혀 있음(거울 포함) | 측정만 |
 
 모두 `sorry`·`native_decide` 없이 `lake build`를 통과한다. `Audit.lean`에 공리 가드를
 더했다(`propext`, `Classical.choice`, `Quot.sound` 이하).
@@ -240,6 +244,11 @@ z=2: (0,0) Torch (0,1) Lever(N) (0,2) Solid (0,3) Lever(S)
 경우에 따라 달라진다(`transition = None`). Rust 시뮬레이터의 갱신 순서가 방향에 의존한다는
 뜻이다. Minecraft의 갱신 순서도 방향 의존이라 물리적으로도 있을 법한 현상이다. 이 경우는
 S0(정착 의미론)의 대칭으로 설명되지 않는다.
+
+**후속(2026-12-06):** 이 현상은 리피터가 낡은 값을 남기던 시뮬레이터 버그(99b75e9)였다.
+버그는 같은 틱에 바꾸는 두 레버의 구동 순서에 반응했고, 원 배치도 레버 순서를 바꾸면
+같은 전이에서 떨어진다. 현재 시뮬레이터에서는 NOR |V_free| = 34,832, 거울 반례 0이다.
+아래 함의는 당시 시뮬레이터 기준이다. 자세한 표는 [`mirror_yxy.md`](mirror_yxy.md) 4절.
 
 함의: 기존 거울 lex-leader는 "검증된 배치 집합"에 대해서는 엄밀히 최적성 보존이 아니다.
 최적 배치가 모두 이런 비대칭 배치라면 거울 규칙이 남긴 쪽이 검증에서 떨어질 수 있다.
@@ -345,9 +354,8 @@ XOR 2×6×4(8 workers, 120 s, 시드 1): 세 변형 모두 시간 안에 최적�
   수준의 극성 선택은 합성 단계(`exact::synthesize`)의 일이다.
 - **90° 회전.** dx = dy인 상자에만 해당한다. 공통 인스턴스에 정사각 상자가 없어서
   구현하지 않았다. 거울과 같은 방향 재명명 증명이 필요하다.
-- **S0의 y거울·xy거울 증명.** x거울(`Mirror` 절)과 같은 틀(방향 재명명 + `dustNeighbors`
-  순열)로 된다. 옮기지 않았다. 4.3절 때문에 S0 증명만으로는 Rust 검증을 통과한 집합의
-  대칭이 보장되지 않는다(S0는 정착 의미론이고, 차이는 시뮬레이터의 전이 검사에 있다).
+- ~~**S0의 y거울·xy거울 증명.**~~ 완료: `MirrorY`, `MirrorXY`([`mirror_yxy.md`](mirror_yxy.md)).
+  4.3절의 전이 검사 차이는 시뮬레이터 버그였고 고쳐졌다.
 - **Φ 닫힘의 증명.** Lean `Phi.lean`의 `ElecPhi`에 대해 "고립 고체 제거·이동 후에도
   Φ를 만족한다"를 보이면 측정을 정리로 바꿀 수 있다. 큰 작업이라 측정으로 두었다.
 
