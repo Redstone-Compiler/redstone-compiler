@@ -38,3 +38,8 @@ supportInterpreter = true
 [[lean_exe]]
 name = "search-check"
 root = "SearchTreeCheck"
+
+# Track V-CNF: compares the Rust Φ CNF with the Lean regrounding (see docs/cnf_grounding_check.md).
+[[lean_exe]]
+name = "cnf-check"
+root = "CnfCheck"

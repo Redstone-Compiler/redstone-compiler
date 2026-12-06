@@ -40,6 +40,7 @@ import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.Domain.GeoMergedNet
+import RedstoneFormal.CnfSound
 
 /-!
 # Axiom audit
@@ -2147,3 +2148,35 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
+
+/-! Track V-CNF: the encoder mirror and the final-CNF trace checker (`docs/cnf_grounding_check.md`). -/
+
+/-- info: 'RedstoneFormal.CnfGround.F.flatten_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.flatten_spec
+
+/-- info: 'RedstoneFormal.CnfGround.F.eval_junction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.eval_junction
+
+/-- info: 'RedstoneFormal.CnfGround.F.eval_neg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.eval_neg
+
+/-- info: 'RedstoneFormal.CnfGround.childLits_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.childLits_spec
+
+/-- info: 'RedstoneFormal.CnfGround.litVal_litOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.litVal_litOf
+
+/-- info: 'RedstoneFormal.CnfGround.normClause_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.normClause_sound
+
+/-- info: 'RedstoneFormal.CnfGround.require_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.require_sound
+
+/-- info: 'RedstoneFormal.CnfGround.cardValid_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.cardValid_sound
+
+/-- info: 'RedstoneFormal.CnfGround.checkTrace_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.checkTrace_sound
+
+/-- info: 'RedstoneFormal.CnfGround.expectedFinal_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.expectedFinal_sound
