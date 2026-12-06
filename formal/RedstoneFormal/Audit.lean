@@ -26,6 +26,8 @@ import RedstoneFormal.ClassNetwork
 import RedstoneFormal.ClassCnf
 import RedstoneFormal.OptCertificate
 import RedstoneFormal.XorSplit
+import RedstoneFormal.SearchCheck
+import RedstoneFormal.Domain.GeoProjection
 
 /-!
 # Axiom audit
@@ -1581,3 +1583,110 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 
 /-- info: 'RedstoneFormal.XorSplit.yz_groups_sub' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms XorSplit.yz_groups_sub
+/-! ## Search proof trees (track S0): `SearchSpec.lean`, `SearchCheck.lean` -/
+
+/-- info: 'RedstoneFormal.Search.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.check_sound
+
+/-- info: 'RedstoneFormal.Search.checkWith_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.checkWith_sound
+
+/-- info: 'RedstoneFormal.Search.checkAt_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.checkAt_sound
+
+/-- info: 'RedstoneFormal.Search.optimal_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.optimal_of_check
+
+/-- info: 'RedstoneFormal.Search.ext_baseDom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.ext_baseDom
+
+/-- info: 'RedstoneFormal.Search.Box.cells_nodup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Box.cells_nodup
+
+/-- info: 'RedstoneFormal.Search.noTorch_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.noTorch_sound
+
+/-- info: 'RedstoneFormal.Search.bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.bound_sound
+
+/-- info: 'RedstoneFormal.Search.inverter132_no_two_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.inverter132_no_two_blocks
+
+/-- info: 'RedstoneFormal.Search.inverter111_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.inverter111_none
+
+/-- info: 'RedstoneFormal.Search.pruneUnsupported' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.pruneUnsupported
+
+/-- info: 'RedstoneFormal.Search.forceSupport' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.forceSupport
+/-! ## Class-network projection (G0): `Domain/GeoNetwork.lean`, `Domain/GeoProjection.lean` (docs/class_network_projection.md) -/
+
+/-- info: 'RedstoneFormal.Domain.Net.nodup_flatMap_fiber' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Net.nodup_flatMap_fiber
+
+/-- info: 'RedstoneFormal.Domain.Net.exists_min' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Net.exists_min
+
+/-- info: 'RedstoneFormal.Domain.Net.length_filter_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Net.length_filter_lt
+
+/-- info: 'RedstoneFormal.Domain.Net.nodes_le_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Net.nodes_le_cost
+
+/-- info: 'RedstoneFormal.Domain.Net.compress_classNet' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Net.compress_classNet
+
+/-- info: 'RedstoneFormal.Domain.Proj.feeds_dust_symm' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.feeds_dust_symm
+
+/-- info: 'RedstoneFormal.Domain.Proj.dust_driven' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.dust_driven
+
+/-- info: 'RedstoneFormal.Domain.Proj.rep_on' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.rep_on
+
+/-- info: 'RedstoneFormal.Domain.Proj.torch_on' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.Proj.torch_on
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_torch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_torch
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_attach_one' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_attach_one
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_under_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_under_wf
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_strong' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_strong
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_contrib' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_contrib
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_dust' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_dust
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_rep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_rep
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_outputs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_outputs
+
+/-- info: 'RedstoneFormal.Domain.Proj.proj_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.proj_count
+
+/-- info: 'RedstoneFormal.Domain.Proj.phys_projects_to_network' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.phys_projects_to_network
+
+/-- info: 'RedstoneFormal.Domain.Proj.phys_projects_to_network_impl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.phys_projects_to_network_impl
+
+/-- info: 'RedstoneFormal.Domain.Proj.class_network_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.class_network_bound_sound
+
+/-- info: 'RedstoneFormal.Domain.Proj.dustUniform_of_no_dust' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.Proj.dustUniform_of_no_dust
+
+/-- info: 'RedstoneFormal.Domain.Proj.wireRanked_of_no_dust' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Proj.wireRanked_of_no_dust

@@ -33,3 +33,8 @@ root = "TickCheck"
 name = "site-export"
 root = "SiteExport"
 supportInterpreter = true
+
+# Track S0: checks search proof trees (see docs/search_proof_trees.md).
+[[lean_exe]]
+name = "search-check"
+root = "SearchTreeCheck"
