@@ -104,8 +104,8 @@ mod s3_sem;
 mod s4_comp;
 #[cfg(test)]
 mod s5_exact;
+#[cfg(test)]
 mod cnf_grounding;
-mod s4_comp;
 mod s3_bin;
 #[cfg(test)]
 mod fast_opt_status;
