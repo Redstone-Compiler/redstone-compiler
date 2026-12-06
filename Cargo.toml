@@ -9,6 +9,7 @@ members = [
     "crates/nbt-sim-wasm",
     "crates/rsdsl",
     "crates/stage-relax",
+    "crates/exact-core",
 ]
 resolver = "2"
 
@@ -45,3 +46,5 @@ cadical = "0.1.16"
 rsdsl = { path = "crates/rsdsl" }
 # Gate-cycle acceptance (stage relaxation), translated to Lean by Aeneas (formal-aeneas/).
 stage-relax = { path = "crates/stage-relax" }
+# Search core of track S1 (propagators, static bound), translated to Lean by Aeneas (formal-aeneas/).
+exact-core = { path = "crates/exact-core" }
