@@ -79,6 +79,8 @@ mod fast_opt_xor;
 #[cfg(test)]
 mod fast_opt_n3;
 #[cfg(test)]
+mod fast_opt_n4;
+#[cfg(test)]
 mod fast_opt_library;
 mod tiling;
 mod timing;
@@ -503,6 +505,12 @@ pub struct ExactTuning {
     /// cubes that covers every network within a budget
     /// (`class_bound::node_sets`) splits that budget (`fast_opt_n3_cubes`).
     pub class_cnf_cube: Option<Vec<(char, usize, u64, bool)>>,
+    /// Restrict input `.0`'s switch to the sites `.1` *after* the instance's
+    /// symmetry was decided (a search split, track N4,
+    /// `docs/fast_optimal_xor_closed.md`). Unlike `input_sites` it keeps
+    /// the mirror rule on, so a partition of the candidate sites splits the
+    /// same symmetry-reduced problem.
+    pub split_input_sites: Option<(String, Vec<(Position, Direction)>)>,
     /// With `optimize`: answer from a certified-optimum library directory
     /// (`library.rs`) before searching. A hit is re-solved with every cell
     /// fixed (so it is decoded and simulator-verified like any layout) and
@@ -644,6 +652,7 @@ impl Default for ExactTuning {
             class_cnf: false,
             class_cnf_levels: 0,
             class_cnf_cube: None,
+            split_input_sites: None,
             library: None,
             library_lean: None,
             dominance: Dominance::default(),

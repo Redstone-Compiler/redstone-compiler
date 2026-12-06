@@ -85,7 +85,7 @@ fn fast_opt_n3_run() {
 }
 
 /// Parses the `Debug` form of a cube, `[(T(3), true), (S(1, 0), false)]`.
-fn parse_cube(text: &str) -> Vec<(super::class_bound::Node, bool)> {
+pub(super) fn parse_cube(text: &str) -> Vec<(super::class_bound::Node, bool)> {
     use super::class_bound::Node;
     let mut cube = Vec::new();
     let mut rest = text.trim().trim_start_matches('[').trim_end_matches(']');
