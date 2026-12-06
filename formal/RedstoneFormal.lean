@@ -57,6 +57,9 @@ import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
 import RedstoneFormal.Domain.GeoMergedNet
 import RedstoneFormal.Domain.GeoTightMerged
+import RedstoneFormal.Domain.GeoCert
+import RedstoneFormal.Domain.GeoCertBound
+import RedstoneFormal.Domain.GeoCertExamples
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchQuota

@@ -57,3 +57,7 @@ root = "SearchFastCheck"
 [[lean_exe]]
 name = "opt-check"
 root = "OptCheck"
+# Track G-cert: checks class-network bound certificates (see docs/geometric_network_bound.md 11절).
+[[lean_exe]]
+name = "geo-cert-check"
+root = "GeoCertCheck"

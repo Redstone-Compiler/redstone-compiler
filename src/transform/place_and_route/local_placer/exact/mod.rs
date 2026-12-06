@@ -89,6 +89,8 @@ mod fast_opt_s0;
 #[cfg(test)]
 mod geo_bound;
 #[cfg(test)]
+mod geo_cert;
+#[cfg(test)]
 mod mirror_closure;
 #[cfg(test)]
 mod merged_xor14;

@@ -635,3 +635,131 @@ python3 tools/geo_bound/abs_xor_g4.py
 cargo test --release --lib merged_xor14
 GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
+
+## 11. G-cert: 열거기 완전성을 확인 가능한 증명서로 (`GeoCert.lean`)
+
+2026-12-06 추가(트랙 G-cert). 지금까지 `geo_bound.rs` 열거기의 값("레버 + 비용이 `b`보다 작은 클래스 네트워크는 없다")은
+열거가 빠짐없다는 **논증**이었다. 이 절은 그 부분을 Lean 검사기와 건전성 정리로 바꾼다. SAT은 쓰지 않는다.
+Lean `formal/RedstoneFormal/Domain/{GeoCert,GeoCertBound,GeoCertExamples}.lean`(네임스페이스
+`RedstoneFormal.Domain.GeoCert`), 실행 파일 `lake exe geo-cert-check`(`formal/GeoCertCheck.lean`), Rust 방출기
+`exact/geo_cert.rs`(`#[cfg(test)]`), 변환기 `tools/geo_cert/to_lean.py`. `sorry`·`native_decide` 없음, 공리 가드는
+`Audit.lean` 끝 "Track G-cert" 절(표준 공리 `propext`, `Classical.choice`, `Quot.sound`만).
+
+### 11.1 설계 선택: (a) 증명서 트리 (논증)
+
+두 길을 비교했다.
+
+- (a) Rust가 분기 트리를 내고 Lean 검사기가 확인한다. 검사기는 인스턴스에서 의무를 스스로 계산하므로 Rust를 믿지 않는다.
+- (b) Lean 안에서 열거기를 다시 짜고 `decide`로 돌린다.
+
+(a)를 골랐다. 이유: 열거기는 노드 집합을 넓게 훑지만(XOR2에서 수억 방문) 증명서는 의무 절이 정한 가지만 따라가면 되고,
+A 등급에서 트리가 수십 분기로 작았다(11.4). 그 크기면 커널 `decide`로 확인되므로 신뢰 실행 파일도 필요 없다.
+(b)는 열거기의 가지치기(지지 과부하, 간섭, `xor_tight`)를 모두 Lean으로 옮기고 증명해야 하고, 커널 평가가 수억 방문을 견디지 못한다.
+대가로 (a)의 완화는 열거기보다 약할 수 있다. 실제로 기본 플래그(지지·간섭 없음) 열거기 값과는 A 등급 10개와 XOR2에서 같다(11.4).
+
+### 11.2 형식과 검사기
+
+**추상 노드와 원자.** `ClassNet`의 블록 노드 `S s h`는 `N`비트 위의 강전원 비트를 가질 수 있지만 모든 절은 아래 `N`비트만 읽는다.
+그래서 증명서는 `norm N x`(강전원 마스크를 `N`비트로 자름)로 말한다(유한 우주). 원자(`Atom`)는 둘이다.
+`node a`는 "노름이 `a`인 노드가 있다"이고, `att i y`는 "레버 `i`가 노름 `y`인 블록에 붙는다"이다(`PresA`).
+레버는 블록 하나에만 붙으므로(`attach_one`) 경로에서 `att i y`가 참이면 다른 `att i y'`는 거짓으로 친다(`effNeg`, `effNeg_sound`).
+
+**의무.** 검사기가 인스턴스(`Inst`: `N`, 입력 마스크, 출력, 모드, 어휘)만으로 계산한다.
+
+- 순위 의무 `rkA`(`rawRk`에서): 원자가 있으면 멤버 하나가 더 낮은 순위로 있다(`rkA_sound`). 출처는 `torch`, `strong`, `contrib`,
+  `dust`, `rep`과 단일 토치 의무 `blockObl`이다. `blockObl`은 블록 아래 토치가 하나뿐이라서 레버가 없는 경우들이 원천 하나를
+  공유해야 한다는 뜻이다(`caseSets`, `blockObl_sound`). 레버가 맡을 수 있는 경우는 뺀다.
+- 무순위 의무 `urA`: `dust_support`, `rep_support`, 그리고 블록마다 `blockA`(강전원 경우마다 레버 부착 또는 원천 노드).
+- 전역 절 `glA`: 출력, 레버마다 `att` 절 하나(`m ⊆ s`인 블록만).
+
+**트리.** `Tree`는 원자 하나로 갈라지는 이진 트리이고 잎은 절 목록이다. 잎의 각 절은 경로에 대해 *유효*해야 한다(`valid`).
+(i) 참으로 정한 원자의 전역·무순위·순위 의무인데 참 원자가 아무도 만족시키지 않고, 멤버가 `effNeg`이거나 절에 나열된 것.
+(ii) 접지 절: `G = ground`(참 집합 안에서 접지되는 노드)이고 참 집합 \ `G`의 노드마다 `G` 밖 의무의 멤버가 정해졌거나 나열된 것.
+(ii)의 건전성은 `exists_min`으로 참 집합 \ `G`의 가장 낮은 순위 노드를 잡는다. 따라서 `ground`가 어떤 목록이어도 건전하다.
+유효한 절은 참 집합 밖의 있는 원자를 하나 포함한다(`valid_sound`). 잎이 닫히는 조건: 빈 유효 절이 있거나,
+절이 모두 노드 원자이고 서로소이며 `입력 수 + |참 노드| + |절 수| ≥ b`(서로 다른 증인, `witnesses`).
+
+**버리는 정보.** 토치·리피터 다중도(`below`, `repIn` 단사)는 쓰지 않는다. 지지 과부하, 간섭, `xor_tight`도 쓰지 않는다.
+그래서 증명서가 닿는 값은 기본 플래그 열거기 값이다.
+
+**형식 `geo-cert/1`(JSON).** `{format, name, N, inputs, outputs, merged, vocab, bound, table, tree}`.
+`table`은 원자 목록(`["T",c,h]`/`["S",c,h]`/... 또는 `["A",lever,s,h]`)이고 `tree`는 자식 먼저 나열한 노드
+(`{"leaf":[[원자 번호..]..]}` 또는 `{"split":i,"yes":j,"no":k}`)다. `vocab`과 인스턴스는 증명서가 아니라 정리의 가정 쪽에서
+맞춰진다(`Matches`).
+
+**빠른 검사기.** `checkCertFast I b U t`는 `U`의 원자마다 `rkA`/`urA`를 미리 계산해 표로 두고(`tblOf`, Lean이 계산, 증명서에서 읽지 않음)
+잎마다 접지 계산을 나눠 쓴다. `checkCertFast_eq : checkCertFast I b U t = checkCert I b t`(**증명됨**), 따라서
+`checkFast_sound`(**증명됨**). 실행 파일은 이것을 돌린다.
+
+### 11.3 정리 사슬 (물리 → 사영 → 증명서 → 하한)
+
+| 고리 | 정리 | 상태 |
+|---|---|---|
+| 증명서 → 모든 네트워크 | `check_sound : Matches I P → ClassNet P net → checkCert I b t = true → b ≤ P.inputs.length + cost net` | **증명됨** |
+| 빠른 검사기 | `checkCertFast_eq`, `checkFast_sound` | **증명됨** |
+| 물리 배치 → 네트워크(G0) | `phys_projects_to_network` (가정 `GateAcyclic`, `DustUniform`, `WireRanked`) | **증명됨**(`class_network_projection.md`) |
+| 물리 → 블록 하한 | `phys_cert_bound : ... → checkCert I b t = true → b ≤ blocks w cells` | **증명됨** |
+| 기본 모드 Φ 해 → 블록 하한 | `phi_cert_bound_default` (`phi_class_network_bound_default` 경유, `DustUniform`·`WireRanked`를 Φ에서 유도) | **증명됨** |
+| A 등급 증명서 10개 | `<이름>_check : checkCert … = true := by decide`(커널), `<이름>_bound` | **증명됨**(커널 평가) |
+| XOR2 증명서 | `lake exe geo-cert-check`가 `checkCertFast`를 컴파일 평가 | **측정**(실행 파일 신뢰) |
+| 인스턴스가 실제 회로 문제와 맞음(`hin`, `hout'`, `hvoc`) | 정리의 가정 | **가정**(A 등급은 Rust가 넷리스트에서 만든 값을 손으로 확인하지 않음) |
+
+즉 기본 모드에서 "Φ 해 ⇒ 블록 수 ≥ b"가 Lean 정리이고, 남은 신뢰는 (A 등급) 인스턴스 값이 회로와 맞는다는 것,
+(XOR2) 그에 더해 컴파일된 검사기와 JSON 파서다. 병합 모드는 `phys_cert_bound`까지만 있고(`WireRanked` 가정),
+Φ 판은 `class_network_projection.md` 8절의 병합 모드 반례 때문에 만들지 않았다.
+
+### 11.4 측정
+
+| 인스턴스 | 모드 | `b` | 분기 | JSON | 커널 `decide` | 열거기 값 |
+|---|---|---|---|---|---|---|
+| not | 기본/병합 | 3/3 | 0 | 286 B | 파일 전체 3.3 s | 3/3 |
+| nor2, or2 | 기본/병합 | 4/4 | 0 | 759 B | 〃 | 4/4 |
+| and2 | 기본/병합 | 9/9 | 53/57 | 3.2/3.6 KB | 〃 | 9/9 |
+| nand2 | 기본/병합 | 9/8 | 75/32 | 4.3/2.3 KB | 〃 | 9/8 |
+
+(`GeoCertExamples.lean` 10개 정리를 `lake env lean`으로 한 번에 3.3 s, **측정**.) 값이 열거기와 같음은
+`geo_cert_a_tier_matches_enumerator`(**측정**, 단위 테스트)로 확인한다.
+
+XOR2 2x6x4(입력 `0xa`, `0xc`), 트리 크기(분기 ≈ 잎, **측정**):
+
+| `b` | 기본 | 병합 |
+|---|---|---|
+| 12 | 141,807 | 268,511 |
+| 13 | 612,194 (JSON 40 MB) | 1,214,954 |
+| 14 | 2,547,157 | 5,332,837 |
+| 15 | 10,451,110 (탐색 29.6 s) | 닫히지 않음(최대 14) |
+
+`b`가 1 늘 때 약 4배다. 완화 값은 기본 15, 병합 14로 기본 플래그 열거기 값과 같다.
+검사 시간(`lake exe geo-cert-check`, 빠른 검사기, CPU 잠금 안, **측정**):
+
+| 증명서 | 노드(분기+잎) | JSON | 파싱 | 검사 | 최대 RSS | 결과 |
+|---|---|---|---|---|---|---|
+| A 등급 10개 | 1–151 | 0.3–4.3 KB | 0 ms | 0–1 ms | – | VERIFIED |
+| `xor2-default-b13` | 1,224,389 | 39.8 MB | 0.56 s | 16.7 s | 0.76 GB | VERIFIED |
+| `xor2-default-b15` | 20,902,221 | 702 MB | 9.3 s | 390.1 s | 12.1 GB | **VERIFIED** |
+
+`xor2-default-b15`의 방출(Rust 탐색 + JSON)은 28.6 s, 최대 RSS 2.2 GB. SHA-256
+`dbac9fe2192e00db095d88ee2270cfde897be02375af516e48b0cc5166ec665a`(b13은 `5e10bffd…b8`). 증명서는 크기 때문에 커밋하지 않는다
+(`target/` 아래, 재현 명령으로 다시 만든다). 느린 검사기 `checkCert`(표 없음)로는 b13이 251 s였다(빠른 검사기의 약 15배).
+
+결론: **기본 Φ XOR2(이 인스턴스)의 모든 클래스 네트워크는 레버 + 비용 ≥ 15**가 실행 파일 신뢰 아래 Lean 검사기로 확인됐고,
+`phi_cert_bound_default`로 기본 Φ 해의 블록 수 ≥ 15가 된다(인스턴스 일치는 **가정**). 이것은 8.3절의 열거기 값 15를
+**논증**에서 **측정+증명됨(실행 파일 신뢰)**으로 올린다. G3/G4의 16은 이 사슬 밖이다(11.5).
+
+### 11.5 남은 틈
+
+- XOR2 16(G3 `xor2_survivor_bound`, G4)은 증명서에 없다. 그 값은 `ClassNet`만으로 나오지 않고 물리 수준 생존 정리가 필요하다.
+  증명서 잎에 "이 노드 집합은 `GeoTight`의 목록 안"을 닫는 종류를 더하면 이어 붙일 수 있다(**논증**, 하지 않음).
+- 지지 과부하·간섭(`GeoSupport`, `GeoInterfere`)과 토치·리피터 다중도는 쓰지 않는다. 쓰면 트리가 줄 가능성이 있다(**논증**).
+- XOR2 15 트리는 천만 분기 규모(702 MB, 검사 6.5분)다. 압축 형식(잎의 절을 검사기가 규칙으로 재생성)은 하지 않았다. 병합 XOR2 14 증명서(약 530만 분기)는 방출·검사하지 않았다.
+- 병합 모드의 Φ 판 사슬이 없다(위).
+
+### 11.6 재현
+
+```bash
+cargo test --release --lib geo_cert::tests::geo_cert_a_tier_matches_enumerator
+GEO_CERT_OUT=target/geo-cert GEO_CERT_ONLY=not,nor2,or2,and2,nand2 cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
+GEO_CERT_OUT=target/geo-cert-xor GEO_CERT_ONLY=xor2 GEO_CERT_MERGED=0 GEO_CERT_BOUND=15 cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
+python3 tools/geo_cert/to_lean.py target/geo-cert/*.json   # GeoCertExamples.lean 본문
+cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert-check ../target/geo-cert ../target/geo-cert-xor
+```
