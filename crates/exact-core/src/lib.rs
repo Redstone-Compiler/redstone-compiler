@@ -28,7 +28,9 @@
 //!
 //! **Bound.** `block_bound_supp` is Lean `Domain.blockBoundSupp` for `n ≤ 2`
 //! inputs (sets of truth-table masks as `u32` bitsets); it returns 0 for
-//! `n > 2`.
+//! `n > 2`. For `1 ≤ n ≤ 2`, masks below `2^2^n` and every fuel, its Aeneas
+//! translation is proved to return exactly `blockBoundSupp` without failing
+//! (`formal-aeneas/AeneasBridge/ExactCoreBound.lean`, `boundAgrees`).
 
 /// Number of block kinds.
 pub const NUM_KINDS: u32 = 17;
@@ -237,14 +239,15 @@ pub fn fix_fuel(cells: usize) -> usize {
 
 /// `numMasks n = 2^2^n`.
 pub fn num_masks(n: u32) -> u32 {
-    1 << (1 << n)
+    let cases: u32 = 1 << n;
+    1 << cases
 }
 
 /// `inMask n k`: the mask of input `k`.
 pub fn in_mask(n: u32, k: u32) -> u32 {
-    let cases = 1 << n;
+    let cases: u32 = 1 << n;
     let mut m = 0;
-    let mut x = 0;
+    let mut x: u32 = 0;
     while x < cases {
         if (x >> k) & 1 == 1 {
             m |= 1 << x;
