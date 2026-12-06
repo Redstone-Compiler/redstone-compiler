@@ -101,6 +101,8 @@ mod s3_sem;
 #[cfg(test)]
 mod s3_bin;
 #[cfg(test)]
+mod fast_opt_status;
+#[cfg(test)]
 mod fast_opt_l2;
 mod tiling;
 mod timing;
