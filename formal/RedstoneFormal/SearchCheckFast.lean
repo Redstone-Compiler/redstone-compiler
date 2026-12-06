@@ -321,21 +321,40 @@ theorem quotaA_eq {I : Instance} {a : Array Nat} (h : a.size = I.box.size) (b : 
   simp only [quotaA, quotaFast, quotaValA, quotaVal, forcedA_eq h, overlapA_eq h]
   rfl
 
-/-- `decided` with shifts instead of powers. -/
-def decidedF (m : Nat) : Bool := (List.range numKinds).any (fun k => m == 1 <<< k)
+/-- The masks of the 17 kinds, `2 ^ k` (compiled powers and shifts go through GMP). -/
+def pows : List Nat := [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384,
+  32768, 65536]
+
+theorem pows_eq : pows = (List.range numKinds).map (2 ^ ·) := by decide
+
+/-- `decided` against the table. -/
+def decidedF (m : Nat) : Bool := pows.any (m == ·)
 
 theorem decidedF_eq (m : Nat) : decidedF m = decided m := by
-  simp only [decidedF, decided, Nat.one_shiftLeft]
+  simp only [decidedF, decided, pows_eq, List.any_map]
+  rfl
 
-/-- `maskKind` with shifts instead of powers. -/
-def maskKindF (m : Nat) : Block :=
-  match (List.range numKinds).find? (fun k => m == 1 <<< k) with
-  | some k => kindOf k
-  | none => .air
+/-- `maskKind` by the binary logarithm. -/
+def maskKindF (m : Nat) : Block := if decidedF m then kindOf m.log2 else .air
 
 theorem maskKindF_eq (m : Nat) : maskKindF m = maskKind m := by
-  simp only [maskKindF, maskKind, Nat.one_shiftLeft]
-  rfl
+  unfold maskKindF
+  rw [decidedF_eq]
+  cases hd : decided m with
+  | false => rw [maskKind_undecided hd]; rfl
+  | true =>
+    simp only [ite_true]
+    unfold maskKind
+    cases hf : (List.range numKinds).find? (fun k => m == 2 ^ k) with
+    | none =>
+      exfalso
+      rw [List.find?_eq_none] at hf
+      obtain ⟨k, hk, he⟩ := List.any_eq_true.1 hd
+      exact hf k hk he
+    | some k =>
+      have he := List.find?_some hf
+      simp only [beq_iff_eq] at he
+      simp only [he, Nat.log2_two_pow]
 
 /-- `detOk` on an array. -/
 def detOkA (b : Nat) (a : Array Nat) : Bool :=
@@ -360,13 +379,49 @@ theorem kindsA_eq {bx : Box} {a : Array Nat} (h : a.size = bx.size) :
   rw [h] at h1
   rw [if_pos (contains_posOf h1), cellIdx_posOf h1, Array.getElem!_toList, getElem!_pos a i (by omega)]
 
-/-- **The semantic leaf on an array** (`semOk` with array counting). -/
-def semA (I : Instance) (b : Nat) (hints : List Hint) (a : Array Nat) : Bool :=
-  detOkA b a && worldRefuted I (arrWorld I.box (a.map maskKindF)) hints
+/-! ### The world refutation with precomputed cells and case count
+
+`worldRefuted` rebuilds `Box.cells` in every `settledOn`, `switches` and output pass
+and computes `2 ^ I.n` (through GMP) in every `missesAt`. The twins take both as
+arguments; with `cells = I.box.cells` and `N = 2 ^ I.n` they are the same functions
+(`worldRefutedF_eq`, by unfolding). -/
+
+def switchesF (cells : List Pos) (w : World) : List Pos := cells.filter fun p => switchB (w p)
+
+def levResF (cells : List Pos) (I : Instance) (w : World) (L : List Pos) (hints : List Hint) :
+    List (List Bool × State × Bool) :=
+  (boolVecs L.length).zipIdx.map fun (v, j) =>
+    let s := candidate I.box w hints j (lk L v false)
+    (v, s, settledOn w s (lk L v false) cells)
+
+def missesAtF (N : Nat) (w : World) (res : List (List Bool × State × Bool)) (σ : List Nat)
+    (f : Nat → Bool) (o : Pos) : Bool :=
+  (List.range N).any fun x =>
+    let v := σ.map fun k => x.testBit k
+    res.any fun r => r.1 == v && r.2.2 && (obsAt w o r.2.1 != f x)
+
+def sigmaRefutedF (cells : List Pos) (N : Nat) (I : Instance) (w : World)
+    (res : List (List Bool × State × Bool)) (σ : List Nat) : Bool :=
+  (I.outs.any fun f => cells.all fun o => !outB (w o) || missesAtF N w res σ f o) ||
+    (List.range N).any fun x =>
+      noSettled I.box w (lk (switchesF cells w) (σ.map fun k => x.testBit k) false)
+
+def worldRefutedF (cells : List Pos) (N : Nat) (I : Instance) (w : World) (hints : List Hint) : Bool :=
+  let L := switchesF cells w
+  L.length != I.n ||
+    let res := levResF cells I w L hints
+    (tuples I.n L.length).all (sigmaRefutedF cells N I w res)
+
+theorem worldRefutedF_eq (I : Instance) (w : World) (hints : List Hint) :
+    worldRefutedF I.box.cells (2 ^ I.n) I w hints = worldRefuted I w hints := rfl
+
+/-- **The semantic leaf on an array** (`semOk` with array counting, precomputed cells). -/
+def semA (I : Instance) (cells : List Pos) (N : Nat) (b : Nat) (hints : List Hint) (a : Array Nat) : Bool :=
+  detOkA b a && worldRefutedF cells N I (arrWorld I.box (a.map maskKindF)) hints
 
 theorem semA_eq {I : Instance} {a : Array Nat} (h : a.size = I.box.size) (b : Nat) (hints : List Hint) :
-    semA I b hints a = semOk I b hints (toDom I.box a.toList) := by
-  simp only [semA, semOk, detOkA_eq h, kindsA_eq h]
+    semA I I.box.cells (2 ^ I.n) b hints a = semOk I b hints (toDom I.box a.toList) := by
+  simp only [semA, semOk, detOkA_eq h, kindsA_eq h, worldRefutedF_eq]
 
 /-! ## The checker -/
 
@@ -386,22 +441,22 @@ One tree, from the array assignment `a`. `L` is the whole lemma table; a referen
 `no` side in a `Task`.
 -/
 def chk (qp : @& Nat × Nat × Nat) (L : @& Array (List Nat)) (lim : @& Nat) (I : @& Instance)
-    (b : @& Nat) : Nat → Array Nat → @& T3 → Bool
+    (cells : @& List Pos) (N : @& Nat) (b : @& Nat) : Nat → Array Nat → @& T3 → Bool
   | _, a, .leaf t => checkL props I b a.toList t
   | _, a, .quota fuel =>
     if fuel == qp.1 then quotaA I b qp.2 a else quotaOk I b fuel (toDom I.box a.toList)
-  | _, a, .sem hints => semA I b hints a
+  | _, a, .sem hints => semA I cells N b hints a
   | par, a, .fix t =>
     let r := propagateA I.box.sx I.box.sy I.box.sz a (fixFuel a.size)
-    r.1 || chk qp L lim I b par r.2 t
+    r.1 || chk qp L lim I cells N b par r.2 t
   | par, a, .split p m yes no =>
     I.box.contains p &&
       let k := cellIdx I.box p
       match par with
-      | 0 => chk qp L lim I b 0 (narrowA a k m) yes && chk qp L lim I b 0 (narrowA a k (allKinds ^^^ m)) no
+      | 0 => chk qp L lim I cells N b 0 (narrowA a k m) yes && chk qp L lim I cells N b 0 (narrowA a k (allKinds ^^^ m)) no
       | par + 1 =>
-        let tn := Task.spawn fun _ => chk qp L lim I b par (narrowA a k (allKinds ^^^ m)) no
-        chk qp L lim I b par (narrowA a k m) yes && tn.get
+        let tn := Task.spawn fun _ => chk qp L lim I cells N b par (narrowA a k (allKinds ^^^ m)) no
+        chk qp L lim I cells N b par (narrowA a k m) yes && tn.get
   | _, a, .ref i =>
     decide (i < lim) &&
       match L[i]? with
@@ -431,7 +486,9 @@ theorem cpQ_eq (qp : Nat × Nat × Nat) (i : Nat) : cpQ qp i = qp := by simp [cp
 def lemmaOk (qp : @& Nat × Nat × Nat) (L : @& Array (List Nat)) (I : @& Instance) (b : @& Nat)
     (lemmas : @& Array (List Nat × T3)) (i : Nat) : Bool :=
   match lemmas[i]? with
-  | some (c, t) => c.length == I.box.size && chk (cpQ qp i) L i (cpI I i) b 0 c.toArray t
+  | some (c, t) =>
+    let I' := cpI I i
+    c.length == I.box.size && chk (cpQ qp i) L i I' I'.box.cells (2 ^ I'.n) b 0 c.toArray t
   | none => false
 
 /--
@@ -443,16 +500,17 @@ def checkFast (I : Instance) (b : Nat) (lemmas : Array (List Nat × T3)) (root :
   let qp := (quotaFuel, quotaPre I quotaFuel)
   let L := lemmas.map (·.1)
   parAll threads (List.range lemmas.size) (lemmaOk qp L I b lemmas) &&
-    chk qp L L.size I b par (baseList I.box).toArray root
+    chk qp L L.size I I.box.cells (2 ^ I.n) b par (baseList I.box).toArray root
 
 section Sound
 
 variable {I : Instance} {b : Nat}
 
 theorem chk_sound {qp : Nat × Nat × Nat} (hqp : qp.2 = quotaPre I qp.1) {L : Array (List Nat)}
+    {cells : List Pos} {N : Nat} (hc : cells = I.box.cells) (hN : N = 2 ^ I.n)
     {lim : Nat} (hL : ∀ i < lim, ∀ c, L[i]? = some c → Refuted I b c)
     {w : World} (hreal : Realizes I w) (hb : blocks w I.box.cells ≤ b) :
-    ∀ (t : T3) (par : Nat) (a : Array Nat), chk qp L lim I b par a t = true →
+    ∀ (t : T3) (par : Nat) (a : Array Nat), chk qp L lim I cells N b par a t = true →
       ExtA I.box a.toList w → a.size = I.box.size → False := by
   intro t
   induction t with
@@ -474,7 +532,7 @@ theorem chk_sound {qp : Nat × Nat × Nat} (hqp : qp.2 = quotaPre I qp.1) {L : A
   | sem hints =>
     intro par a h hext hlen
     simp only [chk] at h
-    rw [semA_eq hlen] at h
+    rw [hc, hN, semA_eq hlen] at h
     exact semOk_sound hreal hb (ext_toDom hreal hext (by simpa using hlen)) h
   | fix t ih =>
     intro par a h hext hlen
@@ -487,12 +545,12 @@ theorem chk_sound {qp : Nat × Nat × Nat} (hqp : qp.2 = quotaPre I qp.1) {L : A
   | split p m yes no ihy ihn =>
     intro par a h hext hlen
     have hlen' : a.toList.length = I.box.size := by simpa using hlen
-    have hy : ∀ q, chk qp L lim I b q (narrowA a (cellIdx I.box p) m) yes = true →
+    have hy : ∀ q, chk qp L lim I cells N b q (narrowA a (cellIdx I.box p) m) yes = true →
         I.box.contains p = true → m.testBit (kindIdx (w p)) = true → False := by
       intro q hq hp hm
       obtain ⟨he, hl⟩ := hext.narrow hlen' hp hm
       exact ihy q _ hq (by rw [narrowA_toList]; exact he) (by rw [narrowA_size]; exact hlen)
-    have hn : ∀ q, chk qp L lim I b q (narrowA a (cellIdx I.box p) (allKinds ^^^ m)) no = true →
+    have hn : ∀ q, chk qp L lim I cells N b q (narrowA a (cellIdx I.box p) (allKinds ^^^ m)) no = true →
         I.box.contains p = true → m.testBit (kindIdx (w p)) = false → False := by
       intro q hq hp hm
       have hm' : (allKinds ^^^ m).testBit (kindIdx (w p)) = true := by
@@ -558,7 +616,7 @@ theorem lemmas_refuted {qp : Nat × Nat × Nat} (hqp : qp.2 = quotaPre I qp.1)
         obtain ⟨c, t⟩ := e
         simp only [Bool.and_eq_true, beq_iff_eq] at hok
         intro w hreal hb hext
-        exact chk_sound hqp ih hreal hb t 0 c.toArray hok.2 (by simpa using hext) (by simpa using hok.1)
+        exact chk_sound hqp rfl rfl ih hreal hb t 0 c.toArray hok.2 (by simpa using hext) (by simpa using hok.1)
 
 /--
 **Soundness of the fast checker.** An accepted certificate shows that no layout
@@ -573,7 +631,7 @@ theorem checkFast_sound {lemmas : Array (List Nat × T3)} {root : T3} {threads p
   have hall := parAll_sound hl
   have hlem := lemmas_refuted (I := I) (b := b) rfl (lemmas := lemmas)
     (fun i hi => hall i (List.mem_range.2 hi)) (lemmas.map Prod.fst).size
-  exact chk_sound rfl hlem hreal hb root par _ hr (by simpa using extA_base)
+  exact chk_sound rfl rfl rfl hlem hreal hb root par _ hr (by simpa using extA_base)
     (by simp [baseList])
 
 end Sound

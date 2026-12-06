@@ -64,8 +64,14 @@ def parseNode3 (built : Array T3) (j : Json) : Except String T3 := do
   else throw "an S3 node is a leaf, fix, ref, mref or split"
 
 def maskFn (n mask : Nat) : Nat → Bool :=
-  let m := 2 ^ n
-  fun x => mask.testBit (x % m)
+  -- Literal moduli for small `n` (a compiled `2 ^ n` allocates through GMP on every call).
+  match n with
+  | 0 => fun x => mask.testBit (x % 1)
+  | 1 => fun x => mask.testBit (x % 2)
+  | 2 => fun x => mask.testBit (x % 4)
+  | 3 => fun x => mask.testBit (x % 8)
+  | 4 => fun x => mask.testBit (x % 16)
+  | _ => fun x => mask.testBit (x % 2 ^ n)
 
 def parseAll (j : Json) : Except String (Instance × Nat × Nat × Array (List Nat × T3) × T3) := do
   let box ← match (← (← j.getObjVal? "box").getArr?).toList with
@@ -85,6 +91,110 @@ def parseAll (j : Json) : Except String (Instance × Nat × Nat × Array (List N
     lemmas := lemmas.push (dom, built[← nat l "root"]!)
   return (⟨box, n, outs⟩, b, nodes.size, lemmas, built[← nat j "root"]!)
 
+
+/-! ## The binary form (`s3-search-tree-bin/1`, written by Rust `exact/s3_bin.rs`) -/
+
+/-- An unsigned LEB128 varint at `p`: the value and the next position. -/
+def varint (bs : ByteArray) (p : Nat) : Except String (Nat × Nat) := Id.run do
+  let mut p := p
+  let mut acc := 0
+  let mut mul := 1
+  for _ in [0:20] do
+    if h : p < bs.size then
+      let b := bs[p].toNat
+      acc := acc + (b % 128) * mul
+      mul := mul * 128
+      p := p + 1
+      if b < 128 then return .ok (acc, p)
+    else return .error "truncated"
+  return .error "varint too long"
+
+def zigzag (v : Nat) : Int := if v % 2 == 0 then (v / 2 : Nat) else -(((v + 1) / 2 : Nat) : Int)
+
+/-- Read `k` varints. -/
+def varints (bs : ByteArray) (p k : Nat) : Except String (List Nat × Nat) := do
+  let mut p := p
+  let mut out : Array Nat := Array.mkEmpty k
+  for _ in [0:k] do
+    let (v, q) ← varint bs p
+    out := out.push v
+    p := q
+  return (out.toList, p)
+
+def binNode (bs : ByteArray) (built : Array T3) (p : Nat) : Except String (T3 × Nat) := do
+  let (tag, p) ← varint bs p
+  let child (i : Nat) : Except String T3 :=
+    if h : i < built.size then pure built[i] else throw s!"node refers forward to {i}"
+  match tag with
+  | 0 => let (f, p) ← varint bs p; return (.leaf (.bound f), p)
+  | 1 => let (f, p) ← varint bs p; return (.quota f, p)
+  | 2 => return (.leaf .budget, p)
+  | 3 => return (.leaf .levers, p)
+  | 4 => return (.leaf .noOut, p)
+  | 5 => return (.leaf .dead, p)
+  | 6 =>
+    let (vs, p) ← varints bs p 3
+    match vs with
+    | [o, x, y] => return (.leaf (.noTorch o x y), p)
+    | _ => throw "noTorch"
+  | 7 =>
+    let (vs, p) ← varints bs p 3
+    match vs with
+    | [x, y, z] => return (.leaf (.empty ⟨zigzag x, zigzag y, zigzag z⟩), p)
+    | _ => throw "empty"
+  | 8 => let (c, p) ← varint bs p; return (.fix (← child c), p)
+  | 9 => let (i, p) ← varint bs p; return (.ref i, p)
+  | 10 => let (i, p) ← varint bs p; return (.mref i, p)
+  | 11 =>
+    let (vs, p) ← varints bs p 6
+    match vs with
+    | [x, y, z, m, yes, no] => return (.split ⟨zigzag x, zigzag y, zigzag z⟩ m (← child yes) (← child no), p)
+    | _ => throw "split"
+  | 12 =>
+    let (k, p) ← varint bs p
+    let mut p := p
+    let mut hs : Array Hint := Array.mkEmpty k
+    for _ in [0:k] do
+      let (m, q) ← varint bs p
+      let (nl, q) ← varint bs q
+      let (ls, q) ← varints bs q nl
+      hs := hs.push (m, ls)
+      p := q
+    return (.sem hs.toList, p)
+  | t => throw s!"unknown node tag {t}"
+
+def parseBin (bs : ByteArray) : Except String (Instance × Nat × Nat × Array (List Nat × T3) × T3) := do
+  unless bs.size ≥ 4 && bs[0]! == 83 && bs[1]! == 51 && bs[2]! == 84 && bs[3]! == 66 do
+    throw "not S3TB"
+  let (ver, p) ← varint bs 4
+  unless ver == 1 do throw s!"version {ver}"
+  let (hd, p) ← varints bs p 4
+  let (sx, sy, sz, n) ← match hd with
+    | [a, b, c, d] => pure (a, b, c, d)
+    | _ => throw "header"
+  let (no, p) ← varint bs p
+  let (outs, p) ← varints bs p no
+  let (budget, p) ← varint bs p
+  let (nn, p) ← varint bs p
+  let mut p := p
+  let mut built : Array T3 := Array.mkEmpty nn
+  for _ in [0:nn] do
+    let (t, q) ← binNode bs built p
+    built := built.push t
+    p := q
+  let (nl, q) ← varint bs p
+  p := q
+  let mut lemmas : Array (List Nat × T3) := Array.mkEmpty nl
+  for _ in [0:nl] do
+    let (r, q) ← varint bs p
+    let (nd, q) ← varint bs q
+    let (dom, q) ← varints bs q nd
+    lemmas := lemmas.push (dom, ← (if h : r < built.size then pure built[r] else throw "lemma root"))
+    p := q
+  let (r, _) ← varint bs p
+  let root ← if h : r < built.size then pure built[r] else throw "root"
+  return (⟨⟨sx, sy, sz⟩, n, outs.map (maskFn n)⟩, budget, nn, lemmas, root)
+
 def main (args : List String) : IO UInt32 := do
   let rec opts : List String → Nat → Nat → List String → Nat × Nat × List String
     | "-t" :: v :: r, _, p, fs => opts r v.toNat! p fs
@@ -95,34 +205,16 @@ def main (args : List String) : IO UInt32 := do
   let mut bad := 0
   for f in files do
     let t0 ← IO.monoMsNow
-    let text ← IO.FS.readFile f
-    match Json.parse text >>= parseAll with
+    let parsed ← if f.endsWith ".s3b" then
+        pure (parseBin (← IO.FS.readBinFile f))
+      else
+        pure (Json.parse (← IO.FS.readFile f) >>= parseAll)
+    match parsed with
     | .error e =>
       bad := bad + 1
       IO.println s!"REJECTED {f}: parse error: {e}"
     | .ok (I, b, nodes, lemmas, root) =>
       let t1 ← IO.monoMsNow
-      if (← IO.getEnv "FAST_SPLIT").isSome then
-        let qp := (quotaFuel, quotaPre I quotaFuel)
-        let L := lemmas.map (·.1)
-        let ta ← IO.monoMsNow
-        let o1 := Fast.parAll (threads - 1) (List.range lemmas.size) (Fast.lemmaOk qp L I b lemmas)
-        let tb ← IO.monoMsNow
-        let o2 := Fast.chk qp L L.size I b par (baseList I.box).toArray root
-        let tc ← IO.monoMsNow
-        IO.println s!"  lemmas {o1} {tb - ta} ms, root {o2} {tc - tb} ms"
-        let n := lemmas.size
-        let f := Fast.lemmaOk qp L I b lemmas
-        let td ← IO.monoMsNow
-        let h1 := (List.range (n / 2)).all f
-        let te ← IO.monoMsNow
-        IO.println s!"  first half seq {h1} {te - td} ms"
-        let tk1 ← IO.asTask (pure ((List.range (n / 2)).all f))
-        let tk2 ← IO.asTask (pure (((List.range (n - n / 2)).map (· + n / 2)).all f))
-        let r1 ← IO.wait tk1
-        let r2 ← IO.wait tk2
-        let tf ← IO.monoMsNow
-        IO.println s!"  two IO tasks {r1.toBool} {r2.toBool} {tf - te} ms"
       let ok := Fast.checkFast I b lemmas root (threads - 1) par
       let t2 ← IO.monoMsNow
       if !ok then bad := bad + 1
