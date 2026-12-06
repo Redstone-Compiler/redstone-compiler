@@ -1154,6 +1154,7 @@ mod tests {
             interference: !env_flag("SW_NO_SUPPORT"),
             torch_support: !env_flag("SW_NO_SUPPORT"),
             xor_tight: !merged && name == "xor2",
+            xor_tight4: false,
             merged_rep_src: merged,
             max_visits: 0,
         };
