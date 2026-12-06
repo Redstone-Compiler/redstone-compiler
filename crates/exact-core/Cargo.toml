@@ -1,0 +1,7 @@
+[package]
+name = "exact-core"
+version = "0.1.0"
+edition = "2021"
+description = "Pure search core (partial assignments, support/attachment propagation, static block bound); translated to Lean by Aeneas (formal-aeneas/)"
+
+[dependencies]

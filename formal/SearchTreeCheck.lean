@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import RedstoneFormal.SearchCheck
+import RedstoneFormal.SearchCheckS1
 
 /-!
 # `lake exe search-check`: judge S0 search proof trees
@@ -8,7 +9,9 @@ Reads proof trees written by the Rust emitter
 (`cargo test --release --lib local_placer::exact::fast_opt_s0`, into
 `target/search-trees/*.json`; format in `docs/search_proof_trees.md`), builds a
 `RedstoneFormal.Search.Tree` and an `Instance` from each and runs
-`Search.check`. By `Search.check_sound`, a VERIFIED tree shows that no layout
+`Search.check` (format `s0-search-tree/1`) or `Search.Core.checkS1` (format
+`s1-search-tree/1`, `docs/exact_core_aeneas.md`). By `Search.check_sound` /
+`Search.Core.checkS1_sound`, a VERIFIED tree shows that no layout
 realizing the instance has at most `budget` blocks. This file (JSON → `Tree`,
 masks → output functions) is part of the trusted base.
 
@@ -47,7 +50,10 @@ def parseNode (built : Array Tree) (j : Json) : Except String Tree := do
     | "noOut" => return .noOut
     | "noTorch" => return .noTorch (← nat j "out") (← nat j "x") (← nat j "y")
     | "empty" => return .empty (← parsePos (← j.getObjVal? "cell"))
+    | "dead" => return .dead
     | l => throw s!"unknown leaf {l}"
+  else if (j.getObjVal? "fix").isOk then
+    return .fix (← child built j "fix")
   else if let .ok name := j.getObjValAs? String "prop" then
     return .prop (← propIndex name) (← parsePos (← j.getObjVal? "cell")) (← child built j "then")
   else if let .ok cell := j.getObjVal? "split" then
@@ -58,6 +64,8 @@ def parseNode (built : Array Tree) (j : Json) : Except String Tree := do
 def maskFn (n mask : Nat) : Nat → Bool := fun x => mask.testBit (x % 2 ^ n)
 
 structure Problem where
+  /-- `s1-search-tree/1`: checked by `Core.checkS1` (cell lists, `fix`/`dead` nodes). -/
+  s1 : Bool
   inst : Instance
   budget : Nat
   tree : Tree
@@ -65,6 +73,9 @@ structure Problem where
 
 def parseProblem (text : String) : Except String Problem := do
   let j ← Json.parse text
+  let s1 := match j.getObjValAs? String "format" with
+    | .ok f => f == "s1-search-tree/1"
+    | .error _ => false
   let box ← match (← (← j.getObjVal? "box").getArr?).toList with
     | [x, y, z] => pure (Box.mk (← x.getNat?) (← y.getNat?) (← z.getNat?))
     | _ => throw "box has three sizes"
@@ -77,7 +88,7 @@ def parseProblem (text : String) : Except String Problem := do
   for node in nodes do
     built := built.push (← parseNode built node)
   match built.back? with
-  | some t => return ⟨⟨box, n, outs⟩, budget, t, nodes.size⟩
+  | some t => return ⟨s1, ⟨box, n, outs⟩, budget, t, nodes.size⟩
   | none => throw "no nodes"
 
 def main (args : List String) : IO UInt32 := do
@@ -104,7 +115,7 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"REJECTED {f}: parse error: {e}"
     | .ok p =>
       let t1 ← IO.monoMsNow
-      let ok := check p.inst p.budget p.tree
+      let ok := if p.s1 then Core.checkS1 p.inst p.budget p.tree else check p.inst p.budget p.tree
       let t2 ← IO.monoMsNow
       if !ok then bad := bad + 1
       IO.println s!"{if ok then "VERIFIED" else "REJECTED"} {f}: budget {p.budget}, {p.nodes} nodes ({p.tree.size} expanded), parse {t1 - t0} ms, check {t2 - t1} ms"
