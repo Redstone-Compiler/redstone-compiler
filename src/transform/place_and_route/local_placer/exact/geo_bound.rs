@@ -46,6 +46,13 @@ pub(super) struct GeoProblem {
 pub(super) struct Options {
     /// Count the support overload (`GeoSupport.lean`).
     pub(super) support: bool,
+    /// Contributor interference (`GeoInterfere.lean`, `ContribStrong`): dust that weakly
+    /// powers a block lies next to it, so the block's strong mask is inside the dust's
+    /// class (`h ⊆ x`).
+    pub(super) interference: bool,
+    /// Torch support interference (`GeoInterfere.lean`, `clash`): the support of a torch
+    /// under a block has no dust on top (counted with the support overload).
+    pub(super) torch_support: bool,
     /// Stop after this many visits (0: no limit); the result is then a partial lower bound.
     pub(super) max_visits: u64,
 }
@@ -389,7 +396,14 @@ impl<'a> Search<'a> {
             return;
         }
         self.stats.leaves += 1;
-        let value = self.bound(&st) + if self.opt.support { self.overload(&st) } else { 0 };
+        let value = self.bound(&st)
+            + if self.opt.torch_support {
+                self.overload_torch(&st)
+            } else if self.opt.support {
+                self.overload(&st)
+            } else {
+                0
+            };
         if value < self.best {
             if let Some(sets) = self.collect.as_mut() {
                 let mut key = st.nodes.clone();
@@ -423,6 +437,94 @@ impl<'a> Search<'a> {
                 && !st.nodes.iter().any(|y| y.kind == Kind::S && self.dust_fit(x.c, y.c, y.h)))
             .then_some(x.c)
         })
+    }
+
+    /// Least overload of a support plan that also places one support of every torch
+    /// that stands under a block (`GeoInterfere.lean`, `torch_under_not_dust_top`): such a
+    /// torch's support cell has no dust on top. A block node `Y` with `dU` dust units,
+    /// `rU` repeater units and a torch unit then needs `dU + max(rU, 1)` cells, without a
+    /// torch unit `max(1, dU + rU)`. Exhaustive over dust and torch choices (small).
+    fn overload_torch(&self, st: &State) -> usize {
+        let blocks: Vec<usize> = (0..st.nodes.len()).filter(|&i| st.nodes[i].kind == Kind::S).collect();
+        let dusts: Vec<u64> = st.nodes.iter().filter(|x| x.kind == Kind::D).map(|x| x.c).collect();
+        let rep_units: usize = (0..st.nodes.len())
+            .filter(|&i| st.nodes[i].kind == Kind::R)
+            .map(|i| st.rep_targets[i].len().max(1))
+            .sum();
+        // Torch nodes that stand under some block node.
+        let torches: Vec<u64> = (0..st.nodes.len())
+            .filter(|&i| st.nodes[i].kind == Kind::T && st.under.iter().any(|u| *u == Some(i)))
+            .map(|i| st.nodes[i].c)
+            .collect();
+        let dust_opts: Vec<Vec<usize>> = dusts
+            .iter()
+            .map(|&d| {
+                (0..blocks.len())
+                    .filter(|&b| {
+                        let y = st.nodes[blocks[b]];
+                        self.dust_fit(d, y.c, y.h)
+                    })
+                    .collect()
+            })
+            .collect();
+        let torch_opts: Vec<Vec<usize>> = torches
+            .iter()
+            .map(|&t| {
+                let c = !t & self.full;
+                (0..blocks.len()).filter(|&b| st.nodes[blocks[b]].c == c).collect()
+            })
+            .collect();
+        if dust_opts.iter().chain(torch_opts.iter()).any(|o| o.is_empty()) {
+            return self.overload(st); // no plan of this shape (cannot happen at a leaf)
+        }
+        let mut best = usize::MAX;
+        let mut du = vec![0usize; blocks.len()];
+        let mut tu = vec![false; blocks.len()];
+        self.overload_torch_rec(&dust_opts, &torch_opts, 0, &mut du, &mut tu, rep_units, &mut best);
+        best
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn overload_torch_rec(
+        &self,
+        dust_opts: &[Vec<usize>],
+        torch_opts: &[Vec<usize>],
+        k: usize,
+        du: &mut Vec<usize>,
+        tu: &mut Vec<bool>,
+        rep_units: usize,
+        best: &mut usize,
+    ) {
+        if k < dust_opts.len() {
+            for &b in &dust_opts[k] {
+                du[b] += 1;
+                self.overload_torch_rec(dust_opts, torch_opts, k + 1, du, tu, rep_units, best);
+                du[b] -= 1;
+            }
+            return;
+        }
+        let j = k - dust_opts.len();
+        if j < torch_opts.len() {
+            for &b in &torch_opts[j] {
+                let old = tu[b];
+                tu[b] = true;
+                self.overload_torch_rec(dust_opts, torch_opts, k + 1, du, tu, rep_units, best);
+                tu[b] = old;
+            }
+            return;
+        }
+        // Cells: every block node keeps one cell; dust-topped cells are separate; a torch
+        // unit or an otherwise empty node offers one free top for a repeater.
+        let mut cells = 0;
+        let mut free = 0;
+        for b in 0..du.len() {
+            cells += (du[b] + usize::from(tu[b])).max(1);
+            if du[b] == 0 || tu[b] {
+                free += 1;
+            }
+        }
+        let total = cells + rep_units.saturating_sub(free);
+        *best = (*best).min(total - du.len());
     }
 
     /// Least overload of a support plan: units minus a maximum matching onto distinct
@@ -568,7 +670,14 @@ impl<'a> Search<'a> {
             return;
         }
         let k = low_bit(rest);
-        let ds: Vec<u64> = self.p.vocab.iter().copied().filter(|&d| d & k != 0 && sub(d, y.c)).collect();
+        let strong_in = self.opt.interference;
+        let ds: Vec<u64> = self
+            .p
+            .vocab
+            .iter()
+            .copied()
+            .filter(|&d| d & k != 0 && sub(d, y.c) && (!strong_in || sub(y.h, d)))
+            .collect();
         for d in ds {
             self.with_node(&st, Nd { kind: Kind::D, c: d, h: 0 }, &mut |me, mut s2, j| {
                 if Self::before(&mut s2, j, i) {
@@ -854,8 +963,26 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, max_visits: 0 }, 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
+            }
+        }
+    }
+
+    /// Soundness smoke test of the interference terms: on the A-tier instances the bound
+    /// with every term stays at the known optimum (`docs/fast_optimal_a_tier.md`).
+    #[test]
+    fn interference_bound_within_known_optima_small() {
+        // (name, default optimum, merged optimum)
+        let optima = [("not", 3, 3), ("nor2", 4, 4), ("or2", 4, 4), ("and2", 9, 9), ("nand2", 9, 8)];
+        for (name, a) in instances().into_iter().take(5) {
+            let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
+            for merged in [false, true] {
+                let p = of_class_problem(&problem(&a, merged));
+                let opt = Options { support: true, interference: true, torch_support: true, max_visits: 0 };
+                let v = geo_bound(&p, opt, 41).exact.unwrap();
+                let known = if merged { opt_merged } else { opt_default };
+                assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
             }
         }
     }
@@ -870,7 +997,15 @@ mod tests {
         let a = instances().into_iter().find(|(n, _)| *n == name).unwrap().1;
         let p = of_class_problem(&problem(&a, merged));
         let t = std::time::Instant::now();
-        let (sets, stats) = node_sets_within(&p, Options { support: true, max_visits: 0 }, budget);
+        let flag = |n: &str| std::env::var(n).map(|v| v == "1").unwrap_or(false);
+        let both = flag("GEO_INTERFERE");
+        let opt = Options {
+            support: true,
+            interference: both || flag("GEO_CONTRIB"),
+            torch_support: both || flag("GEO_TORCH"),
+            max_visits: 0,
+        };
+        let (sets, stats) = node_sets_within(&p, opt, budget);
         println!("GEOSETS {name} merged={merged} budget={budget} sets={} visits={} time={:.3}s", sets.len(), stats.visits, t.elapsed().as_secs_f64());
         for set in &sets {
             println!("GEOSET {}", fmt(set));
@@ -903,12 +1038,18 @@ mod tests {
                     "-".to_string()
                 };
                 let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-                for support in [false, true] {
+                // (support, contributor interference, torch support interference)
+                let configs: Vec<(bool, bool, bool)> = match std::env::var("GEO_CONFIGS").ok().as_deref() {
+                    Some("i") => vec![(true, true, true)],
+                    Some("parts") => vec![(true, true, false), (true, false, true), (true, true, true)],
+                    _ => vec![(false, false, false), (true, false, false), (true, true, true)],
+                };
+                for (support, interference, torch_support) in configs {
                     let t = std::time::Instant::now();
-                    let r = geo_bound(&p, Options { support, max_visits: cap }, 41);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, max_visits: cap }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} support={support} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
                         r.exact,
                         r.lower,
                         r.stats.visits,
