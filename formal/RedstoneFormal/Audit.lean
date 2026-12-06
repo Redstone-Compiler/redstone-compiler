@@ -35,6 +35,7 @@ import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
+import RedstoneFormal.Domain.GeoTight
 
 /-!
 # Axiom audit
@@ -1901,3 +1902,38 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Search.Core.inverter111_lemma' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.inverter111_lemma
+
+/-! ## Track G3: tight layouts and the XOR2 survivors (`Domain/GeoTight.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight.extra_cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.extra_cell
+
+/-- info: 'RedstoneFormal.Domain.Tight.extra_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.extra_cells
+
+/-- info: 'RedstoneFormal.Domain.Tight.nodes_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.nodes_count
+
+/-- info: 'RedstoneFormal.Domain.Tight.tight_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.tight_unique
+
+/-- info: 'RedstoneFormal.Domain.Tight.xor_forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.xor_forced
+
+/-- info: 'RedstoneFormal.Domain.Tight.xor_final' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.xor_final
+
+/-- info: 'RedstoneFormal.Domain.Tight.strong_src' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.strong_src
+
+/-- info: 'RedstoneFormal.Domain.Tight.rep_back' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.rep_back
+
+/-- info: 'RedstoneFormal.Domain.Tight.xor_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.xor_tight_false
+
+/-- info: 'RedstoneFormal.Domain.Tight.xor2_survivor_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.xor2_survivor_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight.phi_xor2_survivor_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight.phi_xor2_survivor_bound

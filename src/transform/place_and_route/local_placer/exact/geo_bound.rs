@@ -53,6 +53,10 @@ pub(super) struct Options {
     /// Torch support interference (`GeoInterfere.lean`, `clash`): the support of a torch
     /// under a block has no dust on top (counted with the support overload).
     pub(super) torch_support: bool,
+    /// Tight XOR2 survivors (`GeoTight.lean`, `xor2_survivor_bound`): on the XOR2 instance
+    /// (levers `0xa`, `0xc`), a network whose nodes are among the G2 survivors' nodes and
+    /// include `S(0xd,0xd)` and `S(0xb,0xb)` needs `levers + nodes + 1` blocks.
+    pub(super) xor_tight: bool,
     /// Stop after this many visits (0: no limit); the result is then a partial lower bound.
     pub(super) max_visits: u64,
 }
@@ -108,11 +112,30 @@ pub(super) struct Search<'a> {
     hs: Vec<(u64, Vec<u64>)>,
     /// Least number of torch classes any network needs (OR-closure relaxation).
     min_torches: usize,
-    /// When set, leaves within the budget are collected (distinct node sets) instead of
-    /// tightening the budget.
-    collect: Option<Vec<Vec<Nd>>>,
+    /// When set, leaves within the budget are collected (distinct node sets with their
+    /// least value) instead of tightening the budget.
+    collect: Option<Vec<(Vec<Nd>, usize)>>,
     pub(super) stats: Stats,
 }
+
+/// `Tight.xorNodes`: the nodes of the four XOR2 survivors of G2 (`h` is 0 off blocks).
+const XOR_NODES: [(Kind, u64, u64); 15] = [
+    (Kind::S, 6, 6),
+    (Kind::S, 10, 10),
+    (Kind::S, 11, 11),
+    (Kind::S, 12, 12),
+    (Kind::S, 13, 13),
+    (Kind::T, 2, 0),
+    (Kind::T, 3, 0),
+    (Kind::T, 4, 0),
+    (Kind::T, 5, 0),
+    (Kind::R, 10, 0),
+    (Kind::R, 12, 0),
+    (Kind::R, 2, 0),
+    (Kind::R, 4, 0),
+    (Kind::R, 6, 0),
+    (Kind::D, 6, 0),
+];
 
 fn sub(a: u64, b: u64) -> bool {
     a & !b == 0
@@ -396,7 +419,7 @@ impl<'a> Search<'a> {
             return;
         }
         self.stats.leaves += 1;
-        let value = self.bound(&st)
+        let mut value = self.bound(&st)
             + if self.opt.torch_support {
                 self.overload_torch(&st)
             } else if self.opt.support {
@@ -404,18 +427,36 @@ impl<'a> Search<'a> {
             } else {
                 0
             };
+        if self.opt.xor_tight && self.xor_survivor(&st) {
+            value = value.max(self.p.inputs.len() + st.nodes.len() + 1);
+        }
         if value < self.best {
             if let Some(sets) = self.collect.as_mut() {
                 let mut key = st.nodes.clone();
                 key.sort();
-                if !sets.contains(&key) {
-                    sets.push(key);
+                match sets.iter_mut().find(|(k, _)| *k == key) {
+                    Some(e) => e.1 = e.1.min(value),
+                    None => sets.push((key, value)),
                 }
                 return;
             }
             self.best = value;
             self.witness = st.nodes.clone();
         }
+    }
+
+    /// The hypotheses of `Tight.xor2_survivor_bound` that a leaf can check: the XOR2
+    /// levers, nodes among `xorNodes`, and the blocks `S(0xd,0xd)`, `S(0xb,0xb)`. Sound for
+    /// the projection's node set `R ⊇ L`: if `R = L` the theorem applies; otherwise
+    /// `blocks ≥ levers + |R| ≥ levers + |L| + 1` (`Tight.nodes_count`).
+    fn xor_survivor(&self, st: &State) -> bool {
+        let mut inputs = self.p.inputs.clone();
+        inputs.sort();
+        self.p.cases == 4
+            && inputs == [0xa, 0xc]
+            && st.nodes.iter().all(|x| XOR_NODES.contains(&(x.kind, x.c, x.h)))
+            && st.nodes.contains(&Nd { kind: Kind::S, c: 0xd, h: 0xd })
+            && st.nodes.contains(&Nd { kind: Kind::S, c: 0xb, h: 0xb })
     }
 
     fn class_ok(&self, kind: Kind, c: u64) -> bool {
@@ -877,7 +918,7 @@ fn min_torch_classes(p: &GeoProblem, full: u64) -> usize {
 
 /// Every distinct node set of a network (with a support plan when `opt.support`) whose
 /// value is at most `budget`.
-pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (Vec<Vec<Nd>>, Stats) {
+pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (Vec<(Vec<Nd>, usize)>, Stats) {
     let mut s = Search::new(p, opt, budget + 1);
     s.collect = Some(Vec::new());
     let st = State {
@@ -963,7 +1004,7 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, max_visits: 0 }, 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
             }
         }
@@ -979,7 +1020,7 @@ mod tests {
             let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
             for merged in [false, true] {
                 let p = of_class_problem(&problem(&a, merged));
-                let opt = Options { support: true, interference: true, torch_support: true, max_visits: 0 };
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, max_visits: 0 };
                 let v = geo_bound(&p, opt, 41).exact.unwrap();
                 let known = if merged { opt_merged } else { opt_default };
                 assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
@@ -1003,12 +1044,13 @@ mod tests {
             support: true,
             interference: both || flag("GEO_CONTRIB"),
             torch_support: both || flag("GEO_TORCH"),
+            xor_tight: flag("GEO_XOR_TIGHT"),
             max_visits: 0,
         };
         let (sets, stats) = node_sets_within(&p, opt, budget);
         println!("GEOSETS {name} merged={merged} budget={budget} sets={} visits={} time={:.3}s", sets.len(), stats.visits, t.elapsed().as_secs_f64());
-        for set in &sets {
-            println!("GEOSET {}", fmt(set));
+        for (set, value) in &sets {
+            println!("GEOSET value={value} nodes={} {}", set.len(), fmt(set));
         }
     }
 
@@ -1039,17 +1081,19 @@ mod tests {
                 };
                 let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
                 // (support, contributor interference, torch support interference)
-                let configs: Vec<(bool, bool, bool)> = match std::env::var("GEO_CONFIGS").ok().as_deref() {
-                    Some("i") => vec![(true, true, true)],
-                    Some("parts") => vec![(true, true, false), (true, false, true), (true, true, true)],
-                    _ => vec![(false, false, false), (true, false, false), (true, true, true)],
+                // (support, contributor interference, torch support interference, xor tight)
+                let configs: Vec<(bool, bool, bool, bool)> = match std::env::var("GEO_CONFIGS").ok().as_deref() {
+                    Some("i") => vec![(true, true, true, false)],
+                    Some("t") => vec![(true, true, true, true)],
+                    Some("parts") => vec![(true, true, false, false), (true, false, true, false), (true, true, true, false)],
+                    _ => vec![(false, false, false, false), (true, false, false, false), (true, true, true, false)],
                 };
-                for (support, interference, torch_support) in configs {
+                for (support, interference, torch_support, xor_tight) in configs {
                     let t = std::time::Instant::now();
-                    let r = geo_bound(&p, Options { support, interference, torch_support, max_visits: cap }, 41);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, max_visits: cap }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
                         r.exact,
                         r.lower,
                         r.stats.visits,

@@ -156,14 +156,15 @@ def outputs(c, S6, out_rep):
         if cc:
             yield cc, d6
 
-for la_sa in (True, False):
-    for lb_sc in (True, False):
-        for t2u in (True, False):
-            for orep in (True, False):
-                stats['leaves'] = 0; stats['hits'] = 0
-                search(la_sa, lb_sc, t2u, orep)
-                print(f"lever_a_on_Sa={la_sa} lever_b_on_Sc={lb_sc} T2_under_S6={t2u} out_rep={orep}: "
-                      f"placements={stats['leaves']} S0-valid={stats['hits']}", flush=True)
-print('total hits', len(hits))
-for h in hits[:3]:
-    print(h)
+if __name__ == '__main__':
+    for la_sa in (True, False):
+        for lb_sc in (True, False):
+            for t2u in (True, False):
+                for orep in (True, False):
+                    stats['leaves'] = 0; stats['hits'] = 0
+                    search(la_sa, lb_sc, t2u, orep)
+                    print(f"lever_a_on_Sa={la_sa} lever_b_on_Sc={lb_sc} T2_under_S6={t2u} out_rep={orep}: "
+                          f"placements={stats['leaves']} S0-valid={stats['hits']}", flush=True)
+    print('total hits', len(hits))
+    for h in hits[:3]:
+        print(h)
