@@ -54,3 +54,5 @@ import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
+import RedstoneFormal.SearchQuota
+import RedstoneFormal.SearchCheckS2

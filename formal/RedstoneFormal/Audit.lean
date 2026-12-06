@@ -33,6 +33,7 @@ import RedstoneFormal.Domain.GeoLocal
 import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.SearchCheckS1
+import RedstoneFormal.SearchCheckS2
 
 /-!
 # Axiom audit
@@ -1836,3 +1837,29 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Search.Core.dust111_dead' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.dust111_dead
+
+/-! ## Track S2: quota leaf and lemma certificates (`SearchQuota.lean`, `SearchCheckS2.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.block_parts_staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.block_parts_staged
+
+/-- info: 'RedstoneFormal.Domain.quota_alt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.quota_alt
+
+/-- info: 'RedstoneFormal.Search.quotaVal_le_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.quotaVal_le_blocks
+
+/-- info: 'RedstoneFormal.Search.quota_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.quota_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkT_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkT_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS2_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS2_sound
+
+/-- info: 'RedstoneFormal.Search.Core.inverter132_quota' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.inverter132_quota
+
+/-- info: 'RedstoneFormal.Search.Core.inverter111_lemma' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.inverter111_lemma
