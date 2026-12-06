@@ -28,6 +28,8 @@ import RedstoneFormal.OptCertificate
 import RedstoneFormal.XorSplit
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.Domain.GeoProjection
+import RedstoneFormal.Domain.GeoSupport
+import RedstoneFormal.Domain.GeoLocal
 import RedstoneFormal.Domain.MirrorY
 import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.SearchCheckS1
@@ -1694,6 +1696,42 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 /-- info: 'RedstoneFormal.Domain.Proj.wireRanked_of_no_dust' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Proj.wireRanked_of_no_dust
 
+/-! ## Support counting on the class-network projection (G1) -/
+
+/-- info: 'RedstoneFormal.Domain.Supp.dust_on_strong' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.dust_on_strong
+
+/-- info: 'RedstoneFormal.Domain.Supp.proj_support_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.proj_support_count
+
+/-- info: 'RedstoneFormal.Domain.Supp.phys_projects_supported' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.phys_projects_supported
+
+/-- info: 'RedstoneFormal.Domain.Supp.supportPlan_compress' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.supportPlan_compress
+
+/-- info: 'RedstoneFormal.Domain.Supp.class_support_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.class_support_bound_sound
+
+/-! ## Local interference facts (start of G2) -/
+
+/-- info: 'RedstoneFormal.Domain.Local.dust_lit_of_strong_adj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.dust_lit_of_strong_adj
+
+/-- info: 'RedstoneFormal.Domain.Local.dust_lit_of_switch_adj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.dust_lit_of_switch_adj
+
+/-- info: 'RedstoneFormal.Domain.Local.dust_lit_of_torch_adj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.dust_lit_of_torch_adj
+
+/-- info: 'RedstoneFormal.Domain.Local.cross_points' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.cross_points
+
+/-- info: 'RedstoneFormal.Domain.Local.cross_dust_powers' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.cross_dust_powers
+
+/-- info: 'RedstoneFormal.Domain.Local.wall_torch_dust_window' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.wall_torch_dust_window
 -- y and xy mirrors of S0 (`Domain/MirrorY.lean`)
 
 /-- info: 'RedstoneFormal.Domain.MirrorY.dustNeighbors_mirror' depends on axioms: [propext, Quot.sound] -/
