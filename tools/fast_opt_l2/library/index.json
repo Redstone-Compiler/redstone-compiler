@@ -1,0 +1,2099 @@
+{
+  "entries": [
+    {
+      "builder": {
+        "dim": [
+          1,
+          3,
+          2
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              1
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          1,
+          "switch:North"
+        ],
+        [
+          0,
+          1,
+          1,
+          "solid"
+        ],
+        [
+          0,
+          2,
+          1,
+          "torch:South"
+        ]
+      ],
+      "certificate": {
+        "budget": 2,
+        "file": "5aae3c26df3678b9.opt.json",
+        "hash": "2a34e517f9f8d7a7",
+        "inputs": 1,
+        "kind": "search-tree",
+        "tables": [
+          1
+        ]
+      },
+      "cost": 3,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=1x3x2|n=1|outs=e6bcf43645015331:1|nets=db3e711aae4b7bc1|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          1,
+          4,
+          2
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              2
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          0,
+          "switch:North"
+        ],
+        [
+          0,
+          1,
+          0,
+          "solid"
+        ],
+        [
+          0,
+          1,
+          1,
+          "switch:Bottom"
+        ],
+        [
+          0,
+          2,
+          0,
+          "torch:South"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "f3fa36bce42334a5.opt.json",
+        "hash": "fad100826f6c5c93",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          1
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=1x4x2|n=2|outs=4ba615f9045271e9:1|nets=ee4906fde1c67ae2|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          4,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g4"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              4
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          3,
+          1,
+          "torch:East"
+        ],
+        [
+          1,
+          0,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          2,
+          "switch:Bottom"
+        ],
+        [
+          1,
+          1,
+          1,
+          "torch:South"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "repeater:South"
+        ],
+        [
+          1,
+          3,
+          0,
+          "torch:South"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ]
+      ],
+      "certificate": {
+        "budget": 8,
+        "file": "79eb29b0705a0cbc.opt.json",
+        "hash": "94475be93fc7a2cb",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          8
+        ]
+      },
+      "cost": 9,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=2x4x3|n=2|outs=90c1d19b87fdc71f:8|nets=b8c96cf76afb4e50|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          4,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g6"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                4
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              5
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          1,
+          0,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          1,
+          "torch:Bottom"
+        ],
+        [
+          1,
+          1,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          1,
+          1,
+          "dust"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "torch:Bottom"
+        ]
+      ],
+      "certificate": {
+        "budget": 7,
+        "file": "99beb2e711d4fc64.opt.json",
+        "hash": "cefcd089c84d2d44",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          7
+        ]
+      },
+      "cost": 8,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=2x4x3|n=2|outs=d004671a60e02a00:7|nets=d713cd3aef352bf9|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          4,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              3
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          3,
+          1,
+          "switch:East"
+        ],
+        [
+          1,
+          2,
+          1,
+          "switch:North"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          3,
+          2,
+          "dust"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "70b6381645ecbc4d.opt.json",
+        "hash": "a1c8914f7588feac",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          14
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=2x4x3|n=2|outs=dc5319067f6e530e:e|nets=9fe9fda0e2c5a930|pins=free",
+      "switches": [
+        [
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              2
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          3,
+          2,
+          "switch:East"
+        ],
+        [
+          1,
+          2,
+          2,
+          "torch:North"
+        ],
+        [
+          1,
+          3,
+          2,
+          "solid"
+        ],
+        [
+          1,
+          4,
+          2,
+          "switch:South"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "93387a0b976b1246.opt.json",
+        "hash": "f07769c5cb224859",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          1
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=2x5x3|n=2|outs=4ba615f9045271e9:1|nets=ee4906fde1c67ae2|pins=free",
+      "switches": [
+        [
+          0,
+          1,
+          4,
+          2
+        ],
+        [
+          1,
+          0,
+          3,
+          2
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g6"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                4
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              5
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          1,
+          0,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          1,
+          "torch:Bottom"
+        ],
+        [
+          1,
+          1,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          1,
+          1,
+          "dust"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "torch:Bottom"
+        ]
+      ],
+      "certificate": {
+        "budget": 7,
+        "file": "b4bfcf944523e345.opt.json",
+        "hash": "832052a28d83f5ed",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          7
+        ]
+      },
+      "cost": 8,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=2x5x3|n=2|outs=d004671a60e02a00:7|nets=d713cd3aef352bf9|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          3,
+          4,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g6"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                4
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              5
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          1,
+          0,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          1,
+          "torch:Bottom"
+        ],
+        [
+          1,
+          1,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          1,
+          1,
+          "dust"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "torch:Bottom"
+        ]
+      ],
+      "certificate": {
+        "budget": 7,
+        "file": "3c64322b95347345.opt.json",
+        "hash": "95a1791b3e75a005",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          7
+        ]
+      },
+      "cost": 8,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=3x4x3|n=2|outs=d004671a60e02a00:7|nets=d713cd3aef352bf9|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          3,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g4"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              4
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          3,
+          1,
+          "torch:East"
+        ],
+        [
+          1,
+          0,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          2,
+          "switch:Bottom"
+        ],
+        [
+          1,
+          1,
+          1,
+          "torch:South"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "repeater:South"
+        ],
+        [
+          1,
+          3,
+          0,
+          "torch:South"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ]
+      ],
+      "certificate": {
+        "budget": 8,
+        "file": "018f8c47c06a9cbc.opt.json",
+        "hash": "868190678aa919e3",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          8
+        ]
+      },
+      "cost": 9,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=3x5x3|n=2|outs=90c1d19b87fdc71f:8|nets=b8c96cf76afb4e50|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          3,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g6"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                4
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              5
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          1,
+          0,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          1,
+          "torch:Bottom"
+        ],
+        [
+          1,
+          1,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          1,
+          1,
+          "dust"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "torch:Bottom"
+        ]
+      ],
+      "certificate": {
+        "budget": 7,
+        "file": "2163157e61e58c64.opt.json",
+        "hash": "8a2117e81f6022a4",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          7
+        ]
+      },
+      "cost": 8,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=3x5x3|n=2|outs=d004671a60e02a00:7|nets=d713cd3aef352bf9|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          2,
+          0
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          3,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {
+          "lazy_dust_merge": true
+        },
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              3
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          3,
+          1,
+          "switch:East"
+        ],
+        [
+          1,
+          2,
+          1,
+          "switch:North"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          3,
+          2,
+          "dust"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "f85a9aad95fd4c4d.opt.json",
+        "hash": "ced1bc598a7d6274",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          14
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={\"lazy_dust_merge\": Bool(true)}|dim=3x5x3|n=2|outs=dc5319067f6e530e:e|nets=9fe9fda0e2c5a930|pins=free",
+      "switches": [
+        [
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          1,
+          3,
+          2
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              1
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          1,
+          "switch:North"
+        ],
+        [
+          0,
+          1,
+          1,
+          "solid"
+        ],
+        [
+          0,
+          2,
+          1,
+          "torch:South"
+        ]
+      ],
+      "certificate": {
+        "budget": 2,
+        "file": "9337336a23d1d4da.opt.json",
+        "hash": "e4e9ad557052296e",
+        "inputs": 1,
+        "kind": "search-tree",
+        "tables": [
+          1
+        ]
+      },
+      "cost": 3,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=1x3x2|n=1|outs=e6bcf43645015331:1|nets=db3e711aae4b7bc1|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          1,
+          4,
+          2
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              2
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          0,
+          0,
+          "switch:North"
+        ],
+        [
+          0,
+          1,
+          0,
+          "solid"
+        ],
+        [
+          0,
+          1,
+          1,
+          "switch:Bottom"
+        ],
+        [
+          0,
+          2,
+          0,
+          "torch:South"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "a9af0517dd4acc46.opt.json",
+        "hash": "af71e5d12b17efc6",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          1
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=1x4x2|n=2|outs=4ba615f9045271e9:1|nets=ee4906fde1c67ae2|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          4,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g4"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              4
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          3,
+          1,
+          "torch:East"
+        ],
+        [
+          1,
+          0,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          2,
+          "switch:Bottom"
+        ],
+        [
+          1,
+          1,
+          1,
+          "torch:South"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "repeater:South"
+        ],
+        [
+          1,
+          3,
+          0,
+          "torch:South"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ]
+      ],
+      "certificate": {
+        "budget": 8,
+        "file": "63a6a026b72f4bdf.opt.json",
+        "hash": "0a33defa8b4c24c2",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          8
+        ]
+      },
+      "cost": 9,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=2x4x3|n=2|outs=90c1d19b87fdc71f:8|nets=b8c96cf76afb4e50|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          4,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              3
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          3,
+          1,
+          "switch:East"
+        ],
+        [
+          1,
+          2,
+          1,
+          "switch:North"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          3,
+          2,
+          "dust"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "58e12b6559a33b2e.opt.json",
+        "hash": "d2116ca95d475301",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          14
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=2x4x3|n=2|outs=dc5319067f6e530e:e|nets=9fe9fda0e2c5a930|pins=free",
+      "switches": [
+        [
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          2,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              2
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          3,
+          2,
+          "switch:East"
+        ],
+        [
+          1,
+          2,
+          2,
+          "torch:North"
+        ],
+        [
+          1,
+          3,
+          2,
+          "solid"
+        ],
+        [
+          1,
+          4,
+          2,
+          "switch:South"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "0a70c1c92a02eea5.opt.json",
+        "hash": "9f1fea445748fe1e",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          1
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=2x5x3|n=2|outs=4ba615f9045271e9:1|nets=ee4906fde1c67ae2|pins=free",
+      "switches": [
+        [
+          0,
+          1,
+          4,
+          2
+        ],
+        [
+          1,
+          0,
+          3,
+          2
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          3,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0
+              ],
+              "name": "g4"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                1
+              ],
+              "name": "g5"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2,
+                3
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              4
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          2,
+          0,
+          "switch:East"
+        ],
+        [
+          0,
+          3,
+          1,
+          "torch:East"
+        ],
+        [
+          1,
+          0,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          0,
+          2,
+          "switch:Bottom"
+        ],
+        [
+          1,
+          1,
+          1,
+          "torch:South"
+        ],
+        [
+          1,
+          2,
+          0,
+          "solid"
+        ],
+        [
+          1,
+          2,
+          1,
+          "repeater:South"
+        ],
+        [
+          1,
+          3,
+          0,
+          "torch:South"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ]
+      ],
+      "certificate": {
+        "budget": 8,
+        "file": "dc023d8f671ebbdf.opt.json",
+        "hash": "914a12913517af2a",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          8
+        ]
+      },
+      "cost": 9,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=3x5x3|n=2|outs=90c1d19b87fdc71f:8|nets=b8c96cf76afb4e50|pins=free",
+      "switches": [
+        [
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "builder": {
+        "dim": [
+          3,
+          5,
+          3
+        ],
+        "input_sites": {},
+        "model_params": {},
+        "netlist": {
+          "nets": [
+            {
+              "driver": {
+                "input": "a"
+              },
+              "inputs": [],
+              "name": "a"
+            },
+            {
+              "driver": {
+                "input": "b"
+              },
+              "inputs": [],
+              "name": "b"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                0,
+                1
+              ],
+              "name": "out_n"
+            },
+            {
+              "driver": "gate",
+              "inputs": [
+                2
+              ],
+              "name": "out"
+            }
+          ],
+          "outputs": [
+            [
+              "out",
+              3
+            ]
+          ]
+        },
+        "output_sites": {}
+      },
+      "cells": [
+        [
+          0,
+          3,
+          1,
+          "switch:East"
+        ],
+        [
+          1,
+          2,
+          1,
+          "switch:North"
+        ],
+        [
+          1,
+          3,
+          1,
+          "solid"
+        ],
+        [
+          1,
+          3,
+          2,
+          "dust"
+        ]
+      ],
+      "certificate": {
+        "budget": 3,
+        "file": "d13cc8ce0992ab2e.opt.json",
+        "hash": "8bbfd8acd24ead29",
+        "inputs": 2,
+        "kind": "search-tree",
+        "tables": [
+          14
+        ]
+      },
+      "cost": 4,
+      "key": "v1|model=aa340e41b704532d|phi={}|dim=3x5x3|n=2|outs=dc5319067f6e530e:e|nets=9fe9fda0e2c5a930|pins=free",
+      "switches": [
+        [
+          0,
+          1,
+          2,
+          1
+        ],
+        [
+          1,
+          0,
+          3,
+          1
+        ]
+      ]
+    }
+  ],
+  "format": "redstone-compiler.exact-library.v1"
+}
