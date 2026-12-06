@@ -93,6 +93,8 @@ mod mirror_closure;
 #[cfg(test)]
 mod merged_xor14;
 #[cfg(test)]
+mod survivor_embed;
+#[cfg(test)]
 mod fast_opt_s1;
 #[cfg(test)]
 mod fast_opt_s2;
@@ -100,6 +102,7 @@ mod fast_opt_s2;
 mod s3_sem;
 #[cfg(test)]
 mod cnf_grounding;
+mod s4_comp;
 mod s3_bin;
 #[cfg(test)]
 mod fast_opt_status;

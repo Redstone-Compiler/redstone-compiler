@@ -478,7 +478,10 @@ theorem needLit_sound {a : Nat → Bool} (h1 : a 1 = true) {J : Junctions} (hJ :
     {f : F} {l : Lit} (h : needLit J f = .ok l) : litVal a l = f.eval a := by
   unfold needLit at h
   split at h
-  · rename_i m hm; simp [pure, Except.pure] at h; subst h; exact litVal_litOf h1 hJ f m hm
+  · rename_i m hm
+    split at h
+    · simp [throw, throwThe, MonadExceptOf.throw] at h
+    · simp [pure, Except.pure] at h; subst h; exact litVal_litOf h1 hJ f m hm
   · simp [throw, throwThe, MonadExceptOf.throw] at h
 
 theorem appendLits_sound {a : Nat → Bool} (h1 : a 1 = true) {J : Junctions} (hJ : JRespects a J) :

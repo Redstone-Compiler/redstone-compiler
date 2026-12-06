@@ -91,6 +91,7 @@ fn lean_backed(merged: bool, max_visits: u64) -> Options {
         xor_tight: !merged,
         xor_tight4: false,
         xor_tight5r: false,
+        xor_tight4: !merged,
         merged_rep_src: merged,
         max_visits,
     }

@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use super::s3_sem;
+use super::s4_comp::{self, CompLeaf, Geo};
 use exact_core::{block_bound_supp, covers_at, fix_fuel, min_gates, propagate, wire_forced, ALL};
 use rayon::prelude::*;
 use serde_json::json;
@@ -91,6 +92,19 @@ pub(super) enum Leaves {
     Sem,
     /// `Quota` plus the semantic leaf, without the static bound.
     QuotaSem,
+    /// S4: `Sem` plus the closed-component leaf (`comp`, `SearchCheckS4.lean`).
+    Comp,
+    /// `Comp` without the static bound.
+    QuotaComp,
+}
+
+impl Leaves {
+    fn sem(self) -> bool {
+        matches!(self, Leaves::Sem | Leaves::QuotaSem | Leaves::Comp | Leaves::QuotaComp)
+    }
+    fn comp(self) -> bool {
+        matches!(self, Leaves::Comp | Leaves::QuotaComp)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -101,6 +115,10 @@ pub(super) enum Order {
     MinDom,
     /// One-step lookahead: fewest children left open, then fewest groups.
     Lookahead,
+    /// S4: lookahead restricted to the frontier of the decided non-air cells
+    /// (so components close early); with no frontier, place the next lever at
+    /// the first cell that allows one.
+    Grow,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -135,6 +153,11 @@ enum Node {
     Ref(u32),
     /// S3: the box mirror of the assignment lies inside lemma `i` (`mref`).
     MRef(u32),
+    /// S4: the closed component `km` (cell bit mask) closes the assignment;
+    /// the index of its state hints (`u32::MAX`: a cut, no hints).
+    Comp(u64, u32),
+    /// S4: too few levers within reach of an output (`reachOk`).
+    Reach,
     /// Top phase only: the root of task `t`.
     Task(u32),
 }
@@ -149,6 +172,9 @@ pub(super) struct Stats {
     pub budget: usize,
     pub quota: usize,
     pub sem: usize,
+    pub comp_cut: usize,
+    pub comp_sim: usize,
+    pub reach: usize,
     pub levers: usize,
     pub no_out: usize,
     pub no_torch: usize,
@@ -165,6 +191,9 @@ impl Stats {
         self.budget += o.budget;
         self.quota += o.quota;
         self.sem += o.sem;
+        self.comp_cut += o.comp_cut;
+        self.comp_sim += o.comp_sim;
+        self.reach += o.reach;
         self.levers += o.levers;
         self.no_out += o.no_out;
         self.no_torch += o.no_torch;
@@ -176,6 +205,33 @@ impl Stats {
 static SEM_CALLS: AtomicUsize = AtomicUsize::new(0);
 static SEM_OPEN: AtomicUsize = AtomicUsize::new(0);
 static SEM_NS: AtomicUsize = AtomicUsize::new(0);
+/// Statistics of emitters dropped without a certificate (diagnostics after `Cap`).
+static DROPPED: std::sync::Mutex<Stats> =
+    std::sync::Mutex::new(Stats {
+        split: 0,
+        fix: 0,
+        refs: 0,
+        mrefs: 0,
+        dead: 0,
+        budget: 0,
+        quota: 0,
+        sem: 0,
+        comp_cut: 0,
+        comp_sim: 0,
+        reach: 0,
+        levers: 0,
+        no_out: 0,
+        no_torch: 0,
+        bound: 0,
+    });
+
+impl Drop for Emitter<'_, '_> {
+    fn drop(&mut self) {
+        if self.sh.abort.load(Ordering::Relaxed) {
+            DROPPED.lock().unwrap().add(&self.stats);
+        }
+    }
+}
 
 /// Read-only data shared by every worker.
 struct Shared<'a> {
@@ -189,6 +245,9 @@ struct Shared<'a> {
     abort: AtomicBool,
     /// A branch reached a complete assignment no leaf closes.
     open: AtomicBool,
+    geo: Geo,
+    /// S4: use the reach leaf (`S4_REACH`, default on).
+    reach: bool,
 }
 
 impl Shared<'_> {
@@ -226,7 +285,18 @@ impl Shared<'_> {
                 return Some(Node::NoTorch(k, x, y));
             }
         }
-        if sem && matches!(self.cfg.leaves, Leaves::Sem | Leaves::QuotaSem) {
+        if self.cfg.leaves.comp() {
+            if self.reach && s4_comp::reach_leaf(&self.geo, self.inst.n, &self.inst.outs, m, self.budget) {
+                return Some(Node::Reach);
+            }
+            if let Some((km, c)) = s4_comp::comp_leaf(&self.geo, self.inst.n, &self.inst.outs, m, sem) {
+                return Some(match c {
+                    CompLeaf::Cut => Node::Comp(km, u32::MAX),
+                    CompLeaf::Sim(_) => Node::Comp(km, 0),
+                });
+            }
+        }
+        if sem && self.cfg.leaves.sem() {
             if let Some(kinds) = s3_sem::det_world(m, self.budget) {
                 let w = s3_sem::World { size: self.inst.size, kinds: &kinds };
                 let t0 = Instant::now();
@@ -259,7 +329,7 @@ impl Shared<'_> {
     /// inside one group is split into its single kinds.
     fn groups(&self, m: u32) -> Vec<u32> {
         let gs: Vec<u32> = GROUPS.into_iter().filter(move |g| m & g != 0).collect();
-        if gs.len() > 1 || !matches!(self.cfg.leaves, Leaves::Sem | Leaves::QuotaSem) {
+        if gs.len() > 1 || !self.cfg.leaves.sem() {
             return gs;
         }
         (0..17).map(|k| 1u32 << k).filter(|b| m & b != 0).collect()
@@ -277,7 +347,26 @@ impl Shared<'_> {
                 let i = cands.min_by_key(|&i| (self.groups(m[i]).len(), i))?;
                 Some((i, self.groups(m[i])))
             }
-            Order::Lookahead => {
+            Order::Grow => {
+                let multi = |x: u32| self.groups(x).len() > 1;
+                let fr = s4_comp::frontier(&self.geo, m, &multi);
+                if fr.is_empty() {
+                    // Next lever: the first cell that still allows a switch.
+                    if let Some(i) = (0..m.len()).find(|&i| m[i] & SWITCH != 0 && m[i] & !SWITCH != 0) {
+                        return Some((i, vec![SWITCH, ALL ^ SWITCH]));
+                    }
+                    return self.look(m, (0..m.len()).filter(|&i| self.groups(m[i]).len() > 1));
+                }
+                self.look(m, fr.into_iter())
+            }
+            Order::Lookahead => self.look(m, cands),
+        }
+    }
+
+    /// One-step lookahead over `cands`: fewest children left open, then fewest groups.
+    fn look(&self, m: &[u32], cands: impl Iterator<Item = usize>) -> Option<(usize, Vec<u32>)> {
+        {
+            {
                 let mut best: Option<(usize, usize, usize, Vec<u32>)> = None;
                 for i in cands {
                     let gs: Vec<u32> = self.groups(m[i]);
@@ -346,6 +435,14 @@ impl<'a, 'b> Emitter<'a, 'b> {
             Node::Budget => self.stats.budget += 1,
             Node::Quota => self.stats.quota += 1,
             Node::Sem(_) => self.stats.sem += 1,
+            Node::Reach => self.stats.reach += 1,
+            Node::Comp(_, h) => {
+                if h == u32::MAX {
+                    self.stats.comp_cut += 1
+                } else {
+                    self.stats.comp_sim += 1
+                }
+            }
             Node::Levers => self.stats.levers += 1,
             Node::NoOut => self.stats.no_out += 1,
             Node::NoTorch(..) => self.stats.no_torch += 1,
@@ -414,6 +511,15 @@ impl<'a, 'b> Emitter<'a, 'b> {
                 let h = w.hints_json(self.sh.inst.n, &self.sh.inst.outs).unwrap();
                 self.hints.push(h);
                 return Some(self.push(Node::Sem((self.hints.len() - 1) as u32)));
+            }
+            if let Node::Comp(km, h) = leaf {
+                if h != u32::MAX {
+                    let kinds = s4_comp::restricted(&masks, km);
+                    let w = s3_sem::World { size: self.sh.inst.size, kinds: &kinds };
+                    let h = w.hints_json(self.sh.inst.n, &self.sh.inst.outs).unwrap();
+                    self.hints.push(h);
+                    return Some(self.push(Node::Comp(km, (self.hints.len() - 1) as u32)));
+                }
             }
             return Some(self.push(leaf));
         }
@@ -520,7 +626,7 @@ pub(super) fn search(inst: &Instance, budget: usize, cfg: Config) -> Result<Cert
 fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) -> Option<Cert> {
     let fs: Vec<u32> = inst.outs.iter().map(|&f| f as u32).collect();
     let n = inst.n as u32;
-    let full = matches!(cfg.leaves, Leaves::Full | Leaves::Sem) && inst.n >= 1;
+    let full = matches!(cfg.leaves, Leaves::Full | Leaves::Sem | Leaves::Comp) && inst.n >= 1;
     let quota = (cfg.leaves != Leaves::Count && inst.n >= 1).then(|| {
         let nn = min_gates(n, &fs, FUEL);
         let wq = usize::from(covers_at(n, &fs, nn) && wire_forced(n, &fs, nn));
@@ -535,6 +641,8 @@ fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) ->
         total: AtomicUsize::new(0),
         abort: AtomicBool::new(false),
         open: AtomicBool::new(false),
+        geo: Geo::new(inst.size),
+        reach: env_usize("S4_REACH", 1) == 1,
     };
     if full && block_bound_supp(n, &fs, FUEL) as usize > budget {
         return Some(Cert {
@@ -552,9 +660,9 @@ fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) ->
         let mut e = Emitter::new(&sh, false);
         let Some(root) = e.solve(base) else { *open = sh.open.load(Ordering::Relaxed); return None; };
         return Some(Cert {
-            nodes: e.nodes,
-            lemmas: e.lemmas,
-            hints: e.hints,
+            nodes: std::mem::take(&mut e.nodes),
+            lemmas: std::mem::take(&mut e.lemmas),
+            hints: std::mem::take(&mut e.hints),
             root,
             stats: e.stats,
             depth: e.max_depth,
@@ -608,6 +716,7 @@ fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) ->
             Node::Ref(i) => Node::Ref(i + lo),
             Node::MRef(i) => Node::MRef(i + lo),
             Node::Sem(h) => Node::Sem(h + ho),
+            Node::Comp(km, h) if h != u32::MAX => Node::Comp(km, h + ho),
             other => other,
         };
         nodes.push(new);
@@ -644,6 +753,7 @@ fn shift(n: Node, no: u32, lo: u32, ho: u32) -> Node {
         Node::Ref(i) => Node::Ref(i + lo),
         Node::MRef(i) => Node::MRef(i + lo),
         Node::Sem(h) => Node::Sem(h + ho),
+        Node::Comp(km, h) if h != u32::MAX => Node::Comp(km, h + ho),
         other => other,
     }
 }
@@ -656,7 +766,13 @@ pub(super) fn write(inst: &Instance, budget: usize, cert: &Cert, path: &Path) {
     write!(
         s,
         "{{\"format\":\"{}\",\"box\":[{sx},{sy},{sz}],\"inputs\":{},\"outputs\":[{}],\"budget\":{budget},\"nodes\":[",
-        if cert.stats.sem + cert.stats.mrefs > 0 { "s3-search-tree/1" } else { "s2-search-tree/1" },
+        if cert.stats.comp_cut + cert.stats.comp_sim + cert.stats.reach > 0 {
+            "s4-search-tree/1"
+        } else if cert.stats.sem + cert.stats.mrefs > 0 {
+            "s3-search-tree/1"
+        } else {
+            "s2-search-tree/1"
+        },
         inst.n,
         outs.join(",")
     )
@@ -669,7 +785,12 @@ pub(super) fn write(inst: &Instance, budget: usize, cert: &Cert, path: &Path) {
             Node::Bound => write!(s, "{{\"leaf\":\"bound\",\"fuel\":{FUEL}}}"),
             Node::Quota => write!(s, "{{\"leaf\":\"quota\",\"fuel\":{FUEL}}}"),
             Node::Sem(h) => write!(s, "{{\"leaf\":\"sem\",\"states\":{}}}", cert.hints[h as usize]),
+            Node::Comp(km, h) => {
+                let st = if h == u32::MAX { "[]" } else { cert.hints[h as usize].as_str() };
+                write!(s, "{{\"leaf\":\"comp\",\"cells\":{km},\"states\":{st}}}")
+            }
             Node::Budget => write!(s, "{{\"leaf\":\"budget\"}}"),
+            Node::Reach => write!(s, "{{\"leaf\":\"reach\"}}"),
             Node::Levers => write!(s, "{{\"leaf\":\"levers\"}}"),
             Node::NoOut => write!(s, "{{\"leaf\":\"noOut\"}}"),
             Node::Dead => write!(s, "{{\"leaf\":\"dead\"}}"),
@@ -740,8 +861,10 @@ fn run_case(name: &str, tag: &str, inst: &Instance, budget: usize, cfg: Config) 
     let cert = match cert {
         Ok(c) => c,
         Err(why) => {
+            let st = std::mem::take(&mut *DROPPED.lock().unwrap());
             return json!({"case": name, "mode": tag, "budget": budget, "cert": null,
-                          "fail": format!("{why:?}"), "search_s": search_s, "cap": cfg.cap});
+                          "fail": format!("{why:?}"), "search_s": search_s, "cap": cfg.cap,
+                          "partial_stats": format!("{st:?}")});
         }
     };
     let dir = out_dir();
@@ -862,6 +985,8 @@ fn fast_opt_s2_xor_counting_witness() {
         total: AtomicUsize::new(0),
         abort: AtomicBool::new(false),
         open: AtomicBool::new(false),
+        geo: Geo::new(xor.size),
+        reach: false,
     };
     let mut p = m.clone();
     assert!(!sh.prop(&mut p));
@@ -930,6 +1055,63 @@ fn fast_opt_s3_a_tier() {
         println!("{}", run_case(name, "sem", &inst, budget, cfg));
         let cfg = Config { leaves: Leaves::QuotaSem, order: Order::Lookahead, lemma_min: s3_lemma_min(), task_depth: 6, cap, mirror: s3_mirror() };
         println!("{}", run_case(name, "quota-sem", &inst, budget, cfg));
+    }
+}
+
+/// Track S4: XOR2 2x6x4 with the closed-component leaf and frontier-first
+/// branching (`S2_XOR_BUDGETS`, default 9; `S4_ORDER=look` for plain lookahead).
+#[test]
+fn fast_opt_s4_xor() {
+    let cap = env_usize("S2_CAP", 5_000_000);
+    let threads = env_usize("S2_THREADS", 4);
+    let task_depth = env_usize("S3_TASK_DEPTH", 6);
+    let budgets: Vec<usize> = std::env::var("S2_XOR_BUDGETS")
+        .unwrap_or_else(|_| "9".into())
+        .split(',')
+        .filter_map(|s| s.trim().parse().ok())
+        .collect();
+    let xor = Instance { size: (2, 6, 4), n: 2, outs: vec![0b0110] };
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+    pool.install(|| {
+        for b in budgets {
+            let cfg = Config { leaves: Leaves::Comp, order: s4_order(), lemma_min: s3_lemma_min(), task_depth, cap, mirror: s3_mirror() };
+            println!("{}", run_case("xor2-2x6x4", "comp-grow-par", &xor, b, cfg));
+        }
+    });
+}
+
+/// Track S4: the A tier (`Comp`, static bound at the root) and every A-tier
+/// case again without the static bound (`QuotaComp`); `S4_CASE` filters by name.
+#[test]
+fn fast_opt_s4_a_tier() {
+    let cap = env_usize("S2_CAP", 5_000_000);
+    let only = std::env::var("S4_CASE").unwrap_or_default();
+    let threads = env_usize("S2_THREADS", 4);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+    pool.install(|| {
+        for (name, inst, budget) in a_tier() {
+            if !name.contains(only.as_str()) {
+                continue;
+            }
+            let cfg = Config { leaves: Leaves::Comp, order: s4_order(), lemma_min: s3_lemma_min(), task_depth: 0, cap, mirror: s3_mirror() };
+            println!("{}", run_case(name, "comp", &inst, budget, cfg));
+            let cfg = Config {
+                leaves: Leaves::QuotaComp,
+                order: s4_order(),
+                lemma_min: s3_lemma_min(),
+                task_depth: env_usize("S3_TASK_DEPTH", 6),
+                cap,
+                mirror: s3_mirror(),
+            };
+            println!("{}", run_case(name, "quota-comp", &inst, budget, cfg));
+        }
+    });
+}
+
+fn s4_order() -> Order {
+    match std::env::var("S4_ORDER").as_deref() {
+        Ok("look") => Order::Lookahead,
+        _ => Order::Grow,
     }
 }
 
