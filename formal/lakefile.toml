@@ -38,3 +38,13 @@ supportInterpreter = true
 [[lean_exe]]
 name = "search-check"
 root = "SearchTreeCheck"
+
+# Measurement: per-node-kind time of the S3 checker (see docs/search_driver.md §8).
+[[lean_exe]]
+name = "search-profile"
+root = "SearchProfile"
+
+# Fast S3 checker: parallel lemmas, array propagation (see docs/search_driver.md §8).
+[[lean_exe]]
+name = "search-check-fast"
+root = "SearchFastCheck"
