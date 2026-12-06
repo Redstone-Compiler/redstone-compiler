@@ -1,4 +1,4 @@
-//! Compact binary form of S3 search proof trees (`s3-search-tree-bin/1`), read by
+//! Compact binary form of S2/S3 search proof trees (`s3-search-tree-bin/1`), read by
 //! `lake exe search-check-fast` (`formal/SearchFastCheck.lean`, `docs/search_driver.md` §8).
 //!
 //! The JSON writer of `fast_opt_s2.rs` stays as it is; this module converts its
@@ -120,10 +120,13 @@ fn node(out: &mut Vec<u8>, n: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// The binary form of an `s3-search-tree/1` JSON certificate.
+/// The binary form of an `s3-search-tree/1` JSON certificate. An `s2-search-tree/1`
+/// certificate uses a subset of the S3 nodes and converts the same way (`checkFast`
+/// is sound for any tree of these nodes).
 pub(super) fn from_json(j: &Value) -> Result<Vec<u8>, String> {
-    if j.get("format").and_then(Value::as_str) != Some("s3-search-tree/1") {
-        return Err("not s3-search-tree/1".into());
+    let fmt = j.get("format").and_then(Value::as_str);
+    if fmt != Some("s3-search-tree/1") && fmt != Some("s2-search-tree/1") {
+        return Err(format!("not an S2/S3 tree ({fmt:?})"));
     }
     let mut out = b"S3TB".to_vec();
     put(&mut out, 1);

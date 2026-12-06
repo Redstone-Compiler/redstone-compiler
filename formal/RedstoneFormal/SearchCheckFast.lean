@@ -379,6 +379,63 @@ theorem kindsA_eq {bx : Box} {a : Array Nat} (h : a.size = bx.size) :
   rw [h] at h1
   rw [if_pos (contains_posOf h1), cellIdx_posOf h1, Array.getElem!_toList, getElem!_pos a i (by omega)]
 
+/-! ### Box arrays read by matching on `Int.ofNat`
+
+`arrWorld`/`arrState` test `Box.contains` (six `Int` comparisons) and compute
+`cellIdx` (`Int.toNat`) at every lookup. The twins match the coordinates against
+`Int.ofNat` once; they are the same functions (`arrWorldF_eq`, `arrStateF_eq`). -/
+
+/-- The box index of `p`, if `p` is in the box. Encoded as index + 1 (0 = outside). -/
+def idxF (bx : Box) (p : Pos) : Nat :=
+  match p.x, p.y, p.z with
+  | .ofNat x, .ofNat y, .ofNat z =>
+    if x < bx.sx && y < bx.sy && z < bx.sz then (x * bx.sy + y) * bx.sz + z + 1 else 0
+  | _, _, _ => 0
+
+theorem idxF_spec (bx : Box) (p : Pos) :
+    idxF bx p = if bx.contains p then cellIdx bx p + 1 else 0 := by
+  obtain ⟨x, y, z⟩ := p
+  rcases x with x | x <;> rcases y with y | y <;> rcases z with z | z <;>
+    simp [idxF, Box.contains, cellIdx, Int.negSucc_not_nonneg] <;>
+    by_cases h1 : x < bx.sx <;> by_cases h2 : y < bx.sy <;> by_cases h3 : z < bx.sz <;>
+    simp [h1, h2, h3]
+
+def arrWorldF (bx : Box) (ks : Array Block) : World := fun p =>
+  match idxF bx p with
+  | 0 => .air
+  | i + 1 => ks.getD i .air
+
+theorem arrWorldF_eq (bx : Box) (ks : Array Block) : arrWorldF bx ks = arrWorld bx ks := by
+  funext p
+  simp only [arrWorldF, arrWorld, idxF_spec]
+  cases bx.contains p <;> rfl
+
+def arrStateF (bx : Box) (lit : Array Bool) (lvl : Array Nat) : State :=
+  ⟨fun p => match idxF bx p with
+    | 0 => false
+    | i + 1 => lit[i]!,
+   fun p => match idxF bx p with
+    | 0 => 0
+    | i + 1 => lvl[i]!⟩
+
+theorem arrStateF_eq (bx : Box) (lit : Array Bool) (lvl : Array Nat) :
+    arrStateF bx lit lvl = arrState bx lit lvl := by
+  simp only [arrStateF, arrState, idxF_spec]
+  congr 1 <;> funext p <;> cases bx.contains p <;> rfl
+
+def hintStateF (bx : Box) (w : World) (h : Hint) : State :=
+  arrStateF bx (Array.ofFn (n := bx.size) fun i => h.1.testBit i) (hintLevels bx w h.2)
+
+def candidateF (bx : Box) (w : World) (hints : List Hint) (j : Nat) (inp : Pos → Bool) : State :=
+  match hints[j]? with
+  | some h => hintStateF bx w h
+  | none => simulate bx w inp
+
+theorem candidateF_eq (bx : Box) (w : World) (hints : List Hint) (j : Nat) (inp : Pos → Bool) :
+    candidateF bx w hints j inp = candidate bx w hints j inp := by
+  simp only [candidateF, candidate, hintStateF, hintState, arrStateF_eq]
+  rfl
+
 /-! ### The world refutation with precomputed cells and case count
 
 `worldRefuted` rebuilds `Box.cells` in every `settledOn`, `switches` and output pass
@@ -391,7 +448,7 @@ def switchesF (cells : List Pos) (w : World) : List Pos := cells.filter fun p =>
 def levResF (cells : List Pos) (I : Instance) (w : World) (L : List Pos) (hints : List Hint) :
     List (List Bool × State × Bool) :=
   (boolVecs L.length).zipIdx.map fun (v, j) =>
-    let s := candidate I.box w hints j (lk L v false)
+    let s := candidateF I.box w hints j (lk L v false)
     (v, s, settledOn w s (lk L v false) cells)
 
 def missesAtF (N : Nat) (w : World) (res : List (List Bool × State × Bool)) (σ : List Nat)
@@ -413,15 +470,17 @@ def worldRefutedF (cells : List Pos) (N : Nat) (I : Instance) (w : World) (hints
     (tuples I.n L.length).all (sigmaRefutedF cells N I w res)
 
 theorem worldRefutedF_eq (I : Instance) (w : World) (hints : List Hint) :
-    worldRefutedF I.box.cells (2 ^ I.n) I w hints = worldRefuted I w hints := rfl
+    worldRefutedF I.box.cells (2 ^ I.n) I w hints = worldRefuted I w hints := by
+  simp only [worldRefutedF, worldRefuted, levResF, levRes, candidateF_eq]
+  rfl
 
 /-- **The semantic leaf on an array** (`semOk` with array counting, precomputed cells). -/
 def semA (I : Instance) (cells : List Pos) (N : Nat) (b : Nat) (hints : List Hint) (a : Array Nat) : Bool :=
-  detOkA b a && worldRefutedF cells N I (arrWorld I.box (a.map maskKindF)) hints
+  detOkA b a && worldRefutedF cells N I (arrWorldF I.box (a.map maskKindF)) hints
 
 theorem semA_eq {I : Instance} {a : Array Nat} (h : a.size = I.box.size) (b : Nat) (hints : List Hint) :
     semA I I.box.cells (2 ^ I.n) b hints a = semOk I b hints (toDom I.box a.toList) := by
-  simp only [semA, semOk, detOkA_eq h, kindsA_eq h, worldRefutedF_eq]
+  simp only [semA, semOk, detOkA_eq h, kindsA_eq h, worldRefutedF_eq, arrWorldF_eq]
 
 /-! ## The checker -/
 
