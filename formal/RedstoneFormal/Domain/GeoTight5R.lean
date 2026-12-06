@@ -2,7 +2,7 @@ import RedstoneFormal.Domain.GeoTight4
 
 /-!
 # Track G5a: tight XOR2 node sets with a torch repeater `R(5)` or `R(3)`
-(`docs/geometric_network_bound.md` 11절)
+(`docs/geometric_network_bound.md` 12절)
 
 At the default-Φ budget 16, G4 (`GeoTight4.lean`) leaves eight 14-node XOR2 sets in which
 `~a` reaches `S(13,13)` through a torch repeater `R(5)`, or `~b` reaches `S(11,11)` through

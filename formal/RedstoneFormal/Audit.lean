@@ -35,9 +35,19 @@ import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
+import RedstoneFormal.SearchMirror
+import RedstoneFormal.SearchCheckS3
+import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
 import RedstoneFormal.Domain.GeoTight5R
+import RedstoneFormal.TreeLibrary
+import RedstoneFormal.Domain.PhiMirror
+import RedstoneFormal.Domain.GeoMergedNet
+import RedstoneFormal.CnfSound
+import RedstoneFormal.Domain.GeoTightMerged
+import RedstoneFormal.Domain.PhiMirrorTrust
+import RedstoneFormal.TreeLibraryPhi
 
 /-!
 # Axiom audit
@@ -1905,6 +1915,49 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 /-- info: 'RedstoneFormal.Search.Core.inverter111_lemma' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.inverter111_lemma
 
+/-! ## Track S3: semantic leaf and box-mirror references (`SearchCheckS3.lean`, `SearchMirror.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Core.det_world' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.det_world
+
+/-- info: 'RedstoneFormal.Search.Core.worldRefuted_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.worldRefuted_sound
+
+/-- info: 'RedstoneFormal.Search.Core.semOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.semOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.staged_box' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.staged_box
+
+/-- info: 'RedstoneFormal.Search.Core.realizes_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.realizes_mirror
+
+/-- info: 'RedstoneFormal.Search.Core.blocks_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.blocks_mirror
+
+/-- info: 'RedstoneFormal.Search.Core.ExtA.mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.ExtA.mirror
+
+/-- info: 'RedstoneFormal.Search.Core.noSettled_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.noSettled_sound
+
+/-- info: 'RedstoneFormal.Search.Core.clock124_noSettled' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.clock124_noSettled
+
+/-- info: 'RedstoneFormal.Search.Core.checkT3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkT3_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS3_sound
+
+/-- info: 'RedstoneFormal.Search.Core.copy132_sem' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.copy132_sem
+
+/-- info: 'RedstoneFormal.Search.Core.copy132_lemma' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.copy132_lemma
+
+/-- info: 'RedstoneFormal.Search.Core.inverter211_mref' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.inverter211_mref
 /-! ## Track G3: tight layouts and the XOR2 survivors (`Domain/GeoTight.lean`) -/
 
 /-- info: 'RedstoneFormal.Domain.Tight.extra_cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -2015,3 +2068,640 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Domain.Tight5R.phi_xorC3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight5R.phi_xorC3_bound
+/-! ## Track L2: search-tree certificates in the library (`TreeLibrary.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Lib.ttInst_periodic' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.ttInst_periodic
+
+/-- info: 'RedstoneFormal.Search.Lib.witWorld_fin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.witWorld_fin
+
+/-- info: 'RedstoneFormal.Search.Lib.nonAir_fin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.nonAir_fin
+
+/-- info: 'RedstoneFormal.Search.Lib.witOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.witOk_sound
+
+/-- info: 'RedstoneFormal.Search.Lib.isOpt_of' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Lib.isOpt_of
+
+/-- info: 'RedstoneFormal.Search.Lib.treeEntry2_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.treeEntry2_sound
+
+/-- info: 'RedstoneFormal.Search.Lib.treeEntry3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.treeEntry3_sound
+
+/-- info: 'RedstoneFormal.Search.Lib.isOpt_mirror_witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.isOpt_mirror_witness
+
+/-- info: 'RedstoneFormal.Search.Lib.testBit_pack' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.testBit_pack
+
+/-- info: 'RedstoneFormal.Search.Lib.pack_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.pack_lt
+
+/-- info: 'RedstoneFormal.Search.Lib.testBit_permIn' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.testBit_permIn
+
+/-- info: 'RedstoneFormal.Search.Lib.permIn_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.permIn_lt
+
+/-- info: 'RedstoneFormal.Search.Lib.realizes_relabel' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.realizes_relabel
+
+/-- info: 'RedstoneFormal.Search.Lib.permOk_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.permOk_spec
+
+/-- info: 'RedstoneFormal.Search.Lib.permIn_permIn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.permIn_permIn
+
+/-- info: 'RedstoneFormal.Search.Lib.relabel_relabel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.relabel_relabel
+
+/-- info: 'RedstoneFormal.Search.Lib.isOpt_relabel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.isOpt_relabel
+
+/-- info: 'RedstoneFormal.Search.Lib.permIn_mod' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.permIn_mod
+
+/-- info: 'RedstoneFormal.Search.Lib.ttInst_relabel' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.ttInst_relabel
+
+/-- info: 'RedstoneFormal.Search.Lib.ttLookup_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.ttLookup_sound
+
+/-- info: 'RedstoneFormal.Search.Lib.ttQuery3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.ttQuery3_sound
+
+/-- info: 'RedstoneFormal.Search.Lib.relabel_andNot' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Lib.relabel_andNot
+
+/-- info: 'RedstoneFormal.Search.Lib.permOk_swap' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Lib.permOk_swap
+
+/-- info: 'RedstoneFormal.Search.Lib.inverter132_entry' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.inverter132_entry
+
+/-- info: 'RedstoneFormal.Search.Lib.inverter132_isOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Lib.inverter132_isOpt
+-- Φ closed under the box mirrors (`Domain/PhiMirror.lean`, track T3b)
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.eagerPhi_map' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirror.eagerPhi_map
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.timing_map' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirror.timing_map
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.founded_strong_map' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirror.founded_strong_map
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.feeds_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.feeds_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.hard_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.hard_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.strong_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.strong_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.toElectrical_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.toElectrical_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.kindsOf_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.kindsOf_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.torchesOf_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.torchesOf_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.support_img' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.support_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.dustCovered_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.dustCovered_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.noRepeaterLock_img' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.noRepeaterLock_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.HInv.noSwitchSide_img' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirror.HInv.noSwitchSide_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.PhiSol.map' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.PhiSol.map
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.phiSet_map' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.phiSet_map
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.mirrorX_img' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.mirrorX_img
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.freePins_map_x' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.freePins_map_x
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.freePins_map_y' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.freePins_map_y
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.freePins_map_xy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.freePins_map_xy
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.phiSet_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.phiSet_closed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.blocks_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.blocks_mirror
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.mirror_rule_preserving' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.mirror_rule_preserving
+
+/-- info: 'RedstoneFormal.Domain.PhiMirror.mirror_rule_budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirror.mirror_rule_budget
+/-! ## Merged-mode class network without `WireRanked` (D10b): `Domain/GeoMergedNet.lean` (docs/class_network_projection.md 9절) -/
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.classNetM_of_classNet' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.MergedNet.classNetM_of_classNet
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.classNet_of_classNetM_default' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.MergedNet.classNet_of_classNetM_default
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.compress_classNetM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.compress_classNetM
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.contribStrong_compressM' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.contribStrong_compressM
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.dust_reaches_driver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.dust_reaches_driver
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.weak_dust' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.weak_dust
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.gate_driver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.gate_driver
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.proj_contrib_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.proj_contrib_m
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.proj_dust_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.proj_dust_m
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.proj_contribStrong_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.proj_contribStrong_m
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phys_projects_to_merged_network' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phys_projects_to_merged_network
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phys_projects_merged_interference' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phys_projects_merged_interference
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.merged_interference_bound_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.merged_interference_bound_sound
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.merged_support_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.merged_support_bound_sound
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.merged_class_network_bound_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.merged_class_network_bound_sound
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phi_projects_to_merged_network' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phi_projects_to_merged_network
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phi_class_network_bound_merged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phi_class_network_bound_merged
+
+/--
+info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.MergedNet.phi_interference_bound_merged
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.cx_leverList' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.cx_leverList
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.cx_dustUniform' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.cx_dustUniform
+
+/-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
+
+/-! Track V-CNF: the encoder mirror and the final-CNF trace checker (`docs/cnf_grounding_check.md`). -/
+
+/-- info: 'RedstoneFormal.CnfGround.F.flatten_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.flatten_spec
+
+/-- info: 'RedstoneFormal.CnfGround.F.eval_junction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.eval_junction
+
+/-- info: 'RedstoneFormal.CnfGround.F.eval_neg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.F.eval_neg
+
+/-- info: 'RedstoneFormal.CnfGround.childLits_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.childLits_spec
+
+/-- info: 'RedstoneFormal.CnfGround.litVal_litOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.litVal_litOf
+
+/-- info: 'RedstoneFormal.CnfGround.normClause_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.normClause_sound
+
+/-- info: 'RedstoneFormal.CnfGround.require_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.require_sound
+
+/-- info: 'RedstoneFormal.CnfGround.cardValid_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.cardValid_sound
+
+/-- info: 'RedstoneFormal.CnfGround.checkTrace_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.checkTrace_sound
+
+/-- info: 'RedstoneFormal.CnfGround.expectedFinal_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.expectedFinal_sound
+/-! ## Fast S3 checker (`SearchCheckFast.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Fast.parAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.parAll_sound
+
+/-- info: 'RedstoneFormal.Search.Fast.propagateA_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.propagateA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.cells_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.cells_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.quotaA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.quotaA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.detOkA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.detOkA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.maskKindF_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.maskKindF_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.semA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.semA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.chk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.chk_sound
+
+/-- info: 'RedstoneFormal.Search.Fast.lemmas_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.lemmas_refuted
+
+/-- info: 'RedstoneFormal.Search.Fast.checkFast_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.checkFast_sound
+
+/-! ## Track G-merged: merged-mode XOR2 survivors and the 14-block witness (`Domain/GeoTightMerged.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.TightM.xor_tight_false_h' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.xor_tight_false_h
+
+/-- info: 'RedstoneFormal.Domain.TightM.xor2_survivor_bound_h' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.xor2_survivor_bound_h
+
+/-- info: 'RedstoneFormal.Domain.TightM.phi_xor2_survivor_bound_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.phi_xor2_survivor_bound_merged
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_support' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_support
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_settled' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_settled
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_gateAcyclic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_gateAcyclic
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_merged_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_merged_phi
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_blocks' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_blocks
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_xor' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_xor
+
+/-- info: 'RedstoneFormal.Domain.TightM.Witness.mx_levers' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightM.Witness.mx_levers
+-- Φ mirror-closure trust items (`Domain/PhiMirrorTrust.lean`, track T3c)
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.phiSet_restrict_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.phiSet_restrict_iff
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.split_budget' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.split_budget
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.split_refutes' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.split_refutes
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.leaderClosed_of_optPreserving' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.leaderClosed_of_optPreserving
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzRestrict_map_x' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzRestrict_map_x
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzRestrict_map_y' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzRestrict_map_y
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzRestrict_map_xy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzRestrict_map_xy
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yzGroups_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yzGroups_cover
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_sites_fixed' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_sites_fixed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_x_fixed' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_x_fixed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_y_paired' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_y_paired
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_y_moved' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_y_moved
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_xy_paired' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_xy_paired
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_groups_xy_moved' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_groups_xy_moved
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.xor_zgroups_fixed' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.xor_zgroups_fixed
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.chainSat_iff_lexLe' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.chainSat_iff_lexLe
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.lexLe_filter' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.lexLe_filter
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.chainSat_iff_key' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.chainSat_iff_key
+
+/--
+info: 'RedstoneFormal.Domain.PhiMirrorTrust.rust_mirror_rule_preserving' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.rust_mirror_rule_preserving
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.leaderClosed_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.leaderClosed_free
+
+/-- info: 'RedstoneFormal.Domain.PhiMirrorTrust.yz_split_refutes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiMirrorTrust.yz_split_refutes
+
+/-! ## Track L2b: Φ optimum of search-tree entries (`TreeLibraryPhi.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.LibPhi.boxIn_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.boxIn_iff
+
+/-- info: 'RedstoneFormal.Search.LibPhi.rsum_eq_sum' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.rsum_eq_sum
+
+/-- info: 'RedstoneFormal.Search.LibPhi.filter_flatMap_length' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.filter_flatMap_length
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nonAir_eq' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.nonAir_eq
+
+/-- info: 'RedstoneFormal.Search.LibPhi.blocks_eq_phiBlocks' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.blocks_eq_phiBlocks
+
+/-- info: 'RedstoneFormal.Search.LibPhi.map_finRange_get' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.map_finRange_get
+
+/-- info: 'RedstoneFormal.Search.LibPhi.decode_switch' does not depend on any axioms -/
+#guard_msgs in #print axioms Search.LibPhi.decode_switch
+
+/-- info: 'RedstoneFormal.Search.LibPhi.outB_of_outCell'' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.outB_of_outCell'
+
+/-- info: 'RedstoneFormal.Search.LibPhi.ttOn_out' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.ttOn_out
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phi_air' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.phi_air
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phi_fin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phi_fin
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phi_class_lt' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.phi_class_lt
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiAcyclic_gate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiAcyclic_gate
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phi_input_congr' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phi_input_congr
+
+/-- info: 'RedstoneFormal.Search.LibPhi.obsAt_decode' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.obsAt_decode
+
+/-- info: 'RedstoneFormal.Search.LibPhi.realizes_of_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.realizes_of_phi
+
+/-- info: 'RedstoneFormal.Search.LibPhi.realizes_of_phiAdm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.realizes_of_phiAdm
+
+/-- info: 'RedstoneFormal.Search.LibPhi.noPhi_of_noLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.noPhi_of_noLayout
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phi_lower_of_isOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phi_lower_of_isOpt
+
+/-- info: 'RedstoneFormal.Search.LibPhi.decodeKind_toKind' does not depend on any axioms -/
+#guard_msgs in #print axioms Search.LibPhi.decodeKind_toKind
+
+/-- info: 'RedstoneFormal.Search.LibPhi.decode_witKappa' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.decode_witKappa
+
+/-- info: 'RedstoneFormal.Search.LibPhi.stageOf_eq' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.stageOf_eq
+
+/-- info: 'RedstoneFormal.Search.LibPhi.toKind_switch' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.toKind_switch
+
+/-- info: 'RedstoneFormal.Search.LibPhi.simGates_arr' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.simGates_arr
+
+/-- info: 'RedstoneFormal.Search.LibPhi.simulate_level_out' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.simulate_level_out
+
+/-- info: 'RedstoneFormal.Search.LibPhi.physPw_air' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.physPw_air
+
+/-- info: 'RedstoneFormal.Search.LibPhi.kinds_phys' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.kinds_phys
+
+/-- info: 'RedstoneFormal.Search.LibPhi.mem_nonAir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.mem_nonAir
+
+/-- info: 'RedstoneFormal.Search.LibPhi.noLock_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.noLock_of_check
+
+/-- info: 'RedstoneFormal.Search.LibPhi.noSwitchSide_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.noSwitchSide_of_check
+
+/-- info: 'RedstoneFormal.Search.LibPhi.repeaterBox_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.repeaterBox_of_check
+
+/-- info: 'RedstoneFormal.Search.LibPhi.boundary_of_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.boundary_of_check
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiAdm_of_checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiAdm_of_checks
+
+/-- info: 'RedstoneFormal.Search.LibPhi.mem_switches_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.mem_switches_iff
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiWitOkσ_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiWitOkσ_sound
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiWitOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiWitOk_sound
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOpt_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOpt_of
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOpt_of_treeEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOpt_of_treeEntry
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOpt_of_treeEntry2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOpt_of_treeEntry2
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOpt_of_query' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOpt_of_query
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiEntryOk3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiEntryOk3_sound
+
+/-- info: 'RedstoneFormal.Search.LibPhi.testBit_pack_range' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.testBit_pack_range
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phi_default_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phi_default_exact
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOpt_default_of_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOpt_default_of_exact
+
+/-- info: 'RedstoneFormal.Search.LibPhi.noExact_of_noLayout' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.noExact_of_noLayout
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_settled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_settled
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_violation' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_violation
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_not_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_not_exact
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_not_default_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_not_default_phi
+
+/-- info: 'RedstoneFormal.Search.LibPhi.interior_lever_not_phi' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.interior_lever_not_phi
+
+/-- info: 'RedstoneFormal.Search.LibPhi.inverter132_phiWit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.inverter132_phiWit
+
+/-- info: 'RedstoneFormal.Search.LibPhi.inverter132_phiWit_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.inverter132_phiWit_merged
+
+/-- info: 'RedstoneFormal.Search.LibPhi.inverter132_phiOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.inverter132_phiOpt
+
+/-- info: 'RedstoneFormal.Search.LibPhi.inverter132_phiOpt_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.inverter132_phiOpt_merged
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_phiWit_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_phiWit_merged
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_entry' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_entry
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_phiOpt_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_phiOpt_merged
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_phiWit_default_fails' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_phiWit_default_fails
+
+/-- info: 'RedstoneFormal.Search.LibPhi.exists_exact' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.exists_exact
+
+/-- info: 'RedstoneFormal.Search.LibPhi.exact_unique' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.exact_unique
+
+/-- info: 'RedstoneFormal.Search.LibPhi.exact_pred' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.exact_pred
+
+/-- info: 'RedstoneFormal.Search.LibPhi.exact_chain' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.exact_chain
+
+/-- info: 'RedstoneFormal.Search.LibPhi.reach14_of_reach' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.reach14_of_reach
+
+/-- info: 'RedstoneFormal.Search.LibPhi.eagerPhi_comap' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.eagerPhi_comap
+
+/-- info: 'RedstoneFormal.Search.LibPhi.reach_of_conn' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.reach_of_conn
+
+/-- info: 'RedstoneFormal.Search.LibPhi.reach_of_rank' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.reach_of_rank
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiAdm_of_L' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiAdm_of_L
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiAdmL_of_phiAdm' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.LibPhi.phiAdmL_of_phiAdm
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOptL_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOptL_of
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOptL_of_treeEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOptL_of_treeEntry
+
+/-- info: 'RedstoneFormal.Search.LibPhi.cfgDefault_rankOn' does not depend on any axioms -/
+#guard_msgs in #print axioms Search.LibPhi.cfgDefault_rankOn
+
+/-- info: 'RedstoneFormal.Search.LibPhi.inverter132_phiOptL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.inverter132_phiOptL
+
+/-- info: 'RedstoneFormal.Search.LibPhi.nand8_phiOptL_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.nand8_phiOptL_merged
+
+/-- info: 'RedstoneFormal.Search.LibPhi.noLayout_of_isOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.noLayout_of_isOpt
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiOptL_of_query' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiOptL_of_query
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiModeOf_ok' does not depend on any axioms -/
+#guard_msgs in #print axioms Search.LibPhi.phiModeOf_ok
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiModeOf_reach' does not depend on any axioms -/
+#guard_msgs in #print axioms Search.LibPhi.phiModeOf_reach
+
+/-- info: 'RedstoneFormal.Search.LibPhi.phiQueryOk3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.LibPhi.phiQueryOk3_sound

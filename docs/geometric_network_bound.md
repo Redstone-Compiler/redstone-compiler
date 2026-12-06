@@ -496,12 +496,91 @@ GEO_INTERFERE=1 GEO_XOR_TIGHT=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release
 python3 tools/geo_bound/xor_slack.py
 ```
 
-## 10. G4: 노드 14개 집합 (`GeoTight4.lean`)
+## 10. 병합 모드 XOR2: 하한 14가 정확하다 (`GeoTightMerged.lean`)
+
+2026-12-06 추가(트랙 G-merged). 목표는 병합 Φ XOR2의 틈 [14, 17](`class_network_projection.md` 9.4절)을 9절처럼
+빡빡한 배치 논증으로 좁히는 것이었다. 결과는 반대 방향으로 닫혔다. **블록 14개짜리 병합 XOR2 배치가 있다.**
+그래서 병합 XOR2 2x6x4의 최적은 14이고(9.4절의 하한 14와 같다), 어떤 건전한 하한도 14를 넘을 수 없다.
+SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). Lean `formal/RedstoneFormal/Domain/GeoTightMerged.lean`
+(네임스페이스 `RedstoneFormal.Domain.TightM`), 공리 가드 10개(`Audit.lean` 끝 절, 표준 공리만), `sorry`·`native_decide` 없음.
+
+### 10.1 예산 14의 생존 네트워크 (측정)
+
+`GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
+(CPU 잠금 안, 142.8 s, 1억 359만 방문): 값 14인 노드 집합 **23개**. 모두 노드 12개라서 14블록 배치는 빡빡하다
+(`tight_unique`). 클래스는 16진 마스크다(레버 a = `0xa`, 레버 b = `0xc`). 공통 노드는
+`T(2) T(3) T(4) T(5) S(6,·) S(0xa,·) S(0xb,·) S(0xc,·) S(0xd,·) D(6)`(출력 `D(6) = T(2) | T(4)`)이고,
+a 쪽 운반자 하나(`D(0xa)`, `D(0xb)`, `R(0xa)` 중)와 b 쪽 운반자 하나(`D(0xc)`, `D(0xd)`, `R(0xc)` 중)가 붙는다.
+
+| 운반자 (a 쪽, b 쪽) | 집합 수 |
+|---|---|
+| `D(0xb)`, `D(0xd)` | 4 |
+| `D(0xa)`, `D(0xd)` / `D(0xb)`, `D(0xc)` | 3 / 3 |
+| `R(0xa)`, `D(0xd)` / `D(0xb)`, `R(0xc)` | 5 / 5 |
+| `R(0xa)`, `R(0xc)` | 3 |
+
+### 10.2 14블록 증인
+
+```
+x = 0                        x = 1
+z = 3:  lb   S12  T3         D13  T5   .
+z = 2:  T2   .    D11        S13  S10  la
+z = 1:  D6   T4   S11        .    .    .
+z = 0:  S6   .    .          .    .    .
+        y=0  y=1  y=2        y=0  y=1  y=2
+```
+
+- `T2`(0,0,2)는 동쪽 `S13`에 붙은 벽 토치, `T4`(0,1,1)는 북쪽 `S11`, `T3`(0,2,3)은 남쪽 `S12`, `T5`(1,1,3)는 `S10` 위.
+  레버 a(1,2,2)는 남쪽 `S10`, 레버 b(0,0,3)는 북쪽 `S12`에 붙는다.
+- 가루 셋이 모두 병합 OR이다: `D6 = T2 | T4`(XOR, 아래 `S6`), `D13 = lb | T5`(`~a | b`, 아래 `S13`을 약전원으로),
+  `D11 = la | T3`(`a | ~b`, 아래 `S11`). 토치는 받침의 보수다: `T2 = ~S13 = a&~b`, `T4 = ~S11 = ~a&b`, `T5 = ~a`, `T3 = ~b`.
+- 그림의 이름은 클래스다(`S13` = 클래스 `0xd`의 블록, `D11` = 클래스 `0xb`의 가루). 사영 노드 집합은 10.1의 첫 집합
+  `T(2) T(3) T(4) T(5) S(6,0) S(0xa,0xa) S(0xb,0) S(0xc,0xc) S(0xd,0) D(6) D(0xb) D(0xd)`이다.
+  `S13`, `S11`은 강전원이 없고(마스크 0) 위의 가루로만 켜진다. 9절 G3의 생존 네트워크와 달리 리피터가 없다.
+- 상자 2x3x4(벤치마크 상자 2x6x4에 그대로 들어간다).
+
+| 확인 | 상태 | 근거 |
+|---|---|---|
+| S0 물리: 받침 규칙, 경우마다 정착 상태, 출력 = XOR, 레버 = 입력 | **증명됨** | `mx_support`, `mx_settled`, `mx_xor`, `mx_levers` (커널 `decide`) |
+| `GateAcyclic`(단계: 레버·`S10`·`S12` 0, `T5 T3 D13 D11 S13 S11` 1, `T2 T4 D6 S6` 2) | **증명됨** | `mx_gateAcyclic` |
+| 병합 Φ 해: eager 병합 Φ, `lazy_dust_merge`의 경우별 가루 절, 모든 경우 founded(모든 lazy 루프 절) | **증명됨** | `mx_merged_phi` (`Geo.physical_merged`의 적용) |
+| 비공기 칸 14개 | **증명됨** | `mx_blocks` |
+| Rust 시뮬레이터: 모든 칸이 제 클래스, 모든 전이(4x4) 뒤 출력, 토치 번아웃 없음, 2x3x4와 2x6x4 | **측정** | `exact::merged_xor14::merged_xor2_14_blocks_simulates` (`verify::verify`) |
+| Lean이 옮기지 않은 Φ 제한(신호 클래스 어휘, 늘 꺼진 선 금지, 늘 꺼진 토치 금지, 대칭 규칙) | **논증** | 클래스 9개(`2 3 4 5 6 a b c d`)는 XOR NOR 넷리스트의 어휘 `{a, b, ~a, ~b, g7, g11, XOR, ~g7, ~g11}` 안이다. 죽은 칸이 없다. 입출력 위치는 자유(`input_sites` 비어 있음). Rust 모델에 고정 kind로 넣어 보는 확인은 SAT 실행이라 하지 않았다 |
+
+결론: **병합 Φ XOR2 2x6x4 = 14**(하한 14: `phi_interference_bound_merged` + 평가기 열거 **논증**, 상한 14: 위 증인).
+`fast_optimal_xor.md`의 SAT 최선해 17과 `fast_optimal_class_cnf.md`의 "예산 14 120 s 미결"은 탐색이 어려웠을 뿐이다.
+상자를 쓰지 않는 기하 논증으로는 14를 넘을 수 없다(증인이 `phys_projects_merged_interference`의 가정을 모두
+만족하는 물리 배치이므로).
+
+### 10.3 G3 논증의 병합판 (증명됨, 부분)
+
+리피터 운반자 집합 3개(`R(0xa)`, `R(0xc)`)는 노드가 G3의 `xorNodes`에서 출력 블록만 `S(6,h6)`(h6 = 0, 2, 4)으로 바뀐 것이다.
+9.2절 증명은 그 강전원 마스크를 읽지 않으므로 `S 6 h6`로 바꿔 그대로 선다: `xor_tight_false_h`, `xor2_survivor_bound_h`,
+병합 Φ 판 `phi_xor2_survivor_bound_merged`. 이 세 집합에는 14블록 배치가 없다. 나머지 20개(가루 운반자)에 대한
+논증은 만들지 않았다. 첫 집합이 실제로 배치되므로(10.2) 예산 14를 넘는 하한은 어차피 없다.
+
+### 10.4 시도했다가 버린 것 (측정, 부정적)
+
+노드 클래스만 고정하고 요구 조건(받침, 경우별 원천)을 따라 칸을 하나씩 놓는 Python 탐색(무한 격자, D6 원점 고정)을
+먼저 돌렸다. 140만 탐색 노드(리피터 운반자 집합)에서 잎이 하나도 나오지 않아 멈췄다(가지가 너무 많음). 위 증인은 손으로 찾았다:
+a 쪽 묶음(`S11 D11 la S10`)과 b 쪽 묶음(`S13 D13 lb S12`)이 서로의 토치(`T5`는 `S10`에 붙어 `D13`을, `T3`는 `S12`에 붙어
+`D11`을 켠다)로 엇갈려야 하므로 두 묶음을 `D6` 위쪽 2x3 기둥에 겹쳐 쌓았다. 스크립트는 남기지 않았다.
+
+### 10.5 재현
+
+```bash
+cd formal && ~/.elan/bin/lake build
+cargo test --release --lib merged_xor14
+GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+```
+
+## 11. G4: 노드 14개 집합 (`GeoTight4.lean`)
 
 2026-12-06 추가. 9.4절 표의 "노드 14개" 20개 중 12개를 Lean 정리로 없앴다. **XOR2 기본 Φ 2x6x4 하한은 16 그대로다**:
 남은 집합에 값 16짜리가 있다. SAT(CaDiCaL)는 한 번도 돌리지 않았다.
 
-### 10.1 정리
+### 11.1 정리
 
 | 정리 | 내용 | 상태 |
 |---|---|---|
@@ -514,7 +593,7 @@ python3 tools/geo_bound/xor_slack.py
 공리 가드 14개(`Audit.lean` 끝 절), 표준 공리만. `sorry`, `native_decide` 없음. 파일 단독 검사 15.5 s
 (가장 무거운 `da_geom`이 약 15 s).
 
-### 10.2 증명 줄거리
+### 11.2 증명 줄거리
 
 - **`S(2,2)`, `S(4,4)`(4개 집합).** 9.2절 1–3단계는 그대로 선다(`torch_link`, `src3`, `pair`, `back`). 새 블록 노드는 경우 0에 켜진
   토치가 필요한데, 그 토치의 클래스 보수가 `S(13,13)`/`S(11,11)`이라 토치는 그 블록에 붙는다(`extra_link`). 그래서 새 블록은
@@ -525,7 +604,7 @@ python3 tools/geo_bound/xor_slack.py
   있으면 경우 0에 켜진 토치가 `S(10,0)` 위의 가루를 켠다(`Local.dust_lit_of_strong_adj`)는 사실과 클래스 `10`이 모순이다.
   `R(5)`를 거치면 높이·받침 산술(`da_geom`, 하나의 큰 `omega` 분할)로 모순이다. `D(12)` 쪽은 경우 교환으로 같은 정리를 쓴다.
 
-### 10.3 평가기 플래그 `xor_tight4`
+### 11.3 평가기 플래그 `xor_tight4`
 
 `Options.xor_tight4`: XOR2 인스턴스에서 잎 노드가 `S(0xd,0xd)`, `S(0xb,0xb)`를 갖고 `XOR_NODES_C` 안이거나, `XOR_NODES_DA` 안이며
 `D(0xa)`를 갖거나, `XOR_NODES_DC` 안이며 `D(0xc)`를 가지면 값을 `levers + nodes + 1`로 올린다(`xor_tight`를 포함). 건전성 논증은
@@ -544,7 +623,7 @@ python3 tools/geo_bound/xor_slack.py
 
 명령: `GEO_CONFIGS=t4 GEO_MERGED=0 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
 
-### 10.4 남은 20개와 막힌 곳 (측정 + 논증)
+### 11.4 남은 20개와 막힌 곳 (측정 + 논증)
 
 `GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
 (20.5 s): 32개 → **20개**.
@@ -557,19 +636,19 @@ python3 tools/geo_bound/xor_slack.py
 
 XOR2를 17로 올리려면 셋 모두가 필요하다. C'는 증명 공학 문제(**미검증**이지만 측정상 참), A와 B는 새 물리 사실이 필요하다.
 
-### 10.5 재현
+### 11.5 재현
 
 ```bash
 cd formal && ~/.elan/bin/lake build
 python3 tools/geo_bound/abs_xor_g4.py
 ```
 
-## 11. G5a: `R(5)`/`R(3)`가 있는 노드 14개 집합 (`GeoTight5R.lean`)
+## 12. G5a: `R(5)`/`R(3)`가 있는 노드 14개 집합 (`GeoTight5R.lean`)
 
-2026-12-06 추가. 10.4절 표의 무리 C'(노드 14개, 토치 리피터 `R(5)` 또는 `R(3)` 하나) 8개를 Lean 정리로 없앴다.
+2026-12-06 추가. 11.4절 표의 무리 C'(노드 14개, 토치 리피터 `R(5)` 또는 `R(3)` 하나) 8개를 Lean 정리로 없앴다.
 **XOR2 기본 Φ 2x6x4 하한은 16 그대로다**: 무리 A(4개)와 B(8개)에 값 16짜리가 남는다. SAT는 한 번도 돌리지 않았다.
 
-### 11.1 정리
+### 12.1 정리
 
 | 정리 | 내용 | 상태 |
 |---|---|---|
@@ -582,12 +661,12 @@ python3 tools/geo_bound/abs_xor_g4.py
 공리 가드 10개(`Audit.lean` 끝 절), 표준 공리만. `sorry`, `native_decide` 없음.
 파일 단독 검사 약 6 s(`lake build` 7.4 s), 가장 무거운 `omega` 호출 0.8 s.
 
-### 11.2 증명 줄거리
+### 12.2 증명 줄거리
 
 - **구조.** `XorTightC5`는 G4의 `XorTightC`에 `R(5)`만 더한 것이다. `R(3)`이 없으므로 `~b`는 `S(11,11)` 바로 밑에 있다
   (`torch_link`). `~a`가 `S(13,13)` 밑에 있으면 G4의 `c_geom_TT`(리피터 받침 사용)가 그대로 끝낸다.
   `R(5)`를 거치면 `rt_geom`을 쓴다.
-- **받침이 필요 없다 (측정 후 증명).** 10.4절은 "인접 사실만으로는 6갈래가 산다"고 적었다. 그 측정은 `R(3)`과 `R(5)`를
+- **받침이 필요 없다 (측정 후 증명).** 11.4절은 "인접 사실만으로는 6갈래가 산다"고 적었다. 그 측정은 `R(3)`과 `R(5)`를
   **함께** 허용한 모형(`group_c`)이었다. 둘을 함께 두면 인접 사실만으로 배치가 있다(**측정**, 5개 선택 조합).
   남은 8개 집합은 둘 중 하나만 가지므로, `R(5)` 하나만 둔 모형을 따로 재면 인접 사실과 모든 칸 다름만으로 배치가 없다
   (**측정**, `abs_geo.py`). 탐욕 최소화로 필요한 칸 다름은 7쌍(`sa≠r5`, `sb≠rc`, `t5≠la`, `t3≠lb`, `t3≠rc`, `lb≠ra`,
@@ -603,14 +682,14 @@ python3 tools/geo_bound/abs_xor_g4.py
   같은 분할을 위치 형태로 끝까지 하면 잎 7,743개, 90 s였다(**측정**). 지금은 높이 단계 잎 478개 + 단위 걸음 잎 668개, 파일 전체 6 s다.
 - 생성기의 탐색 규칙은 증명 크기에만 영향을 준다. 출력은 Lean이 검사한다.
 
-### 11.3 평가기 플래그 `xor_tight5r`
+### 12.3 평가기 플래그 `xor_tight5r`
 
 `Options.xor_tight5r`: XOR2 인스턴스에서 잎 노드가 `S(0xd,0xd)`, `S(0xb,0xb)`를 갖고 `XOR_NODES_C`에 `R(5)` 또는 `R(3)` 하나를
 더한 목록 안이면 값을 `levers + nodes + 1`로 올린다(`xor_tight4`의 C 경우를 포함). 건전성 논증은 9.3절과 같다
 (`R = L`이면 위 정리, `R ⊋ L`이면 `nodes_count`). `GEO_CONFIGS=t5r`은 `xor_tight4`와 `xor_tight5r`를 함께 켠다.
 `interference_bound_within_known_optima_small`은 새 플래그를 켠 채 통과한다(**측정**).
 
-| 인스턴스 (기본 Φ) | G4 `t4` (10.3절) | G5a `t5r` (시간, 방문) | 알려진 최적 |
+| 인스턴스 (기본 Φ) | G4 `t4` (11.3절) | G5a `t5r` (시간, 방문) | 알려진 최적 |
 |---|---|---|---|
 | NOT / NOR2 / OR2 / AND2 / NAND2 | 3 / 4 / 4 / 9 / 9 | 같음 (≤ 1 ms) | 같음 |
 | XOR2 2x6x4 | 16 | **16** (16.6 s, 1,327만 방문) | 20 |
@@ -619,19 +698,19 @@ python3 tools/geo_bound/abs_xor_g4.py
 
 명령: `GEO_CONFIGS=t5r GEO_MERGED=0 GEO_ONLY=not,nor2,or2,and2,nand2,xor2,xnor2,mux cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
 
-### 11.4 남은 12개 (측정)
+### 12.4 남은 12개 (측정)
 
 `GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
 (20.7 s): 20개 → **12개**. 노드 14개 집합은 하나도 남지 않는다. 남은 것은 모두 노드 13개(여유 칸 1)다.
 
 | 무리 | 수 | 막힌 곳 |
 |---|---|---|
-| A. 옛 생존 | 4 | 10.4절과 같다(여유 칸이 임의 노드의 둘째 칸) |
-| B. 레버 블록 위 가루, 노드 13개 | 8 | 10.4절과 같다(`D(10)`이 레버 옆이라는 Φ 쪽 사실 필요) |
+| A. 옛 생존 | 4 | 11.4절과 같다(여유 칸이 임의 노드의 둘째 칸) |
+| B. 레버 블록 위 가루, 노드 13개 | 8 | 11.4절과 같다(`D(10)`이 레버 옆이라는 Φ 쪽 사실 필요) |
 
 XOR2를 17로 올리려면 A와 B가 남는다(병렬 트랙 G5b).
 
-### 11.5 재현
+### 12.5 재현
 
 ```bash
 cd formal && ~/.elan/bin/lake build

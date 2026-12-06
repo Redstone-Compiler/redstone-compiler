@@ -2,8 +2,12 @@
 //!
 //! An entry answers one canonical instance: the netlist up to input
 //! renaming, the box, the pins up to the east–west box mirror, and the model
-//! (Φ mode, model source). It stores the optimal layout and an LRAT
-//! refutation of one block fewer (`certify.rs`).
+//! (Φ mode, model source). It stores the optimal layout and a certificate for
+//! one block fewer: an LRAT refutation of the builder CNF (`certify.rs`), or
+//! (track L2) a SAT-free search-tree certificate with the witness
+//! (`redstone-compiler.opt-cert.v1`, checked by `lake exe opt-check`, Lean
+//! `Search.Lib.treeEntry3_sound`, about the physical specification of the
+//! canonical truth tables).
 //!
 //! A lookup (`ExactTuning::library`, with `optimize`) computes the key, maps
 //! the stored cells back through the symmetry, re-solves the query with every
@@ -187,6 +191,24 @@ pub fn mirror_cells(dim: DimSize, cells: &[(Position, CellKind)]) -> Vec<(Positi
     out
 }
 
+/// Output order and truth tables under the input numbering `perm` (`perm[i]`:
+/// index of the `i`-th sorted input): by term hash and table, then position.
+/// Tables are listed in that order.
+pub fn canonical_outputs(netlist: &NorNetlist, perm: &[usize]) -> Option<(Vec<usize>, Vec<u64>)> {
+    let names = netlist.input_names();
+    let nets = names
+        .iter()
+        .map(|name| netlist.input_net(name))
+        .collect::<Option<Vec<_>>>()?;
+    let leaf = nets.iter().zip(perm).map(|(&n, &j)| (n, j)).collect::<HashMap<_, _>>();
+    let terms = term_hashes(netlist, &leaf);
+    let tables = truth_tables(netlist, &leaf);
+    let mut order = (0..netlist.outputs.len()).collect::<Vec<_>>();
+    order.sort_by_key(|&o| (terms[netlist.outputs[o].1], tables[o], o));
+    let sorted = order.iter().map(|&o| tables[o]).collect();
+    Some((order, sorted))
+}
+
 /// The canonical key of `config` for `placer`, or `None` when the instance
 /// is not one the library answers (non-default fields, sequential logic).
 pub fn canonical_key(placer: &ExactLocalPlacer, config: &ExactPlacerConfig) -> Option<KeyInfo> {
@@ -296,9 +318,50 @@ pub struct Entry {
     pub input_sites: BTreeMap<String, Vec<(Position, Direction)>>,
     pub output_sites: BTreeMap<String, Vec<Position>>,
     pub model_params: BTreeMap<String, rsdsl::IValue>,
-    pub base_hash: u64,
-    pub lazy: PathBuf,
-    pub lrat: PathBuf,
+    pub certificate: Certificate,
+}
+
+/// What proves that the entry's cost is optimal.
+#[derive(Debug, Clone)]
+pub enum Certificate {
+    /// An LRAT refutation of `budget` for the builder CNF, re-encoded on every
+    /// check (`base_hash`) plus the stored lazy clauses. Relative to Φ
+    /// (assumption `OptCert.BudgetFaithful`).
+    Lrat { base_hash: u64, lazy: PathBuf, lrat: PathBuf },
+    /// Track L2: a search-tree certificate file (`redstone-compiler.opt-cert.v1`)
+    /// holding the canonical truth tables, the witness and an S2/S3 proof tree
+    /// for `budget`, generated without SAT. `hash` is the FNV-1a of the file.
+    /// Relative to the physical specification `Search.Realizes`, not to Φ.
+    SearchTree { file: PathBuf, hash: u64, inputs: usize, tables: Vec<u64> },
+}
+
+/// FNV-1a of a file's bytes.
+pub fn file_hash(path: &Path) -> eyre::Result<u64> {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in std::fs::read(path)? {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    Ok(hash)
+}
+
+/// Lean `Search.kindIdx` of a cell kind.
+pub fn lean_kind(kind: CellKind) -> u8 {
+    let dir = |d: Direction| match d {
+        Direction::East => 1,
+        Direction::West => 2,
+        Direction::South => 3,
+        Direction::North => 4,
+        _ => 0,
+    };
+    match kind {
+        CellKind::Air => 0,
+        CellKind::Solid => 1,
+        CellKind::Dust => 2,
+        CellKind::Torch(d) => 3 + dir(d),
+        CellKind::Repeater(d) => 7 + dir(d),
+        CellKind::Switch(d) => 12 + dir(d),
+    }
 }
 
 fn kind_json(kind: CellKind) -> Value {
@@ -435,11 +498,22 @@ impl Entry {
             "cost": self.cost,
             "cells": self.cells.iter().map(|&(p, k)| json!([p.0, p.1, p.2, kind_json(k)])).collect::<Vec<_>>(),
             "switches": self.switches.iter().map(|&(i, p)| json!([i, p.0, p.1, p.2])).collect::<Vec<_>>(),
-            "certificate": {
-                "budget": self.budget,
-                "base_hash": format!("{:016x}", self.base_hash),
-                "lazy": self.lazy.file_name().map(|f| f.to_string_lossy().into_owned()),
-                "lrat": self.lrat.file_name().map(|f| f.to_string_lossy().into_owned()),
+            "certificate": match &self.certificate {
+                Certificate::Lrat { base_hash, lazy, lrat } => json!({
+                    "kind": "lrat",
+                    "budget": self.budget,
+                    "base_hash": format!("{base_hash:016x}"),
+                    "lazy": lazy.file_name().map(|f| f.to_string_lossy().into_owned()),
+                    "lrat": lrat.file_name().map(|f| f.to_string_lossy().into_owned()),
+                }),
+                Certificate::SearchTree { file, hash, inputs, tables } => json!({
+                    "kind": "search-tree",
+                    "budget": self.budget,
+                    "file": file.file_name().map(|f| f.to_string_lossy().into_owned()),
+                    "hash": format!("{hash:016x}"),
+                    "inputs": inputs,
+                    "tables": tables,
+                }),
             },
             "builder": {
                 "netlist": netlist_json(&self.netlist),
@@ -504,9 +578,25 @@ impl Entry {
             input_sites,
             output_sites,
             model_params: parse_params(&builder["model_params"])?,
-            base_hash: u64::from_str_radix(cert["base_hash"].as_str().context("hash")?, 16)?,
-            lazy: dir.join(cert["lazy"].as_str().context("lazy file")?),
-            lrat: dir.join(cert["lrat"].as_str().context("lrat file")?),
+            certificate: match cert["kind"].as_str().unwrap_or("lrat") {
+                "lrat" => Certificate::Lrat {
+                    base_hash: u64::from_str_radix(cert["base_hash"].as_str().context("hash")?, 16)?,
+                    lazy: dir.join(cert["lazy"].as_str().context("lazy file")?),
+                    lrat: dir.join(cert["lrat"].as_str().context("lrat file")?),
+                },
+                "search-tree" => Certificate::SearchTree {
+                    file: dir.join(cert["file"].as_str().context("certificate file")?),
+                    hash: u64::from_str_radix(cert["hash"].as_str().context("hash")?, 16)?,
+                    inputs: cert["inputs"].as_u64().context("inputs")? as usize,
+                    tables: cert["tables"]
+                        .as_array()
+                        .context("tables")?
+                        .iter()
+                        .map(|t| t.as_u64().context("table"))
+                        .collect::<eyre::Result<_>>()?,
+                },
+                k => bail!("unknown certificate kind {k}"),
+            },
         })
     }
 
@@ -523,15 +613,18 @@ impl Entry {
     /// The refuted CNF, freshly encoded (base) plus the stored lazy clauses.
     /// Fails when the base encoding no longer hashes as stored.
     pub fn write_cnf(&self, path: &Path) -> eyre::Result<()> {
+        let Certificate::Lrat { base_hash, lazy, .. } = &self.certificate else {
+            bail!("a search-tree entry has no CNF");
+        };
         let config = self.builder_config();
         let encoding = Encoding::build(&self.netlist, &config)?;
         let base = encoding.cnf.literals();
         eyre::ensure!(
-            literal_hash(base) == self.base_hash,
+            literal_hash(base) == *base_hash,
             "the encoding of the builder instance changed since the entry was written"
         );
         let mut clauses = base.to_vec();
-        for line in std::fs::read_to_string(&self.lazy)?.lines() {
+        for line in std::fs::read_to_string(lazy)?.lines() {
             for word in line.split_ascii_whitespace() {
                 clauses.push(word.parse()?);
             }
@@ -648,6 +741,8 @@ pub struct LookupTimes {
     pub resolve: Duration,
     pub lean_lrat: Duration,
     pub lean_cert: Duration,
+    /// Track L2: `opt-check` on a search-tree entry (tree + witness + renaming).
+    pub lean_opt: Duration,
     /// Why the last lookup fell back to the search, if it did after a hit.
     pub failure: Option<String>,
 }
@@ -733,7 +828,34 @@ pub(super) fn lookup(
         tracing::warn!(key = info.key, "library layout has a different cost; searching");
         return Ok(None);
     }
-    if let Some(formal) = &config.tuning.library_lean {
+    if let Certificate::SearchTree { file, hash, .. } = &entry.certificate {
+        // The returned world must be the stored witness (which `opt-check`
+        // judges), and the certificate file must be the one indexed.
+        let mut got = placement.cells.clone();
+        got.sort();
+        let mut want = cells.clone();
+        want.sort();
+        if got != want || file_hash(file).ok() != Some(*hash) {
+            tracing::warn!(key = info.key, "library witness or certificate file changed; searching");
+            times.failure = Some("witness or certificate file changed".into());
+            *last_times().lock().unwrap() = times;
+            return Ok(None);
+        }
+    }
+    if let (Some(formal), Certificate::SearchTree { .. }) = (&config.tuning.library_lean, &entry.certificate) {
+        let started = Instant::now();
+        let query = query_relabel(placer, &info);
+        match lean_opt_check(formal, entry, query.as_ref()) {
+            Ok((true, _)) => {}
+            other => {
+                tracing::warn!(key = info.key, ?other, "library certificate not accepted; searching");
+                times.failure = Some(format!("opt-check: {other:?}"));
+                *last_times().lock().unwrap() = times;
+                return Ok(None);
+            }
+        }
+        times.lean_opt = started.elapsed();
+    } else if let Some(formal) = &config.tuning.library_lean {
         let started = Instant::now();
         match lean_lrat_entry(formal, entry) {
             Ok(true) => {}
@@ -778,11 +900,176 @@ fn scratch(name: &str) -> PathBuf {
 pub fn lean_lrat_entry(formal: &Path, entry: &Entry) -> eyre::Result<bool> {
     let cnf = scratch("entry.cnf");
     entry.write_cnf(&cnf)?;
-    let result = lean_lrat_check(formal, &cnf, &entry.lrat);
+    let Certificate::Lrat { lrat, .. } = &entry.certificate else {
+        bail!("not an LRAT entry");
+    };
+    let result = lean_lrat_check(formal, &cnf, lrat);
     let _ = std::fs::remove_file(&cnf);
     let (ok, text) = result?;
     tracing::debug!(text, "lrat-check");
     Ok(ok)
+}
+
+/// The query's view of a search-tree entry: its masks (in canonical output
+/// order, bits in the query's sorted input order), `σ` (`σ[j]`: query input
+/// read as canonical input `j`) and its inverse `τ` (= `perm`), the arguments
+/// of Lean `ttQueryOk3`.
+pub fn query_relabel(placer: &ExactLocalPlacer, info: &KeyInfo) -> Option<(Vec<u64>, Vec<usize>, Vec<usize>)> {
+    let n = info.perm.len();
+    let (order, _) = canonical_outputs(&placer.netlist, &info.perm)?;
+    let identity = (0..n).collect::<Vec<_>>();
+    let (query_order, query_tables) = canonical_outputs(&placer.netlist, &identity)?;
+    let masks = order
+        .iter()
+        .map(|o| query_tables[query_order.iter().position(|q| q == o).unwrap()])
+        .collect();
+    let mut sigma = vec![0; n];
+    for (i, &j) in info.perm.iter().enumerate() {
+        sigma[j] = i;
+    }
+    Some((masks, sigma, info.perm.clone()))
+}
+
+fn comma<T: ToString>(v: &[T]) -> String {
+    v.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")
+}
+
+/// Runs `opt-check` on a search-tree entry, optionally for a renamed query
+/// (`query_relabel`). Returns the verdict and the checker's line.
+pub fn lean_opt_check(
+    formal: &Path,
+    entry: &Entry,
+    query: Option<&(Vec<u64>, Vec<usize>, Vec<usize>)>,
+) -> eyre::Result<(bool, String)> {
+    let Certificate::SearchTree { file, .. } = &entry.certificate else {
+        bail!("not a search-tree entry");
+    };
+    let exe = formal.join(".lake/build/bin/opt-check");
+    let mut command = std::process::Command::new(&exe);
+    if let Some((masks, sigma, tau)) = query {
+        command
+            .arg("--query")
+            .arg(comma(masks))
+            .arg("--sigma")
+            .arg(comma(sigma))
+            .arg("--tau")
+            .arg(comma(tau));
+    }
+    let output = command
+        .arg(file)
+        .output()
+        .map_err(|error| eyre!("cannot run {}: {error}", exe.display()))?;
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    Ok((output.status.success() && text.starts_with("VERIFIED"), text))
+}
+
+/// Checks an entry of either kind with Lean: `lrat-check` on the re-encoded
+/// CNF, or `opt-check` on the search-tree certificate (canonical instance).
+pub fn verify_entry(formal: &Path, entry: &Entry) -> eyre::Result<(bool, String)> {
+    match &entry.certificate {
+        Certificate::Lrat { lrat, .. } => {
+            let cnf = scratch("entry.cnf");
+            entry.write_cnf(&cnf)?;
+            let result = lean_lrat_check(formal, &cnf, lrat);
+            let _ = std::fs::remove_file(&cnf);
+            result
+        }
+        Certificate::SearchTree { file, hash, .. } => {
+            if file_hash(file)? != *hash {
+                return Ok((false, format!("{} does not hash as indexed", file.display())));
+            }
+            lean_opt_check(formal, entry, None)
+        }
+    }
+}
+
+/// Track L2: adds a search-tree entry for `config` (free pins only). The
+/// caller supplies the witness layout (`cells`, `levers` in the order of
+/// `netlist.input_names()`) and an S2/S3 tree object for budget
+/// `cells.len() − 1` about the canonical truth tables
+/// (`canonical_tables`); no search or SAT call is made here. Writes
+/// `<stem>.opt.json` and the index entry. Returns the key, or `None` when the
+/// instance has no free-pin key.
+pub fn add_tree_entry(
+    placer: &ExactLocalPlacer,
+    config: &ExactPlacerConfig,
+    dir: &Path,
+    cells: &[(Position, CellKind)],
+    levers: &[Position],
+    tree: &Value,
+    regenerate: &str,
+) -> eyre::Result<Option<String>> {
+    let Some((info, tables)) = canonical_tables(placer, config) else {
+        return Ok(None);
+    };
+    eyre::ensure!(levers.len() == info.perm.len(), "one lever per input");
+    let mut cells = cells.iter().copied().filter(|(_, k)| *k != CellKind::Air).collect::<Vec<_>>();
+    cells.sort();
+    let cost = cells.len();
+    eyre::ensure!(cost >= 1, "an empty witness");
+    let budget = cost - 1;
+    eyre::ensure!(tree["budget"].as_u64() == Some(budget as u64), "the tree refutes another budget");
+    std::fs::create_dir_all(dir)?;
+    let dim = config.dim;
+    let cert = json!({
+        "format": "redstone-compiler.opt-cert.v1",
+        "kind": "search-tree",
+        "key": info.key,
+        "box": [dim.0, dim.1, dim.2],
+        "inputs": info.perm.len(),
+        "outputs": tables,
+        "cost": cost,
+        "witness": cells.iter().map(|&(p, k)| json!([p.0, p.1, p.2, lean_kind(k)])).collect::<Vec<_>>(),
+        "regenerate": regenerate,
+        "tree": tree,
+    });
+    let stem = format!("{:016x}", text_hash(&info.key));
+    let file = dir.join(format!("{stem}.opt.json"));
+    std::fs::write(&file, serde_json::to_string(&cert)?)?;
+    let mut switches = levers
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| (info.perm[i], p))
+        .collect::<Vec<_>>();
+    switches.sort();
+    let entry = Entry {
+        key: info.key.clone(),
+        cost: cost as i64,
+        cells,
+        switches,
+        budget,
+        netlist: placer.netlist.clone(),
+        dim,
+        input_sites: BTreeMap::new(),
+        output_sites: BTreeMap::new(),
+        model_params: config.model_params.clone(),
+        certificate: Certificate::SearchTree {
+            hash: file_hash(&file)?,
+            file,
+            inputs: info.perm.len(),
+            tables,
+        },
+    };
+    let mut library = Library::load(dir)?;
+    library.entries.insert(entry.key.clone(), entry);
+    library.save()?;
+    forget(dir);
+    Ok(Some(info.key))
+}
+
+/// The free-pin key of `config` and its canonical truth tables (bit `x` of a
+/// table is the output in canonical input case `x`), or `None` when the
+/// instance has no key, fixed pins, or more than 6 inputs.
+pub fn canonical_tables(placer: &ExactLocalPlacer, config: &ExactPlacerConfig) -> Option<(KeyInfo, Vec<u64>)> {
+    if !config.input_sites.is_empty() || !config.output_sites.is_empty() {
+        return None;
+    }
+    let info = canonical_key(placer, config)?;
+    if info.mirror || info.perm.len() > MAX_PERMUTED_INPUTS {
+        return None;
+    }
+    let (_, tables) = canonical_outputs(&placer.netlist, &info.perm)?;
+    Some((info, tables))
 }
 
 /// The `cert-check` certificate (format of `docs/lean_certificate_checker.md`)
@@ -978,9 +1265,11 @@ pub fn add_entry(
         input_sites: config.input_sites.clone(),
         output_sites: config.output_sites.clone(),
         model_params: config.model_params.clone(),
-        base_hash: refutation.base_hash,
-        lazy: lazy_path,
-        lrat: refutation.lrat.clone(),
+        certificate: Certificate::Lrat {
+            base_hash: refutation.base_hash,
+            lazy: lazy_path,
+            lrat: refutation.lrat.clone(),
+        },
     };
     let mut library = Library::load(dir)?;
     library.entries.insert(entry.key.clone(), entry);

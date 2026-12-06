@@ -1,6 +1,6 @@
 """Generate the G5a geometry lemma `rt_geom` (`formal/RedstoneFormal/Domain/GeoTight5R.lean`).
 
-`docs/geometric_network_bound.md` 11절. The lemma states that a tight XOR2 layout in which `~a`
+`docs/geometric_network_bound.md` 12절. The lemma states that a tight XOR2 layout in which `~a`
 reaches `S(13,13)` through the torch repeater `R(5)` has no placement: the adjacency facts
 (torch hangs on its block, repeater reads its back and drives its front, lever hangs on a block)
 and seven distinctness facts are inconsistent over integer cells.
