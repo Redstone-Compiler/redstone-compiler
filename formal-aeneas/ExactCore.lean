@@ -21,74 +21,74 @@ set_option maxRecDepth 2048
 namespace exact_core
 
 /-- [exact_core::NUM_KINDS]
-    Source: 'crates/exact-core/src/lib.rs', lines 34:0-34:30
+    Source: 'crates/exact-core/src/lib.rs', lines 36:0-36:30
     Visibility: public -/
 @[global_simps, irreducible] def NUM_KINDS : Std.U32 := 17#u32
 
 /-- [exact_core::ALL]
-    Source: 'crates/exact-core/src/lib.rs', lines 36:0-36:42
+    Source: 'crates/exact-core/src/lib.rs', lines 38:0-38:42
     Visibility: public -/
 @[global_simps, irreducible]
 def ALL : Result Std.U32 := do let i ← 1#u32 <<< NUM_KINDS
                                i - 1#u32
 
 /-- [exact_core::AIR]
-    Source: 'crates/exact-core/src/lib.rs', lines 38:0-38:23
+    Source: 'crates/exact-core/src/lib.rs', lines 40:0-40:23
     Visibility: public -/
 @[global_simps, irreducible] def AIR : Std.U32 := 1#u32
 
 /-- [exact_core::SOLID]
-    Source: 'crates/exact-core/src/lib.rs', lines 40:0-40:25
+    Source: 'crates/exact-core/src/lib.rs', lines 42:0-42:25
     Visibility: public -/
 @[global_simps, irreducible] def SOLID : Std.U32 := 2#u32
 
 /-- [exact_core::NEED_DOWN]
-    Source: 'crates/exact-core/src/lib.rs', lines 42:0-42:34
+    Source: 'crates/exact-core/src/lib.rs', lines 44:0-44:34
     Visibility: public -/
 @[global_simps, irreducible] def NEED_DOWN : Std.U32 := 7948#u32
 
 /-- [exact_core::CHANGED]
-    Source: 'crates/exact-core/src/lib.rs', lines 45:0-45:27
+    Source: 'crates/exact-core/src/lib.rs', lines 47:0-47:27
     Visibility: public -/
 @[global_simps, irreducible] def CHANGED : Std.U32 := 1#u32
 
 /-- [exact_core::DEAD]
-    Source: 'crates/exact-core/src/lib.rs', lines 47:0-47:24
+    Source: 'crates/exact-core/src/lib.rs', lines 49:0-49:24
     Visibility: public -/
 @[global_simps, irreducible] def DEAD : Std.U32 := 2#u32
 
 /-- [exact_core::EAST]
-    Source: 'crates/exact-core/src/lib.rs', lines 50:0-50:24
+    Source: 'crates/exact-core/src/lib.rs', lines 52:0-52:24
     Visibility: public -/
 @[global_simps, irreducible] def EAST : Std.U32 := 0#u32
 
 /-- [exact_core::WEST]
-    Source: 'crates/exact-core/src/lib.rs', lines 51:0-51:24
+    Source: 'crates/exact-core/src/lib.rs', lines 53:0-53:24
     Visibility: public -/
 @[global_simps, irreducible] def WEST : Std.U32 := 1#u32
 
 /-- [exact_core::SOUTH]
-    Source: 'crates/exact-core/src/lib.rs', lines 52:0-52:25
+    Source: 'crates/exact-core/src/lib.rs', lines 54:0-54:25
     Visibility: public -/
 @[global_simps, irreducible] def SOUTH : Std.U32 := 2#u32
 
 /-- [exact_core::NORTH]
-    Source: 'crates/exact-core/src/lib.rs', lines 53:0-53:25
+    Source: 'crates/exact-core/src/lib.rs', lines 55:0-55:25
     Visibility: public -/
 @[global_simps, irreducible] def NORTH : Std.U32 := 3#u32
 
 /-- [exact_core::UP]
-    Source: 'crates/exact-core/src/lib.rs', lines 54:0-54:22
+    Source: 'crates/exact-core/src/lib.rs', lines 56:0-56:22
     Visibility: public -/
 @[global_simps, irreducible] def UP : Std.U32 := 4#u32
 
 /-- [exact_core::DOWN]
-    Source: 'crates/exact-core/src/lib.rs', lines 55:0-55:24
+    Source: 'crates/exact-core/src/lib.rs', lines 57:0-57:24
     Visibility: public -/
 @[global_simps, irreducible] def DOWN : Std.U32 := 5#u32
 
 /-- [exact_core::need_wall]:
-    Source: 'crates/exact-core/src/lib.rs', lines 58:0-60:1
+    Source: 'crates/exact-core/src/lib.rs', lines 60:0-62:1
     Visibility: public -/
 def need_wall (d : Std.U32) : Result Std.U32 := do
   let i ← 4#u32 + d
@@ -98,7 +98,7 @@ def need_wall (d : Std.U32) : Result Std.U32 := do
   ok (i1 ||| i3)
 
 /-- [exact_core::neighbor]:
-    Source: 'crates/exact-core/src/lib.rs', lines 63:0-103:1
+    Source: 'crates/exact-core/src/lib.rs', lines 65:0-105:1
     Visibility: public -/
 def neighbor
   (sx : Std.Usize) (sy : Std.Usize) (sz : Std.Usize) (i : Std.Usize)
@@ -152,7 +152,7 @@ def neighbor
             else ok none
 
 /-- [exact_core::allows_solid]:
-    Source: 'crates/exact-core/src/lib.rs', lines 106:0-111:1
+    Source: 'crates/exact-core/src/lib.rs', lines 108:0-113:1
     Visibility: public -/
 def allows_solid
   (sx : Std.Usize) (sy : Std.Usize) (sz : Std.Usize) (masks : Slice Std.U32)
@@ -168,7 +168,7 @@ def allows_solid
     ok (i2 != 0#u32)
 
 /-- [exact_core::prune_support]:
-    Source: 'crates/exact-core/src/lib.rs', lines 115:0-122:1
+    Source: 'crates/exact-core/src/lib.rs', lines 117:0-124:1
     Visibility: public -/
 def prune_support
   (sx : Std.Usize) (sy : Std.Usize) (sz : Std.Usize) (masks : Slice Std.U32)
@@ -184,7 +184,7 @@ def prune_support
        ok (m &&& i2)
 
 /-- [exact_core::prune_attach]:
-    Source: 'crates/exact-core/src/lib.rs', lines 126:0-141:1
+    Source: 'crates/exact-core/src/lib.rs', lines 128:0-143:1
     Visibility: public -/
 def prune_attach
   (sx : Std.Usize) (sy : Std.Usize) (sz : Std.Usize) (masks : Slice Std.U32)
@@ -232,7 +232,7 @@ def prune_attach
     ok (m3 &&& i3)
 
 /-- [exact_core::only]:
-    Source: 'crates/exact-core/src/lib.rs', lines 144:0-146:1
+    Source: 'crates/exact-core/src/lib.rs', lines 146:0-148:1
     Visibility: public -/
 def «only» (m : Std.U32) (need : Std.U32) : Result Bool := do
   let i ← ALL
@@ -241,7 +241,7 @@ def «only» (m : Std.U32) (need : Std.U32) : Result Bool := do
   ok (i2 = 0#u32)
 
 /-- [exact_core::force_toward]:
-    Source: 'crates/exact-core/src/lib.rs', lines 150:0-163:1
+    Source: 'crates/exact-core/src/lib.rs', lines 152:0-165:1
     Visibility: public -/
 def force_toward
   (sx : Std.Usize) (sy : Std.Usize) (sz : Std.Usize)
@@ -267,7 +267,7 @@ def force_toward
     else ok (0#u32, masks)
 
 /-- [exact_core::sweep_cell]:
-    Source: 'crates/exact-core/src/lib.rs', lines 167:0-194:1
+    Source: 'crates/exact-core/src/lib.rs', lines 169:0-196:1
     Visibility: public -/
 def sweep_cell
   (sx : Std.Usize) (sy : Std.Usize) (sz : Std.Usize)
@@ -343,7 +343,7 @@ def sweep_cell
   else ok (st5, masks5)
 
 /-- [exact_core::sweep]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 200:4-203:5
+    Source: 'crates/exact-core/src/lib.rs', lines 202:4-205:5
     Visibility: public -/
 @[rust_loop]
 def sweep_loop
@@ -362,7 +362,7 @@ def sweep_loop
 partial_fixpoint
 
 /-- [exact_core::sweep]:
-    Source: 'crates/exact-core/src/lib.rs', lines 197:0-205:1
+    Source: 'crates/exact-core/src/lib.rs', lines 199:0-207:1
     Visibility: public -/
 @[reducible]
 def sweep
@@ -373,7 +373,7 @@ def sweep
   sweep_loop sx sy sz masks 0#u32 0#usize
 
 /-- [exact_core::propagate]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 1:0-222:5
+    Source: 'crates/exact-core/src/lib.rs', lines 1:0-224:5
     Visibility: public -/
 @[rust_loop]
 def propagate_loop
@@ -404,7 +404,7 @@ def propagate_loop
 partial_fixpoint
 
 /-- [exact_core::propagate]:
-    Source: 'crates/exact-core/src/lib.rs', lines 209:0-224:1
+    Source: 'crates/exact-core/src/lib.rs', lines 211:0-226:1
     Visibility: public -/
 @[reducible]
 def propagate
@@ -415,51 +415,51 @@ def propagate
   propagate_loop sx sy sz masks fuel false true 0#usize
 
 /-- [exact_core::fix_fuel]:
-    Source: 'crates/exact-core/src/lib.rs', lines 227:0-229:1
+    Source: 'crates/exact-core/src/lib.rs', lines 229:0-231:1
     Visibility: public -/
 def fix_fuel (cells : Std.Usize) : Result Std.Usize := do
   let i ← cells * 17#usize
   i + 1#usize
 
 /-- [exact_core::num_masks]:
-    Source: 'crates/exact-core/src/lib.rs', lines 239:0-241:1
+    Source: 'crates/exact-core/src/lib.rs', lines 241:0-244:1
     Visibility: public -/
 def num_masks (n : Std.U32) : Result Std.U32 := do
-  let i ← 1#i32 <<< n
-  1#u32 <<< i
+  let cases ← 1#u32 <<< n
+  1#u32 <<< cases
 
 /-- [exact_core::in_mask]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 248:4-253:5
+    Source: 'crates/exact-core/src/lib.rs', lines 251:4-256:5
     Visibility: public -/
 @[rust_loop]
 def in_mask_loop
-  (k : Std.U32) (cases : Std.I32) (m : Std.U32) (x : Std.I32) :
+  (k : Std.U32) (cases : Std.U32) (m : Std.U32) (x : Std.U32) :
   Result Std.U32
   := do
   if x < cases
   then
     let i ← x >>> k
-    let i1 ← lift (i &&& 1#i32)
+    let i1 ← lift (i &&& 1#u32)
     let m1 ←
-      if i1 = 1#i32
+      if i1 = 1#u32
       then do
            let i2 ← 1#u32 <<< x
            ok (m ||| i2)
       else ok m
-    let x1 ← x + 1#i32
+    let x1 ← x + 1#u32
     in_mask_loop k cases m1 x1
   else ok m
 partial_fixpoint
 
 /-- [exact_core::in_mask]:
-    Source: 'crates/exact-core/src/lib.rs', lines 244:0-255:1
+    Source: 'crates/exact-core/src/lib.rs', lines 247:0-258:1
     Visibility: public -/
 def in_mask (n : Std.U32) (k : Std.U32) : Result Std.U32 := do
-  let cases ← 1#i32 <<< n
-  in_mask_loop k cases 0#u32 0#i32
+  let cases ← 1#u32 <<< n
+  in_mask_loop k cases 0#u32 0#u32
 
 /-- [exact_core::add_or]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 262:4-267:5
+    Source: 'crates/exact-core/src/lib.rs', lines 265:4-270:5
     Visibility: public -/
 @[rust_loop]
 def add_or_loop
@@ -483,14 +483,14 @@ def add_or_loop
 partial_fixpoint
 
 /-- [exact_core::add_or]:
-    Source: 'crates/exact-core/src/lib.rs', lines 258:0-269:1
+    Source: 'crates/exact-core/src/lib.rs', lines 261:0-272:1
     Visibility: public -/
 def add_or (n : Std.U32) (c : Std.U32) (g : Std.U32) : Result Std.U32 := do
   let nm ← num_masks n
   add_or_loop c g nm c 0#u32
 
 /-- [exact_core::input_clo]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 275:4-278:5
+    Source: 'crates/exact-core/src/lib.rs', lines 278:4-281:5
     Visibility: public -/
 @[rust_loop]
 def input_clo_loop
@@ -505,14 +505,14 @@ def input_clo_loop
 partial_fixpoint
 
 /-- [exact_core::input_clo]:
-    Source: 'crates/exact-core/src/lib.rs', lines 272:0-280:1
+    Source: 'crates/exact-core/src/lib.rs', lines 275:0-283:1
     Visibility: public -/
 @[reducible]
 def input_clo (n : Std.U32) : Result Std.U32 := do
   input_clo_loop n 1#u32 0#u32
 
 /-- [exact_core::closure]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 287:4-292:5
+    Source: 'crates/exact-core/src/lib.rs', lines 290:4-295:5
     Visibility: public -/
 @[rust_loop]
 def closure_loop
@@ -532,7 +532,7 @@ def closure_loop
 partial_fixpoint
 
 /-- [exact_core::closure]:
-    Source: 'crates/exact-core/src/lib.rs', lines 283:0-294:1
+    Source: 'crates/exact-core/src/lib.rs', lines 286:0-297:1
     Visibility: public -/
 def closure (n : Std.U32) (s : Std.U32) : Result Std.U32 := do
   let nm ← num_masks n
@@ -540,7 +540,7 @@ def closure (n : Std.U32) (s : Std.U32) : Result Std.U32 := do
   closure_loop n s nm c 0#u32
 
 /-- [exact_core::any_one]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 1:0-306:5
+    Source: 'crates/exact-core/src/lib.rs', lines 1:0-309:5
     Visibility: public -/
 @[rust_loop]
 def any_one_loop
@@ -569,7 +569,7 @@ def any_one_loop
 partial_fixpoint
 
 /-- [exact_core::any_one]:
-    Source: 'crates/exact-core/src/lib.rs', lines 297:0-308:1
+    Source: 'crates/exact-core/src/lib.rs', lines 300:0-311:1
     Visibility: public -/
 def any_one
   (n : Std.U32) (s : Std.U32) (ic : Std.U32) (t : Std.U32) : Result Bool := do
@@ -580,7 +580,7 @@ def any_one
   any_one_loop n s ic t nm (i2 = 1#u32) 0#u32
 
 /-- [exact_core::push_unique]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 314:4-319:5
+    Source: 'crates/exact-core/src/lib.rs', lines 317:4-322:5
     Visibility: public -/
 @[rust_loop]
 def push_unique_loop
@@ -601,7 +601,7 @@ def push_unique_loop
 partial_fixpoint
 
 /-- [exact_core::push_unique]:
-    Source: 'crates/exact-core/src/lib.rs', lines 311:0-323:1
+    Source: 'crates/exact-core/src/lib.rs', lines 314:0-326:1
     Visibility: public -/
 def push_unique
   (out : alloc.vec.Vec Std.U32) (x : Std.U32) :
@@ -613,7 +613,7 @@ def push_unique
   else alloc.vec.Vec.push out x
 
 /-- [exact_core::step_ok]:
-    Source: 'crates/exact-core/src/lib.rs', lines 328:0-334:1
+    Source: 'crates/exact-core/src/lib.rs', lines 331:0-337:1
     Visibility: public -/
 def step_ok
   (n : Std.U32) (s : Std.U32) (wf : Bool) (ic : Std.U32) (cl : Std.U32)
@@ -627,7 +627,7 @@ def step_ok
        ok (i1 = 1#u32)
 
 /-- [exact_core::expand_into]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 1:0-348:5
+    Source: 'crates/exact-core/src/lib.rs', lines 1:0-351:5
     Visibility: public -/
 @[rust_loop]
 def expand_into_loop
@@ -658,7 +658,7 @@ def expand_into_loop
 partial_fixpoint
 
 /-- [exact_core::expand_into]:
-    Source: 'crates/exact-core/src/lib.rs', lines 337:0-349:1
+    Source: 'crates/exact-core/src/lib.rs', lines 340:0-352:1
     Visibility: public -/
 def expand_into
   (n : Std.U32) (s : Std.U32) (wf : Bool) (out : alloc.vec.Vec Std.U32) :
@@ -671,7 +671,7 @@ def expand_into
   expand_into_loop n s wf out nm full ic cl 0#u32
 
 /-- [exact_core::next_level]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 355:4-358:5
+    Source: 'crates/exact-core/src/lib.rs', lines 358:4-361:5
     Visibility: public -/
 @[rust_loop]
 def next_level_loop
@@ -690,7 +690,7 @@ def next_level_loop
 partial_fixpoint
 
 /-- [exact_core::next_level]:
-    Source: 'crates/exact-core/src/lib.rs', lines 352:0-360:1
+    Source: 'crates/exact-core/src/lib.rs', lines 355:0-363:1
     Visibility: public -/
 @[reducible]
 def next_level
@@ -700,7 +700,7 @@ def next_level
   next_level_loop n prev wf (alloc.vec.Vec.new Std.U32) 0#usize
 
 /-- [exact_core::level]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 367:4-371:5
+    Source: 'crates/exact-core/src/lib.rs', lines 370:4-374:5
     Visibility: public -/
 @[rust_loop]
 def level_loop
@@ -718,7 +718,7 @@ def level_loop
 partial_fixpoint
 
 /-- [exact_core::level]:
-    Source: 'crates/exact-core/src/lib.rs', lines 363:0-373:1
+    Source: 'crates/exact-core/src/lib.rs', lines 366:0-376:1
     Visibility: public -/
 def level
   (n : Std.U32) (d : Std.U32) (wf : Bool) :
@@ -728,7 +728,7 @@ def level
   level_loop n d wf cur 0#u32
 
 /-- [exact_core::all_in]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 379:4-384:5
+    Source: 'crates/exact-core/src/lib.rs', lines 382:4-387:5
     Visibility: public -/
 @[rust_loop]
 def all_in_loop
@@ -750,14 +750,14 @@ def all_in_loop
 partial_fixpoint
 
 /-- [exact_core::all_in]:
-    Source: 'crates/exact-core/src/lib.rs', lines 376:0-386:1
+    Source: 'crates/exact-core/src/lib.rs', lines 379:0-389:1
     Visibility: public -/
 @[reducible]
 def all_in (fs : Slice Std.U32) (c : Std.U32) : Result Bool := do
   all_in_loop fs c true 0#usize
 
 /-- [exact_core::covers_at]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 393:4-398:5
+    Source: 'crates/exact-core/src/lib.rs', lines 396:4-401:5
     Visibility: public -/
 @[rust_loop]
 def covers_at_loop
@@ -781,7 +781,7 @@ def covers_at_loop
 partial_fixpoint
 
 /-- [exact_core::covers_at]:
-    Source: 'crates/exact-core/src/lib.rs', lines 389:0-400:1
+    Source: 'crates/exact-core/src/lib.rs', lines 392:0-403:1
     Visibility: public -/
 def covers_at
   (n : Std.U32) (fs : Slice Std.U32) (d : Std.U32) : Result Bool := do
@@ -789,7 +789,7 @@ def covers_at
   covers_at_loop n fs lv false 0#usize
 
 /-- [exact_core::min_gates]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 408:4-419:5
+    Source: 'crates/exact-core/src/lib.rs', lines 411:4-422:5
     Visibility: public -/
 @[rust_loop]
 def min_gates_loop
@@ -814,7 +814,7 @@ def min_gates_loop
 partial_fixpoint
 
 /-- [exact_core::min_gates]:
-    Source: 'crates/exact-core/src/lib.rs', lines 403:0-421:1
+    Source: 'crates/exact-core/src/lib.rs', lines 406:0-424:1
     Visibility: public -/
 @[reducible]
 def min_gates
@@ -822,7 +822,7 @@ def min_gates
   min_gates_loop n fs 0#u32 fuel 0#u32 false
 
 /-- [exact_core::wire_forced]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 428:4-433:5
+    Source: 'crates/exact-core/src/lib.rs', lines 431:4-436:5
     Visibility: public -/
 @[rust_loop]
 def wire_forced_loop
@@ -845,7 +845,7 @@ def wire_forced_loop
 partial_fixpoint
 
 /-- [exact_core::wire_forced]:
-    Source: 'crates/exact-core/src/lib.rs', lines 424:0-435:1
+    Source: 'crates/exact-core/src/lib.rs', lines 427:0-438:1
     Visibility: public -/
 def wire_forced
   (n : Std.U32) (fs : Slice Std.U32) (d : Std.U32) : Result Bool := do
@@ -854,7 +854,7 @@ def wire_forced
   ok (¬ any)
 
 /-- [exact_core::meets_all]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 1:0-447:5
+    Source: 'crates/exact-core/src/lib.rs', lines 1:0-450:5
     Visibility: public -/
 @[rust_loop]
 def meets_all_loop
@@ -879,14 +879,14 @@ def meets_all_loop
 partial_fixpoint
 
 /-- [exact_core::meets_all]:
-    Source: 'crates/exact-core/src/lib.rs', lines 438:0-449:1
+    Source: 'crates/exact-core/src/lib.rs', lines 441:0-452:1
     Visibility: public -/
 def meets_all (n : Std.U32) (s : Std.U32) (f : Std.U32) : Result Bool := do
   let nm ← num_masks n
   meets_all_loop s f nm true 0#u32
 
 /-- [exact_core::supp_ok]:
-    Source: 'crates/exact-core/src/lib.rs', lines 452:0-454:1
+    Source: 'crates/exact-core/src/lib.rs', lines 455:0-457:1
     Visibility: public -/
 def supp_ok (n : Std.U32) (s : Std.U32) (f : Std.U32) : Result Bool := do
   let i ← s >>> f
@@ -902,7 +902,7 @@ def supp_ok (n : Std.U32) (s : Std.U32) (f : Std.U32) : Result Bool := do
   else ok false
 
 /-- [exact_core::any_supp]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 460:4-465:5
+    Source: 'crates/exact-core/src/lib.rs', lines 463:4-468:5
     Visibility: public -/
 @[rust_loop]
 def any_supp_loop
@@ -924,7 +924,7 @@ def any_supp_loop
 partial_fixpoint
 
 /-- [exact_core::any_supp]:
-    Source: 'crates/exact-core/src/lib.rs', lines 457:0-467:1
+    Source: 'crates/exact-core/src/lib.rs', lines 460:0-470:1
     Visibility: public -/
 @[reducible]
 def any_supp
@@ -932,7 +932,7 @@ def any_supp
   any_supp_loop n s fs false 0#usize
 
 /-- [exact_core::support_forced]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 1:0-483:9
+    Source: 'crates/exact-core/src/lib.rs', lines 1:0-486:9
     Visibility: public -/
 @[rust_loop]
 def support_forced_loop
@@ -961,7 +961,7 @@ def support_forced_loop
 partial_fixpoint
 
 /-- [exact_core::support_forced]:
-    Source: 'crates/exact-core/src/lib.rs', lines 470:0-486:1
+    Source: 'crates/exact-core/src/lib.rs', lines 473:0-489:1
     Visibility: public -/
 def support_forced
   (n : Std.U32) (fs : Slice Std.U32) (big_n : Std.U32) : Result Bool := do
@@ -971,7 +971,7 @@ def support_forced
        support_forced_loop n fs lv true 0#usize
 
 /-- [exact_core::block_bound]:
-    Source: 'crates/exact-core/src/lib.rs', lines 489:0-494:1
+    Source: 'crates/exact-core/src/lib.rs', lines 492:0-497:1
     Visibility: public -/
 def block_bound
   (n : Std.U32) (fs : Slice Std.U32) (fuel : Std.U32) : Result Std.U32 := do
@@ -993,7 +993,7 @@ def block_bound
   i1 + wire
 
 /-- [exact_core::masks_ok]: loop 0:
-    Source: 'crates/exact-core/src/lib.rs', lines 512:4-517:5
+    Source: 'crates/exact-core/src/lib.rs', lines 515:4-520:5
     Visibility: public -/
 @[rust_loop]
 def masks_ok_loop
@@ -1013,14 +1013,14 @@ def masks_ok_loop
 partial_fixpoint
 
 /-- [exact_core::masks_ok]:
-    Source: 'crates/exact-core/src/lib.rs', lines 508:0-519:1
+    Source: 'crates/exact-core/src/lib.rs', lines 511:0-522:1
     Visibility: public -/
 def masks_ok (n : Std.U32) (fs : Slice Std.U32) : Result Bool := do
   let nm ← num_masks n
   masks_ok_loop fs nm true 0#usize
 
 /-- [exact_core::block_bound_supp]:
-    Source: 'crates/exact-core/src/lib.rs', lines 497:0-505:1
+    Source: 'crates/exact-core/src/lib.rs', lines 500:0-508:1
     Visibility: public -/
 def block_bound_supp
   (n : Std.U32) (fs : Slice Std.U32) (fuel : Std.U32) : Result Std.U32 := do
