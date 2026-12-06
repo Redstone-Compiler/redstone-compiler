@@ -29,6 +29,7 @@ import RedstoneFormal.XorSplit
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.Domain.GeoProjection
 import RedstoneFormal.Domain.GeoPhiBridge
+import RedstoneFormal.SearchCheckS1
 
 /-!
 # Axiom audit
@@ -1752,3 +1753,22 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Domain.PhiNet.cx_classes' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Domain.PhiNet.cx_classes
+/-! ## Track S1: search core and the list checker (`SearchCore.lean`, `SearchCheckS1.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Core.propagate_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.propagate_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkL_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkL_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS1_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS1_sound
+
+/-- info: 'RedstoneFormal.Search.Core.neighbor_spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.neighbor_spec
+
+/-- info: 'RedstoneFormal.Search.Core.inverter111_s1' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.inverter111_s1
+
+/-- info: 'RedstoneFormal.Search.Core.dust111_dead' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.dust111_dead
