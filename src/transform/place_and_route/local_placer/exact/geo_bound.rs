@@ -1100,8 +1100,7 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, max_visits: 0 }, 41).exact;
-                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, merged_rep_src: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, merged_rep_src: false, max_visits: 0 }, 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
             }
         }
@@ -1117,8 +1116,7 @@ mod tests {
             let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
             for merged in [false, true] {
                 let p = of_class_problem(&problem(&a, merged));
-                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, max_visits: 0 };
-                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, merged_rep_src: false, max_visits: 0 };
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, merged_rep_src: false, max_visits: 0 };
                 let v = geo_bound(&p, opt, 41).exact.unwrap();
                 let known = if merged { opt_merged } else { opt_default };
                 assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
@@ -1135,7 +1133,7 @@ mod tests {
         for (name, a) in instances().into_iter().take(5) {
             let known = optima.iter().find(|o| o.0 == name).unwrap().1;
             for (support, interference, torch_support) in [(false, false, false), (true, true, true)] {
-                let base = Options { support, interference, torch_support, xor_tight: false, merged_rep_src: false, max_visits: 0 };
+                let base = Options { support, interference, torch_support, xor_tight: false, xor_tight4: false, merged_rep_src: false, max_visits: 0 };
                 let relaxed = Options { merged_rep_src: true, ..base };
                 let pm = of_class_problem(&problem(&a, true));
                 let plain = geo_bound(&pm, base, 41).exact.unwrap();
@@ -1215,14 +1213,10 @@ mod tests {
                 for (support, interference, torch_support, xor_tight) in configs {
                     let t = std::time::Instant::now();
                     let xor_tight4 = std::env::var("GEO_CONFIGS").ok().as_deref() == Some("t4");
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, max_visits: cap }, 41);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, merged_rep_src, max_visits: cap }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, merged_rep_src, max_visits: cap }, 41);
-                    let secs = t.elapsed().as_secs_f64();
-                    println!(
-                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
                         r.exact,
                         r.lower,
                         r.stats.visits,
