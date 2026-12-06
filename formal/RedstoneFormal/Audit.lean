@@ -37,6 +37,7 @@ import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
+import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
@@ -2226,6 +2227,38 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.Domain.MergedNet.cx_projects_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.MergedNet.cx_projects_merged
+
+/-! ## Fast S3 checker (`SearchCheckFast.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Fast.parAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.parAll_sound
+
+/-- info: 'RedstoneFormal.Search.Fast.propagateA_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.propagateA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.cells_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.cells_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.quotaA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.quotaA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.detOkA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.detOkA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.maskKindF_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.maskKindF_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.semA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.semA_eq
+
+/-- info: 'RedstoneFormal.Search.Fast.chk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.chk_sound
+
+/-- info: 'RedstoneFormal.Search.Fast.lemmas_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.lemmas_refuted
+
+/-- info: 'RedstoneFormal.Search.Fast.checkFast_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Fast.checkFast_sound
 
 /-! ## Track G-merged: merged-mode XOR2 survivors and the 14-block witness (`Domain/GeoTightMerged.lean`) -/
 
