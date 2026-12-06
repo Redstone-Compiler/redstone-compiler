@@ -715,6 +715,9 @@ XOR2를 17로 올리려면 A와 B가 남는다. 13절(G5b)에서 둘 다 없앴�
 ```bash
 cd formal && ~/.elan/bin/lake build
 python3 tools/geo_bound/g5a_rt_geom.py > /tmp/rt.lean   # 6 s, GeoTight5R.lean의 생성 부분과 같은 내용
+python3 tools/geo_bound/abs_xor_g4.py
+cargo test --release --lib merged_xor14
+GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
 
 ## 13. G5b: 여유 칸 하나 (`GeoTight5AB.lean`)

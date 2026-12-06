@@ -55,6 +55,7 @@ import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
+import RedstoneFormal.Domain.SurvivorWitness
 
 /-!
 # Axiom audit
@@ -2861,3 +2862,30 @@ info: 'RedstoneFormal.Domain.PhiMirrorTrust.rust_mirror_rule_preserving' depends
 
 /-- info: 'RedstoneFormal.Search.LibPhi.phiQueryOk3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Search.LibPhi.phiQueryOk3_sound
+
+/-! ## Track W: witnesses from enumerator survivors (`Domain/SurvivorWitness.lean`) -/
+
+/--
+info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.SurvivorWitness.Wit.certified_of_check
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.xor14_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.xor14_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.xnor15_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.xnor15_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.and3_12_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.and3_12_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.mux17_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.mux17_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.muxD18_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.muxD18_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.xorAuto14_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.xorAuto14_certified
