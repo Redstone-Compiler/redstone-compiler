@@ -22,6 +22,9 @@ y·xy는 가정이었다. 이 문서는 그 가정을 정리로 바꾼 결과와
   규칙 끔)의 해 집합 S를 전수 열거해 x·y·xy 거울 상이 모두 S 안임을 확인했다(반례 0).
   같은 테스트가 기본 거울 규칙이 S의 부분집합만 남기고 모든 궤도에서 하나 이상 남기며
   최솟값을 바꾸지 않음도 확인한다.
+  **후속(트랙 T3b, 6절):** Lean으로 옮긴 Φ에 대해서는 이제 증명이다
+  (`PhiMirror.PhiSol.map`, `PhiMirror.mirror_rule_preserving`). 기본 모드와 merged-dust
+  모드, timing, 지연 루프 절을 모두 덮는다. 남은 신뢰는 6.4절에 적었다.
 - **시뮬레이터의 "거울 비대칭"(exact_dominance.md 4.3절)은 물리 비대칭이 아니었다.**
   리피터가 낡은 값을 남기던 Rust 시뮬레이터 버그(99b75e9, merged-dust 18건과 같은 버그)
   때문이었다. 버그는 레버 두 개를 한 번에 바꿀 때 **구동 순서**에 반응했다. 거울과는
@@ -93,6 +96,10 @@ S의 최솟값과 같다.
 그래서 "y/xy 거울을 가정한다"던 최적성 주장(A 등급, XOR2 = 20, S 탐색)의 가정은 이제
 "S0는 x·y·xy 거울 불변(증명됨) + Φ가 그 거울에 닫혀 있음(측정)"이다.
 
+**후속(트랙 T3b):** 1과 2는 Lean으로 옮긴 Φ에 대해 증명됐다(6절). 위 측정은 이제 Rust
+CNF가 Lean 전사와 같은 집합을 낸다는 쪽의 교차 확인으로 남는다. 3은 6.3절에서 핀 집합에
+대한 조건 하나로 줄었다.
+
 ## 4. 시뮬레이터 비대칭의 원인
 
 exact_dominance.md 4.3절의 1×4×3 NOR 배치(리피터 북향, 레버 두 개가 z = 2 고체에 붙음,
@@ -124,3 +131,154 @@ cargo test --release --lib mirror_asymmetry_nor_1x4x3 -- --ignored --nocapture
 # V 전수(공유 CPU 잠금 안에서)
 DOM_V_DEBUG=1 REPR_BOXES=1x4x3:2 cargo test --release --lib dominance_v_census -- --ignored --nocapture
 ```
+
+## 6. Lean Φ의 거울 닫힘 (트랙 T3b, 2026-12-06)
+
+3절의 가정 1·2를 Lean으로 옮긴 Φ에 대한 정리로 바꿨다. SAT는 쓰지 않았다. 파일은
+`formal/RedstoneFormal/Domain/PhiMirror.lean`이다. 기존 파일은 고치지 않았고(`Audit.lean`,
+`RedstoneFormal.lean`에 import와 공리 가드만 더함), `sorry`·`native_decide` 없이
+`lake build`와 `lake exe site-export`(sorry 0, native 0, audited 594/594)를 통과한다.
+
+### 6.1 무엇을 증명했나 (증명됨)
+
+세 층으로 나눴다.
+
+1. **추상층(기하 없음).** 칸의 대합(involution) σ를 따라 해를 옮기는 `elecMap`, `justMap`,
+   `kindsMap`, `torchesMap`을 정의했다. 칸 c는 σ c가 지던 값을 진다.
+   - `eagerPhi_map`: `EagerPhi m cfg K T E J`(건전성, 토치 규칙, `StrongExplained`, 정당화
+     순서, 토치 단계, 정수 범위, 커버리지, `Unpowered`, `KindsCover`)는 **임의의 모드 m과
+     순서 설정 cfg**에서 보존된다.
+   - `timing_map`: 규칙 "타이밍"이 보존된다.
+   - `founded_strong_map`: 강전원 그래프에서의 기초성(지연 루프 절, 모든 region cut과
+     동치: `founded_iff_regionCut`)이 보존된다.
+2. **기하층.** `HInv`는 수평 대합이다. σ와 네 수평 방향의 순열 g를 묶고, 다음을 요구한다.
+   - `σ (p.step e) = (σ p).step (g6 g e)`(위·아래 고정)
+   - g는 반대 방향을 보존하고, 수직 방향 쌍을 보존한다.
+   
+   `img`는 세계를 거울에 비춘다(토치·레버·리피터 방향도 돌림). 다음을 증명했다.
+   - `feeds_img`: rsdsl의 여섯 규칙 "전원 관계: …"(`GeoPhi.feeds`)가 거울과 교환한다.
+     `hard_img`, `strong_img`, `conn_img`, `points_img`도 같다.
+   - 그 결과 `toElectrical_img`, `kindsOf_img`, `torchesOf_img`가 성립한다. 거울 세계의
+     Φ 어휘는 원래 어휘를 σ로 옮긴 것과 **같다**(구조체 등식).
+   - 다음도 보존된다.
+     - `support_img`: 받침 규칙 두 개
+     - `dustCovered_img`: merged-dust의 경우별 가루 절
+     - `noRepeaterLock_img`, `noSwitchSide_img`: 이번에 새로 전사한 방향 의존 금지 규칙
+       두 개(rsdsl "리피터가 다른 리피터 옆구리를 치면 잠김 → 금지", "스위치 옆 블록의
+       약전원은 …")
+3. **인스턴스와 핀.** `Pins`는 인스턴스의 공개 계약이다. 상자, 클래스 진리표, 입력 클래스와
+   레버 자리, 출력 자리와 클래스를 담는다. `PhiSol m cfg fl P κ pw J`는 한 인스턴스의 Lean Φ
+   전체다.
+   - 상자 밖은 공기(`@outside(Air)`)이고, 리피터의 입출력 칸은 상자 안이다(`Kind` 정의역).
+   - 받침 규칙, 위의 금지 규칙 두 개, `EagerPhi`
+   - 스위치는 자기 입력 신호만 싣는다. 레버 자리 제한이 있고, 입력마다 스위치가 정확히
+     하나다.
+   - 출력 관측
+   - 플래그로 켜는 규칙(`Flags`): 타이밍, 지연 루프 절, 가루 경우별 절
+   
+   **`PhiSol.map`**: 인스턴스 P의 해를 H로 비추면 **비춘 인스턴스 `P.map H`**의 해다. 레버
+   자리·출력 자리·상자를 σ로 옮긴 인스턴스이고, 같은 m, cfg, fl을 쓴다. 핀이 비대칭인
+   인스턴스에서도 성립한다. 닫힘에 필요한 것은 `P.map H = P` 하나다.
+
+자유 인스턴스(`freePins`)는 다음과 같다.
+
+- 입력 자리: 기본 자리, 즉 수평 경계의 모든 칸 × 다섯 붙는 방향
+- 출력 자리: 상자 안 아무 데나
+- 고정·주어진·막힌 칸 없음
+
+세 상자 거울은 다음과 같다.
+
+| 거울 | 정의 | `mirror_tuples` |
+|---|---|---|
+| `mirrorX W` | x ↦ W−1−x, 동↔서 | `flip_x` |
+| `mirrorY L` | y ↦ L−1−y, 남↔북 | `flip_y` |
+| `mirrorXY W L` | (x, y) ↦ (W−1−x, L−1−y), 모든 수평 방향 반대 | 180° |
+
+| 정리 | 내용 |
+|---|---|
+| `freePins_map_x`, `_y`, `_xy` | 세 거울이 자유 인스턴스를 바꾸지 않음 |
+| `phiSet_closed` | **자유 인스턴스의 Lean Φ 배치 집합(`PhiSet`, `Kind` 사영)이 세 거울에 닫혀 있음** |
+| `blocks_mirror` | 비공기 블록 수(레버 포함, `OptCert.boxCost`)가 같음 |
+| `mirror_rule_preserving` | 세 거울의 임의 부분 목록 gs, 임의 키 K, "모든 g ∈ gs에 K κ ≤ K (g κ)"가 함의하는 임의 규칙 R은 Lean Φ 위에서 최적성 보존(`lex_leader_partial`) |
+| `mirror_rule_budget` | 같은 내용의 예산 형태: 규칙을 더해도 "블록 ≤ k인 배치가 있음"의 참거짓이 같음 |
+| `mirrorX_img` | x 상자 거울은 S3의 `OptCert.mirrorWorld`(블록은 `Mirror.fB`)와 같은 사상 |
+
+`mirror_rule_preserving`의 R에는 Rust 규칙이 그대로 들어간다. Rust 규칙
+"대칭 제거: 상자를 뒤집은 배치 가운데 사전순으로 앞선 것만"은 다음과 같이 동작한다.
+
+- 비교 대상: 칸 순서대로 채움 비트(또는 `mirror_torches`일 때 토치 비트)를 c와 m(c) 사이에서
+  비교한다.
+- 위의 `kmap`: c의 비트를 σ c의 비트로 옮긴다.
+- 그래서 그 절은 "bits(κ) ≤lex bits(g κ)"이다.
+- 이것이 `lexLe_iff_bin_le`로 `K κ ≤ K (g κ)`가 된다.
+- dx = 1이나 dy = 1이면 거울을 건너뛴다. 이것은 gs가 부분 목록인 경우다.
+
+이 대응 자체는 **논증**이다(절의 비트 사슬은 Lean으로 전사하지 않았다).
+
+### 6.2 모드
+
+| 설정 | `PhiSol` 인자 | 덮음 |
+|---|---|---|
+| 기본 Φ | `Mode.formula`, rank/stage 켬 | 증명됨 |
+| `rank_levels = 0`(지연 비순환) | `fl.lazy = true` | 증명됨 |
+| merged dust(`lazy_dust_merge`, A 등급 `apply_fast_optimal`) | `Mode.mergedDust`, `cfg.mergedDust`, `fl.lazy`, `fl.dustCover` | 증명됨 |
+| `timing` | `fl.timing = true` | 증명됨 |
+| `graph_mask_power`, `bus_label_equality` | `EagerPhi`의 m이 임의이므로 `Modes.lean`의 모드 모두 | 증명됨(전사된 부분) |
+| `case_rank_levels > 0` | 규칙 "경우별 전원 순위"는 전사 안 됨 | 덮지 않음 |
+
+### 6.3 고정 핀 인스턴스(N4의 `split_input_sites`)
+
+`PhiSol.map`은 핀을 함께 옮긴다. 그래서 거울 규칙을 켠 채 입력 자리를 쪼개는 논증에
+필요한 조건은 정확히 "쪼갠 자리 집합으로 만든 `Pins`가 그 거울에서 `P.map H = P`"이다.
+자리 목록에 대한 유한 사실이다. N4·L0의 구체적 자리 집합에 대해서는 이번에 확인하지 않았다
+([`fast_optimal_xor_closed.md`](fast_optimal_xor_closed.md)의 기존 논증 그대로).
+
+### 6.4 남은 신뢰
+
+정확한 목록이다. 앞의 것일수록 무겁다.
+
+1. **Rust CNF = Lean 전사 (가정, 일부 감시).** 증명된 것은 Lean `PhiSol`이 닫혀 있다는
+   것이다. 실제 해 집합은 Rust 접지기가 `exact_placer.rsdsl`에서 만든 CNF의 해 집합이다.
+   - **해시 감시:** `Phi.lean`의 `transcribedRsdsl` 목록에 든 rsdsl 항목은
+     `tests/lean_rule_drift.rs`가 본문 해시로 감시한다. 본문이 바뀌면 테스트가 실패한다.
+     - 건전성, 토치 규칙, 전원 관계 6개, 받침 규칙 2개
+     - 스위치 입력, 커버리지, 정당화, 타이밍
+     - `Strong`/`Hard`/`Stick`/`Conn`/`Points`
+   - **해시가 잡지 못하는 것:** 해시는 변경만 잡는다. 전사가 처음부터 맞는지는 손 검토다.
+     접지(`dsl.rs`)가 규칙을 문면대로 펼치는지도 가정이다. `mirror_closure.rs` 측정(3절)이
+     이 가정의 교차 확인이다.
+2. **이번에 새로 전사한 항목 (가정, 해시 감시 없음).** `transcribedRsdsl`에 넣지 않았다. 넣으려면
+   Rust 테스트가 출력하는 해시가 필요하다.
+   - `NoRepeaterLock`, `NoSwitchSide`
+   - "입력마다 스위치는 정확히 하나"
+   - "출력: 허용된 위치에서 관측"(클래스 진리표와 같은 전원으로 단순화)
+   - `@outside(Air)`, 리피터 `Kind` 정의역의 `has(step(c, ±d))`
+   - 자유 인스턴스의 자리 정의(`default_input_sites`, 출력은 모든 칸)
+3. **전사하지 않은 rsdsl 규칙 (논증).** 자유 인스턴스에서 활성일 수 있는 규칙들이다.
+   모두 칸별이거나 개수 조건이다. 칸 종류를 `gK`가 보존하는 술어(공기·고체·가루·토치·
+   리피터·스위치 여부, 클래스)로만 읽고, 관계는 두 끝이 σ로 함께 옮겨진다. 그래서 σ로
+   옮긴 해가 그대로 만족한다. 대상 규칙은 다음과 같다.
+   - 신호 클래스 층: `Sig`/`Carries`/`Label`/`LabelsMatch`/`SignalSubset`, "차 있는 칸만
+     신호를 실음", "'꺼짐' 신호는 블록만", "토치는 반드시 꺼짐이 아닌 신호를 실음"
+   - "받침의 켜짐을 설명하는 희소 신호 집합은 이웃에 있어야 함"
+   - 대칭 제거 4개: 기여 원천 하나, 순위·단계 0 정규화 3개
+   - 하한(`min_torches`, `min_blocks`), 개수 상한(`max_blocks`, `max_repeaters`)
+   - `require_useful`, "타이밍: 출력은 정해진 틱 안에 도착"
+   
+   Lean 정리는 없다. 다만 위 `eagerPhi_map`과 같은 모양이라 옮기기 쉽다.
+4. **Rust가 더하는 함의 절 (증명됨/측정, 별도 문서).** proven pruning(C12/C17/C18),
+   `static_block_bound`, region cut, `class_cnf`는 해를 보존한다고 주장하는 절이다. 해를
+   하나도 버리지 않으면 S는 Φ 집합 그대로라 닫힘이 유지된다. C12/C17/C18과 region cut은
+   Lean 정리([`exact_proven_pruning_speed.md`](exact_proven_pruning_speed.md),
+   `regionCut_of_founded`), 블록 하한은 `block_bound_sound`(정착 배치 대상)이다.
+   `class_cnf`는 [`fast_optimal_class_cnf.md`](fast_optimal_class_cnf.md)의 근거를 따른다.
+5. **D1/D2/D3와의 합성.** `dominance_pipeline`에서 거울이 D1·D2 조건을 지킨다는 가정은
+   이번 범위 밖이다(측정: [`exact_dominance.md`](exact_dominance.md) 4.1절).
+6. **물리 대응.** Lean Φ의 해가 물리적으로 맞는지(G1, `Reach15` 등)는 거울 닫힘과
+   무관하다. 거울 규칙의 최적성 보존은 "Φ 안의 최솟값"에 대한 것이다.
+
+요약하면 다음과 같다.
+
+- 바뀐 것: 거울 lex-leader 규칙이 기대던 "Φ가 x·y·xy 거울에 닫혀 있음"이 측정에서 정리가
+  됐다. Lean 전사된 Φ에 대해, 기본·merged·timing·지연 루프 모든 모드에서다.
+- 남은 것: 전사의 충실성(1, 2), 전사 밖 규칙의 대칭(3, 논증)이다.
