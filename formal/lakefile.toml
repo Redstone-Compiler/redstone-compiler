@@ -1,6 +1,6 @@
 name = "RedstoneFormal"
 version = "0.1.0"
-defaultTargets = ["RedstoneFormal", "diff-check", "cert-check", "tick-check", "lrat-check"]
+defaultTargets = ["RedstoneFormal", "diff-check", "cert-check", "tick-check", "lrat-check", "opt-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -48,3 +48,8 @@ root = "SearchProfile"
 [[lean_exe]]
 name = "search-check-fast"
 root = "SearchFastCheck"
+
+# Track L2: checks library optimality certificates of both kinds (see docs/certified_optimum_library.md §8).
+[[lean_exe]]
+name = "opt-check"
+root = "OptCheck"

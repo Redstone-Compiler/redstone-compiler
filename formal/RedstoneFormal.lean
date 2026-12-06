@@ -64,5 +64,6 @@ import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.SearchTreeFormat
+import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.Domain.PhiMirrorTrust
