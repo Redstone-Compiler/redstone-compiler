@@ -505,6 +505,9 @@ pub struct ExactTuning {
     /// cubes that covers every network within a budget
     /// (`class_bound::node_sets`) splits that budget (`fast_opt_n3_cubes`).
     pub class_cnf_cube: Option<Vec<(char, usize, u64, bool)>>,
+    /// With `class_cnf`: tie the network's feed edges into solid nodes to
+    /// the real feed relations (track N5, `docs/fast_optimal_edge_link.md`).
+    pub class_cnf_edges: bool,
     /// Restrict input `.0`'s switch to the sites `.1` *after* the instance's
     /// symmetry was decided (a search split, track N4,
     /// `docs/fast_optimal_xor_closed.md`). Unlike `input_sites` it keeps
@@ -652,6 +655,7 @@ impl Default for ExactTuning {
             class_cnf: false,
             class_cnf_levels: 0,
             class_cnf_cube: None,
+            class_cnf_edges: false,
             split_input_sites: None,
             library: None,
             library_lean: None,

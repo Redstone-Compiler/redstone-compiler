@@ -6,6 +6,7 @@
 //! `XOR_MAX_BLOCKS`, `XOR_MERGE`, ...), plus
 //! - `N3_CLASS_CNF=1`: add the layer;
 //! - `N3_LEVELS=k`: cap its rank levels;
+//! - `N3_EDGES=1`: tie feed edges to the real relations (N5);
 //! - `N3_FAST=1`: `apply_fast_optimal()` first (then `XOR_MERGE` is implied);
 //! - `N3_FLOOR=1`: also seed the class-network bound (`class_network_bound`).
 use std::time::Instant;
@@ -32,6 +33,7 @@ fn n3_config(dim: DimSize) -> ExactPlacerConfig {
             (workers, seed, limit, optimize, max_blocks);
     }
     config.tuning.class_cnf = env("N3_CLASS_CNF").as_deref() == Some("1");
+    config.tuning.class_cnf_edges = env("N3_EDGES").as_deref() == Some("1");
     config.tuning.class_cnf_levels = env("N3_LEVELS").map_or(0, |s| s.parse().unwrap());
     if env("N3_FLOOR").as_deref() == Some("1") {
         config.tuning.class_network_bound = true;
@@ -187,8 +189,9 @@ fn class_cnf_keeps_known_optima() {
     ] {
         let logic = graph(&assignments);
         let placer = ExactLocalPlacer::new(&logic).unwrap();
-        for merged in [false, true] {
+        for (merged, edges) in [(false, false), (true, false), (false, true), (true, true)] {
             let mut base = ExactPlacerConfig::new(dim);
+            base.tuning.class_cnf_edges = edges;
             base.optimize = true;
             base.workers = 1;
             base.time_limit = Some(std::time::Duration::from_secs(60));
@@ -207,9 +210,9 @@ fn class_cnf_keeps_known_optima() {
             let (outcome, stats) = placer.place(&layered).unwrap();
             let ExactOutcome::Placed(again) = outcome else { panic!("{name}: layer lost the optimum") };
             assert!(stats.optimal);
-            assert_eq!(again.block_count, found.block_count, "{name} merged={merged}");
+            assert_eq!(again.block_count, found.block_count, "{name} merged={merged} edges={edges}");
             let feasible = pinned_feasible(&placer, &base, &found.cells, found.cells.len());
-            assert_eq!(feasible, [true, true], "{name} merged={merged}: [without, with] layer");
+            assert_eq!(feasible, [true, true], "{name} merged={merged} edges={edges}: [without, with] layer");
         }
     }
 }
@@ -244,10 +247,13 @@ fn class_cnf_keeps_xor_witness() {
     .map(|((x, y, z), k)| (Position(x, y, z), k));
     let logic = graph(&[("out", "a^b")]);
     let placer = ExactLocalPlacer::new(&logic).unwrap();
-    let mut base = ExactPlacerConfig::new(DimSize(2, 6, 4));
-    base.workers = 1;
-    base.time_limit = Some(std::time::Duration::from_secs(120));
-    assert_eq!(pinned_feasible(&placer, &base, &cells, 20), [true, true], "[without, with] layer");
+    for edges in [false, true] {
+        let mut base = ExactPlacerConfig::new(DimSize(2, 6, 4));
+        base.workers = 1;
+        base.time_limit = Some(std::time::Duration::from_secs(120));
+        base.tuning.class_cnf_edges = edges;
+        assert_eq!(pinned_feasible(&placer, &base, &cells, 20), [true, true], "edges={edges}: [without, with] layer");
+    }
 }
 
 /// Number of distinct network node sets per budget (`class_bound::node_sets`).
