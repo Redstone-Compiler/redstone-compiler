@@ -1,0 +1,921 @@
+//! Track G1: class-network bound with support counting, by enumeration
+//! (no SAT). `docs/geometric_network_bound.md`.
+//!
+//! The Lean theorem `Supp.class_support_bound_sound`
+//! (`formal/RedstoneFormal/Domain/GeoSupport.lean`) says: if every `ClassNet`
+//! of the instance and every support plan of it give
+//! `levers + cost + overload >= L`, every S0 layout (under the G0
+//! hypotheses) has at least `L` blocks. This file computes the least such
+//! value by a goal-directed branch and bound over networks.
+//!
+//! The search is written over plain `Vec`s and masks so that it can be
+//! translated later (Aeneas, track S1). Its completeness is an argument
+//! (`docs/geometric_network_bound.md` 3절), checked by comparing the
+//! support-free value with the SAT class bound (`class_bound.rs`).
+
+/// Node kinds of `Net.Node`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
+pub(super) enum Kind {
+    T,
+    S,
+    D,
+    R,
+}
+
+/// A network node: kind, class, strong mask (blocks only).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
+pub(super) struct Nd {
+    pub(super) kind: Kind,
+    pub(super) c: u64,
+    pub(super) h: u64,
+}
+
+/// The instance (`Net.Problem`): case count, vocabulary masks (0 allowed),
+/// lever classes, output classes, mode.
+#[derive(Clone, Debug)]
+pub(super) struct GeoProblem {
+    pub(super) cases: usize,
+    pub(super) vocab: Vec<u64>,
+    pub(super) inputs: Vec<u64>,
+    pub(super) outputs: Vec<u64>,
+    pub(super) merged: bool,
+}
+
+/// What the evaluator adds on top of the plain class network.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct Options {
+    /// Count the support overload (`GeoSupport.lean`).
+    pub(super) support: bool,
+    /// Stop after this many visits (0: no limit); the result is then a partial lower bound.
+    pub(super) max_visits: u64,
+}
+
+/// Result of a search: the exact minimum when the search finished, otherwise the
+/// largest budget proved empty plus one.
+#[derive(Clone, Debug)]
+pub(super) struct Outcome {
+    pub(super) exact: Option<usize>,
+    pub(super) lower: usize,
+    pub(super) witness: Vec<Nd>,
+    pub(super) stats: Stats,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Ob {
+    Output(u64),
+    Node(usize),
+}
+
+#[derive(Clone, Debug)]
+struct State {
+    nodes: Vec<Nd>,
+    /// `prec[b]`: nodes ranked before `b`.
+    prec: Vec<Vec<usize>>,
+    /// Torch node under each block node.
+    under: Vec<Option<usize>>,
+    /// Repeater node index → distinct targets (`repIn` and `repDust`).
+    rep_targets: Vec<Vec<usize>>,
+    /// Lever `i` → block node it hangs on.
+    attach: Vec<Option<usize>>,
+    queue: Vec<Ob>,
+    head: usize,
+}
+
+/// Search statistics.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Stats {
+    pub(super) visits: u64,
+    pub(super) leaves: u64,
+    pub(super) aborted: bool,
+}
+
+/// The least `levers + cost (+ overload)` over networks, searching values `< limit`.
+/// Returns the value and a witness node list.
+pub(super) struct Search<'a> {
+    p: &'a GeoProblem,
+    opt: Options,
+    full: u64,
+    best: usize,
+    witness: Vec<Nd>,
+    /// Candidate strong masks per block class: unions of vocabulary classes inside it.
+    hs: Vec<(u64, Vec<u64>)>,
+    /// Least number of torch classes any network needs (OR-closure relaxation).
+    min_torches: usize,
+    /// When set, leaves within the budget are collected (distinct node sets) instead of
+    /// tightening the budget.
+    collect: Option<Vec<Vec<Nd>>>,
+    pub(super) stats: Stats,
+}
+
+fn sub(a: u64, b: u64) -> bool {
+    a & !b == 0
+}
+
+fn low_bit(m: u64) -> u64 {
+    m & m.wrapping_neg()
+}
+
+impl<'a> Search<'a> {
+    pub(super) fn new(p: &'a GeoProblem, opt: Options, limit: usize) -> Self {
+        let full = if p.cases >= 64 { u64::MAX } else { (1u64 << p.cases) - 1 };
+        let mut hs = Vec::new();
+        for &s in &p.vocab {
+            if hs.iter().any(|(x, _)| *x == s) {
+                continue;
+            }
+            // Closure of unions of nonzero vocabulary classes (and levers) inside `s`.
+            let mut set: Vec<u64> = vec![0];
+            let gens: Vec<u64> =
+                p.vocab.iter().chain(p.inputs.iter()).copied().filter(|&g| g != 0 && sub(g, s)).collect();
+            let mut i = 0;
+            while i < set.len() {
+                let cur = set[i];
+                for &g in &gens {
+                    let u = cur | g;
+                    if !set.contains(&u) {
+                        set.push(u);
+                    }
+                }
+                i += 1;
+            }
+            set.sort();
+            hs.push((s, set));
+        }
+        let min_torches = min_torch_classes(p, full);
+        Search {
+            p,
+            opt,
+            full,
+            best: limit,
+            witness: Vec::new(),
+            hs,
+            min_torches,
+            collect: None,
+            stats: Stats::default(),
+        }
+    }
+
+    fn in_vocab(&self, c: u64) -> bool {
+        self.p.vocab.contains(&c)
+    }
+
+    fn strong_masks(&self, s: u64) -> &[u64] {
+        for (x, l) in &self.hs {
+            if *x == s {
+                return l;
+            }
+        }
+        &[]
+    }
+
+    /// Network cost beyond the levers (`Net.cost`).
+    fn cost(&self, st: &State) -> usize {
+        let mut total = 0;
+        for (i, x) in st.nodes.iter().enumerate() {
+            total += match x.kind {
+                Kind::T => st.under.iter().filter(|u| **u == Some(i)).count().max(1),
+                Kind::R => st.rep_targets[i].len().max(1),
+                _ => 1,
+            };
+        }
+        total
+    }
+
+    fn reaches(st: &State, from: usize, to: usize) -> bool {
+        // Is `to` ranked before `from` transitively (path to ← ... ← from in prec)?
+        let mut stack = vec![from];
+        let mut seen = vec![false; st.nodes.len()];
+        while let Some(v) = stack.pop() {
+            if v == to {
+                return true;
+            }
+            if seen[v] {
+                continue;
+            }
+            seen[v] = true;
+            for &u in &st.prec[v] {
+                stack.push(u);
+            }
+        }
+        false
+    }
+
+    /// Add `a` before `b`; false on a cycle.
+    fn before(st: &mut State, a: usize, b: usize) -> bool {
+        if a == b || Self::reaches(st, a, b) {
+            return false;
+        }
+        if !st.prec[b].contains(&a) {
+            st.prec[b].push(a);
+        }
+        true
+    }
+
+    fn find(st: &State, x: Nd) -> Option<usize> {
+        st.nodes.iter().position(|y| *y == x)
+    }
+
+    fn add(st: &mut State, x: Nd) -> usize {
+        if let Some(i) = Self::find(st, x) {
+            return i;
+        }
+        st.nodes.push(x);
+        st.prec.push(Vec::new());
+        st.under.push(None);
+        st.rep_targets.push(Vec::new());
+        let i = st.nodes.len() - 1;
+        st.queue.push(Ob::Node(i));
+        i
+    }
+
+    fn bound(&self, st: &State) -> usize {
+        self.p.inputs.len() + self.cost(st)
+    }
+
+    pub(super) fn run(&mut self) -> Outcome {
+        let st = State {
+            nodes: Vec::new(),
+            prec: Vec::new(),
+            under: Vec::new(),
+            rep_targets: Vec::new(),
+            attach: vec![None; self.p.inputs.len()],
+            queue: self.p.outputs.iter().map(|&o| Ob::Output(o)).collect(),
+            head: 0,
+        };
+        // Iterative deepening: the first budget with a network is the minimum.
+        let limit = self.best;
+        let mut lower = self.p.inputs.len();
+        for budget in self.p.inputs.len()..limit {
+            self.best = budget + 1;
+            let t = std::time::Instant::now();
+            let v0 = self.stats.visits;
+            self.dfs(st.clone());
+            if std::env::var("GEO_TRACE").is_ok() {
+                eprintln!(
+                    "GEOTRACE budget={budget} visits={} {:.3}s",
+                    self.stats.visits - v0,
+                    t.elapsed().as_secs_f64()
+                );
+            }
+            if self.best <= budget {
+                return Outcome {
+                    exact: Some(self.best),
+                    lower: self.best,
+                    witness: self.witness.clone(),
+                    stats: self.stats,
+                };
+            }
+            if self.stats.aborted {
+                break;
+            }
+            lower = budget + 1;
+        }
+        Outcome { exact: None, lower, witness: Vec::new(), stats: self.stats }
+    }
+
+    /// Admissible look-ahead: distinct support classes that pending torches still need
+    /// (each is a new block node).
+    fn lookahead(&self, st: &State) -> usize {
+        let mut missing: Vec<u64> = Vec::new();
+        for ob in &st.queue[st.head..] {
+            if let Ob::Node(i) = *ob {
+                let x = st.nodes[i];
+                if x.kind == Kind::T {
+                    let c = !x.c & self.full;
+                    if !st.nodes.iter().any(|y| y.kind == Kind::S && y.c == c) && !missing.contains(&c) {
+                        missing.push(c);
+                    }
+                }
+            }
+        }
+        // Torches: at least `min_torches` torch nodes, each with a block node of its own
+        // complement class (`ClassNet.torch`; distinct torch classes have distinct supports).
+        let torches = st.nodes.iter().filter(|x| x.kind == Kind::T).count();
+        let blocks = st.nodes.iter().filter(|x| x.kind == Kind::S).count();
+        let more_t = self.min_torches.saturating_sub(torches);
+        let more_s = self.min_torches.saturating_sub(blocks);
+        missing.len().max(more_s) + more_t
+    }
+
+    fn dfs(&mut self, mut st: State) {
+        self.stats.visits += 1;
+        if self.opt.max_visits > 0 && self.stats.visits > self.opt.max_visits {
+            self.stats.aborted = true;
+        }
+        if self.stats.aborted {
+            return;
+        }
+        if self.bound(&st) + self.lookahead(&st) >= self.best {
+            return;
+        }
+        if st.head < st.queue.len() {
+            let ob = st.queue[st.head];
+            st.head += 1;
+            match ob {
+                Ob::Output(o) => {
+                    for kind in [Kind::T, Kind::D, Kind::R] {
+                        if !self.class_ok(kind, o) {
+                            continue;
+                        }
+                        let mut s2 = st.clone();
+                        Self::add(&mut s2, Nd { kind, c: o, h: 0 });
+                        self.dfs(s2);
+                    }
+                }
+                Ob::Node(i) => {
+                    let x = st.nodes[i];
+                    match x.kind {
+                        Kind::T => self.torch(st, i),
+                        Kind::S => self.block(st, i),
+                        Kind::D => self.dust(st, i),
+                        Kind::R => self.repeater(st, i),
+                    }
+                }
+            }
+            return;
+        }
+        // Closing phase: unattached levers, then dust without a fitting support.
+        if let Some(i) = st.attach.iter().position(|a| a.is_none()) {
+            let lever = self.p.inputs[i];
+            for s in self.p.vocab.clone() {
+                if !sub(lever, s) {
+                    continue;
+                }
+                for h in self.strong_masks(s).to_vec() {
+                    if !sub(lever, h) {
+                        continue;
+                    }
+                    let x = Nd { kind: Kind::S, c: s, h };
+                    if Self::find(&st, x).is_some() {
+                        continue; // that block declined this lever
+                    }
+                    let mut s2 = st.clone();
+                    let j = Self::add(&mut s2, x);
+                    s2.attach[i] = Some(j);
+                    self.dfs(s2);
+                }
+            }
+            return;
+        }
+        if let Some(d) = self.unsupported_dust(&st) {
+            for s in self.p.vocab.clone() {
+                if !sub(d, s) {
+                    continue;
+                }
+                for h in self.strong_masks(s).to_vec() {
+                    if !self.dust_fit(d, s, h) {
+                        continue;
+                    }
+                    let x = Nd { kind: Kind::S, c: s, h };
+                    if Self::find(&st, x).is_some() {
+                        continue;
+                    }
+                    let mut s2 = st.clone();
+                    Self::add(&mut s2, x);
+                    self.dfs(s2);
+                }
+            }
+            return;
+        }
+        if !st.nodes.iter().any(|x| x.kind == Kind::S) && st.nodes.iter().any(|x| x.kind == Kind::R) {
+            // rep_support: some block node (only reached without any block).
+            for s in self.p.vocab.clone() {
+                for h in self.strong_masks(s).to_vec() {
+                    let mut s2 = st.clone();
+                    Self::add(&mut s2, Nd { kind: Kind::S, c: s, h });
+                    self.dfs(s2);
+                }
+            }
+            return;
+        }
+        self.stats.leaves += 1;
+        let value = self.bound(&st) + if self.opt.support { self.overload(&st) } else { 0 };
+        if value < self.best {
+            if let Some(sets) = self.collect.as_mut() {
+                let mut key = st.nodes.clone();
+                key.sort();
+                if !sets.contains(&key) {
+                    sets.push(key);
+                }
+                return;
+            }
+            self.best = value;
+            self.witness = st.nodes.clone();
+        }
+    }
+
+    fn class_ok(&self, kind: Kind, c: u64) -> bool {
+        match kind {
+            Kind::S => self.in_vocab(c),
+            _ => c != 0 && self.in_vocab(c),
+        }
+    }
+
+    /// Dust support: the block's strong power drives the dust, the dust powers the block
+    /// (`SuppFit`). Without support counting only `d ⊆ s` (`dust_support`).
+    fn dust_fit(&self, d: u64, s: u64, h: u64) -> bool {
+        sub(d, s) && (!self.opt.support || sub(h, d))
+    }
+
+    fn unsupported_dust(&self, st: &State) -> Option<u64> {
+        st.nodes.iter().find_map(|x| {
+            (x.kind == Kind::D
+                && !st.nodes.iter().any(|y| y.kind == Kind::S && self.dust_fit(x.c, y.c, y.h)))
+            .then_some(x.c)
+        })
+    }
+
+    /// Least overload of a support plan: units minus a maximum matching onto distinct
+    /// block nodes (repeater units fit every block).
+    fn overload(&self, st: &State) -> usize {
+        let blocks: Vec<usize> = (0..st.nodes.len()).filter(|&i| st.nodes[i].kind == Kind::S).collect();
+        let dusts: Vec<usize> = (0..st.nodes.len()).filter(|&i| st.nodes[i].kind == Kind::D).collect();
+        let rep_units: usize = (0..st.nodes.len())
+            .filter(|&i| st.nodes[i].kind == Kind::R)
+            .map(|i| st.rep_targets[i].len().max(1))
+            .sum();
+        // Kuhn's matching dust → blocks.
+        let mut owner: Vec<Option<usize>> = vec![None; blocks.len()];
+        let mut matched = 0;
+        for di in 0..dusts.len() {
+            let mut seen = vec![false; blocks.len()];
+            if self.augment(st, &blocks, &dusts, di, &mut seen, &mut owner) {
+                matched += 1;
+            }
+        }
+        let units = dusts.len() + rep_units;
+        units - (matched + rep_units).min(blocks.len())
+    }
+
+    fn augment(
+        &self,
+        st: &State,
+        blocks: &[usize],
+        dusts: &[usize],
+        di: usize,
+        seen: &mut Vec<bool>,
+        owner: &mut Vec<Option<usize>>,
+    ) -> bool {
+        let d = st.nodes[dusts[di]].c;
+        for bi in 0..blocks.len() {
+            let y = st.nodes[blocks[bi]];
+            if seen[bi] || !self.dust_fit(d, y.c, y.h) {
+                continue;
+            }
+            seen[bi] = true;
+            let free = match owner[bi] {
+                None => true,
+                Some(other) => self.augment(st, blocks, dusts, other, seen, owner),
+            };
+            if free {
+                owner[bi] = Some(di);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Choose an existing or new node `x` and continue with `k` on it.
+    fn with_node(&mut self, st: &State, x: Nd, k: &mut dyn FnMut(&mut Self, State, usize)) {
+        if !self.class_ok(x.kind, x.c) {
+            return;
+        }
+        let mut s2 = st.clone();
+        let j = Self::add(&mut s2, x);
+        k(self, s2, j);
+    }
+
+    fn torch(&mut self, st: State, i: usize) {
+        let t = st.nodes[i].c;
+        let c = !t & self.full;
+        if !self.in_vocab(c) {
+            return;
+        }
+        for h in self.strong_masks(c).to_vec() {
+            self.with_node(&st, Nd { kind: Kind::S, c, h }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.dfs(s2);
+                }
+            });
+        }
+    }
+
+    fn block(&mut self, st: State, i: usize) {
+        let y = st.nodes[i];
+        // Under torch: none, or a torch class inside h.
+        self.block_levers(st.clone(), i, 0, 0);
+        let torches: Vec<u64> = self.p.vocab.iter().copied().filter(|&t| t != 0 && sub(t, y.h)).collect();
+        for t in torches {
+            self.with_node(&st, Nd { kind: Kind::T, c: t, h: 0 }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    s2.under[i] = Some(j);
+                    me.block_levers(s2, i, 0, t);
+                }
+            });
+        }
+    }
+
+    /// Decide for each unattached lever inside `h` whether it hangs here.
+    fn block_levers(&mut self, st: State, i: usize, from: usize, covered: u64) {
+        let y = st.nodes[i];
+        if from == self.p.inputs.len() {
+            self.block_strong(st, i, covered);
+            return;
+        }
+        let lever = self.p.inputs[from];
+        if st.attach[from].is_none() && sub(lever, y.h) {
+            let mut s2 = st.clone();
+            s2.attach[from] = Some(i);
+            self.block_levers(s2, i, from + 1, covered | lever);
+        }
+        self.block_levers(st, i, from + 1, covered);
+    }
+
+    /// Cover the remaining strong cases by repeaters facing the block.
+    fn block_strong(&mut self, st: State, i: usize, covered: u64) {
+        if self.bound(&st) >= self.best {
+            return;
+        }
+        let y = st.nodes[i];
+        let rest = y.h & !covered;
+        if rest == 0 {
+            self.block_contrib(st, i, y.h);
+            return;
+        }
+        let k = low_bit(rest);
+        let reps: Vec<u64> = self.p.vocab.iter().copied().filter(|&r| r & k != 0 && sub(r, y.h)).collect();
+        for r in reps {
+            self.with_node(&st, Nd { kind: Kind::R, c: r, h: 0 }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    if !s2.rep_targets[j].contains(&i) {
+                        s2.rep_targets[j].push(i);
+                    }
+                    me.block_strong(s2, i, covered | r);
+                }
+            });
+        }
+    }
+
+    /// Cover the weak cases (`s \ h`) by dust ranked before the block.
+    fn block_contrib(&mut self, st: State, i: usize, covered: u64) {
+        if self.bound(&st) >= self.best {
+            return;
+        }
+        let y = st.nodes[i];
+        let rest = y.c & !covered;
+        if rest == 0 {
+            self.dfs(st);
+            return;
+        }
+        let k = low_bit(rest);
+        let ds: Vec<u64> = self.p.vocab.iter().copied().filter(|&d| d & k != 0 && sub(d, y.c)).collect();
+        for d in ds {
+            self.with_node(&st, Nd { kind: Kind::D, c: d, h: 0 }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.block_contrib(s2, i, covered | d);
+                }
+            });
+        }
+    }
+
+    fn dust(&mut self, st: State, i: usize) {
+        let d = st.nodes[i].c;
+        if self.p.merged {
+            self.dust_cover(st, i, 0);
+        } else {
+            self.dust_source(st, i, d);
+        }
+    }
+
+    /// One source of class `x` for dust node `i` (`DustSrc`).
+    fn dust_source(&mut self, st: State, i: usize, x: u64) {
+        let d = st.nodes[i].c;
+        if self.p.inputs.contains(&x) {
+            self.dust_next(st.clone(), i, x);
+        }
+        self.with_node(&st, Nd { kind: Kind::T, c: x, h: 0 }, &mut |me, mut s2, j| {
+            if Self::before(&mut s2, j, i) {
+                me.dust_next(s2, i, x);
+            }
+        });
+        self.with_node(&st, Nd { kind: Kind::R, c: x, h: 0 }, &mut |me, mut s2, j| {
+            if Self::before(&mut s2, j, i) {
+                if !s2.rep_targets[j].contains(&i) {
+                    s2.rep_targets[j].push(i);
+                }
+                me.dust_next(s2, i, x);
+            }
+        });
+        if self.p.merged && x != d {
+            self.with_node(&st, Nd { kind: Kind::D, c: x, h: 0 }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.dust_next(s2, i, x);
+                }
+            });
+        }
+        let blocks: Vec<u64> = self.p.vocab.iter().copied().filter(|&s| sub(x, s)).collect();
+        for s in blocks {
+            if !self.strong_masks(s).contains(&x) {
+                continue;
+            }
+            self.with_node(&st, Nd { kind: Kind::S, c: s, h: x }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.dust_next(s2, i, x);
+                }
+            });
+        }
+    }
+
+    fn dust_next(&mut self, st: State, i: usize, x: u64) {
+        if self.p.merged {
+            self.dust_cover(st, i, x);
+        } else {
+            self.dfs(st);
+        }
+    }
+
+    /// Merged mode: cover every on-case of the dust by sources inside it.
+    fn dust_cover(&mut self, st: State, i: usize, covered: u64) {
+        if self.bound(&st) >= self.best {
+            return;
+        }
+        let d = st.nodes[i].c;
+        let rest = d & !covered;
+        if rest == 0 {
+            self.dfs(st);
+            return;
+        }
+        let k = low_bit(rest);
+        let mut xs: Vec<u64> = self.p.vocab.iter().copied().filter(|&x| x & k != 0 && sub(x, d)).collect();
+        for &x in &self.p.inputs {
+            if x & k != 0 && sub(x, d) && !xs.contains(&x) {
+                xs.push(x);
+            }
+        }
+        for x in xs {
+            self.dust_source_merged(st.clone(), i, x, covered);
+        }
+    }
+
+    fn dust_source_merged(&mut self, st: State, i: usize, x: u64, covered: u64) {
+        let d = st.nodes[i].c;
+        let next = covered | x;
+        if self.p.inputs.contains(&x) {
+            self.dust_cover(st.clone(), i, next);
+        }
+        self.with_node(&st, Nd { kind: Kind::T, c: x, h: 0 }, &mut |me, mut s2, j| {
+            if Self::before(&mut s2, j, i) {
+                me.dust_cover(s2, i, next);
+            }
+        });
+        self.with_node(&st, Nd { kind: Kind::R, c: x, h: 0 }, &mut |me, mut s2, j| {
+            if Self::before(&mut s2, j, i) {
+                if !s2.rep_targets[j].contains(&i) {
+                    s2.rep_targets[j].push(i);
+                }
+                me.dust_cover(s2, i, next);
+            }
+        });
+        if x != d {
+            self.with_node(&st, Nd { kind: Kind::D, c: x, h: 0 }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.dust_cover(s2, i, next);
+                }
+            });
+        }
+        let blocks: Vec<u64> = self.p.vocab.iter().copied().filter(|&s| sub(x, s)).collect();
+        for s in blocks {
+            if !self.strong_masks(s).contains(&x) {
+                continue;
+            }
+            self.with_node(&st, Nd { kind: Kind::S, c: s, h: x }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.dust_cover(s2, i, next);
+                }
+            });
+        }
+    }
+
+    fn repeater(&mut self, st: State, i: usize) {
+        let r = st.nodes[i].c;
+        if self.p.inputs.contains(&r) {
+            self.dfs(st.clone());
+        }
+        for kind in [Kind::D, Kind::T] {
+            self.with_node(&st, Nd { kind, c: r, h: 0 }, &mut |me, mut s2, j| {
+                if Self::before(&mut s2, j, i) {
+                    me.dfs(s2);
+                }
+            });
+        }
+        if self.in_vocab(r) {
+            for h in self.strong_masks(r).to_vec() {
+                self.with_node(&st, Nd { kind: Kind::S, c: r, h }, &mut |me, mut s2, j| {
+                    if Self::before(&mut s2, j, i) {
+                        me.dfs(s2);
+                    }
+                });
+            }
+        }
+    }
+}
+
+/// Is `m` an OR of members of `gens` (`OrClosure`)?
+fn in_closure(m: u64, gens: &[u64]) -> bool {
+    gens.iter().filter(|&&g| sub(g, m)).fold(0, |a, &g| a | g) == m
+}
+
+/// The least number of torch classes from the vocabulary such that, in some order,
+/// every torch's complement is an OR of levers and earlier torches and every output is
+/// an OR of levers and torches. Every class network has at least that many torch nodes:
+/// every class it carries is such an OR (blocks: their strong and dust sources; dust and
+/// repeaters: copies or, merged, ORs of their sources).
+fn min_torch_classes(p: &GeoProblem, full: u64) -> usize {
+    let cands: Vec<u64> =
+        p.vocab.iter().copied().filter(|&t| t != 0 && p.vocab.contains(&(!t & full))).collect();
+    if cands.len() > 20 {
+        return 0; // no bound rather than a truncated (unsound) one
+    }
+    let n = cands.len();
+    let mut best = usize::MAX;
+    for set in 0u64..(1u64 << n) {
+        let size = set.count_ones() as usize;
+        if size >= best {
+            continue;
+        }
+        let mut gens: Vec<u64> = p.inputs.clone();
+        let mut left: Vec<u64> = (0..n).filter(|&i| set >> i & 1 == 1).map(|i| cands[i]).collect();
+        loop {
+            let before = left.len();
+            let mut k = 0;
+            while k < left.len() {
+                if in_closure(!left[k] & full, &gens) {
+                    gens.push(left.remove(k));
+                } else {
+                    k += 1;
+                }
+            }
+            if left.is_empty() || left.len() == before {
+                break;
+            }
+        }
+        if left.is_empty() && p.outputs.iter().all(|&o| in_closure(o, &gens)) {
+            best = size;
+        }
+    }
+    if best == usize::MAX { 0 } else { best }
+}
+
+/// Every distinct node set of a network (with a support plan when `opt.support`) whose
+/// value is at most `budget`.
+pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (Vec<Vec<Nd>>, Stats) {
+    let mut s = Search::new(p, opt, budget + 1);
+    s.collect = Some(Vec::new());
+    let st = State {
+        nodes: Vec::new(),
+        prec: Vec::new(),
+        under: Vec::new(),
+        rep_targets: Vec::new(),
+        attach: vec![None; p.inputs.len()],
+        queue: p.outputs.iter().map(|&o| Ob::Output(o)).collect(),
+        head: 0,
+    };
+    s.dfs(st);
+    (s.collect.take().unwrap_or_default(), s.stats)
+}
+
+/// The least value below `limit`, or `None`.
+pub(super) fn geo_bound(p: &GeoProblem, opt: Options, limit: usize) -> Outcome {
+    Search::new(p, opt, limit).run()
+}
+
+#[cfg(test)]
+pub(super) fn of_class_problem(p: &super::class_bound::ClassProblem) -> GeoProblem {
+    GeoProblem {
+        cases: p.cases,
+        vocab: p.functions.clone(),
+        inputs: p.inputs.iter().map(|&i| p.functions[i]).collect(),
+        outputs: p.outputs.iter().map(|&i| p.functions[i]).collect(),
+        merged: p.merged,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graph::logic::LogicGraph;
+    use crate::transform::place_and_route::local_placer::exact::class_bound;
+    use crate::transform::place_and_route::local_placer::exact::netlist::NorNetlist;
+
+    fn problem(assignments: &[(&str, &str)], merged: bool) -> class_bound::ClassProblem {
+        let logic = LogicGraph::from_assignments(
+            assignments.iter().map(|(n, e)| (n.to_string(), e.to_string())),
+        )
+        .unwrap()
+        .prepare_place()
+        .unwrap();
+        let netlist = NorNetlist::from_logic_graph(&logic).unwrap();
+        class_bound::ClassProblem::of_netlist(&netlist, merged).unwrap()
+    }
+
+    fn fmt(w: &[Nd]) -> String {
+        let mut w = w.to_vec();
+        w.sort();
+        w.iter()
+            .map(|x| match x.kind {
+                Kind::S => format!("S({:#x},{:#x})", x.c, x.h),
+                k => format!("{k:?}({:#x})", x.c),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    fn instances() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+        vec![
+            ("not", vec![("out", "~a")]),
+            ("nor2", vec![("out", "~(a|b)")]),
+            ("or2", vec![("out", "a|b")]),
+            ("and2", vec![("out", "a&b")]),
+            ("nand2", vec![("out", "~(a&b)")]),
+            ("xor2", vec![("out", "a^b")]),
+            ("xnor2", vec![("out", "~(a^b)")]),
+            ("half_adder", vec![("s", "a^b"), ("c", "a&b")]),
+            ("mux", vec![("out", "(a&~s)|(b&s)")]),
+            ("and3", vec![("out", "a&b&c")]),
+            ("maj3", vec![("out", "(a&b)|(a&c)|(b&c)")]),
+        ]
+    }
+
+    /// The support-free enumeration equals the SAT class bound on the small instances.
+    #[test]
+    fn enumeration_matches_sat_class_bound_small() {
+        for (name, a) in instances().into_iter().take(5) {
+            for merged in [false, true] {
+                let cp = problem(&a, merged);
+                let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
+                let p = of_class_problem(&cp);
+                let en = geo_bound(&p, Options { support: false, max_visits: 0 }, 41).exact;
+                assert_eq!(en, sat, "{name} merged={merged}");
+            }
+        }
+    }
+
+    /// Distinct node sets at a budget (measurement): `GEO_ONLY=xor2 GEO_BUDGET=15`.
+    #[test]
+    #[ignore = "measurement"]
+    fn geo_node_sets() {
+        let name = std::env::var("GEO_ONLY").unwrap_or_else(|_| "xor2".into());
+        let budget: usize = std::env::var("GEO_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(15);
+        let merged = std::env::var("GEO_MERGED").map(|v| v == "1").unwrap_or(false);
+        let a = instances().into_iter().find(|(n, _)| *n == name).unwrap().1;
+        let p = of_class_problem(&problem(&a, merged));
+        let t = std::time::Instant::now();
+        let (sets, stats) = node_sets_within(&p, Options { support: true, max_visits: 0 }, budget);
+        println!("GEOSETS {name} merged={merged} budget={budget} sets={} visits={} time={:.3}s", sets.len(), stats.visits, t.elapsed().as_secs_f64());
+        for set in &sets {
+            println!("GEOSET {}", fmt(set));
+        }
+    }
+
+    /// Values and times on every instance (measurement; `--ignored --nocapture`).
+    #[test]
+    #[ignore = "measurement"]
+    fn geo_bound_values() {
+        let only = std::env::var("GEO_ONLY").ok();
+        let modes: Vec<bool> = match std::env::var("GEO_MERGED").ok().as_deref() {
+            Some("0") => vec![false],
+            Some("1") => vec![true],
+            _ => vec![false, true],
+        };
+        let sat_on = std::env::var("GEO_SAT").map(|v| v == "1").unwrap_or(false);
+        for (name, a) in instances() {
+            if only.as_deref().is_some_and(|o| !o.split(',').any(|x| x == name)) {
+                continue;
+            }
+            for &merged in &modes {
+                let cp = problem(&a, merged);
+                let p = of_class_problem(&cp);
+                let sat = if sat_on {
+                    let t = std::time::Instant::now();
+                    let v = class_bound::class_bound(&cp, 40).map(|x| x.0);
+                    format!("{v:?} ({:.3}s)", t.elapsed().as_secs_f64())
+                } else {
+                    "-".to_string()
+                };
+                let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+                for support in [false, true] {
+                    let t = std::time::Instant::now();
+                    let r = geo_bound(&p, Options { support, max_visits: cap }, 41);
+                    let secs = t.elapsed().as_secs_f64();
+                    println!(
+                        "GEOBOUND {name} merged={merged} support={support} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        r.exact,
+                        r.lower,
+                        r.stats.visits,
+                        fmt(&r.witness)
+                    );
+                }
+            }
+        }
+    }
+}
