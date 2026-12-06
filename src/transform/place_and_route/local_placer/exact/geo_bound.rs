@@ -57,6 +57,11 @@ pub(super) struct Options {
     /// (levers `0xa`, `0xc`), a network whose nodes are among the G2 survivors' nodes and
     /// include `S(0xd,0xd)` and `S(0xb,0xb)` needs `levers + nodes + 1` blocks.
     pub(super) xor_tight: bool,
+    /// Tight G4 node sets (`GeoTight4.lean`, `xorC_bound`, `xorDa_bound`, `xorDc_bound`): on
+    /// the XOR2 instance, a network with `S(0xd,0xd)`, `S(0xb,0xb)` whose nodes lie in one of
+    /// the lists `XOR_NODES_C`, `XOR_NODES_DA` (with `D(0xa)`),
+    /// `XOR_NODES_DC` (with `D(0xc)`) needs `levers + nodes + 1` blocks. Subsumes `xor_tight`.
+    pub(super) xor_tight4: bool,
     /// Stop after this many visits (0: no limit); the result is then a partial lower bound.
     pub(super) max_visits: u64,
 }
@@ -135,6 +140,67 @@ const XOR_NODES: [(Kind, u64, u64); 15] = [
     (Kind::R, 4, 0),
     (Kind::R, 6, 0),
     (Kind::D, 6, 0),
+];
+
+/// `Tight4.xorNodesC`: the survivors' nodes plus `S(2,2)`, `S(4,4)`.
+const XOR_NODES_C: [(Kind, u64, u64); 17] = [
+    (Kind::S, 6, 6),
+    (Kind::S, 10, 10),
+    (Kind::S, 11, 11),
+    (Kind::S, 12, 12),
+    (Kind::S, 13, 13),
+    (Kind::S, 2, 2),
+    (Kind::S, 4, 4),
+    (Kind::T, 2, 0),
+    (Kind::T, 3, 0),
+    (Kind::T, 4, 0),
+    (Kind::T, 5, 0),
+    (Kind::R, 10, 0),
+    (Kind::R, 12, 0),
+    (Kind::R, 2, 0),
+    (Kind::R, 4, 0),
+    (Kind::R, 6, 0),
+    (Kind::D, 6, 0),
+];
+
+/// `Tight4.xorNodesDa`: lever `a`'s block `S(10,0)` powered by `D(10)` on top.
+const XOR_NODES_DA: [(Kind, u64, u64); 16] = [
+    (Kind::S, 6, 6),
+    (Kind::S, 10, 0),
+    (Kind::S, 11, 11),
+    (Kind::S, 12, 12),
+    (Kind::S, 13, 13),
+    (Kind::T, 2, 0),
+    (Kind::T, 3, 0),
+    (Kind::T, 4, 0),
+    (Kind::T, 5, 0),
+    (Kind::R, 12, 0),
+    (Kind::R, 2, 0),
+    (Kind::R, 4, 0),
+    (Kind::R, 6, 0),
+    (Kind::R, 5, 0),
+    (Kind::D, 6, 0),
+    (Kind::D, 10, 0),
+];
+
+/// `Tight4.xorNodesDc`: the mirror of `XOR_NODES_DA` (inputs `a`, `b` swapped).
+const XOR_NODES_DC: [(Kind, u64, u64); 16] = [
+    (Kind::S, 6, 6),
+    (Kind::S, 12, 0),
+    (Kind::S, 13, 13),
+    (Kind::S, 10, 10),
+    (Kind::S, 11, 11),
+    (Kind::T, 4, 0),
+    (Kind::T, 5, 0),
+    (Kind::T, 2, 0),
+    (Kind::T, 3, 0),
+    (Kind::R, 10, 0),
+    (Kind::R, 4, 0),
+    (Kind::R, 2, 0),
+    (Kind::R, 6, 0),
+    (Kind::R, 3, 0),
+    (Kind::D, 6, 0),
+    (Kind::D, 12, 0),
 ];
 
 fn sub(a: u64, b: u64) -> bool {
@@ -427,7 +493,7 @@ impl<'a> Search<'a> {
             } else {
                 0
             };
-        if self.opt.xor_tight && self.xor_survivor(&st) {
+        if (self.opt.xor_tight && self.xor_survivor(&st)) || (self.opt.xor_tight4 && self.xor_tight4(&st)) {
             value = value.max(self.p.inputs.len() + st.nodes.len() + 1);
         }
         if value < self.best {
@@ -457,6 +523,28 @@ impl<'a> Search<'a> {
             && st.nodes.iter().all(|x| XOR_NODES.contains(&(x.kind, x.c, x.h)))
             && st.nodes.contains(&Nd { kind: Kind::S, c: 0xd, h: 0xd })
             && st.nodes.contains(&Nd { kind: Kind::S, c: 0xb, h: 0xb })
+    }
+
+    /// The hypotheses of the G4 tight theorems (`GeoTight4.lean`): on the XOR2 instance, the
+    /// leaf's nodes include `S(0xd,0xd)` and `S(0xb,0xb)` and lie in `xorNodesC`
+    /// (`xorC_bound`), or in `xorNodesDa` with `D(0xa)` (`xorDa_bound`), or in `xorNodesDc` with
+    /// `D(0xc)` (`xorDc_bound`). Each theorem gives `levers + nodes + 1` blocks when the
+    /// projection has exactly these nodes; a strictly larger projection gives it by
+    /// `Tight.nodes_count` (same argument as `xor_survivor`).
+    fn xor_tight4(&self, st: &State) -> bool {
+        let mut inputs = self.p.inputs.clone();
+        inputs.sort();
+        if self.p.cases != 4 || inputs != [0xa, 0xc] {
+            return false;
+        }
+        let has = |k: Kind, c: u64, h: u64| st.nodes.contains(&Nd { kind: k, c, h });
+        let within = |list: &[(Kind, u64, u64)]| st.nodes.iter().all(|x| list.contains(&(x.kind, x.c, x.h)));
+        if !(has(Kind::S, 0xd, 0xd) && has(Kind::S, 0xb, 0xb)) {
+            return false;
+        }
+        within(&XOR_NODES_C)
+            ||(within(&XOR_NODES_DA) && has(Kind::D, 0xa, 0))
+            || (within(&XOR_NODES_DC) && has(Kind::D, 0xc, 0))
     }
 
     fn class_ok(&self, kind: Kind, c: u64) -> bool {
@@ -1004,7 +1092,7 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, max_visits: 0 }, 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
             }
         }
@@ -1020,7 +1108,7 @@ mod tests {
             let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
             for merged in [false, true] {
                 let p = of_class_problem(&problem(&a, merged));
-                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, max_visits: 0 };
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, max_visits: 0 };
                 let v = geo_bound(&p, opt, 41).exact.unwrap();
                 let known = if merged { opt_merged } else { opt_default };
                 assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
@@ -1045,6 +1133,7 @@ mod tests {
             interference: both || flag("GEO_CONTRIB"),
             torch_support: both || flag("GEO_TORCH"),
             xor_tight: flag("GEO_XOR_TIGHT"),
+            xor_tight4: flag("GEO_XOR_TIGHT4"),
             max_visits: 0,
         };
         let (sets, stats) = node_sets_within(&p, opt, budget);
@@ -1085,15 +1174,17 @@ mod tests {
                 let configs: Vec<(bool, bool, bool, bool)> = match std::env::var("GEO_CONFIGS").ok().as_deref() {
                     Some("i") => vec![(true, true, true, false)],
                     Some("t") => vec![(true, true, true, true)],
+                    Some("t4") => vec![(true, true, true, true)],
                     Some("parts") => vec![(true, true, false, false), (true, false, true, false), (true, true, true, false)],
                     _ => vec![(false, false, false, false), (true, false, false, false), (true, true, true, false)],
                 };
                 for (support, interference, torch_support, xor_tight) in configs {
                     let t = std::time::Instant::now();
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, max_visits: cap }, 41);
+                    let xor_tight4 = std::env::var("GEO_CONFIGS").ok().as_deref() == Some("t4");
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, max_visits: cap }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
                         r.exact,
                         r.lower,
                         r.stats.visits,
