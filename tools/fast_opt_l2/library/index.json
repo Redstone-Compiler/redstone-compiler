@@ -1290,25 +1290,25 @@
       "cells": [
         [
           0,
-          3,
+          1,
           1,
           "switch:East"
         ],
         [
           1,
-          2,
+          0,
           1,
           "switch:North"
         ],
         [
           1,
-          3,
+          1,
           1,
           "solid"
         ],
         [
           1,
-          3,
+          1,
           2,
           "dust"
         ]
@@ -1316,7 +1316,7 @@
       "certificate": {
         "budget": 3,
         "file": "f85a9aad95fd4c4d.opt.json",
-        "hash": "ced1bc598a7d6274",
+        "hash": "dd875a4fa3f40934",
         "inputs": 2,
         "kind": "search-tree",
         "tables": [
@@ -1329,13 +1329,13 @@
         [
           0,
           1,
-          2,
+          0,
           1
         ],
         [
           1,
           0,
-          3,
+          1,
           1
         ]
       ]
@@ -2044,25 +2044,25 @@
       "cells": [
         [
           0,
-          3,
+          1,
           1,
           "switch:East"
         ],
         [
           1,
-          2,
+          0,
           1,
           "switch:North"
         ],
         [
           1,
-          3,
+          1,
           1,
           "solid"
         ],
         [
           1,
-          3,
+          1,
           2,
           "dust"
         ]
@@ -2070,7 +2070,7 @@
       "certificate": {
         "budget": 3,
         "file": "d13cc8ce0992ab2e.opt.json",
-        "hash": "8bbfd8acd24ead29",
+        "hash": "a0ad936e9d21aef5",
         "inputs": 2,
         "kind": "search-tree",
         "tables": [
@@ -2083,13 +2083,13 @@
         [
           0,
           1,
-          2,
+          0,
           1
         ],
         [
           1,
           0,
-          3,
+          1,
           1
         ]
       ]

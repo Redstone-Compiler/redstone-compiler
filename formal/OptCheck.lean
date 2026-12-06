@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import RedstoneFormal.TreeLibrary
+import RedstoneFormal.TreeLibraryPhi
 import RedstoneFormal.Dimacs
 
 /-!
@@ -19,6 +19,14 @@ judges them. Two kinds:
   `--query MASKS --sigma S --tau T` (comma lists) it also checks that the query's
   masks are the canonical ones read through `σ` with inverse `τ`
   (`ttQueryOk3`, `ttQuery3_sound`).
+  When the witness also passes the Φ witness check (`Search.LibPhi.phiWitOk`, mode
+  from the entry's `key`: `phi={}` is default dust, `lazy_dust_merge` merged dust;
+  `--phi default|merged|off` overrides) and the budget is at most 15, the line adds
+  `Φ-optimal (mode m)`: by `phiOptL_of_treeEntry` / `phiQueryOk3_sound` (track L2b,
+  `docs/certified_optimum_library.md` §9) the cost is then also the optimum of the
+  Lean Φ of that mode (Rust's default `rank_levels = stage_levels = 24`) over every
+  Φ solution with no given cells and a gate-acyclic world. Otherwise it adds
+  `physical optimum only` and the reason.
 * `"kind": "lrat"`: `cnf` and `lrat` paths (relative to the file); runs Lean's
   verified `LRAT.check` as `lrat-check` does (`OptCert.cnf_unsat_of_check`).
 
@@ -29,6 +37,7 @@ Exit code 0 when every certificate is VERIFIED.
 
 open Lean
 open RedstoneFormal.Physics RedstoneFormal.Search RedstoneFormal.Search.Core RedstoneFormal.Search.Lib
+open RedstoneFormal.Search.LibPhi
 open Std.Sat Std.Tactic.BVDecide
 
 namespace RedstoneFormal.OptCheck
@@ -132,13 +141,23 @@ def natList (s : String) : Except String (List Nat) :=
     | some v => pure v
     | none => throw s!"not a number: {t}"
 
+/-- The Φ mode of an entry from its `key` (`phi={}`: default; `lazy_dust_merge`: merged). -/
+def phiModeOfKey (j : Json) : Option Bool :=
+  match j.getObjValAs? String "key" with
+  | .ok k =>
+    if (k.splitOn "\"lazy_dust_merge\": Bool(true)").length > 1 then some true
+    else if (k.splitOn "|phi={}|").length > 1 then some false
+    else none
+  | .error _ => none
+
 structure Query where
   masks : List Nat
   sigma : List Nat
   tau : List Nat
 
 /-- Judge one certificate file; the report line and whether it passed. -/
-def judge (f : System.FilePath) (query : Option Query) : IO (Bool × String) := do
+def judge (f : System.FilePath) (query : Option Query) (phiOverride : Option (Option Bool)) :
+    IO (Bool × String) := do
   let t0 ← IO.monoMsNow
   let text ← IO.FS.readFile f
   let j ← match Json.parse text with
@@ -158,7 +177,26 @@ def judge (f : System.FilePath) (query : Option Query) : IO (Bool × String) := 
       let qs := match query with
         | none => ""
         | some q => s!", query {q.masks} via σ {q.sigma}"
-      return (ok, s!"{if ok then "VERIFIED" else "REJECTED"} {f}: search-tree, optimum {c.cost} (budget {c.budget} refuted, {c.nodes} nodes, {c.lemmas.length} lemmas, witness {c.cells.length} cells){qs}, parse {t1 - t0} ms, check {t2 - t1} ms")
+      -- Track L2b: the Φ optimum (`phiOptL_of_treeEntry`, `phiQueryOk3_sound`).
+      let phi := match phiOverride with
+        | some p => p
+        | none => phiModeOfKey j
+      let qmasks := match query with
+        | none => c.masks
+        | some q => q.masks
+      let phiLine ← match phi with
+        | none => pure "; Φ: no mode (physical optimum only)"
+        | some merged =>
+          let name := if merged then "merged" else "default"
+          if !ok then pure ""
+          else if c.budget > 15 then pure s!"; Φ ({name}): budget above 15 (physical optimum only)"
+          else
+            let p0 ← IO.monoMsNow
+            let w := phiWitOk (phiModeOf merged).1 (phiModeOf merged).2 c.box c.n qmasks c.cost c.cells
+            let p1 ← IO.monoMsNow
+            pure (if w then s!"; Φ-optimal (mode {name}), phi check {p1 - p0} ms"
+              else s!"; Φ ({name}): witness is not a Φ solution (physical optimum only), phi check {p1 - p0} ms")
+      return (ok, s!"{if ok then "VERIFIED" else "REJECTED"} {f}: search-tree, optimum {c.cost} (budget {c.budget} refuted, {c.nodes} nodes, {c.lemmas.length} lemmas, witness {c.cells.length} cells){qs}, parse {t1 - t0} ms, check {t2 - t1} ms{phiLine}")
   | .ok "lrat" =>
     let dir := f.parent.getD "."
     let r : Except String (String × String) := do
@@ -179,17 +217,24 @@ def judge (f : System.FilePath) (query : Option Query) : IO (Bool × String) := 
   | .error _ => return (false, s!"REJECTED {f}: no kind")
 
 def main (args : List String) : IO UInt32 := do
-  -- `opt-check [--query M --sigma S --tau T] FILE.json|DIR ...`
+  -- `opt-check [--query M --sigma S --tau T] [--phi default|merged|off] FILE.json|DIR ...`
   let mut files : Array System.FilePath := #[]
   let mut qm : Option String := none
   let mut qs : Option String := none
   let mut qt : Option String := none
+  let mut phiOverride : Option (Option Bool) := none
   let mut rest := args
   while !rest.isEmpty do
     match rest with
     | "--query" :: v :: r => qm := some v; rest := r
     | "--sigma" :: v :: r => qs := some v; rest := r
     | "--tau" :: v :: r => qt := some v; rest := r
+    | "--phi" :: v :: r =>
+      rest := r
+      phiOverride := match v with
+        | "default" => some (some false)
+        | "merged" => some (some true)
+        | _ => some none
     | t :: r =>
       rest := r
       let path : System.FilePath := t
@@ -207,11 +252,11 @@ def main (args : List String) : IO UInt32 := do
     | _, _, _ => IO.eprintln "--query, --sigma and --tau go together"; return 2
   files := files.qsort (·.toString < ·.toString)
   if files.isEmpty then
-    IO.eprintln "usage: opt-check [--query M --sigma S --tau T] FILE.opt.json|DIR ..."
+    IO.eprintln "usage: opt-check [--query M --sigma S --tau T] [--phi default|merged|off] FILE.opt.json|DIR ..."
     return 2
   let mut bad := 0
   for f in files do
-    let (ok, line) ← judge f query
+    let (ok, line) ← judge f query phiOverride
     if !ok then bad := bad + 1
     IO.println line
   return if bad == 0 then 0 else 1
