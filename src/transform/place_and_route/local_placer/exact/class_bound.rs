@@ -108,6 +108,20 @@ pub(super) fn network_cubes(
     limit: usize,
     kind: CubeKind,
 ) -> Option<Vec<Vec<(Node, bool)>>> {
+    network_cubes_under(problem, k, limit, kind, &[])
+}
+
+/// `network_cubes` restricted to networks that agree with `fixed` (a cube
+/// to refine). The returned cubes include `fixed`, so they cover exactly
+/// the networks of cost at most `k` inside it (track N4,
+/// `docs/fast_optimal_xor_closed.md`).
+pub(super) fn network_cubes_under(
+    problem: &ClassProblem,
+    k: usize,
+    limit: usize,
+    kind: CubeKind,
+    fixed: &[(Node, bool)],
+) -> Option<Vec<Vec<(Node, bool)>>> {
     let stop = AtomicBool::new(false);
     let signal = StopSignal { stop: &stop, deadline: None, restart: None };
     let n = problem.inputs.len();
@@ -116,6 +130,13 @@ pub(super) fn network_cubes(
     let network = encode_network(problem, budget.max(1), &mut model);
     if let Some(&lit) = network.total.get(budget) {
         model.solver.add_clause(&[-lit]);
+    }
+    for &(x, present) in fixed {
+        match network.node.get(&x) {
+            Some(&l) => model.solver.add_clause(&[if present { l } else { -l }]),
+            None if present => return Some(Vec::new()),
+            None => {}
+        }
     }
     let mut nodes: Vec<(Node, Lit)> = network
         .node

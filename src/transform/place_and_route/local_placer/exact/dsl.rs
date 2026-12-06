@@ -559,6 +559,12 @@ impl Prepared {
                     .filter(|(position, _)| carry.is_none() || position.0 >= CarryTiling::GHOST)
                     .collect(),
             };
+            let candidates: Vec<(Position, Direction)> = match &config.tuning.split_input_sites {
+                Some((split, sites)) if *split == name => {
+                    candidates.into_iter().filter(|site| sites.contains(site)).collect()
+                }
+                _ => candidates,
+            };
             if let Some(carry) = carry {
                 for (position, attach) in &candidates {
                     if is_carry {
