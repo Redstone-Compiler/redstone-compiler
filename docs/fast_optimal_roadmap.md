@@ -15,7 +15,7 @@
 
 | 고리 | 지금 상태 |
 |---|---|
-| Φ 해 → 클래스 네트워크 사영 | 손 **논증**(N2 4.2절) |
+| Φ 해 → 클래스 네트워크 사영 | 손 **논증**(N2 4.2절). G0 이후: S0 물리 → 네트워크는 **증명됨**(`phys_projects_to_network`), Φ ⇒ `DustUniform`·`WireRanked`만 **논증**(`docs/class_network_projection.md`) |
 | 클래스 층이 해를 지우지 않음(추상 부분) | **증명됨**(`ClassCnf.lean`) |
 | 큐브가 모든 네트워크를 덮음 | SAT 열거가 UNSAT으로 끝남(CaDiCaL 신뢰) |
 | 스위치 위치 분할의 완전성 | **논증** + 단위 테스트 |
