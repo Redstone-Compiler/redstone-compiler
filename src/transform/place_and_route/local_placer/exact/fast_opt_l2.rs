@@ -95,6 +95,22 @@ fn or_243() -> Witness {
     }
 }
 
+/// OR2 in 3x5x3: `or_243` moved two cells south so that both levers sit on the
+/// box boundary (`default_input_sites`). The unshifted layout has its north
+/// lever at `(1, 2, 1)`, inside a 3-wide box: a physical optimum but no
+/// free-pin Φ solution (Lean `interior_lever_not_phi`, track L2b).
+fn or_353() -> Witness {
+    Witness {
+        cells: vec![
+            (P(0, 1, 1), CellKind::Switch(East)),
+            (P(1, 0, 1), CellKind::Switch(North)),
+            (P(1, 1, 1), CellKind::Solid),
+            (P(1, 1, 2), CellKind::Dust),
+        ],
+        levers: vec![P(1, 0, 1), P(0, 1, 1)],
+    }
+}
+
 /// AND2 2x4x3 (9 blocks; same build).
 fn and_243() -> Witness {
     Witness {
@@ -149,7 +165,7 @@ fn instances() -> Vec<(&'static str, &'static str, DimSize, Vec<bool>, Witness)>
         ("nand2_343", "~(a&b)", DimSize(3, 4, 3), vec![true], nand_8()),
         ("nand2_353", "~(a&b)", DimSize(3, 5, 3), vec![true], nand_8()),
         ("and2_353", "a&b", DimSize(3, 5, 3), both(), and_243()),
-        ("or2_353", "a|b", DimSize(3, 5, 3), both(), or_243()),
+        ("or2_353", "a|b", DimSize(3, 5, 3), both(), or_353()),
     ]
 }
 

@@ -24,7 +24,10 @@
 | 라이브러리 조회 시간(Lean 재검사 없음, A 등급 + 이름 바뀐 질의 + 거울 핀) | 1.5–8.3 ms, 전부 hit | 측정 |
 | 라이브러리 조회 시간(Lean LRAT + cert-check 재검사 포함) | 작은 인스턴스 0.03–0.12 s, AND/NAND 약 2 s | 측정 |
 | construct/compact가 보내는 창 호출 | 거의 전부 고정 칸·주어진 신호가 있어 키 밖(아래 5절) | 측정 |
-| **L2:** 탐색 트리 항목(SAT 없음) → 물리 최적 | `Search.Lib.treeEntry3_sound`, `ttQuery3_sound`(이름 바꾼 질의) | 증명됨. Φ 최적이라는 주장은 가정(8.5절) |
+| **L2:** 탐색 트리 항목(SAT 없음) → 물리 최적 | `Search.Lib.treeEntry3_sound`, `ttQuery3_sound`(이름 바꾼 질의) | 증명됨 |
+| **L2b:** 트리 항목 + Φ 증인 검사 → Φ 최적(기본·병합, `Reach15` 가설 없이 예산 ≤ 15) | `Search.LibPhi.phiOptL_of_treeEntry`, `phiQueryOk3_sound`, 아래 방향 `realizes_of_phiAdm` | 증명됨(9절). `PhiSol`이 rsdsl Φ의 충실한 전사라는 것은 가정 |
+| **L2b:** 라이브러리 18개 항목이 모두 `Φ-optimal` | OR 3x5x3 두 항목은 내부 레버 증인을 경계 레버 증인으로 교체 | 측정(`opt-check`) |
+| **L2b:** 기본 Φ NAND 8블록 배치는 기본 Φ 해가 아니다 | `nand8_not_default_phi` | 증명됨 |
 | **L2:** 라이브러리 18개 항목(A 등급 5개 × 기본·병합 Φ + 병합 NAND, 더 큰 상자 7개) | `opt-check` 전부 `VERIFIED`, Lean 안 검사 0–18 ms | 측정 |
 | **L2:** 조회(hit) + Lean `opt-check` | 20–65 ms, Lean만의 경로(키 + 색인 + `opt-check`) 19–55 ms | 측정 |
 
@@ -460,9 +463,9 @@ workers=1, 색인 캐시를 데운 뒤 한 번. 22개 질의(18개 키 + 이름 
 | `opt-check` 통과 ⇒ 정규 진리표 인스턴스의 물리 최적(`Realizes`, 자유 핀, 상자 안)이 `cost`이고 증인이 그것을 실현 | 증명됨(`treeEntry3_sound`). 신뢰: JSON 파서, 컴파일러 |
 | 이름 바꾼 질의의 물리 최적이 같다 | 증명됨(`ttQuery3_sound`), 조회마다 `--query`로 계산 확인 |
 | 돌려준 배치 = Lean이 검사한 증인 | 측정(조회 때 칸 목록 비교, Rust) |
-| 돌려준 배치가 질의 Φ의 해 | 측정(조회 때 고정 재풀이) |
-| Φ 최적 = 물리 최적, 즉 이 Φ 모드의 해가 모두 `Realizes`라서 Φ에 더 싼 해가 없다 | **가정.** 근거는 G1 결과(`g1_default`, `g1_merged`: `GateAcyclic` + `gate_cycle_check`)와 Φ ⊆ V 측정(`docs/representation_loss.md`). `Realizes` 전체(레버 수 = 입력 수, 출력 칸 종류 등)로 가는 Lean 다리는 없다 |
-| 기본 Φ NAND의 9 | 이 경로로는 불가(물리 최적 8). LRAT 항목 |
+| 돌려준 배치가 질의 Φ의 해 | 측정(조회 때 고정 재풀이). Lean Φ(`PhiSol`)에 대해서는 증명됨(9절 `phiWitOk_sound`) |
+| Φ 최적 = 물리 최적, 즉 이 Φ 모드의 해가 모두 `Realizes`라서 Φ에 더 싼 해가 없다 | ~~가정~~ → **증명됨**(트랙 L2b, 9절: `realizes_of_phiAdm`, `phiOptL_of_treeEntry`). 남은 가정은 `PhiSol`의 전사 충실성 |
+| 기본 Φ NAND의 9 | 이 경로로는 불가(물리 최적 8, 그 배치는 기본 Φ 해가 아님: `nand8_not_default_phi`). 필요한 것은 `NoExactLayoutWithin`의 트리(9.4절). LRAT 항목 |
 
 LRAT 항목과 비교하면 `BudgetFaithful`(인코딩 충실성) 가정이 사라지고, 대신 "Φ 해 ⊆ 물리 실현" 가정이 남는다.
 최적값 자체는 상자·핀·Φ와 무관한 물리 정리다.
@@ -474,7 +477,132 @@ LRAT 항목과 비교하면 `BudgetFaithful`(인코딩 충실성) 가정이 사�
 - 고정 핀 키, 창 키(로드맵의 원래 L2)는 `Search.Instance`가 핀을 표현하지 못해 트리 항목이 될 수 없다.
 - 증인은 고정 자료다. SAT 없이 증인을 찾는 탐색(드라이버의 `Open` 결정 세계를 꺼내는 것)은 `fast_opt_s2.rs` 변경이 필요해 하지 않았다.
 - `OptCheck.lean`이 `SearchTreeCheck.lean`의 파서를 복사했다. 파서를 라이브러리 모듈로 옮기면(S4 소유 파일) 중복이 없어진다.
-- Φ 해 ⇒ `Realizes`의 Lean 다리(8.6절 가정).
+- ~~Φ 해 ⇒ `Realizes`의 Lean 다리(8.6절 가정).~~ 트랙 L2b(9절)에서 증명했다.
+
+## 9. 트랙 L2b: 탐색 트리 항목이 Φ 최적도 인증한다 (`formal/RedstoneFormal/TreeLibraryPhi.lean`)
+
+8절의 항목은 **물리** 최적 `IsOpt I c`(`Search.Realizes`)를 증명한다. Exact placer가 최적화하는 것은 Φ다.
+8.6절의 "Φ 최적 = 물리 최적"은 가정이었다. 이 절은 그것을 Lean으로 닫는다. Φ는 `Domain/PhiMirror.lean`의
+Lean 전사 `PhiSol`이다(SAT를 쓰지 않는다).
+
+### 9.1 진리표 인스턴스의 Φ 인스턴스와 두 인스턴스 개념의 차이
+
+`ttPins bx n masks`: 클래스는 수다. 입력 비트 `k < n`이 클래스 `k`, 출력 `j`가 클래스 `n + j`(`ttOn`).
+경우는 `Fin (2 ^ n)`(solver가 grounding하는 진리표 행), 핀은 자유 핀 `freePins`(레버는 상자 수평 경계의
+아무 칸·아무 부착 방향, 출력은 상자 안 아무 칸).
+
+두 인스턴스 개념이 다른 곳(방향 포함):
+
+| 차이 | Φ (`ttPins` + `PhiSol`) | `Realizes` | 처리 |
+|---|---|---|---|
+| 레버 자리 | 수평 경계 칸만(`default_input_sites`) | 상자 안 아무 칸 | Φ가 좁다. 하한 방향에는 무해, 증인은 검사(`boundaryB`). 내부 레버 증인은 Φ 해가 아니다(`interior_lever_not_phi`, 증명됨) |
+| 레버 수 | 입력 클래스마다 정확히 하나 | `n`개, 각각 `n`보다 작은 어떤 비트 | Φ가 좁다. 하한 방향에서 `lev k`로 레버 목록을 만든다 |
+| 출력 칸 종류 | `PhiSol.output`은 "진리표를 가진 칸"만 요구 | 가루·리피터·토치(`OutCell`) | rsdsl `Observe`는 일반 출력(`driving`/`solid_output` 아님)에 가루·리피터·토치를 요구한다. `PhiSol`에 빠진 이 절을 `PhiObs`로 더했다 |
+| `given` 칸 | `PhiSol`은 `J.given`을 제약하지 않음 | 없음 | 자유 인스턴스에는 `given`이 없다(인스턴스 자료). 하한의 가설 `∀ c, ¬ J.given c` |
+| 진리표 | `ttOn`(전체 행) | 전체 행 | don't-care 행, `driving`·`solid_output` 출력은 두 쪽 모두 없음 |
+| 경우 | `Fin (2 ^ n)` | 모든 `x : Nat` | 출력이 `x % 2 ^ n`에만 의존(`caseOf`, `Periodic`) |
+
+`PhiAdm m cfg fl bx n masks κ`: `PhiSol` + `PhiObs` + `given` 없음 + `Reach15` + `PhiAcyclic`
+(`fl.timing ∧ StageOn`이거나 `GateAcyclic`, 즉 `timing` 또는 `gate_cycle_check`). G1이 쓰는 가설 그대로다.
+`PhiOpt`: `PhiAdm` 안의 최소 블록 수(`phiBlocks` = `PhiMirror.blocks`, solver의 `optimize` 비용).
+`blocks_eq_phiBlocks`: 검색 쪽 `blocks`와 같은 수(증명됨).
+
+### 9.2 아래 방향: Φ 해는 실현 배치다 (증명됨)
+
+- `realizes_of_phi`: `ModeOK m`(기본·병합 모두) + `PhiSol` + `PhiObs` + `given` 없음 + `Reach15` + `GateAcyclic`
+  ⇒ `Realizes (ttInst bx n masks) (decode κ)`. 증명: S-a(`settled_of_phi`)가 경우마다 정착 상태를 주고,
+  레버 입력은 `x % 2 ^ n` 행의 `Powered`와 같다(`phi_input_congr`). 출력은 S-b(`settled_unique`)로 모든 정착
+  상태에서 같은 값을 보이고, 그 값은 Φ의 `Powered`다(`obsAt_decode`, 가루는 `level_pos_iff`).
+- `realizes_of_phiAdm`, `noPhi_of_noLayout`: **`NoLayoutWithin I b` ⇒ `b`블록 이하의 Φ 해가 없다.**
+- `phi_lower_of_isOpt`: 물리 최적이 모든 Φ 해의 하한.
+
+**`Reach15` 없애기 (증명됨).** `PhiAdmL`은 `PhiAdm`에서 `Reach15`를 뺀 것이다. `phiAdm_of_L`: Φ가 lazy
+(`fl.lazy`, 병합 모드는 항상)이거나 기본 모드에 rank가 켜져 있고(`ReachConfig`), 배치가 15블록 이하면
+`Reach15`가 따라온다. 켜진 가루는 lazy 루프 절(`reach_of_founded`) 또는 rank 순서(`PhiNet.dust_driver` →
+`reach_of_rank`, 경우를 `Nat`으로 바꾸는 `eagerPhi_comap`)로 어떤 걸음 수 안에 구동 가루에 닿고, 최단 경로는
+서로 다른 가루 칸을 지나므로(`exact_chain`) 15블록 이하면 14걸음 이하다(`reach14_of_reach`).
+`phiOptL_of`, `phiOptL_of_treeEntry`, `phiOptL_of_query`: 예산 15 이하에서 `Reach15` 가설 없는 Φ 최적
+`PhiOptL`. 남는 Φ 쪽 가설은 `given` 없음(자유 인스턴스의 사실)과 `PhiAcyclic`(`gate_cycle_check` 또는
+`timing`)뿐이다.
+
+### 9.3 위 방향: 저장된 증인이 Φ 해다 (증명됨)
+
+`phiWitOk m cfg bx n masks b cells : Bool`은 비트 사상 σ를 모두 시도해(`tuples`) `phiWitOkσ`를 본다.
+`phiWitOkσ`는 `witOk`와 같은 계산(지지, `stageOf` 단계로 `gateAcyclicCheck`, 블록 수, 시뮬레이션 상태의
+`settledOn`)에 더해
+
+- 레버마다 클래스 `σ[i] < n`, 경계 칸(`boundaryB`), 클래스마다 레버 하나(`inputs`, `unique`),
+- 시뮬레이션 상태의 가루 레벨 ≤ 15(상자 밖은 `simulate_level_out`),
+- 리피터 상자 규칙, rsdsl의 두 금지(`noLockCheck`, `noSwitchSideCheck`),
+- 모드 `m`의 eager Φ: 물리 전원 `physPw`에 대해 `soundCheck`, `torchCheck`, `coverageCheck`, `orderCheck`,
+  `cfg` 범위 안의 rank·stage. 기여 목록 `witContrib`와 rank `witRank`는 검사기가 직접 계산한다(신뢰 안 함, 재검사),
+- 레버의 `Powered` = 자기 클래스, 출력마다 가루·리피터·토치 칸이 진리표를 가짐, `reachCheck … 14`
+
+를 본다. `phiAdm_of_checks` / `phiWitOkσ_sound` / `phiWitOk_sound`: 통과하면 증인(`witKappa`, 레버 `L[i]`의
+클래스 `σ[i]`)이 **모든 플래그 설정**에서 `PhiAdm`이고 블록 수가 `b`다. 타이밍 규칙은 `GateAcyclic`에서,
+lazy 루프 절은 `physical_founded`에서, 병합 가루 절은 `phys_dustCovered`에서 나온다(모두 기존 정리).
+
+`phiOpt_of_treeEntry`(S3), `phiOpt_of_treeEntry2`(S2), `phiOpt_of_query`, `phiEntryOk3_sound`:
+**트리 항목 + `phiWitOk` ⇒ `PhiOpt`(모드 m) 그리고 `IsOpt`(물리)**. `phiOptL_*`는 `Reach15` 없는 판.
+
+커널 예제: `inverter132_phiOpt`(기본), `inverter132_phiOpt_merged`, `inverter132_phiOptL`(기본, `Reach15` 없음),
+`nand8_phiOpt_merged`, `nand8_phiOptL_merged`(병합 NAND 2x4x3 = 8, 트리와 Φ 증인을 모두 `decide +kernel`).
+
+### 9.4 기본 Φ의 NAND: 물리 8, Φ 9 (증명됨)
+
+기본 모드(`Mode.formula`)는 가루로 들어가는 관계에 역방향 함의를 grounding한다. 켜진 가루로 들어가는 모든
+관계가 전달해야 한다. `phi_default_exact`: G1을 거치면 이것은 디코딩한 세계의 성질 **`DustExact`**가 된다
+(모든 정착 상태에서, 켜진 가루로 들어가는 모든 관계가 물리적으로 전달 `physDelivers`).
+
+- `nand8_violation`, `nand8_not_exact`: 8블록 NAND(병합 항목의 증인)에서 레버 `a`만 켠 경우, `a` 블록 위 토치는
+  꺼졌는데 그 토치가 먹이는 가루는 다른 토치로 켜져 있다(`decide +kernel`).
+- **`nand8_not_default_phi`: 그 세계는 어떤 레버 클래스·플래그·설정에서도 기본 Φ 해가 아니다.**
+- 그래서 트리 항목은 기본 Φ NAND의 최적 9를 인증할 수 없다. 트리는 `NoLayoutWithin I 8`(모든 물리 배치)을
+  증명해야 하는데 그 명제는 거짓이다(8블록 실현 배치가 있다).
+- **항목이 직접 인증해야 할 것**: `NoExactLayoutWithin I b`(`Realizes` ∧ `DustExact`인 배치가 `b`블록 이하에 없다).
+  `phiOpt_default_of_exact`: 그것과 기본 Φ 증인(`phiWitOk Mode.formula … (b+1)`)이면 기본 Φ 최적(증명됨).
+  `noExact_of_noLayout`: 물리 반박은 이것을 함의한다(약한 명제). 이 명제의 트리 검사기는 아직 없다. S3의 의미 잎
+  (결정된 세계를 시뮬레이션해 반박)에 "시뮬레이션 상태가 `DustExact`를 어긴다"를 반박 사유로 더한 검사기와
+  그 건전성(`DustExact`가 결정된 세계의 정착 상태에서 계산 가능하므로 `settled_unique`로 같은 논리)이 필요하다.
+  `SearchCheckS3.lean`을 건드려야 해 이 트랙에서는 하지 않았다. 따라서 기본 Φ NAND 9는 여전히 LRAT 항목이다.
+
+### 9.5 `opt-check`
+
+`opt-check`가 물리 판정(`VERIFIED`) 뒤에 Φ 판정을 붙인다. 모드는 항목의 `key`에서 읽는다(`phi={}`: 기본,
+`lazy_dust_merge`: 병합; `--phi default|merged|off`로 덮어씀). 판정은 `budget ≤ 15 ∧ phiWitOk`
+(질의가 있으면 질의 마스크로)이고, 통과하면 `Φ-optimal (mode m)`을 쓴다. 근거는 `phiOptL_of_treeEntry` /
+`phiQueryOk3_sound`(Rust 기본 `rank_levels = stage_levels = 24`의 `phiModeOf`; 병합은 lazy 루프 절).
+아니면 `physical optimum only`와 이유를 쓴다. 줄은 여전히 `VERIFIED`로 시작하므로 Rust `lean_opt_check`는 그대로다.
+
+라이브러리 판정(측정, 2026-12-06):
+
+| 항목 | 모드 | 이전 | 이 트랙 |
+|---|---|---|---|
+| 인버터 1x3x2, NOR 1x4x2·2x5x3, OR 2x4x3, AND 2x4x3·3x5x3 | 기본, 병합 | 물리 최적 | **Φ-optimal** |
+| NAND 2x4x3·2x5x3·3x4x3·3x5x3 | 병합 | 물리 최적 | **Φ-optimal** |
+| OR 3x5x3 | 기본, 병합 | 물리 최적 | 증인의 레버 `(1, 2, 1)`이 3칸 폭 상자의 내부라 Φ 해가 아니었다. 증인을 남쪽으로 두 칸 옮긴 `or_353()`으로 바꿔 **Φ-optimal** |
+
+즉 18개 항목 모두 Φ-optimal이다(OR 3x5x3 두 항목은 증인 교체 후). Φ 검사 시간은 항목당 0–8 ms
+(컴파일된 `opt-check`, 측정).
+
+### 9.6 무엇이 증명되고 무엇이 가정인가
+
+| 주장 | 등급 |
+|---|---|
+| `PhiAdm`(Φ 해 + `Observe` 종류 + G1 가설) ⇒ `Realizes`, 같은 블록 수 | 증명됨(`realizes_of_phiAdm`) |
+| 예산 ≤ 15, lazy 또는 rank 켜진 기본 모드에서 `Reach15`는 Φ에서 따라온다 | 증명됨(`phiAdm_of_L`) |
+| `phiWitOk` 통과 ⇒ 증인이 Φ 해(모든 플래그) | 증명됨(`phiWitOk_sound`) |
+| `opt-check`의 `Φ-optimal (mode m)` ⇒ Lean Φ(`PhiSol`+`PhiObs`, `given` 없음, `GateAcyclic` 또는 `timing`) 안의 최적이 `cost` | 증명됨(`phiOptL_of_treeEntry`, `phiQueryOk3_sound`). 신뢰: JSON 파서, `key`의 모드 읽기, 컴파일러 |
+| 기본 Φ NAND 8블록 배치는 기본 Φ 해가 아니다 | 증명됨(`nand8_not_default_phi`) |
+| `PhiSol` + `PhiObs`가 rsdsl Φ를 충실히 옮겼다 | **가정**(`PhiMirror.lean`의 전사, `docs/exact_placer_constraint_formula.md`). 클래스 어휘(`Sig[c] is Carry(k)`), `require_useful`, `allow_unpowered_wires`, 대칭 규칙 같은 제한은 `PhiSol`에 없다. 이것들은 Φ를 좁히기만 하므로 하한 방향은 그대로이고, 위 방향(증인이 실제 rsdsl Φ 해)은 조회 때 고정 재풀이로 측정한다 |
+| Rust가 `gate_cycle_check`(또는 `timing`)를 켠다 | 설정(측정). 끄면 `PhiAcyclic`이 없고 반례가 있다(`ring_founded_not_unique`) |
+
+### 9.7 남은 것
+
+- 기본 Φ NAND 9: `NoExactLayoutWithin`을 판정하는 트리 검사기(S3 의미 잎에 `DustExact` 위반을 더함)와 그 건전성. `SearchCheckS3.lean` 변경이 필요하다.
+- `PhiSol`에 없는 rsdsl 제한(클래스 어휘, `require_useful`, `allow_unpowered_wires = false`, 대칭 규칙)의 전사. 들어오면 위 방향 검사(`phiWitOk`)에 같은 절을 더해야 한다.
+- 예산 16 이상: `Reach15`가 다시 가설이 된다(`PhiOpt`는 그대로 성립, `PhiOptL`은 `b ≤ 15`).
+- 이름 바꾼 질의의 Φ 최적은 질의 마스크로 `phiWitOk`를 다시 돌려 얻는다(Φ의 클래스 치환 보존 정리는 없다).
 
 ## 파일
 
@@ -488,6 +616,7 @@ LRAT 항목과 비교하면 `BudgetFaithful`(인코딩 충실성) 가정이 사�
 | `formal/RedstoneFormal/OptCertificate.lean` | 1–3부 정리 |
 | `formal/LratCheck.lean` | `lake exe lrat-check` |
 | `formal/RedstoneFormal/TreeLibrary.lean` | L2: `witOk_sound`, `treeEntry3_sound`, `realizes_relabel`, `isOpt_relabel`, `ttQuery3_sound` |
+| `formal/RedstoneFormal/TreeLibraryPhi.lean` | L2b: `realizes_of_phiAdm`, `phiWitOk_sound`, `phiOpt_of_treeEntry`, `phiOptL_of_treeEntry`, `phi_default_exact`, `nand8_not_default_phi`, `reach14_of_reach` |
 | `formal/OptCheck.lean`, `formal/RedstoneFormal/Dimacs.lean` | `lake exe opt-check`, DIMACS 파서(공유) |
 | `src/.../exact/fast_opt_l2.rs` | L2 하니스(빌드, 검증, 조회 측정, 단위 테스트 2개) |
 | `tools/fast_opt_l2/library/` | 탐색 트리 항목 18개(`index.json`, `*.opt.json`) |
