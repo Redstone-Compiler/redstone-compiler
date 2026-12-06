@@ -183,6 +183,44 @@ impl Program {
         self.encoder.clause_count
     }
 
+    /// Tseitin junctions `(lit, is_and, children)`; see
+    /// `Encoder::junction_definitions`. For the CNF grounding check.
+    pub fn junction_definitions(&self) -> Vec<(Lit, bool, Vec<Lit>)> {
+        self.encoder.junction_definitions()
+    }
+
+    /// The rule label of each clause, in clause order (provenance ids are
+    /// recorded even without `GroundOptions::provenance`). For the CNF
+    /// grounding check.
+    pub fn clause_labels(&self) -> Vec<&str> {
+        self.encoder
+            .clause_origin
+            .iter()
+            .map(|&o| self.origins.get(o as usize).map_or("", |(l, _)| l.as_str()))
+            .collect()
+    }
+
+    /// Sequential counters `(literals, k, first auxiliary)`; see `Encoder::counters`.
+    pub fn counters(&self) -> &[(Vec<Lit>, usize, Lit)] {
+        &self.encoder.counters
+    }
+
+    /// Clauses, provenance ids and fixed values before the final unit
+    /// propagation, when `formula::keep_unpropagated(true)` was set.
+    pub fn unpropagated(&self) -> Option<&(Vec<Lit>, Vec<u32>, Vec<i8>)> {
+        self.encoder.unpropagated.as_ref()
+    }
+
+    /// The rule label of a provenance id.
+    pub fn origin_label(&self, origin: u32) -> &str {
+        self.origins.get(origin as usize).map_or("", |(l, _)| l.as_str())
+    }
+
+    /// Whether `var` is a Tseitin or counter auxiliary.
+    pub fn is_aux(&self, var: i32) -> bool {
+        matches!(self.encoder.var_origin[var as usize], VarOrigin::Aux(_))
+    }
+
     /// Zero-terminated clauses, flattened.
     pub fn literals(&self) -> &[Lit] {
         &self.encoder.literals

@@ -39,6 +39,10 @@ supportInterpreter = true
 name = "search-check"
 root = "SearchTreeCheck"
 
+# Track V-CNF: compares the Rust Φ CNF with the Lean regrounding (see docs/cnf_grounding_check.md).
+[[lean_exe]]
+name = "cnf-check"
+root = "CnfCheck"
 # Measurement: per-node-kind time of the S3 checker (see docs/search_driver.md §8).
 [[lean_exe]]
 name = "search-profile"
