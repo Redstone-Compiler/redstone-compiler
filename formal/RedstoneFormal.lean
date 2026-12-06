@@ -48,3 +48,5 @@ import RedstoneFormal.SearchSpec
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.Domain.GeoNetwork
 import RedstoneFormal.Domain.GeoProjection
+import RedstoneFormal.SearchCore
+import RedstoneFormal.SearchCheckS1

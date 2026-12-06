@@ -116,6 +116,12 @@ inductive Tree where
   | empty (p : Pos)
   | prop (r : Nat) (p : Pos) (t : Tree)
   | split (p : Pos) (m : Nat) (yes no : Tree)
+  /-- Track S1 (`SearchCheckS1.lean`): run the whole-box support/attachment
+  propagation of `SearchCore.lean` (the Lean twin of Rust `exact_core::propagate`)
+  and continue with `t`. `checkAt` rejects it. -/
+  | fix (t : Tree)
+  /-- Track S1 leaf: that propagation empties the assignment. `checkAt` rejects it. -/
+  | dead
   deriving Repr, Inhabited
 
 /-- Output masks over the `2 ^ n` input cases. -/
@@ -170,6 +176,7 @@ def check (I : Instance) (b : Nat) (t : Tree) : Bool := checkWith props I b t
 def Tree.size : Tree → Nat
   | .prop _ _ t => t.size + 1
   | .split _ _ yes no => yes.size + no.size + 1
+  | .fix t => t.size + 1
   | _ => 1
 
 /-! ## Soundness of the leaves -/
@@ -345,6 +352,12 @@ theorem checkAt_sound {reg : List Propagator} {I : Instance} {b : Nat} {w : Worl
         obtain ⟨q, m⟩ := qm
         rw [hrun] at h
         exact ih _ h (hext.restrict (P.sound I d p q m w hrun hext hreal))
+  | fix t _ =>
+    intro d h _
+    simp [checkAt, leafOk] at h
+  | dead =>
+    intro d h _
+    simp [checkAt, leafOk] at h
   | split p m yes no ihy ihn =>
     intro d h hext
     simp only [checkAt, Bool.and_eq_true] at h

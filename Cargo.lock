@@ -240,6 +240,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5443807d6dff69373d433ab9ef5378ad8df50ca6298caf15de6e52e24aaf54d5"
 
 [[package]]
+name = "exact-core"
+version = "0.1.0"
+
+[[package]]
 name = "eyre"
 version = "0.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -732,6 +736,7 @@ dependencies = [
  "cadical",
  "derive_more",
  "disjoint-set",
+ "exact-core",
  "eyre",
  "fastanvil",
  "fastnbt",
