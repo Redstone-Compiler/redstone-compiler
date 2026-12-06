@@ -98,6 +98,8 @@ mod fast_opt_s2;
 mod s3_sem;
 #[cfg(test)]
 mod s4_comp;
+#[cfg(test)]
+mod fast_opt_l2;
 mod tiling;
 mod timing;
 mod verify;
