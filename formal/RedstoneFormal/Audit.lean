@@ -54,6 +54,7 @@ import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
+import RedstoneFormal.SearchCheckS5
 import RedstoneFormal.Domain.SurvivorWitness
 import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples
@@ -2805,6 +2806,82 @@ info: 'RedstoneFormal.Domain.PhiMirrorTrust.rust_mirror_rule_preserving' depends
 /-- info: 'RedstoneFormal.Search.LibPhi.phiQueryOk3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Search.LibPhi.phiQueryOk3_sound
 
+/-! ## Track S5: exact-layout leaves (`SearchCheckS5.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Core.noExact_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.noExact_iff
+
+/-- info: 'RedstoneFormal.Search.Core.exactLayout_of_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.exactLayout_of_phi
+
+/-- info: 'RedstoneFormal.Search.Core.not_exact_of_violAt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.not_exact_of_violAt
+
+/-- info: 'RedstoneFormal.Search.Core.xStateOk_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xStateOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.xsemOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xsemOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.feeds_src_ne_air' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.feeds_src_ne_air
+
+/-- info: 'RedstoneFormal.Search.Core.feeds_dust_rb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.feeds_dust_rb
+
+/-- info: 'RedstoneFormal.Search.Core.viol_transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.viol_transfer
+
+/-- info: 'RedstoneFormal.Search.Core.xcompOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xcompOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.switch_of_kindIdx' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.switch_of_kindIdx
+
+/-- info: 'RedstoneFormal.Search.Core.switch_of_leverM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.switch_of_leverM
+
+/-- info: 'RedstoneFormal.Search.Core.feeds_of_linkOk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.feeds_of_linkOk
+
+/-- info: 'RedstoneFormal.Search.Core.chain_lit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.chain_lit
+
+/-- info: 'RedstoneFormal.Search.Core.lit_of_lever' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.lit_of_lever
+
+/-- info: 'RedstoneFormal.Search.Core.walk_lit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.walk_lit
+
+/-- info: 'RedstoneFormal.Search.Core.lever_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.lever_cover
+
+/-- info: 'RedstoneFormal.Search.Core.bits_distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.bits_distinct
+
+/-- info: 'RedstoneFormal.Search.Core.xdrvOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xdrvOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkT5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkT5_sound
+
+/-- info: 'RedstoneFormal.Search.Core.runLemmas5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.runLemmas5_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS5_sound
+
+/-- info: 'RedstoneFormal.Search.Core.phiOpt_default_of_checkS5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.phiOpt_default_of_checkS5
+
+/-- info: 'RedstoneFormal.Search.Core.or132_allRel' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.or132_allRel
+
+/-- info: 'RedstoneFormal.Search.Core.or132_xdrv' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.or132_xdrv
+
+/-- info: 'RedstoneFormal.Search.Core.or132_lemma' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.or132_lemma
 /-! ## Track W: witnesses from enumerator survivors (`Domain/SurvivorWitness.lean`) -/
 
 /--
