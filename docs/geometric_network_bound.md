@@ -793,7 +793,7 @@ GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo 
 ```bash
 cd formal && ~/.elan/bin/lake build
 GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
-## 11. G-cert: 열거기 완전성을 확인 가능한 증명서로 (`GeoCert.lean`)
+## 14. G-cert: 열거기 완전성을 확인 가능한 증명서로 (`GeoCert.lean`)
 
 2026-12-06 추가(트랙 G-cert). 지금까지 `geo_bound.rs` 열거기의 값("레버 + 비용이 `b`보다 작은 클래스 네트워크는 없다")은
 열거가 빠짐없다는 **논증**이었다. 이 절은 그 부분을 Lean 검사기와 건전성 정리로 바꾼다. SAT은 쓰지 않는다.
@@ -802,7 +802,7 @@ Lean `formal/RedstoneFormal/Domain/{GeoCert,GeoCertBound,GeoCertExamples}.lean`(
 `exact/geo_cert.rs`(`#[cfg(test)]`), 변환기 `tools/geo_cert/to_lean.py`. `sorry`·`native_decide` 없음, 공리 가드는
 `Audit.lean` 끝 "Track G-cert" 절(표준 공리 `propext`, `Classical.choice`, `Quot.sound`만).
 
-### 11.1 설계 선택: (a) 증명서 트리 (논증)
+### 14.1 설계 선택: (a) 증명서 트리 (논증)
 
 두 길을 비교했다.
 
@@ -814,7 +814,7 @@ A 등급에서 트리가 수십 분기로 작았다(11.4). 그 크기면 커널 
 (b)는 열거기의 가지치기(지지 과부하, 간섭, `xor_tight`)를 모두 Lean으로 옮기고 증명해야 하고, 커널 평가가 수억 방문을 견디지 못한다.
 대가로 (a)의 완화는 열거기보다 약할 수 있다. 실제로 기본 플래그(지지·간섭 없음) 열거기 값과는 A 등급 10개와 XOR2에서 같다(11.4).
 
-### 11.2 형식과 검사기
+### 14.2 형식과 검사기
 
 **추상 노드와 원자.** `ClassNet`의 블록 노드 `S s h`는 `N`비트 위의 강전원 비트를 가질 수 있지만 모든 절은 아래 `N`비트만 읽는다.
 그래서 증명서는 `norm N x`(강전원 마스크를 `N`비트로 자름)로 말한다(유한 우주). 원자(`Atom`)는 둘이다.
@@ -848,7 +848,7 @@ A 등급에서 트리가 수십 분기로 작았다(11.4). 그 크기면 커널 
 잎마다 접지 계산을 나눠 쓴다. `checkCertFast_eq : checkCertFast I b U t = checkCert I b t`(**증명됨**), 따라서
 `checkFast_sound`(**증명됨**). 실행 파일은 이것을 돌린다.
 
-### 11.3 정리 사슬 (물리 → 사영 → 증명서 → 하한)
+### 14.3 정리 사슬 (물리 → 사영 → 증명서 → 하한)
 
 | 고리 | 정리 | 상태 |
 |---|---|---|
@@ -865,7 +865,7 @@ A 등급에서 트리가 수십 분기로 작았다(11.4). 그 크기면 커널 
 (XOR2) 그에 더해 컴파일된 검사기와 JSON 파서다. 병합 모드는 `phys_cert_bound`까지만 있고(`WireRanked` 가정),
 Φ 판은 `class_network_projection.md` 8절의 병합 모드 반례 때문에 만들지 않았다.
 
-### 11.4 측정
+### 14.4 측정
 
 | 인스턴스 | 모드 | `b` | 분기 | JSON | 커널 `decide` | 열거기 값 |
 |---|---|---|---|---|---|---|
@@ -903,7 +903,7 @@ XOR2 2x6x4(입력 `0xa`, `0xc`), 트리 크기(분기 ≈ 잎, **측정**):
 `phi_cert_bound_default`로 기본 Φ 해의 블록 수 ≥ 15가 된다(인스턴스 일치는 **가정**). 이것은 8.3절의 열거기 값 15를
 **논증**에서 **측정+증명됨(실행 파일 신뢰)**으로 올린다. G3/G4의 16은 이 사슬 밖이다(11.5).
 
-### 11.5 남은 틈
+### 14.5 남은 틈
 
 - XOR2 16(G3 `xor2_survivor_bound`, G4)은 증명서에 없다. 그 값은 `ClassNet`만으로 나오지 않고 물리 수준 생존 정리가 필요하다.
   증명서 잎에 "이 노드 집합은 `GeoTight`의 목록 안"을 닫는 종류를 더하면 이어 붙일 수 있다(**논증**, 하지 않음).
@@ -911,7 +911,7 @@ XOR2 2x6x4(입력 `0xa`, `0xc`), 트리 크기(분기 ≈ 잎, **측정**):
 - XOR2 15 트리는 천만 분기 규모(702 MB, 검사 6.5분)다. 압축 형식(잎의 절을 검사기가 규칙으로 재생성)은 하지 않았다. 병합 XOR2 14 증명서(약 530만 분기)는 방출·검사하지 않았다.
 - 병합 모드의 Φ 판 사슬이 없다(위).
 
-### 11.6 재현
+### 14.6 재현
 
 ```bash
 cargo test --release --lib geo_cert::tests::geo_cert_a_tier_matches_enumerator
