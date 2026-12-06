@@ -28,6 +28,10 @@ import RedstoneFormal.OptCertificate
 import RedstoneFormal.XorSplit
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.Domain.GeoProjection
+import RedstoneFormal.Domain.GeoSupport
+import RedstoneFormal.Domain.GeoLocal
+import RedstoneFormal.Domain.MirrorY
+import RedstoneFormal.Domain.GeoPhiBridge
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
 
@@ -1693,6 +1697,127 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 /-- info: 'RedstoneFormal.Domain.Proj.wireRanked_of_no_dust' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Proj.wireRanked_of_no_dust
 
+/-! ## Support counting on the class-network projection (G1) -/
+
+/-- info: 'RedstoneFormal.Domain.Supp.dust_on_strong' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.dust_on_strong
+
+/-- info: 'RedstoneFormal.Domain.Supp.proj_support_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.proj_support_count
+
+/-- info: 'RedstoneFormal.Domain.Supp.phys_projects_supported' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.phys_projects_supported
+
+/-- info: 'RedstoneFormal.Domain.Supp.supportPlan_compress' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.supportPlan_compress
+
+/-- info: 'RedstoneFormal.Domain.Supp.class_support_bound_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Supp.class_support_bound_sound
+
+/-! ## Local interference facts (start of G2) -/
+
+/-- info: 'RedstoneFormal.Domain.Local.dust_lit_of_strong_adj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.dust_lit_of_strong_adj
+
+/-- info: 'RedstoneFormal.Domain.Local.dust_lit_of_switch_adj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.dust_lit_of_switch_adj
+
+/-- info: 'RedstoneFormal.Domain.Local.dust_lit_of_torch_adj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.dust_lit_of_torch_adj
+
+/-- info: 'RedstoneFormal.Domain.Local.cross_points' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.cross_points
+
+/-- info: 'RedstoneFormal.Domain.Local.cross_dust_powers' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.cross_dust_powers
+
+/-- info: 'RedstoneFormal.Domain.Local.wall_torch_dust_window' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Local.wall_torch_dust_window
+-- y and xy mirrors of S0 (`Domain/MirrorY.lean`)
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.dustNeighbors_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.dustNeighbors_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.dustTarget_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.dustTarget_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.cellSettled_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.cellSettled_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.settled_mirror_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.settled_mirror_iff
+
+/-- info: 'RedstoneFormal.Domain.MirrorY.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorY.implementsAll_mirror
+
+/-- info: 'RedstoneFormal.Domain.MirrorXY.mw_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorXY.mw_eq
+
+/-- info: 'RedstoneFormal.Domain.MirrorXY.settled_mirror_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorXY.settled_mirror_iff
+
+/-- info: 'RedstoneFormal.Domain.MirrorXY.implementsAll_mirror' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.MirrorXY.implementsAll_mirror
+/-! ## Φ solutions satisfy the projection hypotheses (D10): `Domain/GeoPhiBridge.lean` (docs/class_network_projection.md 8절) -/
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.air_off' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.air_off
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.onSt_phiSel' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.onSt_phiSel
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.cls_phiSel' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.cls_phiSel
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.phiSel_settled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.phiSel_settled
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.physDelivers_phiSel' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiNet.physDelivers_phiSel
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.dustUniform_of_phi' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.dustUniform_of_phi
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.formula_dust_eq' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiNet.formula_dust_eq
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.dust_driver' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.dust_driver
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.wireRanked_of_phi_default' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.wireRanked_of_phi_default
+
+/--
+info: 'RedstoneFormal.Domain.PhiNet.phi_projects_to_network_default' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.PhiNet.phi_projects_to_network_default
+
+/--
+info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.PhiNet.phi_class_network_bound_default
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.phi_projects_to_network_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.phi_projects_to_network_merged
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.cx_merged_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.cx_merged_phi
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.cx_conn' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.cx_conn
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.cx_driver_A' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.cx_driver_A
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.cx_not_wireRanked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.PhiNet.cx_not_wireRanked
+
+/-- info: 'RedstoneFormal.Domain.PhiNet.cx_classes' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.PhiNet.cx_classes
 /-! ## Track S1: search core and the list checker (`SearchCore.lean`, `SearchCheckS1.lean`) -/
 
 /-- info: 'RedstoneFormal.Search.Core.propagate_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
