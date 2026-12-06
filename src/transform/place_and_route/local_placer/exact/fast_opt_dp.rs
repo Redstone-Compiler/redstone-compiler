@@ -1328,48 +1328,67 @@ mod tests {
     /// The DP and the global checker of R agree on the minimum of every tiny
     /// box, on acceptance of sampled whole worlds, and every simulator-verified
     /// layout (V) is in R.
+    ///
+    /// Worlds are checked in parallel (rayon) with one seeded RNG per world, so
+    /// the sample is reproducible and independent of the thread count. Run
+    /// sequentially this test alone took 190 s and set the wall time of the whole
+    /// `local_placer::exact` filter (`docs/dev_loop.md`); about 164 s of it were
+    /// the four unforced DPs of the 2x2x2 two-input box (about 41 s each).
     #[test]
     fn frontier_dp_matches_global_checker() {
+        use rayon::prelude::*;
         let boxes: [([usize; 3], usize, &[(&str, u8)]); 4] = [
             ([1, 3, 2], 1, &FUNCS1),
             ([2, 2, 2], 1, &FUNCS1),
             ([1, 4, 2], 2, &FUNCS2),
             ([2, 2, 2], 2, &FUNCS2),
         ];
-        let mut rng = rand::rngs::StdRng::seed_from_u64(7);
-        for (dim, inputs, funcs) in boxes {
+        for (bi, (dim, inputs, funcs)) in boxes.into_iter().enumerate() {
             let geo = Geo::new(dim);
             let all = worlds(&geo, inputs);
-            for &(name, table) in funcs {
-                let mut brute: Option<usize> = None;
-                let (mut accepted, mut physical, mut sampled) = (0, 0, 0);
-                for w in &all {
-                    let blocks = w.iter().filter(|c| c.0 != AIR).count();
-                    for o in 0..geo.n {
-                        if !matches!(kd(w[o].0), Kd::Dust | Kd::Torch(_) | Kd::Rep(_)) {
-                            continue;
-                        }
-                        let wo = with_output(w, o);
-                        let r = relaxed_accepts(&geo, inputs, table, &wo);
-                        if r {
-                            accepted += 1;
-                            brute = Some(brute.map_or(blocks, |b: usize| b.min(blocks)));
-                        }
-                        // V ⊆ R on worlds passing the simulator.
-                        if blocks <= 6 || rng.gen_bool(0.05) {
-                            if physical_ok(&geo, &wo, inputs, table) {
-                                physical += 1;
-                                assert!(r, "{name} {dim:?}: physical layout outside R: {wo:?}");
+            // The unforced DP on the 2x2x2 two-input box takes about 40 s per
+            // function, so the functions of a box run in parallel too.
+            funcs.par_iter().enumerate().for_each(|(fi, &(name, table))| {
+                let combo = (bi * 8 + fi) as u64;
+                let per_world: Vec<(Option<usize>, usize, usize, usize)> = all
+                    .par_iter()
+                    .enumerate()
+                    .map(|(wi, w)| {
+                        let mut rng = rand::rngs::StdRng::seed_from_u64(7 ^ (combo << 40) ^ wi as u64);
+                        let mut brute: Option<usize> = None;
+                        let (mut accepted, mut physical, mut sampled) = (0, 0, 0);
+                        let blocks = w.iter().filter(|c| c.0 != AIR).count();
+                        for o in 0..geo.n {
+                            if !matches!(kd(w[o].0), Kd::Dust | Kd::Torch(_) | Kd::Rep(_)) {
+                                continue;
+                            }
+                            let wo = with_output(w, o);
+                            let r = relaxed_accepts(&geo, inputs, table, &wo);
+                            if r {
+                                accepted += 1;
+                                brute = Some(brute.map_or(blocks, |b: usize| b.min(blocks)));
+                            }
+                            // V ⊆ R on worlds passing the simulator.
+                            if blocks <= 6 || rng.gen_bool(0.05) {
+                                if physical_ok(&geo, &wo, inputs, table) {
+                                    physical += 1;
+                                    assert!(r, "{name} {dim:?}: physical layout outside R: {wo:?}");
+                                }
+                            }
+                            // DP on the forced world agrees with the global checker.
+                            if r || rng.gen_bool(0.02) {
+                                sampled += 1;
+                                let dp = solve(&Problem { geo: geo.clone(), inputs, table, fixed: Some(wo.clone()), upper: None, max_states: None, vocab: None, case_list: None });
+                                assert_eq!(dp.min.is_some(), r, "{name} {dim:?}: DP and checker disagree on {wo:?}");
                             }
                         }
-                        // DP on the forced world agrees with the global checker.
-                        if r || rng.gen_bool(0.02) {
-                            sampled += 1;
-                            let dp = solve(&Problem { geo: geo.clone(), inputs, table, fixed: Some(wo.clone()), upper: None, max_states: None, vocab: None, case_list: None });
-                            assert_eq!(dp.min.is_some(), r, "{name} {dim:?}: DP and checker disagree on {wo:?}");
-                        }
-                    }
-                }
+                        (brute, accepted, physical, sampled)
+                    })
+                    .collect();
+                let brute = per_world.iter().filter_map(|p| p.0).min();
+                let accepted: usize = per_world.iter().map(|p| p.1).sum();
+                let physical: usize = per_world.iter().map(|p| p.2).sum();
+                let sampled: usize = per_world.iter().map(|p| p.3).sum();
                 let dp = solve(&Problem { geo: geo.clone(), inputs, table, fixed: None, upper: None, max_states: None, vocab: None, case_list: None });
                 eprintln!(
                     "{dim:?} {name}: worlds {} R-accepted {accepted} physical {physical} sampled {sampled} brute min {brute:?} dp min {:?} peak {} {:?}",
@@ -1379,7 +1398,7 @@ mod tests {
                 if let Some(w) = &dp.witness {
                     assert!(relaxed_accepts(&geo, inputs, table, w));
                 }
-            }
+            });
         }
     }
 
