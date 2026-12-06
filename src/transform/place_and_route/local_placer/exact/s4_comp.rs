@@ -158,6 +158,17 @@ pub(super) fn comp_leaf(g: &Geo, n: usize, outs: &[u64], m: &[u32], sim: bool) -
     None
 }
 
+/// Track S5 (`xcomp`): a closed component whose restricted world has a settled
+/// state, under some lever vector, that is not `DustExact` (Lean `xcompOk`).
+pub(super) fn xcomp_leaf(g: &Geo, m: &[u32]) -> Option<u64> {
+    components(g, m).into_iter().find(|&km| {
+        closed(g, m, km) && {
+            let kinds = restricted(m, km);
+            kinds.contains(&2) && s3_sem::World { size: g.size, kinds: &kinds }.exact_refuted()
+        }
+    })
+}
+
 /// The world restricted to `km` (Lean `kWorld`): decided kinds inside, air outside.
 pub(super) fn restricted(m: &[u32], km: u64) -> Vec<u8> {
     (0..m.len()).map(|i| if km >> i & 1 == 1 { solid_decided(m[i]).unwrap_or(0) } else { 0 }).collect()

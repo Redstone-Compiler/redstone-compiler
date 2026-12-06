@@ -371,6 +371,113 @@ impl World<'_> {
         s
     }
 
+    /// rsdsl `Hard` (Lean `Geo.hard`): a block with a strong driver next to it.
+    fn hard(&self, c: (i32, i32, i32)) -> bool {
+        if self.k(c) != SOLID {
+            return false;
+        }
+        if is_torch(self.k(step(c, D6::D))) {
+            return true;
+        }
+        if D4.iter().any(|&d| { let kn = self.k(step(c, d)); is_rep(kn) && rep_dir(kn) == d }) {
+            return true;
+        }
+        (0u8..5).any(|a| {
+            let dir = if a == 0 { D6::D } else { wall(a - 1) };
+            self.k(step(c, opp(dir))) == 12 + a
+        })
+    }
+
+    /// Lean `Geo.feeds w s t f .dust` with `f` the source kind of `s`.
+    fn feeds_dust(&self, s: (i32, i32, i32), t: (i32, i32, i32)) -> bool {
+        let (ks, kt) = (self.k(s), self.k(t));
+        if kt != DUST {
+            return false;
+        }
+        if ks == DUST {
+            D4.iter().any(|&d| {
+                let n = step(s, d);
+                t == n
+                    || (t == step(n, D6::U) && self.k(step(s, D6::U)) != SOLID)
+                    || (s == step(step(t, d), D6::U) && self.k(step(t, D6::U)) != SOLID)
+            })
+        } else if is_torch(ks) {
+            D6ALL.iter().any(|&d| d != D6::U && t == step(s, d))
+        } else if is_rep(ks) {
+            t == step(s, opp(rep_dir(ks)))
+        } else if ks == SOLID {
+            self.hard(s) && D6ALL.iter().any(|&d| t == step(s, d))
+        } else if is_switch(ks) {
+            D6ALL.iter().any(|&d| d != attach_dir(ks) && t == step(s, d))
+        } else {
+            false
+        }
+    }
+
+    /// Lean `physDelivers` of the source at `s` into dust.
+    fn delivers(&self, st: &St, s: (i32, i32, i32)) -> bool {
+        let ks = self.k(s);
+        if ks == DUST {
+            self.level(st, s) > 0
+        } else if ks == SOLID {
+            self.strong_powered(st, s)
+        } else {
+            self.lit(st, s)
+        }
+    }
+
+    /// Track S5: a lit dust with a feeder that does not deliver (`DustExact` fails).
+    fn exact_viol(&self, st: &St) -> bool {
+        (0..self.kinds.len()).any(|i| {
+            if self.kinds[i] != DUST || st.level[i] == 0 {
+                return false;
+            }
+            let t = self.pos(i);
+            let mut cands: Vec<(i32, i32, i32)> = D6ALL.iter().map(|&d| step(t, d)).collect();
+            for d in D4 {
+                cands.push(step(step(t, d), D6::U));
+                cands.push(step(step(t, d), D6::D));
+            }
+            cands.into_iter().any(|s| self.feeds_dust(s, t) && !self.delivers(st, s))
+        })
+    }
+
+    /// Track S5: a lever vector (switch `k` in cell order reads bit `k`) whose
+    /// simulated state is settled and not exact.
+    fn exact_refute(&self) -> Option<(usize, St)> {
+        let sw: Vec<usize> = (0..self.kinds.len()).filter(|&i| is_switch(self.kinds[i])).collect();
+        if sw.len() > 8 {
+            return None;
+        }
+        (0..1usize << sw.len()).find_map(|j| {
+            let inp = |i: usize| sw.iter().position(|&s| s == i).is_some_and(|k| j >> k & 1 == 1);
+            let (st, ok) = self.simulate(&inp);
+            (ok && self.exact_viol(&st)).then_some((j, st))
+        })
+    }
+
+    /// `exact_refute` as a certificate hint `[vector, [litMask, [dust levels]]]`.
+    pub fn exact_hint_json(&self) -> Option<String> {
+        let (j, st) = self.exact_refute()?;
+        Some(format!("[{j},{}]", self.state_json(&st)))
+    }
+
+    pub fn exact_refuted(&self) -> bool {
+        self.exact_refute().is_some()
+    }
+
+    fn state_json(&self, st: &St) -> String {
+        let mut mask: u128 = 0;
+        for (i, &l) in st.lit.iter().enumerate() {
+            if l {
+                mask |= 1 << i;
+            }
+        }
+        let lv: Vec<String> =
+            (0..self.kinds.len()).filter(|&i| self.kinds[i] == DUST).map(|i| st.level[i].to_string()).collect();
+        format!("[{mask},[{}]]", lv.join(","))
+    }
+
     /// The per-lever-vector states (empty for a wrong lever count) when refuted.
     fn refute(&self, n: usize, outs: &[u64]) -> Option<Vec<(St, bool)>> {
         let sw: Vec<usize> = (0..self.kinds.len()).filter(|&i| is_switch(self.kinds[i])).collect();

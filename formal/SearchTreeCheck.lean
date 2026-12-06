@@ -4,6 +4,7 @@ import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.SearchCheckS3
 import RedstoneFormal.SearchCheckS4
+import RedstoneFormal.SearchCheckS5
 
 /-!
 # `lake exe search-check`: judge S0 search proof trees
@@ -206,6 +207,70 @@ def parseProblem4 (j : Json) (inst : Instance) (budget : Nat) : Except String Pr
     lemmas := lemmas.push (dom, ← get (← nat l "root"))
   return ⟨inst, budget, lemmas.toList, ← get (← nat j "root"), nodes.size⟩
 
+/-- An exact-leaf state `[vector, [litMask, [dust levels]]]`. -/
+def parseXState (j : Json) : Except String (Nat × Core.Hint) := do
+  match (← (← j.getObjVal? "state").getArr?).toList with
+  | [v, h] =>
+    match (← h.getArr?).toList with
+    | [m, ls] => return (← v.getNat?, (← m.getNat?), ← (← ls.getArr?).toList.mapM fun (l : Json) => l.getNat?)
+    | _ => throw "a state hint is [litMask, levels]"
+  | _ => throw "an exact state is [vector, hint]"
+
+/-- An S5 node (`s5-search-tree/1`, `docs/search_driver.md` §9): an S4 node without
+`mref`, or `xsem`, `xcomp`, `xdrv`. -/
+def parseNode5 (built : Array Core.T5) (j : Json) : Except String Core.T5 := do
+  let child5 (k : String) : Except String Core.T5 := do
+    let i ← nat j k
+    if h : i < built.size then return built[i] else throw s!"node refers forward to {i}"
+  if let .ok leaf := j.getObjValAs? String "leaf" then
+    match leaf with
+    | "quota" => return .quota (← nat j "fuel")
+    | "sem" => return .sem (← parseHints j)
+    | "comp" => return .comp (← nat j "cells") (← parseHints j)
+    | "reach" => return .reach
+    | "xsem" => return .xsem (← parseXState j)
+    | "xcomp" => return .xcomp (← nat j "cells") (← parseXState j)
+    | "xdrv" =>
+      let l ← parsePos (← j.getObjVal? "lever")
+      let walks ← (← (← j.getObjVal? "walks").getArr?).toList.mapM fun (wk : Json) => do
+        (← wk.getArr?).toList.mapM parsePos
+      let at_ ← parsePos (← j.getObjVal? "at")
+      let e ← match ← j.getObjValAs? String "end" with
+        | "lever" => pure (Core.XEnd.lever at_)
+        | "top" => pure (Core.XEnd.top at_)
+        | "lev" => pure (Core.XEnd.lev at_)
+        | x => throw s!"unknown drive end {x}"
+      return .xdrv l walks e
+    | _ => return .leaf (← parseNode #[] j)
+  else if (j.getObjVal? "fix").isOk then
+    return .fix (← child5 "fix")
+  else if (j.getObjVal? "ref").isOk then
+    return .ref (← nat j "ref")
+  else if let .ok cell := j.getObjVal? "split" then
+    return .split (← parsePos cell) (← nat j "mask") (← child5 "yes") (← child5 "no")
+  else throw "an S5 node is a leaf, fix, ref or split"
+
+/-- An S5 certificate: lemmas and a root. -/
+structure Problem5 where
+  inst : Instance
+  budget : Nat
+  lemmas : List (List Nat × Core.T5)
+  root : Core.T5
+  nodes : Nat
+
+def parseProblem5 (j : Json) (inst : Instance) (budget : Nat) : Except String Problem5 := do
+  let nodes ← (← j.getObjVal? "nodes").getArr?
+  let mut built : Array Core.T5 := #[]
+  for node in nodes do
+    built := built.push (← parseNode5 built node)
+  let get (i : Nat) : Except String Core.T5 :=
+    if h : i < built.size then pure built[i] else throw s!"no node {i}"
+  let mut lemmas : Array (List Nat × Core.T5) := #[]
+  for l in ← (← j.getObjVal? "lemmas").getArr? do
+    let dom ← (← (← l.getObjVal? "dom").getArr?).toList.mapM fun m => m.getNat?
+    lemmas := lemmas.push (dom, ← get (← nat l "root"))
+  return ⟨inst, budget, lemmas.toList, ← get (← nat j "root"), nodes.size⟩
+
 structure Problem where
   /-- `s1-search-tree/1`: checked by `Core.checkS1` (cell lists, `fix`/`dead` nodes). -/
   s1 : Bool
@@ -253,6 +318,27 @@ def main (args : List String) : IO UInt32 := do
     let text ← IO.FS.readFile f
     let t0 ← IO.monoMsNow
     if let .ok j := Json.parse text then
+      if (match j.getObjValAs? String "format" with | .ok f => f == "s5-search-tree/1" | .error _ => false) then
+        let r : Except String Problem5 := do
+          let box ← match (← (← j.getObjVal? "box").getArr?).toList with
+            | [x, y, z] => pure (Box.mk (← x.getNat?) (← y.getNat?) (← z.getNat?))
+            | _ => throw "box has three sizes"
+          let n ← nat j "inputs"
+          let outs ← (← (← j.getObjVal? "outputs").getArr?).toList.mapM fun (m : Json) => do
+            return maskFn n (← m.getNat?)
+          parseProblem5 j ⟨box, n, outs⟩ (← nat j "budget")
+        match r with
+        | .error e =>
+          bad := bad + 1
+          IO.println s!"REJECTED {f}: parse error: {e}"
+        | .ok p =>
+          let t1 ← IO.monoMsNow
+          let ok := Core.checkS5 p.inst p.budget p.lemmas p.root
+          let t2 ← IO.monoMsNow
+          if !ok then bad := bad + 1
+          -- `checkS5_sound`: no exact (`DustExact`) layout within the budget.
+          IO.println s!"{if ok then "VERIFIED" else "REJECTED"} {f}: exact, budget {p.budget}, {p.nodes} nodes, {p.lemmas.length} lemmas, parse {t1 - t0} ms, check {t2 - t1} ms"
+        continue
       if (match j.getObjValAs? String "format" with | .ok f => f == "s4-search-tree/1" | .error _ => false) then
         let r : Except String Problem4 := do
           let box ← match (← (← j.getObjVal? "box").getArr?).toList with

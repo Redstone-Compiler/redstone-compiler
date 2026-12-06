@@ -402,3 +402,145 @@ budget 21,441,117, quota 34,845,967, sem 3,356,074, **comp cut 951,246, comp sim
    cut이 성립"하는 단조 판정(경계 칸 수만큼 예산을 쓰는 형태)이다.
 2. 도달 잎의 퍼텐셜을 강제된 스위치에서도 출발시켜, 출력과 스위치 사이 거리의 합을 예산과 비교한다.
 3. 예산 사이 보조정리 공유(6절 3).
+
+## 9. 트랙 S5: 정확한(default-Φ 제한) 배치에 대한 탐색 증명 트리
+
+S0–S4 검사기의 결론은 `NoLayoutWithin I b`(모든 **물리** 배치)다. 기본 Φ의 최적은 더 좁은 클래스의 최적이다.
+기본 모드 Φ 해는 해독하면 `Realizes`이면서 `DustExact`(정착 상태마다, 켜진 가루로 들어오는 모든 관계가 전달)인
+배치다(`LibPhi.phi_default_exact`, PR #126). 물리 8블록 NAND는 `DustExact`가 아니므로(`nand8_not_default_phi`)
+물리 트리로는 기본 Φ NAND 최적 9를 인증할 수 없고, XOR2 2x6x4는 예산 14 이상에서 물리 트리가 원리적으로 닫히지 않는다
+(14블록 물리 증인, PR #119). 그래서 S3/S4의 XOR 예산 15–19 실행이 상한에 걸린 것은 구성상 당연했다.
+
+S5는 **정확한 배치**만 반박한다. 인증서 형식은 `s5-search-tree/1`, 검사기는 `checkS5`(`checkS5_sound`)다.
+모든 정리는 `sorry`/`native_decide` 없이 닫혔다(`lake build` 통과, 감사 `Audit.lean` "Track S5").
+
+| 파일 | 내용 |
+|---|---|
+| `formal/RedstoneFormal/SearchCheckS5.lean` | `ExactLayout`, 위반 `violAt`, 잎 `xsemOk`/`xcompOk`/`xdrvOk`, 트리 `T5`, `checkS5`, `checkS5_sound`, `phiOpt_default_of_checkS5`, 커널 예제 |
+| `formal/SearchTreeCheck.lean` | `s5-search-tree/1` 분기, `"xsem"`/`"xcomp"`/`"xdrv"` 잎 구문 분석 |
+| `src/.../exact/s3_sem.rs` | `feeds_dust`, `delivers`, `exact_viol`, `exact_refute`, `exact_hint_json` (Lean `feeds`/`physDelivers`/`violAt`의 쌍둥이) |
+| `src/.../exact/s4_comp.rs` | `xcomp_leaf` |
+| `src/.../exact/s5_exact.rs` | 구동 잎 `xdrv`, `all_rel` |
+| `src/.../exact/fast_opt_s2.rs` | `Leaves::Exact`/`QuotaExact`, `Node::XSem`/`XComp`/`XDrv`, 시험 `fast_opt_s5_a_tier`, `fast_opt_s5_xor`, `fast_opt_s5_or132` |
+
+### 9.1 명세 (증명함)
+
+```lean
+def ExactLayout (I : Instance) (w : World) : Prop := Realizes I w ∧ LibPhi.DustExact w
+theorem noExact_iff : NoExactLayoutWithin I b ↔ ¬ ∃ w, ExactLayout I w ∧ blocks w I.box.cells ≤ b
+theorem exactLayout_of_phi (h : PhiAdm Mode.formula cfg fl bx n masks κ) :
+    ExactLayout (ttInst bx n masks) (decode κ) ∧ blocks (decode κ) bx.cells = phiBlocks bx κ
+theorem checkS5_sound (h : checkS5 I b lemmas root = true) : NoExactLayoutWithin I b
+theorem phiOpt_default_of_checkS5 (fl) (h : checkS5 (ttInst bx n masks) b lemmas root = true)
+    (hw : phiWitOk Mode.formula cfg bx n masks (b + 1) cells = true) :
+    PhiOpt Mode.formula cfg fl bx n masks (b + 1)
+```
+
+`NoExactLayoutWithin`과 `DustExact`는 L2b의 정의를 그대로 쓴다. 다른 기본 Φ 제한(경계 레버 칸, 클래스당 레버 하나,
+두 rsdsl 금지, 리피터 상자 규칙, 순위 순서)은 클래스에 넣지 않았다. 결론은 Φ 해보다 넓은 클래스에 대한 반박이므로
+더 강하고, Φ 최적에는 `exactLayout_of_phi`로 내려간다. 넣지 않은 이유: 2x4x3, 2x6x4 상자는 x 폭이 2라서 모든 칸이
+수평 경계이고(경계 레버 제한이 아무것도 자르지 않음), "클래스당 레버 하나"는 아래 `allRel`로 `Realizes`에서 유도된다(논증 아님, 증명함:
+`bits_distinct`). 따라서 이 클래스가 기본 Φ 해 집합과 같다는 주장은 하지 않는다. 정확한 배치이지만 Φ 해가 아닌 배치가 있으면
+트리가 닫히지 않을 뿐(완전성 문제) 건전성에는 영향이 없다.
+
+### 9.2 잎 (모두 증명함)
+
+- **`xsem`**: 결정된 세계(`detOk`)에서, 인증서가 준 레버 벡터 번호와 상태 힌트가 `settledOn`으로 정착이 확인되고
+  `violB`(켜진 가루와 전달하지 않는 공급원 `feeds w s t f .dust`)가 성립한다. `DustExact`는 **모든** 입력과 모든 정착 상태에
+  대한 명제이므로 입력이 `enc x`일 필요도, 상태가 유일할 필요도 없다(`xStateOk_sound`, `xsemOk_sound`).
+- **`xcomp`**: S4의 닫힌 성분(`closedOk`) `km`으로 제한한 세계에서 같은 확인. 제한 세계의 정착 상태를 나머지 칸의 정착 상태
+  (`Realizes`의 `enc 0`)와 `mergeB`로 붙이면 원래 세계의 정착 상태가 되고(`cellSettled_mergeB_in/out`), 위반은 성분 안의 칸과
+  그 면 이웃만 읽으므로 그대로 옮겨진다(`feeds_dust_rb`, `viol_transfer`, `xcompOk_sound`). 레버가 전부 성분 안에 있을 필요가 없다
+  (S4 sim과 다름).
+- **`xdrv` (구동 잎, 부분 배정 잎)**: 성분이 닫히기 전에 발화한다. 레버 후보 칸 `l`(마스크가 스위치만 허용), `l` 옆 결정된 가루에서
+  시작하는 걷기(walk)들. 걷기의 연속한 두 칸은 모든 확장에서 가루–가루 `feeds`이다(평면 이웃, 또는 아래 칸 위가 고체일 수 없는 계단:
+  `linkOk`). `l`이 읽는 비트만 켠 입력 `2^k`의 정착 상태에서 `l`은 켜져 있고 첫 가루는 15(`lit_of_lever`), `DustExact`가 걷기의
+  칸을 차례로 켠다(`chain_lit`, `walk_lit`). 첫 걷기의 마지막 칸 c에서 끝:
+  - `lever q`: c 옆의 다른 레버 후보 q. 전달해야 하므로 켜져 있어야 한다. 모든 입력 비트가 어떤 출력에 영향을 주면(`allRel`)
+    서로 다른 레버는 서로 다른 비트를 읽는다(`lever_cover` + 비둘기집 `bits_distinct`). 그러므로 q는 꺼져 있다. 모순.
+  - `top q`: c 옆(위가 아닌)의 결정된 횃불 q. 전달하려면 켜져 있어야 하지만, 받침 블록 위에 걷기의 가루가 있어 약전원된다.
+  - `lev q`: 같은 횃불인데 받침 블록에 `l`이 붙어 있다(강전원).
+  (`xdrvOk_sound`). 커널 예제 `or132_xdrv`, `or132_lemma`(1x3x2의 가루 병합 OR).
+
+기존 잎(`bound`류, `quota`, `sem`, `comp`, `reach`)은 모든 `Realizes` 배치를 반박하므로 그대로 건전하다. `mref`는 뺐다:
+`DustExact`의 거울 불변을 증명하지 않았기 때문이다(S3에서 `mref`의 효과는 노드 2.7%).
+
+### 9.3 측정 (Apple M 계열, release, 공유 CPU 잠금 아래, 측정함)
+
+`fast_opt_s5_a_tier`, `fast_opt_s5_xor`, `fast_opt_s5_or132`, 정적 블록 하계 포함(`Exact`) 또는 제외(`QuotaExact`), `mirror` 끔.
+
+**A 등급, 기본 Φ 최적 − 1** (`Exact`, lookahead): 모두 2노드(fix + quota)로 닫힘, 정확 잎 발화 0.
+
+| 사례 | 예산 | 노드 | Lean |
+|---|---|---|---|
+| inverter | 2 | 2 | VERIFIED |
+| nor2-1x4x2 | 3 | 2 | VERIFIED |
+| nor2-2x5x3 | 3 | 2 | VERIFIED |
+| or2-2x4x3 | 3 | 2 | VERIFIED |
+| and2-2x4x3 | 8 | 2 | VERIFIED |
+| or2-1x3x2 | 3 (4는 Open: 4블록 정확 OR 존재) | 2 | VERIFIED |
+
+**NAND2 2x4x3, 예산 8 (기본 Φ 최적 9를 닫는 예산)**:
+
+| 설정 | 결과 | 노드 / 보조정리 | 시간 | 정확 잎 (xsem / xcomp / xdrv) |
+|---|---|---|---|---|
+| lookahead, 상한 5천만, 8 스레드 | Cap | – | 21 s | – |
+| lookahead, 상한 6억, 12 스레드 | **닫힘** (Rust) | 75,664,051 / 1,981,698, 깊이 31, 작업 1,235 | 탐색 70.5 s, 쓰기 5.5 s | 196 / 816 / 40,205 |
+| `Grow`, 같은 상한 | 닫힘 (Rust) | 130,317,486 | 100.8 s | – |
+
+닫힌 lookahead 트리의 잎: split 31.3M, fix 11.0M, ref 1.98M, budget 4.50M, quota 14.03M, sem 667k, comp cut 617k,
+comp sim 8.84M, reach 551k, levers 1.96M, no_out 31,862, no_torch 105,827. 인증서 JSON이 3.56 GB여서 Lean JSON 검사기로는
+검사하지 않았다(파싱 불가 규모, 빠른 이진 검사기 PR #124 미병합). 따라서 **기본 Φ NAND 9는 Rust에서 측정으로 닫혔고,
+Lean 인증은 아직 없다**. 정확 잎의 Lean 일치는 아래 예산 7 인증서에서 확인했다.
+
+**NAND2 2x4x3, 예산 7, `QuotaExact`(정적 블록 하계 없이), lookahead, 4 스레드 — Lean에서 검사한 정확 잎 인증서**:
+1,766,390 노드 / 62,941 보조정리, 깊이 29, 작업 444, 탐색 1.85 s, 쓰기 0.13 s, Lean **VERIFIED**(구문 분석 1.0 s + 검사 268.7 s).
+잎: xdrv 836, xsem 0, xcomp 0, quota 403,958, comp sim 143,176, comp cut 14,177, sem 1,320, reach 7,132, budget 44,772.
+즉 Lean `xdrvOk`는 836개 실제 잎에서 Rust `xdrv`와 일치했다(측정함). `xsem`/`xcomp`가 들어간 인증서는 Lean으로 검사한 것이
+없다(그런 잎이 나오는 NAND 예산 8 트리는 3.56 GB). 그 둘의 Rust–Lean 일치는 단위 시험 수준(`s5_nand8_not_exact`)뿐이다.
+
+**XOR2 2x6x4** (`Exact`, lookahead, 상한 5백만, 4 스레드, 인증서 없음): 예산 12, 15, 16, 17, 18, 19 **모두 Cap** (4.4–5.3 s).
+
+| 예산 | split | comp sim | levers | budget | quota | xdrv | xsem / xcomp |
+|---|---|---|---|---|---|---|---|
+| 12 | 2,256,672 | 957,476 | 366,589 | 127,734 | 664,539 | 1,917 | 0 / 0 |
+| 15 | 2,252,971 | 1,391,384 | 660,178 | 2,123 | 77,122 | 2,344 | 0 / 0 |
+| 16 | 2,278,688 | 1,603,793 | 567,135 | 0 | 3,922 | 2,362 | 0 / 0 |
+| 17 | 2,253,757 | 1,417,284 | 697,194 | 0 | 8 | 2,353 | 0 / 0 |
+| 18 | 2,278,474 | 1,606,925 | 567,659 | 0 | 0 | 2,362 | 0 / 0 |
+| 19 | 2,253,750 | 1,416,822 | 697,606 | 0 | 0 | 2,352 | 0 / 0 |
+
+같은 상한에서 NAND 예산 8도 Cap(3.3 s, xdrv 2,209, xsem 15, xcomp 75)이다.
+
+### 9.4 XOR가 열린 이유와 G 트랙 결합의 타당성
+
+**노드가 가는 곳 (측정함).** 예산 16 이상에서는 `budget`과 `quota` 잎이 0이다. 블록 수는 탐색을 전혀 자르지 않고, 트리는
+"5백만 노드 안에서 어떤 부분 배정도 예산에 가깝지 않은" 영역을 돈다. 닫히는 잎은 거의 전부 `comp` sim(성분 하나가 레버 벡터에서
+틀린 출력을 내는 것)과 `levers`(레버 개수/위치)다. 정확 잎은 노드의 0.05% 정도(xdrv)이고 xsem/xcomp는 0이다. 즉 S5가 바꾼
+것은 클래스(반박 대상)이지 탐색 모양이 아니다. NAND 예산 8이 7,500만 노드에서 닫힌 것도 같은 이유로, 정확 잎이 아니라 기존
+의미 잎이 거의 모든 일을 했다(정확 잎 41k / 75.7M). 정확 잎의 몫은 "물리 8블록 NAND 같은 비정확 증인이 살아남는 몇 가지
+가지를 닫는 것"이고, 그것이 없으면 트리가 원리적으로 닫히지 않는다(물리 최적 8). 반면 예산 19의 XOR는 정확 클래스 안에서도
+14–19 블록의 부분 회로가 매우 많아, 예산 잎이 발화할 깊이까지 내려가지 못한다(논증 + 위 측정).
+
+**G 트랙(클래스 네트워크) 하계와 결합할 수 있는가.**
+
+- 건전성: 클래스 네트워크 하계는 Lean에서 `phi_class_network_bound_default`(GeoPhiBridge, D10)로 **기본 Φ 해**에 대해
+  증명되어 있다(증명함). S5 트리의 결론 `NoExactLayoutWithin`은 Φ 해보다 넓은 `ExactLayout` 클래스에 대한 것이다. 네트워크 하계를
+  잎으로 쓰려면 `ExactLayout`(또는 Φ 해로 제한한 클래스)에 대해 `GeoProjection`의 가정 `GateAcyclic`, `DustUniform`, `WireRanked`가
+  성립해야 하는데, 이는 Φ 해에서만 증명되어 있다. 따라서 S5 잎으로 바로 쓰는 것은 **건전하지 않다(증명 없음)**. 건전하게 하려면
+  클래스를 Φ 해(`PhiAdm`)의 해독으로 좁히거나 `ExactLayout ⇒` 세 가정을 증명해야 한다(하지 않음).
+- 계산: 네트워크 열거(`geo_bound.rs`, `class_bound.rs`)는 Rust이고, "열거가 모든 네트워크를 덮는다"는 **논증일 뿐 Lean 정리가 아니다**.
+  루트 하계는 XOR2 2x6x4에서 15이고(측정함, `docs/geometric_network_bound.md`), 19까지 올린 것은 SAT 클래스 CNF(N3)였다.
+  과제 규칙(SAT 금지)상 그 부분은 쓸 수 없다. 15는 예산 15–19를 닫지 못하므로, 루트에서 결합해도 이 측정 범위의 XOR는 닫히지
+  않는다(논증). 부분 배정마다 네트워크 하계를 다시 계산해 잎으로 쓰는 것이 다음 후보지만, 위 두 공백(클래스 불일치, 열거 완전성)을
+  먼저 Lean으로 메워야 한다.
+
+**결론.** XOR2 2x6x4의 기본 Φ 최적 20은 S5만으로는 열린 채로 남았다(예산 15–19 모두 Cap). N4의 SAT 기반 닫힘
+(`docs/fast_optimal_xor_closed.md`)을 SAT 없이 재현하려면 정확 클래스의 강한 하계(G 트랙의 `ExactLayout` 버전)가 필요하다.
+
+### 9.5 증명된 것과 아닌 것
+
+- 증명함: 9.1–9.2의 모든 정리, `checkT5_sound`, `runLemmas5_sound`, `checkS5_sound`, `phiOpt_default_of_checkS5`.
+- 측정함: Rust 쌍둥이와 Lean의 일치 — `xdrv`는 NAND 예산 7 VERIFIED 인증서의 836개 잎에서 동의. `xsem`/`xcomp`는 Lean으로 검사한 인증서에 나온 적이 없다(9.3).
+  Rust 단위 시험 `s5_or132_drive`(Lean `or132_xdrv`와 같은 배정), `s5_nand8_not_exact`(Lean `nand8_not_exact`와 같은 세계).
+- 하지 않음: `DustExact`의 거울 불변(그래서 `mref` 없음), 빠른 검사기(PR #124, 미병합)의 배열 쌍둥이(과제 5: 건너뜀).
