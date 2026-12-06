@@ -42,6 +42,7 @@ import RedstoneFormal.SearchCheckS4
 import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
+import RedstoneFormal.Domain.GeoTight5AB
 import RedstoneFormal.Domain.GeoTight5R
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
@@ -2135,6 +2136,65 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Domain.Tight5R.phi_xorC3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight5R.phi_xorC3_bound
+
+/-! ### Track G5b: one spare cell, XOR2 groups A and B (`Domain/GeoTight5AB.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight5.slack_cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.slack_cell
+
+/-- info: 'RedstoneFormal.Domain.Tight5.Slack.t9_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.Slack.t9_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5.Slack.src3_list' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.Slack.src3_list
+
+/-- info: 'RedstoneFormal.Domain.Tight5.half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.half
+
+/-- info: 'RedstoneFormal.Domain.Tight5.half1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.half1
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorB_slack_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorB_slack_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorA_slack_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorA_slack_false
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorB_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorB_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorA_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorA_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorB_set_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorB_set_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorA_set_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorA_set_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorBc_set_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorBc_set_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.phi_xorB_set_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.phi_xorB_set_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.phi_xorBc_set_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.phi_xorBc_set_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.phi_xorA_set_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.phi_xorA_set_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight5.tightFree_R5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.tightFree_R5
+
+/-- info: 'RedstoneFormal.Domain.Tight5.tightFree_R3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.tightFree_R3
+
+/-- info: 'RedstoneFormal.Domain.Tight5.xorA_set_bound'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.xorA_set_bound'
+
+/-- info: 'RedstoneFormal.Domain.Tight5.phi_xorA_set_bound'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight5.phi_xorA_set_bound'
 /-! ## Track L2: search-tree certificates in the library (`TreeLibrary.lean`) -/
 
 /-- info: 'RedstoneFormal.Search.Lib.ttInst_periodic' depends on axioms: [propext, Quot.sound] -/
