@@ -25,6 +25,7 @@ import RedstoneFormal.Domain.Dominance
 import RedstoneFormal.ClassNetwork
 import RedstoneFormal.ClassCnf
 import RedstoneFormal.OptCertificate
+import RedstoneFormal.XorSplit
 import RedstoneFormal.SearchCheck
 import RedstoneFormal.Domain.GeoProjection
 import RedstoneFormal.SearchCheckS1
@@ -1537,6 +1538,52 @@ info: 'RedstoneFormal.Geo.g1_of_phiOn_univ' depends on axioms: [propext, Classic
 /-- info: 'RedstoneFormal.OptCert.mirrorInst_mirrorInst' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms OptCert.mirrorInst_mirrorInst
 
+/-! ## Split refutation certificates (track L0): `XorSplit.lean` -/
+
+/-- info: 'RedstoneFormal.XorSplit.blockClause_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.blockClause_eval
+
+/-- info: 'RedstoneFormal.XorSplit.coverCnf_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.coverCnf_eval
+
+/-- info: 'RedstoneFormal.XorSplit.cube_of_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.cube_of_cover
+
+/-- info: 'RedstoneFormal.XorSplit.mem_jobs_plain' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.mem_jobs_plain
+
+/-- info: 'RedstoneFormal.XorSplit.mem_jobs_refined' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.mem_jobs_refined
+
+/-- info: 'RedstoneFormal.XorSplit.leaf_unsat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.leaf_unsat
+
+/-- info: 'RedstoneFormal.XorSplit.budget_refuted_of_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.budget_refuted_of_split
+
+/-- info: 'RedstoneFormal.XorSplit.budget_refuted_of_split_mirror' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.budget_refuted_of_split_mirror
+
+/-- info: 'RedstoneFormal.XorSplit.optimal_of_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.optimal_of_split
+
+/-- info: 'RedstoneFormal.XorSplit.xor_sites_length' does not depend on any axioms -/
+#guard_msgs in #print axioms XorSplit.xor_sites_length
+
+/-- info: 'RedstoneFormal.XorSplit.xor_groups_length' does not depend on any axioms -/
+#guard_msgs in #print axioms XorSplit.xor_groups_length
+
+/-- info: 'RedstoneFormal.XorSplit.xor_sites_once' does not depend on any axioms -/
+#guard_msgs in #print axioms XorSplit.xor_sites_once
+
+/-- info: 'RedstoneFormal.XorSplit.yz_groups_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.yz_groups_cover
+
+/-- info: 'RedstoneFormal.XorSplit.yz_groups_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.yz_groups_disjoint
+
+/-- info: 'RedstoneFormal.XorSplit.yz_groups_sub' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms XorSplit.yz_groups_sub
 /-! ## Search proof trees (track S0): `SearchSpec.lean`, `SearchCheck.lean` -/
 
 /-- info: 'RedstoneFormal.Search.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
