@@ -37,6 +37,8 @@ import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchCheckS2
 import RedstoneFormal.SearchMirror
 import RedstoneFormal.SearchCheckS3
+import RedstoneFormal.SearchCheckS4
+
 import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.TreeLibrary
@@ -1956,6 +1958,63 @@ info: 'RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default' depends on 
 
 /-- info: 'RedstoneFormal.Search.Core.inverter211_mref' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Search.Core.inverter211_mref
+
+/-! ## Track S4: closed-component leaves (`SearchCheckS4.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Core.cellSettled_restrict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.cellSettled_restrict
+
+/-- info: 'RedstoneFormal.Search.Core.closed_compl' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.closed_compl
+
+/-- info: 'RedstoneFormal.Search.Core.cellSettled_mergeB_in' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.cellSettled_mergeB_in
+
+/-- info: 'RedstoneFormal.Search.Core.cellSettled_mergeB_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.cellSettled_mergeB_out
+
+/-- info: 'RedstoneFormal.Search.Core.indep_of_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.indep_of_closed
+
+/-- info: 'RedstoneFormal.Search.Core.depCount_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.depCount_le
+
+/-- info: 'RedstoneFormal.Search.Core.worldRefuted_sound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.worldRefuted_sound_of
+
+/-- info: 'RedstoneFormal.Search.Core.closedOk_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.closedOk_closed
+
+/-- info: 'RedstoneFormal.Search.Core.compOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.compOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.reach_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.reach_closed
+
+/-- info: 'RedstoneFormal.Search.Core.reach_levels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.reach_levels
+
+/-- info: 'RedstoneFormal.Search.Core.reach_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.reach_blocks
+
+/-- info: 'RedstoneFormal.Search.Core.reachOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.reachOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkT4_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkT4_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS4_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS4_sound
+
+/-- info: 'RedstoneFormal.Search.Core.lever122_cut' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.lever122_cut
+
+/-- info: 'RedstoneFormal.Search.Core.copy132_comp' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.copy132_comp
+
+/-- info: 'RedstoneFormal.Search.Core.lever122_lemma' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.lever122_lemma
+
 /-! ## Track G3: tight layouts and the XOR2 survivors (`Domain/GeoTight.lean`) -/
 
 /-- info: 'RedstoneFormal.Domain.Tight.extra_cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/

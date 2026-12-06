@@ -99,6 +99,7 @@ mod fast_opt_s2;
 #[cfg(test)]
 mod s3_sem;
 #[cfg(test)]
+mod s4_comp;
 mod cnf_grounding;
 mod s3_bin;
 #[cfg(test)]
