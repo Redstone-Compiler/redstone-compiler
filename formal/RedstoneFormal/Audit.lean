@@ -55,7 +55,10 @@ import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
+import RedstoneFormal.SearchCheckS5
 import RedstoneFormal.Domain.SurvivorWitness
+import RedstoneFormal.Domain.GeoCertBound
+import RedstoneFormal.Domain.GeoCertExamples
 
 /-!
 # Axiom audit
@@ -2863,6 +2866,82 @@ info: 'RedstoneFormal.Domain.PhiMirrorTrust.rust_mirror_rule_preserving' depends
 /-- info: 'RedstoneFormal.Search.LibPhi.phiQueryOk3_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Search.LibPhi.phiQueryOk3_sound
 
+/-! ## Track S5: exact-layout leaves (`SearchCheckS5.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.Core.noExact_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.noExact_iff
+
+/-- info: 'RedstoneFormal.Search.Core.exactLayout_of_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.exactLayout_of_phi
+
+/-- info: 'RedstoneFormal.Search.Core.not_exact_of_violAt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.not_exact_of_violAt
+
+/-- info: 'RedstoneFormal.Search.Core.xStateOk_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xStateOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.xsemOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xsemOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.feeds_src_ne_air' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.feeds_src_ne_air
+
+/-- info: 'RedstoneFormal.Search.Core.feeds_dust_rb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.feeds_dust_rb
+
+/-- info: 'RedstoneFormal.Search.Core.viol_transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.viol_transfer
+
+/-- info: 'RedstoneFormal.Search.Core.xcompOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xcompOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.switch_of_kindIdx' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.switch_of_kindIdx
+
+/-- info: 'RedstoneFormal.Search.Core.switch_of_leverM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.switch_of_leverM
+
+/-- info: 'RedstoneFormal.Search.Core.feeds_of_linkOk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.feeds_of_linkOk
+
+/-- info: 'RedstoneFormal.Search.Core.chain_lit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.chain_lit
+
+/-- info: 'RedstoneFormal.Search.Core.lit_of_lever' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.lit_of_lever
+
+/-- info: 'RedstoneFormal.Search.Core.walk_lit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.walk_lit
+
+/-- info: 'RedstoneFormal.Search.Core.lever_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.lever_cover
+
+/-- info: 'RedstoneFormal.Search.Core.bits_distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.bits_distinct
+
+/-- info: 'RedstoneFormal.Search.Core.xdrvOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.xdrvOk_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkT5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkT5_sound
+
+/-- info: 'RedstoneFormal.Search.Core.runLemmas5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.runLemmas5_sound
+
+/-- info: 'RedstoneFormal.Search.Core.checkS5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.checkS5_sound
+
+/-- info: 'RedstoneFormal.Search.Core.phiOpt_default_of_checkS5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.phiOpt_default_of_checkS5
+
+/-- info: 'RedstoneFormal.Search.Core.or132_allRel' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.or132_allRel
+
+/-- info: 'RedstoneFormal.Search.Core.or132_xdrv' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Search.Core.or132_xdrv
+
+/-- info: 'RedstoneFormal.Search.Core.or132_lemma' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.Core.or132_lemma
 /-! ## Track W: witnesses from enumerator survivors (`Domain/SurvivorWitness.lean`) -/
 
 /--
@@ -2889,3 +2968,122 @@ info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on 
 
 /-- info: 'RedstoneFormal.Domain.SurvivorWitness.xorAuto14_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.SurvivorWitness.xorAuto14_certified
+/-! ## Track G-cert: class-network bound certificates (`Domain/GeoCert.lean`, `Domain/GeoCertBound.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.rawRk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.rawRk_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.rawUr_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.rawUr_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.rawGl_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.rawGl_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.valid_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.valid_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.witnesses' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.witnesses
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.leaf_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.leaf_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.check_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.check_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.check_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.phys_cert_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.phys_cert_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.phi_cert_bound_default' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.phi_cert_bound_default
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.blockA_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.blockA_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.effNeg_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.effNeg_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.checkCertFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.checkCertFast_eq
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.checkFast_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.checkFast_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.and2_default_b9_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.and2_default_b9_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.and2_default_b9_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.and2_default_b9_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.and2_merged_b9_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.and2_merged_b9_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.and2_merged_b9_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.and2_merged_b9_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nand2_default_b9_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nand2_default_b9_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nand2_default_b9_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nand2_default_b9_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nand2_merged_b8_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nand2_merged_b8_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nand2_merged_b8_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nand2_merged_b8_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nor2_default_b4_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nor2_default_b4_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nor2_default_b4_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nor2_default_b4_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nor2_merged_b4_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nor2_merged_b4_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.nor2_merged_b4_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.nor2_merged_b4_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.not_default_b3_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.not_default_b3_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.not_default_b3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.not_default_b3_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.not_merged_b3_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.not_merged_b3_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.not_merged_b3_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.not_merged_b3_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_default_b4_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.or2_default_b4_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_default_b4_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.or2_default_b4_bound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_merged_b4_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.or2_merged_b4_check
+
+/-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_merged_b4_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert.Examples.or2_merged_b4_bound

@@ -89,6 +89,8 @@ mod fast_opt_s0;
 #[cfg(test)]
 mod geo_bound;
 #[cfg(test)]
+mod geo_cert;
+#[cfg(test)]
 mod mirror_closure;
 #[cfg(test)]
 mod merged_xor14;
@@ -101,8 +103,11 @@ mod fast_opt_s2;
 #[cfg(test)]
 mod s3_sem;
 #[cfg(test)]
-mod cnf_grounding;
 mod s4_comp;
+#[cfg(test)]
+mod s5_exact;
+#[cfg(test)]
+mod cnf_grounding;
 mod s3_bin;
 #[cfg(test)]
 mod fast_opt_status;
