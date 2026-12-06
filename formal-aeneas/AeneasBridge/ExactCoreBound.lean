@@ -350,6 +350,24 @@ theorem covers_exists {n : Nat} {fs : List Nat} (hn1 : 1 ≤ n) (hn : n ≤ 2)
   · exact ⟨1, by omega, key 1 2 4 S1_mem S1_full rfl⟩
   · exact ⟨6, le_refl _, key 6 S2 16 S2_mem S2_full rfl⟩
 
+/-- For `n = 0` (constant functions): one torch with no input, mask `1` (always on). -/
+theorem S0_mem : (2 : Nat) ∈ lvl 0 1 := by
+  have h0 : (0 : Nat) ∈ lvl 0 0 := by simp [lvl]
+  simpa using mem_lvl_step h0 (g := 1) (by decide +kernel)
+
+theorem S0_full : (List.range 2).all (fun f => (RedstoneFormal.Domain.closure 0 2).testBit f) = true := by
+  decide +kernel
+
+/-- `covers_exists` for every size the crate represents, `n ≤ 2`, including `n = 0`. -/
+theorem covers_exists_le2 {n : Nat} {fs : List Nat} (hn : n ≤ 2)
+    (hfs : ∀ f ∈ fs, f < numMasks n) : ∃ d0 ≤ 6, coversAt n fs d0 = true := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn1
+  · refine ⟨1, by omega, ?_⟩
+    simp only [coversAt, List.any_eq_true, List.all_eq_true]
+    refine ⟨2, S0_mem, fun f hf => ?_⟩
+    exact List.all_eq_true.1 S0_full f (List.mem_range.2 (hfs f hf))
+  · exact covers_exists hn1 hn hfs
+
 /-! ## The Aeneas translation -/
 
 theorem u32_eq_iff (a b : U32) : a = b ↔ a.val = b.val := UScalar.eq_equiv a b
@@ -1337,13 +1355,13 @@ theorem masks_ok_spec (n : U32) (fs : Slice U32) (hn : n.val ≤ 2)
   obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hf
   rw [hnm]; exact hfs y hy
 
-/-- `min_gates` with the bound `N ≤ 6` that rules out overflow. -/
-theorem min_gates_spec (n : U32) (fs : Slice U32) (fuel : U32) (hn1 : 1 ≤ n.val) (hn : n.val ≤ 2)
+/-- `min_gates` with the bound `N ≤ 6` that rules out overflow, for every `n ≤ 2`. -/
+theorem min_gates_spec_le2 (n : U32) (fs : Slice U32) (fuel : U32) (hn : n.val ≤ 2)
     (hfs : ∀ f ∈ fs.val, f.val < numMasks n.val) :
     min_gates n fs fuel ⦃ r => r.val = minGatesUpTo n.val (vals fs.val) 0 fuel.val ∧ r.val ≤ 6 ⦄ := by
   have hfs32 : ∀ f ∈ fs.val, f.val < 32 := fun f hf => by
     have := lt16_of_lt_numMasks hn (hfs f hf); omega
-  obtain ⟨d0, hd0, hc⟩ := covers_exists (fs := vals fs.val) hn1 hn (by
+  obtain ⟨d0, hd0, hc⟩ := covers_exists_le2 (fs := vals fs.val) hn (by
     intro f hf; obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hf; exact hfs y hy)
   unfold min_gates
   apply WP.spec_mono (min_gates_loop_spec n fs 0#u32 fuel 0#u32 d0 hn hfs32 hc hd0 (by simp))
@@ -1353,14 +1371,21 @@ theorem min_gates_spec (n : U32) (fs : Slice U32) (fuel : U32) (hn1 : 1 ≤ n.va
   rw [hr]
   exact Nat.le_trans (minGates_le hc _ 0 (Nat.zero_le _)) hd0
 
+/-- `min_gates` with the bound `N ≤ 6` that rules out overflow. -/
+theorem min_gates_spec (n : U32) (fs : Slice U32) (fuel : U32) (_hn1 : 1 ≤ n.val) (hn : n.val ≤ 2)
+    (hfs : ∀ f ∈ fs.val, f.val < numMasks n.val) :
+    min_gates n fs fuel ⦃ r => r.val = minGatesUpTo n.val (vals fs.val) 0 fuel.val ∧ r.val ≤ 6 ⦄ :=
+  min_gates_spec_le2 n fs fuel hn hfs
+
+/-- `block_bound` for every `n ≤ 2`, including `n = 0`. -/
 @[step]
-theorem block_bound_spec (n : U32) (fs : Slice U32) (fuel : U32) (hn1 : 1 ≤ n.val) (hn : n.val ≤ 2)
+theorem block_bound_spec_le2 (n : U32) (fs : Slice U32) (fuel : U32) (hn : n.val ≤ 2)
     (hfs : ∀ f ∈ fs.val, f.val < numMasks n.val) :
     block_bound n fs fuel ⦃ r => r.val = blockBound n.val (vals fs.val) fuel.val ∧ r.val ≤ 17 ⦄ := by
   have hfs32 : ∀ f ∈ fs.val, f.val < 32 := fun f hf => by
     have := lt16_of_lt_numMasks hn (hfs f hf); omega
   unfold block_bound
-  step with min_gates_spec n fs fuel hn1 hn hfs as ⟨N, hN, hN6⟩
+  step with min_gates_spec_le2 n fs fuel hn hfs as ⟨N, hN, hN6⟩
   have hblk : (if N = 0#u32 then ok 1#u32 else ok N) ⦃ b =>
       b.val = max 1 N.val ∧ b.val ≤ 6 ⦄ := by
     split
@@ -1400,13 +1425,61 @@ theorem block_bound_spec (n : U32) (fs : Slice U32) (fuel : U32) (hn1 : 1 ≤ n.
     simp only [hct, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
     omega
 
+theorem block_bound_spec (n : U32) (fs : Slice U32) (fuel : U32) (_hn1 : 1 ≤ n.val) (hn : n.val ≤ 2)
+    (hfs : ∀ f ∈ fs.val, f.val < numMasks n.val) :
+    block_bound n fs fuel ⦃ r => r.val = blockBound n.val (vals fs.val) fuel.val ∧ r.val ≤ 17 ⦄ :=
+  block_bound_spec_le2 n fs fuel hn hfs
+
+/-- `masks_ok` for every `n ≤ 2`, whatever the masks: it checks `f < 2 ^ 2 ^ n`. -/
+theorem masks_ok_spec_le2 (n : U32) (fs : Slice U32) (hn : n.val ≤ 2) :
+    masks_ok n fs ⦃ r => (r = true ↔ ∀ f ∈ fs.val, f.val < numMasks n.val) ⦄ := by
+  unfold masks_ok
+  step as ⟨nm, hnm⟩
+  apply WP.spec_mono (masks_ok_loop_spec fs nm true 0#usize)
+  intro r hr
+  rw [hr]
+  simp only [Bool.true_and, List.all_eq_true, decide_eq_true_eq, vals]
+  simp [hnm]
+
+/-! ## The bridge for every size the crate represents, and for every input
+
+A set of truth-table masks is a `u32` bitset over the `2 ^ 2 ^ n` masks, so the
+crate represents exactly `n ≤ 2` (`2 ^ 2 ^ 3 = 256` bits fit no machine word; see
+`docs/exact_core_aeneas.md`, section 2.5, for why no fixed-width or `Vec`-of-sets
+representation gives a failure-free statement for every `n`). `BoundAgreesLe2`
+covers all of `n ≤ 2`, including the constant case `n = 0`. `BoundTotal` covers
+every `u32` input: the Rust function never fails, returns the Lean value inside the
+represented range and `0` ("no bound") outside it, so `BoundLe` holds for every
+input. -/
+
+/-- The bridge for every `n ≤ 2` (proved as `boundAgreesLe2`). -/
+def BoundAgreesLe2 : Prop :=
+  ∀ (n : U32) (fs : Slice U32) (fuel : U32), n.val ≤ 2 →
+    (∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val) →
+    block_bound_supp n fs fuel ⦃ r =>
+      r.val = RedstoneFormal.Domain.blockBoundSupp n.val (vals fs.val) fuel.val ⦄
+
+/-- The Rust function on every input (proved as `boundTotal`). -/
+def BoundTotal : Prop :=
+  ∀ (n : U32) (fs : Slice U32) (fuel : U32),
+    block_bound_supp n fs fuel ⦃ r =>
+      r.val = if n.val ≤ 2 ∧ ∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val then
+        RedstoneFormal.Domain.blockBoundSupp n.val (vals fs.val) fuel.val else 0 ⦄
+
+/-- The Rust value never exceeds the Lean bound (proved as `boundLe`). -/
+def BoundLe : Prop :=
+  ∀ (n : U32) (fs : Slice U32) (fuel : U32),
+    block_bound_supp n fs fuel ⦃ r =>
+      r.val ≤ RedstoneFormal.Domain.blockBoundSupp n.val (vals fs.val) fuel.val ⦄
+
 /--
-**The bound bridge.** For `1 ≤ n ≤ 2` inputs and masks below `2 ^ 2 ^ n`, the Rust
-`exact_core::block_bound_supp` (its Aeneas translation) terminates without failure
-for every fuel and returns `Domain.blockBoundSupp n fs fuel`.
+**The bound bridge for every represented size.** For `n ≤ 2` inputs (including
+`n = 0`) and masks below `2 ^ 2 ^ n`, the Rust `exact_core::block_bound_supp`
+(its Aeneas translation) terminates without failure for every fuel and returns
+`Domain.blockBoundSupp n fs fuel`.
 -/
-theorem boundAgrees : BoundAgrees := by
-  intro n fs fuel hn hn1 hfs
+theorem boundAgreesLe2 : BoundAgreesLe2 := by
+  intro n fs fuel hn hfs
   have hfs' : ∀ f ∈ fs.val, f.val < numMasks n.val := hfs
   unfold block_bound_supp
   split
@@ -1417,18 +1490,94 @@ theorem boundAgrees : BoundAgrees := by
   · step with masks_ok_spec n fs hn hfs' as ⟨b, hb⟩
     subst hb
     simp only [ite_true]
-    step with min_gates_spec n fs fuel hn1 hn hfs' as ⟨N, hN, hN6⟩
+    step with min_gates_spec_le2 n fs fuel hn hfs' as ⟨N, hN, hN6⟩
     step with support_forced_spec n fs N hn hfs' as ⟨b1, hb1⟩
     rw [blockBoundSupp, ← hN, ← hb1]
     split
     · rename_i hbt
-      step with block_bound_spec n fs fuel hn1 hn hfs' as ⟨i, hi, hi17⟩
+      step with block_bound_spec_le2 n fs fuel hn hfs' as ⟨i, hi, hi17⟩
       step as ⟨r, hr⟩
       omega
     · rename_i hbt
-      step with block_bound_spec n fs fuel hn1 hn hfs' as ⟨i, hi, hi17⟩
+      step with block_bound_spec_le2 n fs fuel hn hfs' as ⟨i, hi, hi17⟩
       step as ⟨r, hr⟩
       simp only [Bool.not_eq_true] at hbt
       omega
+
+/--
+**The bound bridge.** For `1 ≤ n ≤ 2` inputs and masks below `2 ^ 2 ^ n`, the Rust
+`exact_core::block_bound_supp` (its Aeneas translation) terminates without failure
+for every fuel and returns `Domain.blockBoundSupp n fs fuel`. (A special case of
+`boundAgreesLe2`.)
+-/
+theorem boundAgrees : BoundAgrees := by
+  intro n fs fuel hn _hn1 hfs
+  exact boundAgreesLe2 n fs fuel hn hfs
+
+/--
+**Totality.** On every input (`n : u32`, any slice, any fuel) the Rust
+`block_bound_supp` terminates without failure; it returns `blockBoundSupp` when
+`n ≤ 2` and every mask is below `2 ^ 2 ^ n`, and `0` otherwise.
+-/
+theorem boundTotal : BoundTotal := by
+  intro n fs fuel
+  by_cases hn : n.val ≤ 2
+  · by_cases hm : ∀ f ∈ fs.val, f.val < 2 ^ 2 ^ n.val
+    · rw [ite_eq_left ⟨hn, hm⟩]
+      exact boundAgreesLe2 n fs fuel hn hm
+    · rw [ite_eq_right (fun h => hm h.2)]
+      unfold block_bound_supp
+      split
+      · simp
+      · step with masks_ok_spec_le2 n fs hn as ⟨b, hb⟩
+        have hbf : b = false := by
+          cases b
+          · rfl
+          · exact absurd (hb.1 rfl) hm
+        subst hbf
+        simp
+  · rw [ite_eq_right (fun h => hn h.1)]
+    unfold block_bound_supp
+    split
+    · simp
+    · rename_i h
+      exfalso
+      have : n.val ≤ 2 := by scalar_tac
+      exact hn this
+
+/-- **The Rust value is never above the Lean bound**, on every input. Since
+`blockBoundSupp` is a sound block lower bound for `n ≥ 1` (`Domain.block_bound_support`),
+so is every value the Rust function returns (`rust_bound_sound`). -/
+theorem boundLe : BoundLe := by
+  intro n fs fuel
+  apply WP.spec_mono (boundTotal n fs fuel)
+  intro r hr
+  rw [hr]
+  split
+  · exact le_refl _
+  · exact Nat.zero_le _
+
+/--
+**The Rust bound is a sound block lower bound**, for every `u32` input count and every
+fuel. Under the hypotheses of `Domain.block_bound_support` (a finite world with `n ≥ 1`
+levers, attached torches and switches, dust on solid blocks, every output implemented),
+if the Rust slice holds the outputs' truth-table masks, the Rust `block_bound_supp`
+terminates without failure and its value is at most the number of non-air blocks.
+-/
+theorem rust_bound_sound {w : RedstoneFormal.Physics.World} {cells ts ls : List RedstoneFormal.Physics.Pos}
+    {enc : Nat → RedstoneFormal.Physics.Pos → Bool} (n : U32) (fs : Slice U32) (fuel : U32)
+    (hfin : RedstoneFormal.Physics.FiniteWorld w cells) (htl : TorchList w ts) (htn : ts.Nodup)
+    (hord : TorchOrdered w ts) (hll : LeverList w ls) (hln : ls.Nodup) (hlen : ls.length = n.val)
+    (hn : 1 ≤ n.val) (hatt : Attached w) (hdust : DustOnSolid w) (henc : LeverBits n.val ls enc)
+    (hex : ∀ x, ∃ s, RedstoneFormal.Physics.Settled w s (enc x))
+    (outs : List (RedstoneFormal.Physics.Pos × (Nat → Bool)))
+    (hout : ∀ of ∈ outs, OutCell w of.1 ∧ ImplementsAll w enc (obsAt w of.1) of.2)
+    (hfs : vals fs.val = outs.map fun of => toMask of.2 (2 ^ n.val)) :
+    block_bound_supp n fs fuel ⦃ r => r.val ≤ blocks w cells ⦄ := by
+  apply WP.spec_mono (boundLe n fs fuel)
+  intro r hr
+  rw [hfs] at hr
+  exact Nat.le_trans hr (block_bound_support hfin htl htn hord hll hln hlen hn hatt hdust henc hex
+    outs hout fuel.val)
 
 end RedstoneAeneas.ExactCoreBridge
