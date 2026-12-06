@@ -140,7 +140,7 @@ pub(super) fn encode(
     }
     let vars_before = program.num_vars();
     let mut sink = ProgramSink { program, clauses: 0 };
-    let Network { node, total, .. } = encode_network(&problem, levels, &mut sink);
+    let Network { node, total, edges, .. } = encode_network(&problem, levels, &mut sink);
     let mut clauses = sink.clauses;
     let program = sink.program;
     let mut add = |program: &mut rsdsl::Program, clause: &[Lit]| {
@@ -162,6 +162,8 @@ pub(super) fn encode(
         }
     }
     let mut realized: std::collections::BTreeMap<Node, Vec<Lit>> = Default::default();
+    // Per cell: the literal "cell c realizes node x" (absent: impossible).
+    let mut cell_real: Vec<std::collections::BTreeMap<Node, Lit>> = vec![Default::default(); cells];
     for c in 0..cells {
         let class = &encoding.class_lits[c];
         let torch = disj(program, &encoding.torch[c]);
@@ -203,6 +205,7 @@ pub(super) fn encode(
             };
             if let Some(lit) = lit {
                 realized.entry(key).or_default().push(lit);
+                cell_real[c].insert(key, lit);
             }
         }
     }
@@ -215,6 +218,49 @@ pub(super) fn encode(
         let mut back = vec![-lit];
         back.extend(cells_of);
         add(program, &back);
+    }
+    // Edge link (`tuning.class_cnf_edges`): a real feed from a cell
+    // realizing source node X into a cell realizing solid node S forces the
+    // network edge (X, S). Implied by the projection that sets each edge
+    // exactly when such a feed exists (`docs/fast_optimal_edge_link.md`).
+    if config.tuning.class_cnf_edges {
+        // fed[(kind, class, sink cell)] = OR over relations into the cell
+        // of (feed literal AND source cell realizes that node).
+        let mut fed: std::collections::BTreeMap<(char, usize, usize), Vec<Lit>> = Default::default();
+        for e in &encoding.relations {
+            if e.sink_kind != SinkKind::Solid {
+                continue;
+            }
+            let kind = match e.source_kind {
+                SourceKind::Torch => 'T',
+                SourceKind::Repeater => 'R',
+                SourceKind::Dust => 'D',
+                _ => continue,
+            };
+            for (&x, &real) in &cell_real[e.source] {
+                let class = match (kind, x) {
+                    ('T', Node::T(j)) | ('R', Node::R(j)) | ('D', Node::D(j)) => j,
+                    _ => continue,
+                };
+                if let Some(both) = conj(program, &[e.lit, real]) {
+                    fed.entry((kind, class, e.sink)).or_default().push(both);
+                }
+            }
+        }
+        let mut fed_lit: std::collections::BTreeMap<(char, usize, usize), Lit> = Default::default();
+        for (key, lits) in fed {
+            if let Some(l) = disj(program, &lits) {
+                fed_lit.insert(key, l);
+            }
+        }
+        for &(kind, x, (s, h), edge) in &edges {
+            for c in 0..cells {
+                let (Some(&f), Some(&real)) = (fed_lit.get(&(kind, x, c)), cell_real[c].get(&Node::S(s, h))) else {
+                    continue;
+                };
+                add(program, &[-f, -real, edge]);
+            }
+        }
     }
     // A cube of node literals (a split of the search, not implied).
     if let Some(cube) = &config.tuning.class_cnf_cube {

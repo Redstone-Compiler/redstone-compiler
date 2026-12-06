@@ -324,6 +324,13 @@ pub(super) struct Network {
     pub(super) node: std::collections::BTreeMap<Node, Lit>,
     pub(super) total: Vec<Lit>,
     pub(super) names: Vec<(Lit, String)>,
+    /// Feed edges into solid nodes: `(kind, source class, solid node,
+    /// literal)`, kind `'T'` (torch below), `'R'` (repeater facing), `'D'`
+    /// (dust into). None of them carries a rank constraint itself, so a
+    /// projection may set each one exactly when some cell of that source
+    /// feeds some cell of that solid node (track N5,
+    /// `docs/fast_optimal_edge_link.md`).
+    pub(super) edges: Vec<(char, usize, (usize, u64), Lit)>,
 }
 
 struct Net<'s, S: Sink> {
@@ -693,7 +700,13 @@ pub(super) fn encode_network<S: Sink>(p: &ClassProblem, levels: usize, sink: &mu
     }
     let total = m.at_least(&cost);
     let names = m.names;
-    Network { node, total, names }
+    let mut edges = Vec::new();
+    for (kind, map) in [('T', &below), ('R', &rep_in), ('D', &dust_in)] {
+        let mut list: Vec<_> = map.iter().map(|(&(x, sh), &e)| (kind, x, sh, e)).collect();
+        list.sort();
+        edges.extend(list);
+    }
+    Network { node, total, names, edges }
 }
 
 
