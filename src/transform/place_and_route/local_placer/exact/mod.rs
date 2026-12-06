@@ -91,6 +91,8 @@ mod geo_bound;
 #[cfg(test)]
 mod mirror_closure;
 #[cfg(test)]
+mod merged_xor14;
+#[cfg(test)]
 mod fast_opt_s1;
 #[cfg(test)]
 mod fast_opt_s2;
