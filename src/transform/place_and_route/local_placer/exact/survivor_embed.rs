@@ -152,17 +152,71 @@ impl Grid {
         self.dust(c) && (self.conn(c, d) || perp(d).iter().all(|&p| !self.conn(c, p)))
     }
 
-    /// Lean `dustNeighbors` is non-empty.
-    fn has_dust_neighbor(&self, c: [i32; 3]) -> bool {
-        (0..4u8).any(|d| {
+    /// Lean `dustNeighbors`: the dust whose level `c` reads (flat, up a stair, down a stair).
+    fn dust_neighbors(&self, c: [i32; 3]) -> Vec<[i32; 3]> {
+        let mut out = Vec::new();
+        for d in 0..4u8 {
             let n = step(c, d);
-            self.dust(n)
-                || if self.solid(n) {
-                    !self.solid(step(c, UP)) && self.dust(step(n, UP))
-                } else {
-                    self.dust(step(n, DOWN))
+            if self.dust(n) {
+                out.push(n);
+            }
+            let m = if self.solid(n) {
+                if self.solid(step(c, UP)) {
+                    continue;
                 }
-        })
+                step(n, UP)
+            } else {
+                step(n, DOWN)
+            };
+            if self.dust(m) {
+                out.push(m);
+            }
+        }
+        out
+    }
+
+    /// The dust levels of case `q` read off the classes: the least fixed point of Lean
+    /// `dustTarget` (15 where driven, else the best neighbour minus one) with the gate
+    /// and block states read off the classes. Indexed by cell.
+    fn dust_levels(&self, q: u32) -> Vec<u8> {
+        let mut lv = vec![0u8; self.cells.len()];
+        let dusts: Vec<usize> = (0..self.cells.len()).filter(|&i| self.cells[i].is_some_and(|x| x.ty == Ty::Dust)).collect();
+        let mut driven = vec![false; self.cells.len()];
+        for &i in &dusts {
+            if self.drive_mask(self.pos(i)) >> q & 1 == 1 {
+                driven[i] = true;
+                lv[i] = 15;
+            }
+        }
+        loop {
+            let mut changed = false;
+            for &i in &dusts {
+                if driven[i] {
+                    continue;
+                }
+                let best = self.dust_neighbors(self.pos(i)).iter().map(|&n| lv[self.idx(n).unwrap()].saturating_sub(1)).max().unwrap_or(0);
+                if best > lv[i] {
+                    lv[i] = best;
+                    changed = true;
+                }
+            }
+            if !changed {
+                return lv;
+            }
+        }
+    }
+
+    /// Dust levels per case for the dust that is not at 15 whenever lit (the Lean `WitL.lv`
+    /// table): `(cell, level of case 0, 1, ...)`, 15 in the unlit cases (Lean reads the
+    /// table only where the class bit is set, and `lvCheck` wants every entry in `1..15`).
+    pub(super) fn level_table(&self, full: u64) -> Vec<(usize, Vec<u8>)> {
+        let cases = full.count_ones() as usize;
+        let per: Vec<Vec<u8>> = (0..cases as u32).map(|q| self.dust_levels(q)).collect();
+        (0..self.cells.len())
+            .filter(|&i| self.cells[i].is_some_and(|x| x.ty == Ty::Dust))
+            .filter(|&i| (0..cases).any(|q| per[q][i] != 0 && per[q][i] != 15))
+            .map(|i| (i, (0..cases).map(|q| if per[q][i] == 0 { 15 } else { per[q][i] }).collect()))
+            .collect()
     }
 
     /// Strong power of a block over all cases (lit torch below, lit repeater facing it,
@@ -261,10 +315,12 @@ impl Grid {
         }
     }
 
-    /// The class-level S0 check: the state read off the classes (lit = class bit, dust
-    /// level 15 or 0) is settled in every case (Lean `cellSettled`), every block shows
-    /// its class and strong mask, and the support rules hold.
+    /// The class-level S0 check: the state read off the classes (lit = class bit; dust
+    /// levels from `dust_levels`, which must be positive exactly in the class's cases) is
+    /// settled in every case (Lean `cellSettled`), every block shows its class and strong
+    /// mask, and the support rules hold.
     pub(super) fn settled_by_classes(&self, full: u64) -> Result<(), String> {
+        let levels: Vec<Vec<u8>> = (0..full.count_ones()).map(|q| self.dust_levels(q)).collect();
         for i in 0..self.cells.len() {
             let Some(x) = self.cells[i] else { continue };
             let p = self.pos(i);
@@ -277,7 +333,7 @@ impl Grid {
                 Ty::Lever => true,
                 Ty::Torch => x.c == full & !self.block_mask(step(p, x.dir)),
                 Ty::Rep => x.c == self.rep_input_mask(p, x.dir),
-                Ty::Dust => !self.has_dust_neighbor(p) && x.c == self.drive_mask(p),
+                Ty::Dust => levels.iter().enumerate().all(|(q, lv)| (lv[i] > 0) == (x.c >> q & 1 == 1)),
                 Ty::Solid => self.block_mask(p) == x.c && self.strong_mask(p) == x.h,
             };
             if !ok {
@@ -347,6 +403,44 @@ impl Grid {
             }
         }
         None
+    }
+
+    /// Dust that feeds dust has the same class (Lean `Wit.noDecayCheck`).
+    pub(super) fn wires_one_class(&self) -> bool {
+        let dusts: Vec<usize> = (0..self.cells.len()).filter(|&i| self.dust(self.pos(i))).collect();
+        dusts.iter().all(|&i| {
+            dusts.iter().all(|&j| {
+                i == j || self.feeds(self.pos(i), self.pos(j)) != Some(true) || self.cells[i].unwrap().c == self.cells[j].unwrap().c
+            })
+        })
+    }
+
+    /// The box rules of the free-pin Φ instance that the classes do not decide
+    /// (`TreeLibraryPhi`: `boundaryB`, `noSwitchSideCheck`, `repeaterBoxCheck`,
+    /// `noLockCheck`).
+    pub(super) fn phi_rules_ok(&self) -> bool {
+        let inside = |p: [i32; 3]| self.idx(p).is_some();
+        (0..self.cells.len()).all(|i| {
+            let Some(x) = self.cells[i] else { return true };
+            let p = self.pos(i);
+            match x.ty {
+                Ty::Lever => {
+                    let boundary = p[0] == 0 || p[1] == 0 || p[0] == self.dim[0] - 1 || p[1] == self.dim[1] - 1;
+                    boundary
+                        && (0..6u8).all(|d| {
+                            let b = step(p, d);
+                            let torch = ATTACH.iter().any(|&a| self.at(step(b, opp(a))).is_some_and(|t| t.ty == Ty::Torch && t.dir == a));
+                            let rep = self.solid(b) && (0..4u8).any(|e| self.at(step(b, e)).is_some_and(|r| r.ty == Ty::Rep && r.dir == opp(e)));
+                            d == x.dir || (!torch && !rep)
+                        })
+                }
+                Ty::Rep => {
+                    let out = step(p, opp(x.dir));
+                    inside(step(p, x.dir)) && inside(out) && !perp(x.dir).iter().any(|&q| self.at(out).is_some_and(|r| r.ty == Ty::Rep && r.dir == q))
+                }
+                _ => true,
+            }
+        })
     }
 
     /// Rows `(x, y, z, kind, class)` of the occupied cells.
@@ -509,6 +603,12 @@ pub(super) struct Embedder<'a> {
     placed: Vec<usize>,
     max_visits: u64,
     res: EmbedResult,
+    /// The extra rules of the free-pin Φ instance (`TreeLibraryPhi.phiWitOkσ`): levers on
+    /// the horizontal box boundary, no torch or read repeater on a block beside a lever
+    /// (other than its own), repeaters inside the box, no repeater lock.
+    phi: bool,
+    /// The output placed first (on every cell of a mirror quadrant).
+    first: usize,
 }
 
 impl<'a> Embedder<'a> {
@@ -524,7 +624,21 @@ impl<'a> Embedder<'a> {
             placed: Vec::new(),
             max_visits,
             res: EmbedResult::default(),
+            phi: false,
+            first: 0,
         }
+    }
+
+    /// Start from output `first` instead of output 0.
+    pub(super) fn with_first_output(mut self, first: usize) -> Self {
+        self.first = first;
+        self
+    }
+
+    /// Enforce the free-pin Φ rules (see the `phi` field).
+    pub(super) fn with_phi(mut self, phi: bool) -> Self {
+        self.phi = phi;
+        self
     }
 
     fn full(&self) -> u64 {
@@ -574,8 +688,10 @@ impl<'a> Embedder<'a> {
         }
         match x.ty {
             Ty::Dust => {
+                // Flat neighbours always read each other: a wire has one class (in both
+                // modes: the relation runs both ways and lit dust never decays to 0).
                 for d in 0..4u8 {
-                    if g.dust(step(p, d)) {
+                    if g.at(step(p, d)).is_some_and(|y| y.ty == Ty::Dust && y.c != x.c) {
                         return false;
                     }
                 }
@@ -624,6 +740,12 @@ impl<'a> Embedder<'a> {
                     if y.ty == Ty::Rep && y.dir == x.dir && y.c != x.c {
                         return false;
                     }
+                }
+            }
+            Ty::Lever if self.phi => {
+                let dim = g.dim;
+                if !(p[0] == 0 || p[1] == 0 || p[0] == dim[0] - 1 || p[1] == dim[1] - 1) {
+                    return false;
                 }
             }
             _ => {}
@@ -677,6 +799,23 @@ impl<'a> Embedder<'a> {
         m
     }
 
+    /// The placed dust connected to dust `i` (Lean `dustNeighbors`, current geometry).
+    fn dust_comp(&self, i: usize) -> Vec<usize> {
+        let g = &self.grid;
+        let mut comp = vec![i];
+        let mut k = 0;
+        while k < comp.len() {
+            for n in g.dust_neighbors(g.pos(comp[k])) {
+                let j = g.idx(n).unwrap();
+                if !comp.contains(&j) {
+                    comp.push(j);
+                }
+            }
+            k += 1;
+        }
+        comp
+    }
+
     fn demand_of(&self, i: usize) -> Option<Demand> {
         let g = &self.grid;
         let x = g.cells[i].unwrap();
@@ -688,7 +827,8 @@ impl<'a> Embedder<'a> {
         }
         match x.ty {
             Ty::Dust => {
-                let miss = x.c & !self.dust_promise(p);
+                let promise = self.dust_comp(i).iter().fold(0, |m, &j| m | self.dust_promise(g.pos(j)));
+                let miss = x.c & !promise;
                 (miss != 0).then(|| Demand::DustBit(i, miss & miss.wrapping_neg()))
             }
             Ty::Solid => {
@@ -759,33 +899,63 @@ impl<'a> Embedder<'a> {
             }
             Demand::DustBit(i, bit) => {
                 let x = g.cells[i].unwrap();
-                let p = g.pos(i);
                 let fits = |c: u64| c & bit != 0 && self.dust_src_ok(c, x.c);
                 let ts = self.items(Kind::T, |c, _| fits(c));
                 let rs = self.items(Kind::R, |c, _| fits(c));
                 let ss = self.items(Kind::S, |_, h| fits(h));
                 let ls = self.levers(fits);
-                for e in 0..6u8 {
-                    if e == DOWN {
-                        continue;
-                    }
-                    let n = step(p, e);
-                    let Some(j) = self.empty(n) else { continue };
-                    torches_at(&mut out, n, &ts, Some(p));
-                    for &(item, c) in &ls {
-                        for a in ATTACH {
-                            if step(n, a) != p {
-                                out.push((j, cell(Ty::Lever, a, c, 0), item));
+                // A source beside any dust of the wire.
+                let comp = self.dust_comp(i);
+                for &ci in &comp {
+                    let p = g.pos(ci);
+                    for e in 0..6u8 {
+                        if e == DOWN {
+                            continue;
+                        }
+                        let n = step(p, e);
+                        let Some(j) = self.empty(n) else { continue };
+                        torches_at(&mut out, n, &ts, Some(p));
+                        for &(item, c) in &ls {
+                            for a in ATTACH {
+                                if step(n, a) != p {
+                                    out.push((j, cell(Ty::Lever, a, c, 0), item));
+                                }
                             }
                         }
-                    }
-                    if e < 4 {
-                        for &(item, c, _) in &rs {
-                            out.push((j, cell(Ty::Rep, e, c, 0), item));
+                        if e < 4 {
+                            for &(item, c, _) in &rs {
+                                out.push((j, cell(Ty::Rep, e, c, 0), item));
+                            }
+                        }
+                        for &(item, c, h) in &ss {
+                            out.push((j, cell(Ty::Solid, 0, c, h), item));
                         }
                     }
-                    for &(item, c, h) in &ss {
-                        out.push((j, cell(Ty::Solid, 0, c, h), item));
+                }
+                // Or extend the wire by one more dust of the same node: flat, up a stair
+                // onto a placed block, or down a stair past an empty cell.
+                if let Some(k) = self.nodes.iter().position(|n| n.kind == Kind::D && n.c == x.c) {
+                    let mut seen = Vec::new();
+                    for &ci in &comp {
+                        let p = g.pos(ci);
+                        for d in 0..4u8 {
+                            let n = step(p, d);
+                            let mut sites = vec![n];
+                            if g.solid(n) && !g.solid(step(p, UP)) {
+                                sites.push(step(n, UP));
+                            }
+                            if self.empty(n).is_some() {
+                                sites.push(step(n, DOWN));
+                            }
+                            for q in sites {
+                                if let Some(j) = self.empty(q) {
+                                    if !seen.contains(&j) {
+                                        seen.push(j);
+                                        out.push((j, cell(Ty::Dust, 0, x.c, 0), Item::Node(k)));
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -845,10 +1015,22 @@ impl<'a> Embedder<'a> {
                 }
             }
             Demand::Output(o) => {
-                for j in 0..g.cells.len() {
-                    if g.cells[j].is_some() {
-                        continue;
-                    }
+                // Every empty cell, nearest to the placed cells first (a later output
+                // shares nodes with what is placed, so it is usually close).
+                let dist = |j: usize| {
+                    let q = g.pos(j);
+                    self.placed
+                        .iter()
+                        .map(|&k| {
+                            let r = g.pos(k);
+                            (q[0] - r[0]).abs() + (q[1] - r[1]).abs() + (q[2] - r[2]).abs()
+                        })
+                        .min()
+                        .unwrap_or(0)
+                };
+                let mut js: Vec<(i32, usize)> = (0..g.cells.len()).filter(|&j| g.cells[j].is_none()).map(|j| (dist(j), j)).collect();
+                js.sort();
+                for (_, j) in js {
                     out.extend(self.output_cells(j, o));
                 }
             }
@@ -945,7 +1127,7 @@ impl<'a> Embedder<'a> {
         }
         self.res.complete_candidates += 1;
         let g = &self.grid;
-        if g.settled_by_classes(self.full()).is_err() || g.stages().is_none() {
+        if g.settled_by_classes(self.full()).is_err() || g.stages().is_none() || !g.wires_one_class() || (self.phi && !g.phi_rules_ok()) {
             return;
         }
         if self.inst.simulate(g).is_ok() {
@@ -956,7 +1138,7 @@ impl<'a> Embedder<'a> {
     /// Search with the first output on every cell of one mirror quadrant (the physics is
     /// invariant under the x and y box mirrors).
     pub(super) fn run(mut self) -> EmbedResult {
-        let o = self.inst.outputs[0].1;
+        let o = self.inst.outputs[self.first].1;
         let dim = self.grid.dim;
         'outer: for i in 0..self.grid.cells.len() {
             let p = self.grid.pos(i);
@@ -1029,6 +1211,63 @@ pub(super) fn lean_rows(g: &Grid) -> String {
         rows.push(format!("(⟨{}, {}, {}⟩, {b}, {}, {})", p[0], p[1], p[2], x.c, stage[i]));
     }
     rows.join(",\n    ")
+}
+
+/// The dust level table of a witness for Lean `WitL.lv` (empty when every lit dust is at 15).
+pub(super) fn lean_levels(g: &Grid, full: u64) -> String {
+    let rows: Vec<String> = g
+        .level_table(full)
+        .iter()
+        .map(|(i, lv)| {
+            let p = g.pos(*i);
+            let l: Vec<String> = lv.iter().map(|v| v.to_string()).collect();
+            format!("(⟨{}, {}, {}⟩, [{}])", p[0], p[1], p[2], l.join(", "))
+        })
+        .collect();
+    format!("[{}]", rows.join(", "))
+}
+
+/// The witness as `TreeLibraryPhi` cells (`(position, SearchSpec.kindOf code)`) and the
+/// lever bit map `σ` (input index per lever, levers in `Box.cells` order: `x`, then `y`,
+/// then `z`).
+pub(super) fn lean_phi_cells(g: &Grid, inputs: &[u64]) -> (String, String) {
+    let mut cells = Vec::new();
+    let mut levers = Vec::new();
+    for i in 0..g.cells.len() {
+        let Some(x) = g.cells[i] else { continue };
+        let p = g.pos(i);
+        let wall = |d: u8| match d {
+            EAST => 0,
+            WEST => 1,
+            SOUTH => 2,
+            NORTH => 3,
+            _ => unreachable!(),
+        };
+        let code = match x.ty {
+            Ty::Solid => 1,
+            Ty::Dust => 2,
+            Ty::Torch => {
+                if x.dir == DOWN {
+                    3
+                } else {
+                    4 + wall(x.dir)
+                }
+            }
+            Ty::Rep => 8 + wall(x.dir),
+            Ty::Lever => {
+                levers.push((p[0], p[1], p[2], inputs.iter().position(|&m| m == x.c).unwrap()));
+                if x.dir == DOWN {
+                    12
+                } else {
+                    13 + wall(x.dir)
+                }
+            }
+        };
+        cells.push(format!("(⟨{}, {}, {}⟩, {code})", p[0], p[1], p[2]));
+    }
+    levers.sort();
+    let sigma: Vec<String> = levers.iter().map(|l| l.3.to_string()).collect();
+    (format!("[{}]", cells.join(", ")), format!("[{}]", sigma.join(", ")))
 }
 
 #[cfg(test)]
@@ -1119,7 +1358,8 @@ mod tests {
     /// The embedder's witnesses (`docs/survivor_witness.md`): `(instance, box, blocks,
     /// rows)`. Each passes the class-level S0 check, has a `GateAcyclic` stage, has the
     /// stated block count and passes the simulator (every case, every transition, torch
-    /// burnout). The Lean twins are `SurvivorWitness.{xnor15, and3_12, mux17, muxD18}`.
+    /// burnout). The Lean twins are `SurvivorWitness.{xnor15, and3_12, mux17, muxD18,
+    /// haM18}` and `SurvivorWitnessPhi.muxD18b` (the second 18-block MUX, Φ box rules on).
     pub(super) fn witnesses() -> Vec<(&'static str, [i32; 3], usize, Vec<(usize, usize, usize, CellKind, u64)>)> {
         use CellKind::*;
         use Direction::*;
@@ -1128,7 +1368,37 @@ mod tests {
         ("and3", [3, 6, 4], 12, vec![(0, 0, 0, Torch(East), 128), (1, 0, 0, Solid, 127), (2, 0, 0, Solid, 240), (0, 1, 0, Switch(East), 170), (1, 1, 0, Solid, 170), (2, 1, 0, Switch(South), 240), (0, 0, 1, Torch(North), 51), (1, 0, 1, Dust, 127), (2, 0, 1, Torch(Bottom), 15), (0, 1, 1, Solid, 204), (1, 1, 1, Torch(Bottom), 85), (0, 2, 1, Switch(South), 204)]),
         ("mux", [3, 6, 4], 17, vec![(0, 0, 0, Solid, 202), (0, 0, 1, Dust, 202), (1, 0, 1, Torch(East), 10), (2, 0, 1, Solid, 245), (0, 1, 1, Torch(North), 192), (0, 2, 1, Solid, 63), (0, 3, 1, Solid, 204), (1, 3, 1, Switch(West), 204), (1, 0, 2, Torch(North), 85), (2, 0, 2, Dust, 245), (1, 1, 2, Solid, 170), (2, 1, 2, Switch(North), 240), (0, 2, 2, Dust, 63), (1, 2, 2, Torch(East), 15), (2, 2, 2, Solid, 240), (0, 3, 2, Torch(Bottom), 51), (1, 1, 3, Switch(Bottom), 170)]),
         ("mux", [3, 6, 4], 18, vec![(1, 0, 0, Torch(North), 85), (1, 1, 0, Solid, 170), (2, 1, 0, Switch(West), 170), (0, 0, 1, Torch(East), 10), (1, 0, 1, Solid, 245), (1, 1, 1, Repeater(North), 240), (2, 1, 1, Torch(North), 15), (1, 2, 1, Switch(East), 240), (2, 2, 1, Solid, 240), (1, 3, 1, Switch(East), 204), (2, 3, 1, Solid, 204), (0, 0, 2, Solid, 202), (1, 0, 2, Repeater(East), 192), (2, 0, 2, Torch(North), 192), (2, 1, 2, Solid, 63), (2, 2, 2, Repeater(North), 51), (2, 3, 2, Torch(Bottom), 51), (0, 0, 3, Dust, 202)]),
+        ("mux", [3, 6, 4], 18, vec![(0, 1, 0, Torch(North), 85), (0, 2, 0, Solid, 170), (0, 3, 0, Switch(South), 170), (0, 0, 1, Torch(North), 10), (0, 1, 1, Solid, 245), (0, 2, 1, Repeater(North), 240), (1, 2, 1, Torch(North), 15), (0, 3, 1, Switch(East), 240), (1, 3, 1, Solid, 240), (1, 4, 1, Solid, 204), (2, 4, 1, Switch(West), 204), (0, 0, 2, Solid, 202), (0, 1, 2, Repeater(North), 192), (0, 2, 2, Torch(East), 192), (1, 2, 2, Solid, 63), (1, 3, 2, Repeater(North), 51), (1, 4, 2, Torch(Bottom), 51), (0, 0, 3, Dust, 202)]),
+        ("half_adder", [3, 6, 4], 18, vec![(1, 0, 0, Solid, 6), (1, 0, 1, Dust, 6), (2, 0, 1, Torch(North), 2), (2, 1, 1, Solid, 13), (0, 0, 2, Solid, 11), (1, 0, 2, Torch(West), 4), (0, 1, 2, Solid, 12), (1, 1, 2, Switch(West), 12), (2, 1, 2, Dust, 13), (0, 2, 2, Solid, 7), (1, 2, 2, Torch(West), 8), (0, 0, 3, Dust, 11), (1, 0, 3, Switch(North), 10), (0, 1, 3, Torch(Bottom), 3), (1, 1, 3, Solid, 10), (2, 1, 3, Torch(West), 5), (0, 2, 3, Dust, 7), (1, 2, 3, Torch(South), 5)]),
         ]
+    }
+
+    /// A dust wire (track W2): an inverter whose output dust is lit through another dust
+    /// (level 14). The class-level check reads the level off the wire, the simulator
+    /// agrees, and the level table is what Lean `SurvivorWitness.wireInv` lists.
+    #[test]
+    fn wire_inverter_levels() {
+        use CellKind::*;
+        use Direction::*;
+        let inst = Instance::new(&[("out", "~a")]);
+        let rows = vec![
+            (0, 0, 1, Solid, 2),
+            (0, 0, 2, Switch(Bottom), 2),
+            (0, 1, 1, Torch(South), 1),
+            (0, 2, 0, Solid, 1),
+            (0, 2, 1, Dust, 1),
+            (0, 3, 0, Solid, 1),
+            (0, 3, 1, Dust, 1),
+        ];
+        let g = grid_of([1, 4, 3], &rows);
+        g.settled_by_classes(inst.full).unwrap();
+        assert!(g.stages().is_some() && g.wires_one_class());
+        inst.simulate(&g).unwrap();
+        let t = g.level_table(inst.full);
+        assert_eq!(t.len(), 1);
+        assert_eq!(g.pos(t[0].0), [0, 3, 1]);
+        assert_eq!(t[0].1, vec![14, 15]);
+        println!("{}\n{}\nLEVELS {}", g.picture(), lean_rows(&g), lean_levels(&g, inst.full));
     }
 
     #[test]
@@ -1211,22 +1481,43 @@ mod tests {
             .map(|v| v.parse().unwrap())
             .collect();
         let max_visits: u64 = std::env::var("SW_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000_000);
+        // `SW_EXTRA=k`: embed the budget-`B` survivors within `B + k` blocks (copies of
+        // nodes, dust wires). `SW_PHI=1`: the free-pin Φ box rules. `SW_SETS=a,b`: only
+        // these survivor indices.
+        let extra: usize = std::env::var("SW_EXTRA").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let phi = env_flag("SW_PHI");
+        // `SW_FIRST=k`: place output `k` first (`NorNetlist` order; the half adder's
+        // outputs are `c` then `s`, so `SW_FIRST=1` starts from the sum).
+        let first: usize = std::env::var("SW_FIRST").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let only: Option<Vec<usize>> = std::env::var("SW_SETS").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect());
         let inst = Instance::new(&assignments(&name));
-        let sets = survivors(&name, merged, budget);
+        // `SW_SURV=xor2 SW_ADD="T(0x8) S(0x7,0x0) D(0x7)"`: embed another instance's
+        // survivors (same inputs) with extra nodes added to every set, a heuristic node
+        // set for a composite circuit (no lower-bound meaning).
+        let surv = std::env::var("SW_SURV").unwrap_or_else(|_| name.clone());
+        let add = parse_nodes(&std::env::var("SW_ADD").unwrap_or_default());
+        let sets: Vec<(Vec<Nd>, usize)> = survivors(&surv, merged, budget)
+            .into_iter()
+            .map(|(mut s, v)| {
+                s.extend(add.iter().copied());
+                (s, v + add.len())
+            })
+            .collect();
         let t = Instant::now();
         let results: Vec<(usize, EmbedResult, f64)> = sets
             .par_iter()
             .enumerate()
+            .filter(|(k, _)| only.as_ref().is_none_or(|o| o.contains(k)))
             .map(|(k, (nodes, _))| {
                 let t = Instant::now();
-                let r = Embedder::new(&inst, merged, nodes, [dim[0], dim[1], dim[2]], budget, max_visits).run();
+                let r = Embedder::new(&inst, merged, nodes, [dim[0], dim[1], dim[2]], budget + extra, max_visits).with_phi(phi).with_first_output(first).run();
                 (k, r, t.elapsed().as_secs_f64())
             })
             .collect();
         let mut found = 0;
         for (k, r, secs) in &results {
             println!(
-                "SWSET {name} merged={merged} budget={budget} set={k} value={} nodes={} found={} blocks={} visits={} complete={} aborted={} time={secs:.3}s [{}]",
+                "SWSET {name} merged={merged} budget={budget}+{extra} phi={phi} set={k} value={} nodes={} found={} blocks={} visits={} complete={} aborted={} time={secs:.3}s [{}]",
                 sets[*k].1,
                 sets[*k].0.len(),
                 r.witness.is_some(),
@@ -1241,10 +1532,13 @@ mod tests {
                 println!("{}", g.picture());
                 println!("RUST {:?}", g.rows());
                 println!("LEAN\n    {}", lean_rows(g));
+                println!("LEVELS {}", lean_levels(g, inst.full));
+                let (cells, sigma) = lean_phi_cells(g, &inst.inputs);
+                println!("PHICELLS {cells}\nPHISIGMA {sigma}");
             }
         }
         println!(
-            "SWSUMMARY {name} merged={merged} budget={budget} box={dim:?} sets={} found={found} aborted={} time={:.3}s",
+            "SWSUMMARY {name} merged={merged} budget={budget}+{extra} phi={phi} box={dim:?} sets={} found={found} aborted={} time={:.3}s",
             sets.len(),
             results.iter().filter(|r| r.1.aborted).count(),
             t.elapsed().as_secs_f64()
