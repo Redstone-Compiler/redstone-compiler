@@ -51,6 +51,8 @@ import RedstoneFormal.Domain.GeoMergedNet
 import RedstoneFormal.CnfSound
 import RedstoneFormal.CnfCompose
 import RedstoneFormal.CnfPhi
+import RedstoneFormal.CnfLate
+import RedstoneFormal.CnfVocab
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.GeoTightMerged
@@ -2499,6 +2501,56 @@ info: 'RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged' depends on
 
 /-- info: 'RedstoneFormal.CnfGround.no_phi_layout_of_lrat_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms CnfGround.no_phi_layout_of_lrat_wf
+
+/-! ## V-CNF3: `LateHold` proved, the lex-leader part of `Vocab` dropped (`CnfLate.lean`, `CnfVocab.lean`) -/
+
+/-- info: 'RedstoneFormal.CnfGround.mem_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.mem_cells
+
+/-- info: 'RedstoneFormal.CnfGround.contrib_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.contrib_sound
+
+/-- info: 'RedstoneFormal.CnfGround.contrib_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.contrib_complete
+
+/-- info: 'RedstoneFormal.CnfGround.feedTuples_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.feedTuples_eval
+
+/-- info: 'RedstoneFormal.CnfGround.feedTuples_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.feedTuples_complete
+
+/-- info: 'RedstoneFormal.CnfGround.late_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.late_hold
+
+/-- info: 'RedstoneFormal.CnfGround.lateHold_of_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.lateHold_of_phi
+
+/-- info: 'RedstoneFormal.CnfGround.no_phi_layout_of_lrat_wf'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_phi_layout_of_lrat_wf'
+
+/-- info: 'RedstoneFormal.CnfGround.VocabCore.map' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.VocabCore.map
+
+/-- info: 'RedstoneFormal.CnfGround.cost_map' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.cost_map
+
+/-- info: 'RedstoneFormal.CnfGround.phiInst_map' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.phiInst_map
+
+/-- info: 'RedstoneFormal.CnfGround.lexLe_get' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.lexLe_get
+
+/-- info: 'RedstoneFormal.CnfGround.mirrorLex_of_key' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.mirrorLex_of_key
+
+/-- info: 'RedstoneFormal.CnfGround.exists_mirrorLex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.exists_mirrorLex
+
+/-- info: 'RedstoneFormal.CnfGround.within_iff_mirrorLex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.within_iff_mirrorLex
+
+/-- info: 'RedstoneFormal.CnfGround.no_phiInst_of_lrat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms CnfGround.no_phiInst_of_lrat
 /-! ## Fast S3 checker (`SearchCheckFast.lean`) -/
 
 /-- info: 'RedstoneFormal.Search.Fast.parAll_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
