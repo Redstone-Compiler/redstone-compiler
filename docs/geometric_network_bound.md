@@ -920,3 +920,120 @@ GEO_CERT_OUT=target/geo-cert-xor GEO_CERT_ONLY=xor2 GEO_CERT_MERGED=0 GEO_CERT_B
 python3 tools/geo_cert/to_lean.py target/geo-cert/*.json   # GeoCertExamples.lean 본문
 cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert-check ../target/geo-cert ../target/geo-cert-xor
 ```
+
+### 14.7 G-cert2: 생존 잎과 더 강한 의무로 XOR2 16 (`GeoCert2.lean`, `GeoCert2Tight.lean`)
+
+2026-12-08 추가(트랙 G-cert2). 14.5의 첫 틈(XOR2 16이 증명서 사슬 밖)을 닫는다. SAT은 쓰지 않는다.
+Lean `formal/RedstoneFormal/Domain/{GeoCert2,GeoCert2Tight}.lean`(네임스페이스 `…Domain.GeoCert2`, `…Domain.TightBB`),
+실행 파일 `lake exe geo-cert2-check`(`formal/GeoCert2Check.lean`), Rust 방출기 `exact/geo_cert.rs`의 `geo_cert2_emit`
+(`#[cfg(test)]`, `#[ignore]`). `sorry`·`native_decide` 없음. 공리 가드는 `Audit.lean` 끝 "Track G-cert2" 절(16개, 표준 공리만;
+`classNet_widen`은 `propext`만).
+
+#### 14.7.1 설계 (논증)
+
+생존 정리(G3–G5b, G-cert2의 `TightBB`)는 `ClassNet`이 아니라 S0 배치/Φ 해에 대한 정리다. 그래서 증명서 검사기는 규칙을
+**뜻 없이** 들고 다니고, 건전성 정리는 규칙의 뜻을 가설로 받는다.
+
+- `Rule tight L R val`. 묶은(tight) 규칙: 모든 노드가 `L` 안이고 `R`이 있으면 `입력 + 노드 수 + 1 ≤ B`.
+  상위집합 규칙: `R`이 있으면 `val ≤ B`.
+- 새 잎 `Tree2.sv i cls`. 경로의 참 노드가 `R`을 포함하면 닫힌다. 묶은 규칙에는 추가 조건이 붙는다: 참 노드가 `L` 안,
+  `cls`가 유효하고 서로소이며 모든 멤버가 `L` 안, `b ≤ 입력 + |참 노드| + |cls| + 1`. `cls`는 나머지 노드에 대한 서로 다른 증인이다.
+  상위집합 규칙은 `b ≤ val`만 본다.
+- `check2_sound` (**증명됨**). `Matches I P`, `ClassNet P net`, `입력 + |net.nodes| ≤ B`, 모든 규칙의 `RuleHolds`, 그리고
+  `checkCert2 I cs b rules t = true`이면 `b ≤ B`이다. `B`는 비용이 아니라 블록 수를 둘 수 있게 열어 둔다.
+- `xorRules_hold` (**증명됨**). XOR2 규칙 13개 모두에 대해 Φ 사영 `proj w (phiSel w pw) 4 cells …`과 `B = blocks w cells`로
+  `RuleHolds`가 성립한다. 규칙은 G3 `phi_xor2_survivor_bound`, G4 `phi_xorC/Da/Dc_bound`, G5a `phi_xorC5/C3_bound`,
+  G5b `phi_xorB_set_bound`/`phi_xorBc_set_bound`/`phi_xorA_set_bound'`(`r∈{2,4}`, `o∈{D6,R6}`), 새 `TightBB.phi_xorBB_bound`에서 온다.
+  사영 노드에서 `norm 4`가 항등이라는 `norm_nodesOf`/`presA_proj`가 다리다.
+- **`phi_cert_bound_default'`** (**증명됨**). `phi_cert_bound_default`와 같은 가설(N=4)에 `I.inputs = [10, 12]`, `I.merged = false`를
+  더한다. 이때 `checkCert2 I cs b xorRules t = true`이면 모든 기본 모드 Φ 해에 대해 `b ≤ blocks w cells`이다.
+
+**더 강한 의무 `rkX`** (모두 Lean이 인스턴스에서 계산한다).
+
+- 순위 블록 절. `blockA`를 순위 의무에도 넣는다(`blockA_ranked`). 근거: 블록 경우의 원천(토치·리피터·기여 더스트)은
+  `case_src_ranked`로 순위가 더 낮다.
+- 기여 절 `csA`(`cs = true`일 때). 블록 `S s h`의 경우 `k`마다 원천이 셋 중 하나다: 토치·리피터 원천, `h ⊆ x ⊆ s`이고 비트 `k`인 더스트
+  `D x`, 비트 `k`이고 `l ⊆ h`인 부착 레버. 건전성은 `ContribStrong`(`GeoInterfere`)에서 온다(`csA_ranked`).
+  기본 모드에서는 `proj_contribStrong`와 `wireRanked_of_phi_default`로 Φ 해에서 유도된다. 병합 모드에는 `ContribStrong`이 없으므로 `cs = false`로 둔다.
+- `rkX_sound`, `validX_sound` (**증명됨**). 빠른 검사기는 `checkCert2Fast_eq : checkCert2Fast … = checkCert2 …`(**증명됨**)이다.
+
+**`TightBB` (새 생존 정리, 증명됨).** `xorNodesBB = {S(6,6), S(10,0), S(11,11), S(12,0), S(13,13), T2–T5, R2, R4, R6, D6, D10, D12}` 안에서
+`S(13,13)`와 `D(10)`을 가진 묶은 배치는 없다(`xorBB_tight_false`). 증명 줄거리는 이렇다.
+
+1. 비트 0을 가진 리피터 클래스가 없고, `T3`은 13에 들어가지 않는다. 그래서 `S(13,13)`의 경우 0 원천은 바로 아래의 `T(5)`다.
+2. `T(5)`는 유일한 클래스 10 블록 `S(10,0)`에 매달린다.
+3. 그 블록 위에는 `D(10)`이 있다(`dust_block`). 그래서 토치는 벽 토치이고, `D(10)`은 `S(13,13)`의 옆 이웃이다(`Tight4.adj_up`).
+4. 따라서 `D(10)`은 경우 0에서 켜진다(`Local.dust_lit_of_strong_adj`). 그런데 클래스 10에는 비트 0이 없다.
+
+이것은 G4 `xorDa_tight_false`의 첫 가지다. Φ 판은 `phi_xorBB_bound`다.
+
+**형식 `geo-cert-text/2`.** 1행은 JSON 헤더이고 키는 `format, name, N, inputs, outputs, merged, vocab, bound, rules ("xor2"|"none"), contrib, table`이다.
+그다음 줄은 노드를 자식 먼저 나열한다: `l C…`(잎, 절은 쉼표로 나눈 원자 번호, 빈 절은 `-`), `v i C…`(생존 잎), `s x`(분기).
+JSON보다 작고 한 줄씩 스트리밍 파싱된다. 규칙 목록은 증명서가 아니라 검사기가 이름으로 고른다(`xorRules` 또는 `[]`).
+
+#### 14.7.2 측정
+
+b16 기본 Φ에서 남는 13노드 집합 수다(`GEO_CERT2_FAILS=1`, **측정**).
+
+| 의무 | 실패 집합 | 탐색 |
+|---|---|---|
+| G-cert 완화 + 생존 규칙 | 150 | 119 s, RSS 5.8 GB |
+| + 기여 절 `csA` | 58 | 46 s |
+| + 순위 블록 절 | 4 (모두 `xorNodesBB`, `S(13,13)`·`D(10)` 포함) | 90 s, RSS 2.8 GB |
+| + `TightBB` 규칙 | **0** | 89 s |
+
+증명서와 검사 결과다(CPU 잠금 안, **측정**).
+
+| 증명서 | 분기 | 노드 | 생존 잎 | 텍스트 | 방출 | 파싱 | 검사 | 최대 RSS(검사) | 결과 |
+|---|---|---|---|---|---|---|---|---|---|
+| `xor2-default-b16` | 20,340,908 | 40,681,817 | 79 | 387 MB | 89 s(RSS 3.7 GB) | 15.1 s | 935.8 s | 3.5 GB | **VERIFIED** |
+| `xor2-merged-b14` | 5,574,012 | 11,148,025 | 0 | 122 MB | 24 s(RSS 0.8 GB) | 4.8 s | 193.7 s | 1.1 GB | **VERIFIED** |
+
+SHA-256은 b16 `affb30c60f133a7ff5710f26cbd2e818c1bc68380cc7bd6e93682412f31744ec`, 병합 b14 `f6967c81c430ed265cfce7075dee3632de4010b547f49337ae6bb8f05fdf574d`다. 증명서는 크기 때문에 커밋하지 않는다.
+
+결론은 둘이다.
+
+- **기본 Φ XOR2 2x6x4의 모든 Φ 해는 블록 ≥ 16**이다. `phi_cert_bound_default'`가 정리이고, 증명서 확인은 실행 파일을 신뢰한
+  **측정**이다(인스턴스 일치는 14.3처럼 **가정**). 생존 정리는 이제 한 사슬 안에 있다.
+- **병합 Φ XOR2의 블록 ≥ 14**는 `phi_cert2_bound_merged`로 얻는다. `GeoMergedNet.phi_projects_to_merged_network`(`WireRanked` 없음) →
+  `classNet_widen`(`ClassNetM`의 `RepSrcM` 간선을 리피터 더스트로 넓혀 `ClassNet`으로) → `check2_sound`로 이어진다. 이것으로 14.5의
+  "병합 모드의 Φ 판 사슬이 없다"가 닫힌다. 같은 파일의 `phi_cert_bound_merged`는 옛 `checkCert`(geo-cert/1) 증명서를 병합 Φ에 잇는다.
+
+#### 14.7.3 b17 (측정 + 외삽)
+
+b17 실패 집합은 73개다(탐색 321 s, RSS 9.5 GB, **측정**).
+
+- 13노드 4개. 위의 BB 집합으로, `TightBB`는 +1만 주므로 16에서 멈춘다. +2(묶은 배치도, 여유 한 칸 배치도 없음)가 필요하다.
+- 14노드 69개. 분류는 다음과 같다.
+
+| 개수 | 특징 노드 |
+|---|---|
+| 16 | `S(11,11)`, `D(12)`, `D(5)`, `R(10)` |
+| 16 | `S(13,13)`, `D(10)`, `D(3)`, `R(12)` |
+| 8 | `S(13,13)`, `D(10)`, `D(12)`, `D(3)`, `S(12,0)` |
+| 8 | `S(11,11)`, `D(10)`, `D(12)`, `D(5)`, `S(10,0)` |
+| 13 | `S(13,13)`, `S(11,11)`, `D(10)`, `D(12)`, `S(10,0)`, `S(12,0)` (±`R10`/`R12`) |
+| 4 | `S(13,13)`, `S(11,11)`, `R(10)`, `R(12)` |
+| 4 | 두 하위 경우: `S(12,0)`+`D(12)`+`R(10)`, 그리고 `S(10,0)`+`D(10)`+`R(12)` |
+
+입력 대칭(`swNode`)으로 짝을 이룬다. 새 생존 정리 묶음(더스트 `D(3)`/`D(5)` 계열, 두 더스트 +2)이 있어야 하므로 이 트랙에서 하지 않았다.
+
+크기를 외삽하면(**논증**), 분기가 `b`마다 약 4배이므로 b17은 약 8천만 분기, 텍스트 약 1.5 GB, 검사 약 1시간, RSS 약 14 GB다
+(b16 실측의 4배). 메모리가 64 GB이므로 형식을 압축하지 않아도 가능한 범위다.
+
+#### 14.7.4 남은 틈
+
+- b17에는 위 73개 집합의 생존 정리가 필요하다.
+- 증명서 확인은 컴파일된 `checkCert2Fast`와 텍스트 파서를 믿는다(커널 `decide` 아님).
+- 인스턴스 일치(`hin`, `hvoc`, `hout'`)는 정리의 가정이다.
+- 병합 모드는 기여 절을 쓸 수 없다(`ContribStrong` 미증명). 그래서 병합 b14 트리는 순위 블록 절만 더해지고 줄지 않는다(G-cert 533만 → G-cert2 557만 분기, **측정**).
+
+#### 14.7.5 재현
+
+```bash
+GEO_CERT2_BOUND=16 GEO_CERT2_FAILS=1 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --lib geo_cert2_emit -- --ignored --nocapture  # 실패 집합만
+GEO_CERT2_BOUND=16 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
+GEO_CERT2_MERGED=1 GEO_CERT2_BOUND=14 GEO_CERT2_OUT=target/geo-cert2-m cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
+cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert2-check ../target/geo-cert2 ../target/geo-cert2-m
+```
+(`GEO_CERT2_CONTRIB=0`은 기여 절을 끄고, `GEO_CERT2_RULES=0`은 규칙을 끈다.)
