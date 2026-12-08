@@ -226,4 +226,36 @@ def parseBin (bs : ByteArray) : Except String (Instance × Nat × Nat × Array (
   if p != bs.size then return .error s!"trailing or truncated data at {p} of {bs.size}"
   return .ok (⟨⟨sx, sy, sz⟩, n, outs.toList.map (maskFn n)⟩, budget, nn, lemmas, built[r]!)
 
+/-! ## The S5 pre-order binary form (`s5-search-tree-bin/1`, Rust `exact/s5_bin.rs`)
+
+Only the header is read here: the instance, the budget, the byte positions of the
+lemmas and of the root. `Search.FastS5.checkFastS5` reads the trees in place and is
+sound for any bytes and positions, so of this form only the header (instance and
+budget) is trusted. -/
+
+def parseBinS5 (bs : ByteArray) : Except String (Instance × Nat × Array Nat × Nat) := Id.run do
+  unless bs.size ≥ 4 && bs[0]! == 83 && bs[1]! == 53 && bs[2]! == 84 && bs[3]! == 66 do
+    return .error "not S5TB"
+  let mut p := 4
+  let ver := vget bs p; p := vnext bs p
+  if ver != 1 then return .error s!"version {ver}"
+  let sx := vget bs p; p := vnext bs p
+  let sy := vget bs p; p := vnext bs p
+  let sz := vget bs p; p := vnext bs p
+  let n := vget bs p; p := vnext bs p
+  let no := vget bs p; p := vnext bs p
+  if no > bs.size then return .error "output count"
+  let mut outs : Array Nat := #[]
+  for _ in [0:no] do
+    outs := outs.push (vget bs p); p := vnext bs p
+  let budget := vget bs p; p := vnext bs p
+  let nl := vget bs p; p := vnext bs p
+  if nl > bs.size then return .error "lemma count"
+  let mut rel : Array Nat := Array.mkEmpty nl
+  for _ in [0:nl] do
+    rel := rel.push (vget bs p); p := vnext bs p
+  let root := vget bs p; p := vnext bs p
+  if p > bs.size then return .error "truncated header"
+  return .ok (⟨⟨sx, sy, sz⟩, n, outs.toList.map (maskFn n)⟩, budget, rel.map (· + p), root + p)
+
 end RedstoneFormal.SearchTreeFormat

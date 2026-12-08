@@ -89,6 +89,15 @@ pub(super) struct World<'a> {
     pub kinds: &'a [u8],
 }
 
+/// A state hint: lit mask over the cells and the levels of the dust cells in cell order.
+pub(super) type HintBin = (u128, Vec<u8>);
+
+/// A state hint as the JSON fragment `[litMask, [levels]]`.
+pub(super) fn hint_json(h: &HintBin) -> String {
+    let lv: Vec<String> = h.1.iter().map(|l| l.to_string()).collect();
+    format!("[{},[{}]]", h.0, lv.join(","))
+}
+
 struct St {
     lit: Vec<bool>,
     level: Vec<u8>,
@@ -330,24 +339,14 @@ impl World<'_> {
     /// `[litMask, [dust levels]]` per lever vector, in Lean `boolVecs` order
     /// (switch `k`, in cell-index order, is bit `k` of the vector's index).
     pub fn hints_json(&self, n: usize, outs: &[u64]) -> Option<String> {
-        let res = self.refute(n, outs)?;
-        let parts: Vec<String> = res
-            .iter()
-            .map(|(st, _)| {
-                let mut mask: u128 = 0;
-                for (i, &l) in st.lit.iter().enumerate() {
-                    if l {
-                        mask |= 1 << i;
-                    }
-                }
-                let lv: Vec<String> = (0..self.kinds.len())
-                    .filter(|&i| self.kinds[i] == DUST)
-                    .map(|i| st.level[i].to_string())
-                    .collect();
-                format!("[{mask},[{}]]", lv.join(","))
-            })
-            .collect();
+        let parts: Vec<String> = self.hints_bin(n, outs)?.iter().map(hint_json).collect();
         Some(format!("[{}]", parts.join(",")))
+    }
+
+    /// `hints_json` as data: one `(litMask, dust levels)` per lever vector.
+    pub fn hints_bin(&self, n: usize, outs: &[u64]) -> Option<Vec<HintBin>> {
+        let res = self.refute(n, outs)?;
+        Some(res.iter().map(|(st, _)| self.state_bin(st)).collect())
     }
 
     /// A diagnostic dump: non-air cells and, per lever vector, settledness and outputs.
@@ -458,24 +457,29 @@ impl World<'_> {
 
     /// `exact_refute` as a certificate hint `[vector, [litMask, [dust levels]]]`.
     pub fn exact_hint_json(&self) -> Option<String> {
+        let (j, h) = self.exact_hint_bin()?;
+        Some(format!("[{j},{}]", hint_json(&h)))
+    }
+
+    /// `exact_hint_json` as data: the lever vector and its state.
+    pub fn exact_hint_bin(&self) -> Option<(usize, HintBin)> {
         let (j, st) = self.exact_refute()?;
-        Some(format!("[{j},{}]", self.state_json(&st)))
+        Some((j, self.state_bin(&st)))
     }
 
     pub fn exact_refuted(&self) -> bool {
         self.exact_refute().is_some()
     }
 
-    fn state_json(&self, st: &St) -> String {
+    fn state_bin(&self, st: &St) -> HintBin {
         let mut mask: u128 = 0;
         for (i, &l) in st.lit.iter().enumerate() {
             if l {
                 mask |= 1 << i;
             }
         }
-        let lv: Vec<String> =
-            (0..self.kinds.len()).filter(|&i| self.kinds[i] == DUST).map(|i| st.level[i].to_string()).collect();
-        format!("[{mask},[{}]]", lv.join(","))
+        let lv: Vec<u8> = (0..self.kinds.len()).filter(|&i| self.kinds[i] == DUST).map(|i| st.level[i]).collect();
+        (mask, lv)
     }
 
     /// The per-lever-vector states (empty for a wrong lever count) when refuted.
