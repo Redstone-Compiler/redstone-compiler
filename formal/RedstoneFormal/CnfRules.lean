@@ -168,14 +168,12 @@ def st (p : Pos) (d : Dir6) : Pos := if I.inside (p.step d) then p.step d else n
 
 def st4 (p : Pos) (d : Dir4) : Pos := I.st p d.toDir6
 
-/-- Grid order of rsdsl `Cell` (x fastest is irrelevant: only sets are compared). -/
-def cells : List Pos := Id.run do
-  let mut out := []
-  for z in List.range I.H do
-    for y in List.range I.L do
-      for x in List.range I.W do
-        out := out ++ [⟨x, y, z⟩]
-  return out
+/-- Grid order of rsdsl `Cell` (x fastest is irrelevant: only sets are compared).
+(V-CNF3: written with `flatMap` instead of nested `for` loops, same list, so that
+membership is provable: `mem_cells`.) -/
+def cells : List Pos :=
+  (List.range I.H).flatMap fun (z : Nat) => (List.range I.L).flatMap fun (y : Nat) =>
+    (List.range I.W).map fun (x : Nat) => (⟨x, y, z⟩ : Pos)
 
 def isSwitchSite (c : Pos) (a : Attach) (k : Nat) : Bool :=
   I.switchSite.any fun (c', a', k') => c' == c && a' == a && k' == k

@@ -78,6 +78,8 @@ import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.CnfSound
 import RedstoneFormal.CnfCompose
 import RedstoneFormal.CnfPhi
+import RedstoneFormal.CnfLate
+import RedstoneFormal.CnfVocab
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
