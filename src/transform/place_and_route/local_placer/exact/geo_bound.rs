@@ -87,6 +87,26 @@ pub(super) struct Options {
     pub(super) max_visits: u64,
 }
 
+/// Every flag off, no visit limit. Write option values as
+/// `Options { <set fields>, ..Options::default() }` so that a new flag does not touch
+/// every literal.
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            support: false,
+            interference: false,
+            torch_support: false,
+            xor_tight: false,
+            xor_tight4: false,
+            xor_slack_b: false,
+            xor_slack_a: false,
+            xor_tight5r: false,
+            merged_rep_src: false,
+            max_visits: 0,
+        }
+    }
+}
+
 /// Result of a search: the exact minimum when the search finished, otherwise the
 /// largest budget proved empty plus one.
 #[derive(Clone, Debug)]
@@ -1210,7 +1230,7 @@ mod tests {
                 let cp = problem(&a, merged);
                 let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
                 let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, xor_tight5r: false, xor_slack_b: false, xor_slack_a: false, merged_rep_src: false, max_visits: 0 }, 41).exact;
+                let en = geo_bound(&p, Options::default(), 41).exact;
                 assert_eq!(en, sat, "{name} merged={merged}");
             }
         }
@@ -1226,7 +1246,7 @@ mod tests {
             let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
             for merged in [false, true] {
                 let p = of_class_problem(&problem(&a, merged));
-                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, xor_tight5r: true, xor_slack_b: true, xor_slack_a: false, merged_rep_src: false, max_visits: 0 };
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, xor_tight5r: true, xor_slack_b: true, ..Options::default() };
                 let v = geo_bound(&p, opt, 41).exact.unwrap();
                 let known = if merged { opt_merged } else { opt_default };
                 assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
@@ -1243,7 +1263,7 @@ mod tests {
         for (name, a) in instances().into_iter().take(5) {
             let known = optima.iter().find(|o| o.0 == name).unwrap().1;
             for (support, interference, torch_support) in [(false, false, false), (true, true, true)] {
-                let base = Options { support, interference, torch_support, xor_tight: false, xor_tight4: false, xor_tight5r: false, xor_slack_b: false, xor_slack_a: false, merged_rep_src: false, max_visits: 0 };
+                let base = Options { support, interference, torch_support, ..Options::default() };
                 let relaxed = Options { merged_rep_src: true, ..base };
                 let pm = of_class_problem(&problem(&a, true));
                 let plain = geo_bound(&pm, base, 41).exact.unwrap();
@@ -1278,7 +1298,7 @@ mod tests {
             xor_slack_a: flag("GEO_XOR_SLACK_A"),
             xor_tight5r: flag("GEO_XOR_TIGHT5R"),
             merged_rep_src: flag("GEO_MERGED_REP"),
-            max_visits: 0,
+            ..Options::default()
         };
         let (sets, stats) = node_sets_within(&p, opt, budget);
         println!("GEOSETS {name} merged={merged} budget={budget} sets={} visits={} time={:.3}s", sets.len(), stats.visits, t.elapsed().as_secs_f64());
@@ -1331,7 +1351,7 @@ mod tests {
                     let xor_tight5r = cfg.as_deref() == Some("t5r");
                     let flag = |n: &str| std::env::var(n).map(|v| v == "1").unwrap_or(false);
                     let (xor_slack_b, xor_slack_a) = (flag("GEO_XOR_SLACK_B"), flag("GEO_XOR_SLACK_A"));
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap }, 41);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap, ..Options::default() }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
                         "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} slack_b={xor_slack_b} slack_a={xor_slack_a} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
