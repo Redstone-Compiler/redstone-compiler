@@ -63,6 +63,8 @@ import RedstoneFormal.SearchCheckFastS5
 import RedstoneFormal.Domain.SurvivorWitness
 import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples
+import RedstoneFormal.Domain.GeoCert2Tight
+import RedstoneFormal.Domain.GeoCert2
 
 /-!
 # Axiom audit
@@ -3142,6 +3144,55 @@ info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on 
 /-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_merged_b4_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.GeoCert.Examples.or2_merged_b4_bound
 
+/-! ## Track G-cert2: survivor leaves and stronger obligations (`Domain/GeoCert2.lean`, `Domain/GeoCert2Tight.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.csA_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.csA_ranked
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.blockA_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.blockA_ranked
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.rkX_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.rkX_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.validX_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.validX_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.check2_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.check2_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.check_nodes_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.check_nodes_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.checkCert2Fast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.checkCert2Fast_eq
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.xorRules_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.xorRules_hold
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.phi_cert_bound_default'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.phi_cert_bound_default'
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.classNet_widen' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.GeoCert2.classNet_widen
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.check_sound_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.check_sound_m
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.phi_cert_bound_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.phi_cert_bound_merged
+
+/-- info: 'RedstoneFormal.Domain.GeoCert2.phi_cert2_bound_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.GeoCert2.phi_cert2_bound_merged
+
+/-- info: 'RedstoneFormal.Domain.TightBB.xorBB_tight_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightBB.xorBB_tight_false
+
+/-- info: 'RedstoneFormal.Domain.TightBB.xorBB_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightBB.xorBB_bound
+
+/-- info: 'RedstoneFormal.Domain.TightBB.phi_xorBB_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.TightBB.phi_xorBB_bound
 /-! ## Track S6: fast S5 checker on pre-order bytes (`SearchCheckFastS5.lean`) -/
 
 /-- info: 'RedstoneFormal.Search.FastS5.allowA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/

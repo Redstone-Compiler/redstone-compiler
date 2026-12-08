@@ -66,6 +66,8 @@ import RedstoneFormal.Domain.SurvivorWitness
 import RedstoneFormal.Domain.GeoCert
 import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples
+import RedstoneFormal.Domain.GeoCert2Tight
+import RedstoneFormal.Domain.GeoCert2
 import RedstoneFormal.SearchCore
 import RedstoneFormal.SearchCheckS1
 import RedstoneFormal.SearchQuota

@@ -61,3 +61,7 @@ root = "OptCheck"
 [[lean_exe]]
 name = "geo-cert-check"
 root = "GeoCertCheck"
+# Track G-cert2: certificates with survivor leaves, text format (see docs/geometric_network_bound.md 14절).
+[[lean_exe]]
+name = "geo-cert2-check"
+root = "GeoCert2Check"
