@@ -76,6 +76,13 @@ pub(super) struct Options {
     /// `XOR_NODES_C + R(5)` or `XOR_NODES_C + R(3)` needs `levers + nodes + 1` blocks.
     /// Subsumes the `XOR_NODES_C` case of `xor_tight4`.
     pub(super) xor_tight5r: bool,
+    /// G6 general lists (`GeoTight6.lean`, `xorA_gen_bound`, `xorB_bound`, `xorBc_gen_bound` and
+    /// their `phi_` versions): on the XOR2 instance, let `L` be the leaf's nodes inside the
+    /// group A universe `xorNodes` (group B: `xorBAll`, or its input mirror). If `L` holds the
+    /// group's five decisive nodes, every projection containing the leaf has
+    /// `levers + |L| + 2` blocks (`|L|` without `R(6)` when `L` has both `D(6)` and `R(6)`).
+    /// Subsumes `xor_slack_a`/`xor_slack_b` (the case `|L| = 13`).
+    pub(super) xor_slack_gen: bool,
     /// Merged mode only: a repeater node `R x` (`x ⊆ d`, ranked before the dust) is a
     /// dust source without a `rep_dust` target, so it adds no cost (`MergedNet.RepSrcM`,
     /// `formal/RedstoneFormal/Domain/GeoMergedNet.lean`). The value is then a lower bound
@@ -101,6 +108,7 @@ impl Default for Options {
             xor_slack_b: false,
             xor_slack_a: false,
             xor_tight5r: false,
+            xor_slack_gen: false,
             merged_rep_src: false,
             max_visits: 0,
         }
@@ -277,6 +285,29 @@ const XOR_SET_A: [(Kind, u64, u64); 11] = [
 /// The G5b completions: `R(r)` for `r ∈ {2, 4}` and the output `D(6)` or `R(6)`.
 const XOR_SET_REP: [(Kind, u64, u64); 2] = [(Kind::R, 2, 0), (Kind::R, 4, 0)];
 const XOR_SET_OUT: [(Kind, u64, u64); 2] = [(Kind::D, 6, 0), (Kind::R, 6, 0)];
+
+/// `Tight5.xorBAll`: the group B node universe (lever `a`'s side).
+const XOR_B_ALL: [(Kind, u64, u64); 15] = [
+    (Kind::S, 6, 6),
+    (Kind::S, 10, 0),
+    (Kind::S, 11, 11),
+    (Kind::S, 12, 12),
+    (Kind::S, 13, 13),
+    (Kind::T, 2, 0),
+    (Kind::T, 3, 0),
+    (Kind::T, 4, 0),
+    (Kind::T, 5, 0),
+    (Kind::D, 10, 0),
+    (Kind::R, 12, 0),
+    (Kind::R, 2, 0),
+    (Kind::R, 4, 0),
+    (Kind::R, 6, 0),
+    (Kind::D, 6, 0),
+];
+
+/// The decisive nodes of `xorA_gen_bound` and `xorB_bound`.
+const XOR_REQ_A: [(Kind, u64, u64); 5] = [(Kind::S, 13, 13), (Kind::S, 11, 11), (Kind::S, 12, 12), (Kind::S, 10, 10), (Kind::S, 6, 6)];
+const XOR_REQ_B: [(Kind, u64, u64); 5] = [(Kind::S, 13, 13), (Kind::S, 11, 11), (Kind::S, 12, 12), (Kind::D, 10, 0), (Kind::S, 6, 6)];
 
 /// `Tight4.swM`: swap cases 1 and 2 (inputs `a`, `b`) in a 4-case mask.
 fn swap_ab(m: u64) -> u64 {
@@ -582,6 +613,9 @@ impl<'a> Search<'a> {
         if let Some(n) = self.xor_slack(&st) {
             value = value.max(self.p.inputs.len() + n + 2);
         }
+        if let Some(n) = self.xor_slack_gen(&st) {
+            value = value.max(self.p.inputs.len() + n + 2);
+        }
         if value < self.best {
             if let Some(sets) = self.collect.as_mut() {
                 let mut key = st.nodes.clone();
@@ -662,6 +696,39 @@ impl<'a> Search<'a> {
             }
         }
         None
+    }
+
+    /// The general-list G6 rule (`xor_slack_gen`): the largest `|L|` over the three universes
+    /// (`xorNodes`, `xorBAll`, mirrored `xorBAll`) whose decisive nodes the leaf holds.
+    fn xor_slack_gen(&self, st: &State) -> Option<usize> {
+        if !self.opt.xor_slack_gen {
+            return None;
+        }
+        let mut inputs = self.p.inputs.clone();
+        inputs.sort();
+        if self.p.cases != 4 || inputs != [0xa, 0xc] {
+            return None;
+        }
+        let key = |x: &Nd| (x.kind, x.c, x.h);
+        let mirror = |(k, c, h): (Kind, u64, u64)| (k, swap_ab(c), swap_ab(h));
+        let count = |nodes: &[(Kind, u64, u64)], universe: &[(Kind, u64, u64)], req: &[(Kind, u64, u64)]| {
+            let l: Vec<_> = nodes.iter().copied().filter(|x| universe.contains(x)).collect();
+            if !req.iter().all(|r| l.contains(r)) {
+                return None;
+            }
+            let both = l.contains(&(Kind::D, 6, 0)) && l.contains(&(Kind::R, 6, 0));
+            Some(l.len() - usize::from(both))
+        };
+        let nodes: Vec<_> = st.nodes.iter().map(key).collect();
+        let mirrored: Vec<_> = nodes.iter().copied().map(mirror).collect();
+        [
+            count(&nodes, &XOR_NODES, &XOR_REQ_A),
+            count(&nodes, &XOR_B_ALL, &XOR_REQ_B),
+            count(&mirrored, &XOR_B_ALL, &XOR_REQ_B),
+        ]
+        .into_iter()
+        .flatten()
+        .max()
     }
 
     /// The hypotheses of the G5a tight theorems (`GeoTight5R.lean`): on the XOR2 instance, the
@@ -1246,7 +1313,7 @@ mod tests {
             let (_, opt_default, opt_merged) = *optima.iter().find(|o| o.0 == name).unwrap();
             for merged in [false, true] {
                 let p = of_class_problem(&problem(&a, merged));
-                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, xor_tight5r: true, xor_slack_b: true, ..Options::default() };
+                let opt = Options { support: true, interference: true, torch_support: true, xor_tight: true, xor_tight4: true, xor_tight5r: true, xor_slack_b: true, xor_slack_gen: true, ..Options::default() };
                 let v = geo_bound(&p, opt, 41).exact.unwrap();
                 let known = if merged { opt_merged } else { opt_default };
                 assert!(v <= known, "{name} merged={merged}: bound {v} exceeds optimum {known}");
@@ -1297,6 +1364,7 @@ mod tests {
             xor_slack_b: flag("GEO_XOR_SLACK_B"),
             xor_slack_a: flag("GEO_XOR_SLACK_A"),
             xor_tight5r: flag("GEO_XOR_TIGHT5R"),
+            xor_slack_gen: flag("GEO_XOR_SLACK_GEN"),
             merged_rep_src: flag("GEO_MERGED_REP"),
             ..Options::default()
         };
@@ -1351,10 +1419,11 @@ mod tests {
                     let xor_tight5r = cfg.as_deref() == Some("t5r");
                     let flag = |n: &str| std::env::var(n).map(|v| v == "1").unwrap_or(false);
                     let (xor_slack_b, xor_slack_a) = (flag("GEO_XOR_SLACK_B"), flag("GEO_XOR_SLACK_A"));
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap, ..Options::default() }, 41);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap, xor_slack_gen: flag("GEO_XOR_SLACK_GEN"), ..Options::default() }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} slack_b={xor_slack_b} slack_a={xor_slack_a} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} slack_b={xor_slack_b} slack_a={xor_slack_a} slack_gen={} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        flag("GEO_XOR_SLACK_GEN"),
                         r.exact,
                         r.lower,
                         r.stats.visits,

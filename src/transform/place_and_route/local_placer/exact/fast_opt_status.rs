@@ -93,6 +93,7 @@ fn lean_backed(merged: bool, max_visits: u64) -> Options {
         xor_tight5r: !merged,
         xor_slack_b: !merged,
         xor_slack_a: !merged,
+        xor_slack_gen: !merged,
         merged_rep_src: merged,
         max_visits,
         ..Options::default()
