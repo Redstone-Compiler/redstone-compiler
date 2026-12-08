@@ -458,16 +458,10 @@ def St.family (S : St) (I : Inst) (T : Tables) (fam : Family) : St :=
   { S with stats := S.stats.push (fam.1, ok, bad, msg) }
 
 /-- `Feeds` tuples: contributions grouped by key in first-contribution order. -/
-def feedTuples (I : Inst) : List ((Pos × Pos × Source × Sink) × RF) := Id.run do
-  let mut order : Array (Pos × Pos × Source × Sink) := #[]
-  let mut parts : Std.HashMap String (List RF) := {}
-  for ((s, t, f, j), r) in feedContribs I do
-    if I.inside s && I.inside t then
-      let k := (Atom.contrib s t f j).key
-      if !parts.contains k then order := order.push (s, t, f, j)
-      parts := parts.insert k (parts.getD k [] ++ [r])
-  return order.toList.map fun (s, t, f, j) =>
-    ((s, t, f, j), RF.named (.or (parts.getD (Atom.contrib s t f j).key [])))
+def feedTuples (I : Inst) : List ((Pos × Pos × Source × Sink) × RF) :=
+  let ins := (feedContribs I).filter fun x => I.inside x.1.1 && I.inside x.1.2.1
+  (ins.map (·.1)).eraseDups.map fun key =>
+    (key, RF.named (.or ((ins.filter fun x => decide (x.1 = key)).map (·.2))))
 
 /-! ## The whole check -/
 
