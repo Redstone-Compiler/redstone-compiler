@@ -647,7 +647,7 @@ mod tests {
                 let p = problem(&a, merged);
                 let inst = Inst::of_geo(&p);
                 let (b, _, _) = best_bound(&inst, 0);
-                let opt = geo_bound::Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, xor_tight5r: false, xor_slack_a: false, xor_slack_b: false, merged_rep_src: false, max_visits: 0 };
+                let opt = geo_bound::Options::default();
                 let en = geo_bound::geo_bound(&p, opt, 41).exact.unwrap();
                 assert_eq!(b, en, "{name} merged={merged}");
             }

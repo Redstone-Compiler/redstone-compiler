@@ -43,6 +43,7 @@ import RedstoneFormal.SearchCheckFast
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
 import RedstoneFormal.Domain.GeoTight5AB
+import RedstoneFormal.Domain.GeoTight6
 import RedstoneFormal.Domain.GeoTight5R
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror
@@ -3139,3 +3140,20 @@ info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on 
 
 /-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_merged_b4_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.GeoCert.Examples.or2_merged_b4_bound
+
+/-! ### Track G6: general-list slack bounds for XOR2 (`Domain/GeoTight6.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.Tight6.xorA_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight6.xorA_gen_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight6.xorBc_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight6.xorBc_gen_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight6.phi_xorA_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight6.phi_xorA_gen_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight6.phi_xorB_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight6.phi_xorB_gen_bound
+
+/-- info: 'RedstoneFormal.Domain.Tight6.phi_xorBc_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.Tight6.phi_xorBc_gen_bound
