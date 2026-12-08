@@ -56,6 +56,7 @@ import RedstoneFormal.Domain.GeoInterfere
 import RedstoneFormal.Domain.GeoTight
 import RedstoneFormal.Domain.GeoTight4
 import RedstoneFormal.Domain.GeoTight5AB
+import RedstoneFormal.Domain.GeoTight6
 import RedstoneFormal.Domain.GeoTight5R
 import RedstoneFormal.Domain.GeoMergedNet
 import RedstoneFormal.Domain.GeoTightMerged
@@ -80,11 +81,14 @@ import RedstoneFormal.Domain.PhiMirror
 import RedstoneFormal.CnfSound
 import RedstoneFormal.CnfCompose
 import RedstoneFormal.CnfPhi
+import RedstoneFormal.CnfLate
+import RedstoneFormal.CnfVocab
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
 import RedstoneFormal.SearchCheckS5
 import RedstoneFormal.SearchCheckFast
+import RedstoneFormal.SearchCheckFastS5
 import RedstoneFormal.SearchTreeFormat
 import RedstoneFormal.TreeLibrary
 import RedstoneFormal.Domain.PhiMirror

@@ -145,8 +145,28 @@ pub(super) struct Config {
     pub mirror: bool,
 }
 
+/// The state hints of a semantic or exact leaf.
+#[derive(Clone, Debug)]
+pub(super) enum Hint {
+    /// `sem`/`comp`: one state per lever vector.
+    States(Vec<s3_sem::HintBin>),
+    /// `xsem`/`xcomp`: a lever vector and its settled, non-exact state.
+    Exact(usize, s3_sem::HintBin),
+}
+
+impl Hint {
+    fn json(&self) -> String {
+        match self {
+            Hint::States(hs) => {
+                format!("[{}]", hs.iter().map(s3_sem::hint_json).collect::<Vec<_>>().join(","))
+            }
+            Hint::Exact(j, h) => format!("[{j},{}]", s3_sem::hint_json(h)),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
-enum Node {
+pub(super) enum Node {
     Bound,
     Budget,
     Levers,
@@ -275,6 +295,8 @@ struct Shared<'a> {
     reach: bool,
     /// S5: every input bit is relevant (the drive leaf's lever end).
     all_rel: bool,
+    /// S6: the lookahead also tries the semantic leaves (`S6_LOOK_SEM=1`).
+    look_sem: bool,
 }
 
 impl Shared<'_> {
@@ -360,7 +382,7 @@ impl Shared<'_> {
     /// Whether `m` (unpropagated) closes at once: dead or a counting leaf after
     /// propagation (the lookahead does not run the semantic leaf).
     fn closes(&self, mut m: Vec<u32>) -> bool {
-        self.prop(&mut m) || self.leaf_with(&m, false).is_some()
+        self.prop(&mut m) || self.leaf_with(&m, self.look_sem).is_some()
     }
 
     /// The groups a split of mask `m` separates. With the semantic leaf, a mask
@@ -440,8 +462,8 @@ struct Emitter<'a, 'b> {
     sh: &'b Shared<'a>,
     nodes: Vec<Node>,
     lemmas: Vec<(Vec<u32>, u32)>,
-    /// State hints of the `sem` leaves (JSON fragments).
-    hints: Vec<String>,
+    /// State hints of the semantic and exact leaves.
+    hints: Vec<Hint>,
     /// S5 drive leaves.
     drives: Vec<XDrv>,
     memo: HashMap<Vec<u32>, u32>,
@@ -552,8 +574,8 @@ impl<'a, 'b> Emitter<'a, 'b> {
             if let Node::Sem(_) = leaf {
                 let kinds = s3_sem::det_world(&masks, self.sh.budget).unwrap();
                 let w = s3_sem::World { size: self.sh.inst.size, kinds: &kinds };
-                let h = w.hints_json(self.sh.inst.n, &self.sh.inst.outs).unwrap();
-                self.hints.push(h);
+                let h = w.hints_bin(self.sh.inst.n, &self.sh.inst.outs).unwrap();
+                self.hints.push(Hint::States(h));
                 return Some(self.push(Node::Sem((self.hints.len() - 1) as u32)));
             }
             if let Node::XDrv(_) = leaf {
@@ -564,21 +586,23 @@ impl<'a, 'b> Emitter<'a, 'b> {
             if let Node::XSem(_) = leaf {
                 let kinds = s3_sem::det_world(&masks, self.sh.budget).unwrap();
                 let w = s3_sem::World { size: self.sh.inst.size, kinds: &kinds };
-                self.hints.push(w.exact_hint_json().unwrap());
+                let (j, h) = w.exact_hint_bin().unwrap();
+                self.hints.push(Hint::Exact(j, h));
                 return Some(self.push(Node::XSem((self.hints.len() - 1) as u32)));
             }
             if let Node::XComp(km, _) = leaf {
                 let kinds = s4_comp::restricted(&masks, km);
                 let w = s3_sem::World { size: self.sh.inst.size, kinds: &kinds };
-                self.hints.push(w.exact_hint_json().unwrap());
+                let (j, h) = w.exact_hint_bin().unwrap();
+                self.hints.push(Hint::Exact(j, h));
                 return Some(self.push(Node::XComp(km, (self.hints.len() - 1) as u32)));
             }
             if let Node::Comp(km, h) = leaf {
                 if h != u32::MAX {
                     let kinds = s4_comp::restricted(&masks, km);
                     let w = s3_sem::World { size: self.sh.inst.size, kinds: &kinds };
-                    let h = w.hints_json(self.sh.inst.n, &self.sh.inst.outs).unwrap();
-                    self.hints.push(h);
+                    let h = w.hints_bin(self.sh.inst.n, &self.sh.inst.outs).unwrap();
+                    self.hints.push(Hint::States(h));
                     return Some(self.push(Node::Comp(km, (self.hints.len() - 1) as u32)));
                 }
             }
@@ -650,12 +674,12 @@ impl<'a, 'b> Emitter<'a, 'b> {
 }
 
 pub(super) struct Cert {
-    nodes: Vec<Node>,
-    lemmas: Vec<(Vec<u32>, u32)>,
-    hints: Vec<String>,
-    drives: Vec<XDrv>,
-    exact: bool,
-    root: u32,
+    pub(super) nodes: Vec<Node>,
+    pub(super) lemmas: Vec<(Vec<u32>, u32)>,
+    pub(super) hints: Vec<Hint>,
+    pub(super) drives: Vec<XDrv>,
+    pub(super) exact: bool,
+    pub(super) root: u32,
     pub stats: Stats,
     pub depth: usize,
     pub tasks: usize,
@@ -707,6 +731,7 @@ fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) ->
         geo: Geo::new(inst.size),
         reach: env_usize("S4_REACH", 1) == 1,
         all_rel: s5_exact::all_rel(inst.n, &inst.outs),
+        look_sem: env_usize("S6_LOOK_SEM", 0) == 1,
     };
     if full && block_bound_supp(n, &fs, FUEL) as usize > budget {
         return Some(Cert {
@@ -753,17 +778,19 @@ fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) ->
     // Merge: task nodes and lemmas, renumbered, then the top phase.
     let mut nodes = Vec::new();
     let mut lemmas = Vec::new();
-    let mut hints: Vec<String> = Vec::new();
+    let mut hints: Vec<Hint> = Vec::new();
     let mut drives: Vec<XDrv> = Vec::new();
     let mut roots = Vec::new();
     let mut stats = Stats::default();
     let mut depth = top.max_depth;
-    for (e, r) in &solved {
+    let mut solved = solved;
+    for (e, r) in solved.iter_mut() {
+        let r = &*r;
         let (no, lo, ho, dro) = (nodes.len() as u32, lemmas.len() as u32, hints.len() as u32, drives.len() as u32);
-        nodes.extend(e.nodes.iter().map(|&n| shift(n, no, lo, ho, dro)));
-        hints.extend(e.hints.iter().cloned());
-        drives.extend(e.drives.iter().cloned());
-        lemmas.extend(e.lemmas.iter().map(|(m, r)| (m.clone(), r + no)));
+        nodes.extend(std::mem::take(&mut e.nodes).into_iter().map(|n| shift(n, no, lo, ho, dro)));
+        hints.append(&mut e.hints);
+        drives.append(&mut e.drives);
+        lemmas.extend(std::mem::take(&mut e.lemmas).into_iter().map(|(m, r)| (m, r + no)));
         roots.push(r + no);
         stats.add(&e.stats);
         depth = depth.max(e.max_depth);
@@ -864,13 +891,13 @@ pub(super) fn write(inst: &Instance, budget: usize, cert: &Cert, path: &Path) {
         match *n {
             Node::Bound => write!(s, "{{\"leaf\":\"bound\",\"fuel\":{FUEL}}}"),
             Node::Quota => write!(s, "{{\"leaf\":\"quota\",\"fuel\":{FUEL}}}"),
-            Node::Sem(h) => write!(s, "{{\"leaf\":\"sem\",\"states\":{}}}", cert.hints[h as usize]),
+            Node::Sem(h) => write!(s, "{{\"leaf\":\"sem\",\"states\":{}}}", cert.hints[h as usize].json()),
             Node::Comp(km, h) => {
-                let st = if h == u32::MAX { "[]" } else { cert.hints[h as usize].as_str() };
+                let st = if h == u32::MAX { "[]".to_string() } else { cert.hints[h as usize].json() };
                 write!(s, "{{\"leaf\":\"comp\",\"cells\":{km},\"states\":{st}}}")
             }
-            Node::XSem(h) => write!(s, "{{\"leaf\":\"xsem\",\"state\":{}}}", cert.hints[h as usize]),
-            Node::XComp(km, h) => write!(s, "{{\"leaf\":\"xcomp\",\"cells\":{km},\"state\":{}}}", cert.hints[h as usize]),
+            Node::XSem(h) => write!(s, "{{\"leaf\":\"xsem\",\"state\":{}}}", cert.hints[h as usize].json()),
+            Node::XComp(km, h) => write!(s, "{{\"leaf\":\"xcomp\",\"cells\":{km},\"state\":{}}}", cert.hints[h as usize].json()),
             Node::XDrv(i) => {
                 let x = &cert.drives[i as usize];
                 let p = |c: usize| { let (a, b, c) = inst.pos(c); format!("[{a},{b},{c}]") };
@@ -1085,6 +1112,7 @@ fn fast_opt_s2_xor_counting_witness() {
         geo: Geo::new(xor.size),
         reach: false,
         all_rel: true,
+        look_sem: false,
     };
     let mut p = m.clone();
     assert!(!sh.prop(&mut p));
@@ -1295,4 +1323,100 @@ fn fast_opt_s5_or132() {
     if let Some(v) = r["verified"].as_bool() {
         assert!(v, "Lean checkS5 accepts it");
     }
+}
+
+fn fast_checker() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/search-check-fast")
+}
+
+/// Search, write `s5-search-tree-bin/1` and run `search-check-fast` (Lean
+/// `checkFastS5`) on it. `S6_KEEP=1` keeps the file.
+fn run_case_s6(name: &str, inst: &Instance, budget: usize, cfg: Config) -> serde_json::Value {
+    let t0 = Instant::now();
+    let cert = search(inst, budget, cfg);
+    let search_s = t0.elapsed().as_secs_f64();
+    let cert = match cert {
+        Ok(c) => c,
+        Err(why) => {
+            return json!({"case": name, "budget": budget, "cert": null, "fail": format!("{why:?}"),
+                          "search_s": search_s, "cap": cfg.cap});
+        }
+    };
+    let dir = out_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(format!("s6-{name}-b{budget}.s5b"));
+    let t1 = Instant::now();
+    let bytes = super::s5_bin::write(inst, budget, &cert, &path).unwrap();
+    let write_s = t1.elapsed().as_secs_f64();
+    let threads = env_usize("S6_CHECK_THREADS", 12);
+    let checked = (fast_checker().exists() && std::env::var_os("S3_NOCHECK").is_none()).then(|| {
+        let t2 = Instant::now();
+        let out = std::process::Command::new(fast_checker())
+            .args(["-t", &threads.to_string(), path.to_str().unwrap()])
+            .output()
+            .unwrap();
+        let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (line.starts_with("VERIFIED"), t2.elapsed().as_secs_f64(), line)
+    });
+    if std::env::var_os("S6_KEEP").is_none() {
+        let _ = std::fs::remove_file(&path);
+    }
+    json!({
+        "case": name, "budget": budget, "nodes": cert.nodes(), "lemmas": cert.lemmas(),
+        "tasks": cert.tasks, "depth": cert.depth, "search_s": search_s, "write_s": write_s, "bytes": bytes,
+        "verified": checked.as_ref().map(|c| c.0), "check_wall_s": checked.as_ref().map(|c| c.1),
+        "checker": checked.map(|c| c.2), "stats": format!("{:?}", cert.stats),
+    })
+}
+
+/// Track S6: small S5 trees through the binary form (A tier at the default-Φ optimum
+/// minus one, NAND2 2x4x3 at 7, also without the static bound, OR2 1x3x2 at 3);
+/// every one must be accepted by the Lean fast checker when it is built.
+#[test]
+fn fast_opt_s6_small() {
+    let threads = env_usize("S2_THREADS", 4);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+    pool.install(|| {
+        let mut cases: Vec<(String, Instance, usize, Leaves)> = a_tier()
+            .into_iter()
+            .map(|(name, inst, b)| (name.to_string(), inst, if name.starts_with("nand2") { 7 } else { b }, Leaves::Exact))
+            .collect();
+        cases.push(("nand2-2x4x3-quota".into(), a_tier().pop().unwrap().1, 7, Leaves::QuotaExact));
+        cases.push(("or2-1x3x2".into(), Instance { size: (1, 3, 2), n: 2, outs: vec![0b1110] }, 3, Leaves::Exact));
+        for (name, inst, b, leaves) in cases {
+            let cfg = Config { leaves, order: Order::Lookahead, lemma_min: 64, task_depth: 6, cap: 50_000_000, mirror: false };
+            let r = run_case_s6(&name, &inst, b, cfg);
+            println!("{r}");
+            assert!(r["nodes"].as_u64().is_some(), "{name} closes");
+            if let Some(v) = r["verified"].as_bool() {
+                assert!(v, "{name}: Lean checkFastS5 accepts it");
+            }
+        }
+    });
+}
+
+/// Track S6: the default-Φ NAND2 2x4x3 optimum 9. Refutes exact layouts with 8
+/// blocks (`S5_NAND_BUDGET`), writes the tree straight to `s5-search-tree-bin/1`
+/// and checks it with `search-check-fast`. `S2_CAP`, `S2_THREADS`, `S3_LEMMA_MIN`,
+/// `S3_TASK_DEPTH`, `S5_ORDER`, `S5_QUOTA` as in `fast_opt_s5_a_tier`.
+#[test]
+#[ignore]
+fn fast_opt_s6_nand() {
+    let cap = env_usize("S2_CAP", 600_000_000);
+    let threads = env_usize("S2_THREADS", 12);
+    let leaves = if env_usize("S5_QUOTA", 0) == 1 { Leaves::QuotaExact } else { Leaves::Exact };
+    let inst = Instance { size: (2, 4, 3), n: 2, outs: vec![0b0111] };
+    let budget = env_usize("S5_NAND_BUDGET", 8);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+    pool.install(|| {
+        let cfg = Config {
+            leaves,
+            order: s5_order(),
+            lemma_min: s3_lemma_min(),
+            task_depth: env_usize("S3_TASK_DEPTH", 6),
+            cap,
+            mirror: false,
+        };
+        println!("{}", run_case_s6("nand2-2x4x3", &inst, budget, cfg));
+    });
 }

@@ -20,6 +20,7 @@ G0(`docs/class_network_projection.md`)의 사영 정리 위에 받침 블록 계
 | 계산 시간 | XOR2 기본 10.4 s, MUX 기본 22.8 s, 반가산기 기본 164 s. SAT(0.3–1.0 s)보다 10–500배 느리다. 1 s 목표 미달 |
 | G2 시작: 국소 간섭 사실 | **증명됨** 6개(`GeoLocal.lean`). 비용 15 XOR 증인 하나를 손으로 없앤다(5절, **논증**) |
 | G2: 간섭 제약 (8절) | **증명됨**(`GeoInterfere.lean`): 기여 가루 `h ⊆ x`, 블록 밑 토치의 받침 위에 가루 없음(`clash` 항). 반가산기 기본 17 → **18**, XOR2 15 그대로(남는 네트워크 36 → 4, 이 4개는 빡빡한 배치 검색으로 없음 → ≥ 16은 **측정 + 논증**) |
+| G6: 일반 목록 여유 규칙 (15절) | **증명됨**(`GeoTight6.lean`). XOR2 예산 17 집합 173 → 167, XOR2는 17 그대로, **XNOR2 기본 15 → 16** |
 
 결론은 **부정적**이다. 받침 블록은 최소 네트워크에서 이미 남는다. 최소 네트워크는 가루마다 맞는 클래스의
 블록을 하나씩 갖고, 리피터는 아무 블록에나 설 수 있다. 그래서 받침 수요가 블록 노드 수를 넘지 않는다.
@@ -1037,3 +1038,103 @@ GEO_CERT2_MERGED=1 GEO_CERT2_BOUND=14 GEO_CERT2_OUT=target/geo-cert2-m cargo tes
 cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert2-check ../target/geo-cert2 ../target/geo-cert2-m
 ```
 (`GEO_CERT2_CONTRIB=0`은 기여 절을 끄고, `GEO_CERT2_RULES=0`은 규칙을 끈다.)
+## 15. G6: 예산 17의 XOR2 노드 집합 (`GeoTight6.lean`)
+
+2026-12-08 추가. 목표는 XOR2 기본 Φ 2x6x4 하한 17 → 18이었다. **목표에 닿지 못했다**: XOR2는 17 그대로다.
+대신 G5b 정리를 일반 목록으로 쓰는 평가기 규칙을 더해 예산 17의 집합 173개 중 6개를 없앴고, 부수 효과로
+**XNOR2 기본 Φ 하한이 15 → 16**이 됐다(정리는 출력에 의존하지 않는다). 남은 167개를 분류하고 막힌 곳을 적는다.
+SAT는 한 번도 돌리지 않았다. 분류 기호는 앞 절과 같다.
+
+### 15.1 준비: `Options::default`
+
+`geo_bound::Options`에 `impl Default`(모든 플래그 끔, `max_visits: 0`)를 두고 저장소의 구조체 리터럴을 모두
+`Options { <켠 필드>, ..Options::default() }`로 바꿨다(`geo_bound.rs`, `fast_opt_status.rs`, `survivor_embed.rs`,
+`geo_cert.rs`, 값은 같다). 새 플래그가 모든 리터럴을 건드려 생기던 병합 충돌을 없애려는 것이다. 별도 커밋이다.
+
+### 15.2 예산 17의 집합 (측정)
+
+`GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=17`
+(`geo_node_sets`, 88 s, 7,103만 방문): 값 17인 집합 **173개**. 모두 값이 정확히 17이다.
+분류는 `tools/geo_bound/g6_classify.py`(장부 계산)로 했다. "여유"는 17블록에서 레버와 노드마다 칸 하나를 빼고 남는 칸 수다.
+
+| 노드 수 | 여유 | 수 | 뜻 |
+|---|---|---|---|
+| 15 | 0 | 76 | 빡빡함(G3–G4 꼴). 노드 목록이 기존 빡빡한 정리(`xorNodes`, `xorNodesC`, `Da/Dc`, `C5/C3`)의 우주 밖 |
+| 14 | 1 | 81 | 여유 칸 하나(G5b 꼴). 13노드 핵심 + 노드 하나, 또는 핵심 없음 |
+| 13 | 2 | 16 | 여유 칸 둘. G5b의 A 4개, B 4개, Bc 4개(값 17은 G5b 규칙)와 BB 4개(레버 블록 둘 다 위에 가루, 값 17은 G2의 `clash` 2) |
+
+173개 중 148개가 13노드 핵심(A = `xorA r o`, B = `xorB r o`, Bc = B의 입력 거울, BB = `S(a,0)`·`D(a)`·`S(c,0)`·`D(c)`)을 포함한다.
+나머지 25개는 핵심이 없다(가루 `D(3)`, `D(5)`, `D(2)`+`D(4)`로 강한 블록을 대신하는 경로 23개, `S(9,9)`+`T(6)`+`T(9)` 2개).
+
+### 15.3 정리 (`GeoTight6.lean`)
+
+G5b의 `xorA_bound`, `xorB_bound`는 13노드 집합에 한정되지 않는다. 우주(`xorNodes` 또는 `xorBAll`) 안의 **아무 목록**
+`L`이 결정적 노드 다섯 개를 가지면 `levers + |L| + 2 ≤ blocks`다. G5b 평가기 규칙은 `|L| = 13`에만 썼다.
+
+| 정리 | 내용 | 상태 |
+|---|---|---|
+| `xorA_gen_bound` | `L ⊆ xorNodes`, `S(13,13)`, `S(11,11)`, `S(12,12)`, `S(10,10)`, `S(6,6)` ∈ `L`, `D(6)`·`R(6)` 둘 다는 아님, 투영이 `L`을 포함 ⇒ `levers + |L| + 2 ≤ blocks`. `TightFreeC` 가정은 G5a 정리로 지움 | **증명됨**(무조건) |
+| `xorBc_gen_bound` | B의 입력 거울을 일반 목록으로: 투영이 `L.map swNode`를 포함하면 같은 하한. 경우 1↔2와 레버를 바꿔 `xorB_bound`에 넘김 | **증명됨**(무조건) |
+| `phi_xorA_gen_bound`, `phi_xorB_gen_bound`, `phi_xorBc_gen_bound` | 기본 Φ 해에 바로 적용(G2와 같은 Φ 가정만) | **증명됨** |
+
+B 쪽 일반 목록은 G5b의 `xorB_bound` 그대로다. 공리 가드 5개(`Audit.lean` "Track G6"), 표준 공리만.
+`sorry`, `native_decide` 없음. 파일 단독 빌드 0.2 s(증명은 G5b 정리에 넘김).
+
+### 15.4 평가기 플래그 `xor_slack_gen`
+
+`Options.xor_slack_gen`(`GEO_XOR_SLACK_GEN=1`): XOR2 레버(`{0xa, 0xc}`)에서 잎 노드 `N`에 대해 `L = N ∩ xorNodes`(A),
+`N ∩ xorBAll`(B), `swap_ab(N) ∩ xorBAll`(Bc)를 만들고, 결정적 노드 다섯 개를 가지면 값을 `levers + |L| + 2`로 올린다
+(`D(6)`, `R(6)`이 둘 다 있으면 `R(6)`을 뺀 길이). 건전성(**논증**): 투영 노드 `R ⊇ N ⊇ L`이라 정리의 가정
+(`L ⊆` 투영)이 선다. `xor_slack_a`/`xor_slack_b`(`|L| = 13`)를 포함한다. `fast_opt_status.rs`의 `lean_backed`가
+기본 모드에서 켠다. `interference_bound_within_known_optima_small`(새 플래그 켬),
+`enumeration_matches_sat_class_bound_small`, `merged_rep_src_is_a_relaxation_small`이 통과한다(**측정**).
+
+| 인스턴스 (기본 Φ) | G5b (13.3절) | G6 `t5r` + slack A/B + gen (시간) | 알려진 최적 |
+|---|---|---|---|
+| NOT / NOR2 / OR2 / AND2 / NAND2 / AND3 | 3 / 4 / 4 / 9 / 9 / 13 | 같음 (≤ 15 ms) | |
+| XOR2 2x6x4 | 17 | **17** (90.1 s, 4,530만 방문) | 20 |
+| **XNOR2** | 15 | **16** (4.8 s, 392만 방문) | 모름 |
+| MUX 3x6x4 | 18 | 18 (6.1 s) | 18 |
+
+XNOR2가 오른 이유: 예산 15의 생존 집합 둘은 A 핵심에서 `R(r)` 하나와 출력 노드를 뺀 12노드 + 출력 토치 `T(9)`이다
+(`L = N ∩ xorNodes`가 12노드이고 다섯 블록을 가진다). `xorA_gen_bound`는 출력이 무엇이든 성립하므로 값이
+`2 + 12 + 2 = 16`이 된다. 예산 16에서 XNOR2는 18개 집합이 남는다(노드 13개 6, 14개 12, **측정**).
+
+예산 17의 XOR2: 173 → **167개**(139 s). 없어진 6개는 노드 14개, `L`이 14노드인 것(A + `R(2)`·`R(4)` 둘 다 2개,
+B + `R(4)` 2개, Bc + `R(2)` 2개)이다.
+
+### 15.5 남은 167개와 막힌 곳 (측정 + 논증)
+
+| 무리 | 수 | 막힌 곳 |
+|---|---|---|
+| 핵심 + 우주 밖 노드 하나(여유 1) | 75 중 66 | 추가 노드 `x`: A에 `R(3)`/`R(5)`(G5a 경로), `D(10)`/`D(12)`(우주 밖 가루), `S(2,2)`/`S(4,4)`, `D(6)`과 함께 `R(6)`; B에 `R(3)`, `R(5)`, `R(10)`, `R(6)`, `S(2,2)`/`S(4,4)`; BB + `R(3)`/`R(5)`. 각 `x`마다 `Slack` 구조의 우주(`xorAll`)와 분류 보조정리(`torch_cls`, `rep_cls`, `solid_cls`, `s6_src`, `A_back`, …)가 바뀐다. 예: `D(10)`이 있으면 `A_dust3`(경우 3에 켜진 가루 없음)와 `A_back`(`R(10)`의 뒷칸)이 깨진다. `D(10)`의 받침이 `S(10,10)`이고 `~a`가 그 블록의 벽 토치면 G4 창으로 죽지만(**논증**), 여유 칸이 받침·토치 받침·`R(5)`가 되는 갈래가 각각 새 기하를 요구한다 |
+| 핵심 없음, 여유 1 | 9 | 가루 `D(3)`/`D(5)`로 `S(11,0)`/`S(13,0)`를 켜는 경로. G4 `Da`와 비슷한 새 구조 |
+| 빡빡함(노드 15개) | 76 | 여유 칸은 없지만 노드 목록이 기존 우주 밖이다. G4처럼 목록마다 빡빡한 정리가 필요하다(`XorTight` 꼴 분류 보조정리를 새 우주로 다시 증명) |
+| 여유 2(노드 13개) | 16 | A/B/Bc 12개는 여유 칸 둘. G5b의 비둘기집(`src3_list`: 경우 3에 강하게 켜진 블록 ≤ 4)이 여유 칸 하나가 `R(10)`이면 깨진다(블록이 다섯이 될 수 있음). BB 4개는 `clash` 칸 둘이 정해진 빡빡한 꼴 |
+
+그래서 18에는 집합별 증명이 아니라 **여유 칸 수에 일반적인 도구**가 필요하다(**논증**). 후보:
+
+1. `Slack`을 우주 매개변수로 일반화하고 분류 보조정리를 우주 목록에서 `decide`로 만드는 생성기(G5a의 `g5a_rt_geom.py`처럼).
+   그러면 "핵심 + `x`" 66개가 `x`별 기하 정리 몇 개로 줄어든다(**미검증**).
+2. 여유 칸 둘: `Slack2`(`e₁`, `e₂`)와 비둘기집의 강화(경우 3 원천을 레버 둘 + `R(10)`/`R(12)` 칸 수로 세기).
+   핵심 포함 집합 148개는 모두 핵심의 "여유 2" 정리 하나씩(A, B, BB)으로 닫힌다(포함 관계, `L =` 핵심이면 17블록 = 여유 2).
+3. G-cert(14절)의 증명서 잎에 물리 수준 정리를 붙이는 쪽으로 열거 자체를 Lean 검사로 바꾸기.
+
+### 15.6 신뢰 기반 (갱신)
+
+| 고리 | 상태 |
+|---|---|
+| 일반 목록 `L`이면 `levers + |L| + 2 ≤ blocks`(A, B, Bc, Φ 판) | **증명됨** |
+| 잎 노드 `N ⊆` 투영이므로 `N ∩ 우주`가 정리의 `L` | **논증**(13.3절과 같은 꼴) |
+| XNOR2 기본 ≥ 16 | 위 둘 + 열거 완전성(**논증**, D1–D9, D11) + Φ 옮겨 적기(**가정**, `lean_rule_drift`) |
+| XOR2 기본 ≥ 17 | 13절 그대로. 18은 미해결(남은 167개) |
+
+### 15.7 재현
+
+```bash
+cd formal && ~/.elan/bin/lake build
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture > sets17.txt
+python3 tools/geo_bound/g6_classify.py sets17.txt
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_CONFIGS=t5r GEO_MERGED=0 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=not,nor2,or2,and2,nand2,xnor2,mux,and3 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+```

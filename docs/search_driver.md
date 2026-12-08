@@ -645,3 +645,147 @@ NAND2 2x4x3 예산 7, `QuotaSem` 트리. 모두 VERIFIED.
    (남은 시간의 39%).
 2. 전파의 이웃 표(`neighbor`의 나눗셈 제거, 30%).
 3. 드라이버(`fast_opt_s2.rs`)가 `s3-search-tree-bin/1`을 직접 쓰기(변환 0.71 s 제거).
+
+## 10. 트랙 S6: 빠른 S5 검사기와 기본 Φ NAND2 2x4x3 = 9 (SAT 없음)
+
+9.3절에서 NAND 예산 8 트리는 Rust에서 닫혔지만 JSON 3.56 GB라 Lean으로 검사하지 못했다. S6은 (1) S5 트리를 위한 빠른
+검사기, (2) 드라이버가 바로 쓰는 전위(pre-order) 이진 형식, (3) 그 둘로 예산 8 트리의 Lean 검사를 더했다. SAT는 어디에도
+쓰지 않았다(탐색은 `fast_opt_s2.rs`, 검사는 컴파일된 Lean 검사기, 증인은 커널 `decide`).
+
+| 파일 | 내용 |
+|---|---|
+| `formal/RedstoneFormal/SearchCheckFastS5.lean` | 배열 쌍둥이 잎, 바이트 해석기 `chkB`, `checkFastS5`, `checkFastS5_sound`, `phiOpt_default_of_checkFastS5(_bin)`, 9블록 증인, `nand9_phiOpt_default` |
+| `formal/RedstoneFormal/SearchTreeFormat.lean` | `parseBinS5`: `.s5b` 머리(상자, 입력 수, 출력 마스크, 예산, 오프셋)만 읽음 |
+| `formal/SearchFastCheck.lean` | `search-check-fast`가 `.s5b`를 `checkFastS5`로 보냄 |
+| `src/.../exact/s5_bin.rs` | `s5-search-tree-bin/1` 쓰기(문법은 머리 주석) |
+| `src/.../exact/fast_opt_s2.rs` | 힌트를 문자열 대신 자료(`Hint`)로 보관, `S6_LOOK_SEM`, 시험 `fast_opt_s6_small`, `fast_opt_s6_nand`(무시됨) |
+| `src/.../exact/s3_sem.rs` | `hints_bin`, `exact_hint_bin`(JSON 판은 이것으로 만듦) |
+
+### 10.1 검사기: 트리를 만들지 않는다 (증명함)
+
+`chkB`는 바이트 배열을 그 자리에서 해석한다. 위치 `p`에서 태그와 필드를 `vget`/`vnext`로 읽고, `fix`(8) 뒤에는 자식이,
+`split`(11: 칸 번호, 마스크, 건너뛸 바이트 수) 뒤에는 `yes` 자식이 오며 `no` 자식은 그만큼 뒤에서 시작한다. `ref`(9)는
+`i < lim`일 때만 받는다. 보조정리는 바이트 위치 표로 주어지고, 각 보조정리는 칸 마스크 `size`개 뒤에 트리가 온다.
+
+```lean
+theorem chkB_sound (hE : EnvOk E I b) (hreal : Realizes I w) (hx : DustExact w) (hb : blocks w I.box.cells ≤ b) :
+    ∀ fuel par p a, chkB E fuel par p a = true → ExtA I.box a.toList w → a.size = I.box.size → False
+theorem checkFastS5_sound (h : checkFastS5 I b bs offs root threads par = true) : NoExactLayoutWithin I b
+theorem phiOpt_default_of_checkFastS5 (fl) (h : checkFastS5 (ttInst bx n masks) b bs offs root t p = true)
+    (hw : phiWitOk Mode.formula cfg bx n masks (b + 1) cells = true) : PhiOpt Mode.formula cfg fl bx n masks (b + 1)
+```
+
+건전성은 **임의의 바이트 배열과 임의의 오프셋 표**에 대해 성립한다. 증명은 바이트가 무엇을 말하는지 묻지 않고, 받아들인
+노드마다 그 이유(잎 정리, 분할의 두 쪽, 앞선 보조정리)만 쓴다. 그래서 트리 읽기는 신뢰 기반이 아니다. 신뢰 기반에 남는 것은
+머리에서 읽는 인스턴스와 예산(`parseBinS5`, exe가 출력함), 그리고 S3 빠른 검사기와 같은 컴파일러·런타임(`Task`)이다.
+JSON → `T3` 읽기(`search-check-fast`의 S3 경로)보다 신뢰 기반이 작다. 순환하는 오프셋은 깊이 연료(`treeFuel = 4096`)가
+떨어지면 거부된다. 병렬화는 8절과 같다(보조정리 `parAll`, 뿌리 분할 `par` 단계까지 `Task`).
+
+잎은 S3–S5 함수의 배열 쌍둥이다(모두 등식으로 증명함).
+
+| 잎(태그) | 쌍둥이 | 등식 |
+|---|---|---|
+| budget 2, levers 3, noOut 4, noTorch 6 | `countA`(`forcedA`, `allowA`) | `countA_eq`, `allowA_eq` (`checkL`로 내림) |
+| dead 5, bound 0 | `propagateA`, `checkL` 그대로 | `propagateA_eq` |
+| quota 1 | `quotaA` | `quotaA_eq` |
+| sem 12 | `semA` | `semA_eq` |
+| comp 13 | `compA`(`closedOkF`, `swCountF`, `kindsKF`, 출력 의존 수 미리 계산, `worldRefutedF`) | `compA_eq` = `compOk … (arrDom …)` |
+| reach 14 | `reachOk`를 `arrDom` 위에서 그대로 | (같은 함수) |
+| xsem 15 | `xsemA`(`detOkA`, `xStateOkF`) | `xsemA_eq` |
+| xcomp 16 | `xcompA` | `xcompA_eq` |
+| xdrv 17 | `xdrvOk`를 `arrDom` 위에서 그대로(칸은 상자 번호 → `posOf`) | (같은 함수) |
+
+reach(55만)와 xdrv(4만)는 이미 `arrDom`으로 상수 시간 조회를 하므로 따로 쌍둥이를 만들지 않았다(측정상 병목 아님).
+
+`maskFn_eq`/`binInst_eq`(증명함): exe가 머리로 만드는 인스턴스 `⟨bx, n, masks.map (maskFn n)⟩`는 `ttInst bx n masks`와 같다.
+그래서 `phiOpt_default_of_checkFastS5_bin`의 가정은 exe가 실제로 돌린 계산 그대로다.
+
+### 10.2 이진 형식 `s5-search-tree-bin/1`
+
+```text
+file   := "S5TB" 1 sx sy sz n #outs out* budget #lemmas lemOff* rootOff body
+body   := (mask^size tree)* tree
+tree   := 0 fuel | 1 fuel | 2 | 3 | 4 | 5 | 6 out x y | 8 tree | 9 i | 11 cell mask skip tree tree
+        | 12 hints | 13 cells hints | 14 | 15 j hint | 16 cells j hint
+        | 17 lever #walks (#c c*)* end at
+hint   := litMask #levels level*        hints := #h hint*
+```
+
+모든 수는 LEB128, 칸은 상자 번호. 드라이버의 노드 배열은 자식이 부모보다 앞서므로 한 번의 선형 통과로 부분 트리 바이트 크기를
+계산하고(`sizes`), 스택으로 전위 순서를 쓴다. JSON을 거치지 않는다. 힌트는 이제 문자열이 아니라 자료로 보관한다(JSON 작성기도
+그것으로 쓴다).
+
+### 10.3 측정 (Apple M 계열 16코어, release, 공유 CPU 잠금 아래, 측정함)
+
+**작은 트리** (`fast_opt_s6_small`, 모두 VERIFIED): A 등급(인버터, NOR 두 개, OR, AND; 모두 2노드, 17바이트), OR2 1x3x2 예산 3,
+NAND2 2x4x3 예산 7(`Exact`, `QuotaExact` 둘 다): 1,766,390 노드 / 62,941 보조정리, **10.5 MB, 검사 0.48–0.49 s(12 스레드)**.
+같은 트리를 9.3절의 JSON 검사기로는 구문 분석 1.0 s + 검사 268.7 s였다(약 550배).
+
+**NAND2 2x4x3 예산 8** (기본 Φ 최적 9를 닫는 예산, `Exact`, lookahead, 12 스레드 탐색):
+
+| 설정 | 노드 | 보조정리 | `.s5b` | 탐색 | 쓰기 | Lean 검사(12 스레드) | 최대 RSS(검사) |
+|---|---|---|---|---|---|---|---|
+| `lemma_min` 64 (9.3과 같은 트리) | 75,664,051 | 1,981,698 | 484 MB | 64.3 s | 2.0 s | **VERIFIED 30.4 s** | 3.10 GB |
+| `lemma_min` 16 | 79,052,836 | 5,370,483 | 621 MB | 66.2 s | – | VERIFIED 38.2 s | – |
+| `lemma_min` 256 | 74,298,132 | 615,779 | 426 MB | 67.3 s | – | VERIFIED 31.9 s | – |
+| `lemma_min` 256 + `S6_LOOK_SEM=1` | **69,326,549** | 568,270 | **404 MB** | 79.2 s | 1.8 s | **VERIFIED 31.6 s** (벽시계 32.5 s, user 292 s) | 1.16 GB |
+
+(JSON이었다면 3.56 GB. 탐색 프로세스 최대 RSS 7.4 GB.)
+
+**트리 줄이기에서 배운 것 (측정함).**
+
+- **보조정리 공유는 하나도 적중하지 않는다.** 모든 설정에서 `refs` = 보조정리 수, 분할 수 31,341,544가 `lemma_min`과 무관했다.
+  즉 각 보조정리는 자기가 만들어진 자리에서 한 번만 인용된다(2절 "보조정리가 한 트리 안에서 되풀이되지 않는다"와 같은 현상).
+  보조정리는 병렬 검사의 단위일 뿐이고, 작을수록 칸 마스크(24개) 비용만 늘어난다. 그래서 `lemma_min` 256이 64보다 작고(426 vs 484 MB)
+  검사 시간은 비슷했다(31.9 vs 30.4 s). 16은 크기·시간 모두 나빴다.
+- **의미 잎까지 보는 lookahead** (`S6_LOOK_SEM=1`: 분할 후보의 자식이 닫히는지 볼 때 sem/comp sim/xsem/xcomp까지 시도):
+  노드 −6.7%(분할 31.3M → 28.8M, budget 4.50M → 2.61M, sem 0.67M → 1.78M), 탐색 +18%. 기본값은 바꾸지 않았다(환경 변수).
+- 거울 `mref`는 `DustExact`의 거울 불변이 증명되지 않아 쓰지 못했다(9.2). 할당량 잎은 이미 들어 있다(`Exact`는 9.3과 같다).
+
+변형 시험(측정함, `lemma_min` 64 파일): 머리 예산 8 → 9 **REJECTED**(1.0 s), 출력 마스크 NAND → OR **REJECTED**(0.9 s),
+끝에서 40바이트 앞 한 비트 뒤집기 **REJECTED**, 가운데 한 비트(0x04) 뒤집기 VERIFIED(뒤집힌 바이트가 결과를 바꾸지 않는 자리:
+건전성은 어느 바이트열에 대해서나 성립하므로 이 판정도 참인 증명이다).
+
+### 10.4 기본 Φ NAND2 2x4x3 = 9
+
+- **증인 (증명함, 커널)**: `nand9Cells`는 라이브러리 AND(`and_243`)에서 출력 토치를 빼고 그 토치가 뒤집던 고체 `(1,3,1)` 위에
+  가루를 얹은 9블록 NAND다. `¬a` 토치는 고체 아래에서, `¬b` 토치는 리피터를 거쳐 같은 고체를 강전원하므로 가루 병합 없이 OR가 된다.
+  `nand9_phiWit_default : phiWitOk Mode.formula cfgDefault nand8Box 2 [7] 9 nand9Cells = true` (`decide +kernel`, 2초 미만).
+- **하계 (Lean 검사, SAT 없음)**: `search-check-fast`가 `s6-nand2-2x4x3-b8.s5b`를 VERIFIED(위 표). 이것은 컴파일된
+  `checkFastS5 ⟨nand8Box, 2, [7].map (maskFn 2)⟩ 8 bs offs root 11 6 = true`의 실행이다.
+- **결합 (증명함)**: `nand9_phiOpt_default (h : checkFastS5 ⟨nand8Box, 2, [7].map (maskFn 2)⟩ 8 bs offs root t p = true) (fl) :
+  PhiOpt Mode.formula cfgDefault fl nand8Box 2 [7] 9`.
+
+따라서 **기본 Φ NAND2 2x4x3의 최적 9는 SAT 없이 Lean으로 검사되었다**. 지위는 8절 S3 빠른 검사기와 같다: 커널 정리는
+"검사기가 참을 내면 최적"이고, 그 가정은 컴파일된 검사기 실행(VERIFIED)이 채운다. 커널 안에서 4억 바이트를 평가하지는 않았다.
+
+### 10.5 증명된 것과 아닌 것
+
+| 주장 | 등급 |
+|---|---|
+| `checkFastS5_sound`, `chkB_sound`, `leafB_sound`, `lemmasB_refuted`, 쌍둥이 등식들, `binInst_eq`, `phiOpt_default_of_checkFastS5(_bin)`, `nand9_phiWit_default`, `nand9_phiOpt_default` | 증명함(`sorry`/`native_decide` 없음, `Audit.lean` "Track S6") |
+| `.s5b` 예산 8 NAND 인증서가 받아들여짐 | 측정함(컴파일된 검사기 실행, VERIFIED) |
+| 신뢰 기반 | `.s5b` 머리 읽기(`parseBinS5`), Lean 컴파일러·런타임(`Task.spawn`/`Task.get`의 순차 의미) |
+| Φ(`PhiSol`)가 rsdsl Φ를 충실히 옮겼다 | 가정(`docs/certified_optimum_library.md` 9.6, 바뀌지 않음) |
+| `DustExact` 클래스가 기본 Φ 해 집합과 같다 | 주장하지 않음(9.1; 건전성과 무관) |
+
+### 10.6 라이브러리 항목으로 넣지 않은 이유 (논증)
+
+L2 라이브러리(`tools/fast_opt_l2/library`, 저장소에 넣음)는 항목당 트리를 JSON으로 담고 `opt-check`가 `checkS3` 계열로
+검사한다. 이 인증서는 404–484 MB(gzip 전에도 저장소에 넣기에 너무 큼)이고 `opt-check`는 `s5` 트리를 모르며, 키 형식은 물리
+트리 항목을 위한 것이다. 넣으려면 (1) 인증서를 저장소 밖(재생성)으로 두고 해시만 기록하는 항목 종류, (2) `opt-check`에
+`checkFastS5` 경로를 더해야 한다. 이 트랙에서는 하지 않았다. 재생성은 다음으로 한다(탐색 약 65–80 s, 검사 약 30 s).
+
+```sh
+S6_KEEP=1 S3_LEMMA_MIN=256 S6_LOOK_SEM=1 cargo test --release --lib fast_opt_s6_nand -- --ignored --nocapture
+formal/.lake/build/bin/search-check-fast -t 12 target/search-trees/s6-nand2-2x4x3-b8.s5b
+```
+
+이 실행(`lemma_min` 256 + `S6_LOOK_SEM=1`)의 파일은 404,240,108 바이트, SHA-256 `751b4f46c0c487d3…dc3615`이다. 재생성한 파일이
+바이트 단위로 같은지는 확인하지 않았다(검사는 어느 파일이든 다시 돌리면 된다).
+
+### 10.7 다음 단계
+
+1. 실제 공유: 정확 일치 대신 포함(`subL`) 기반 조회. 정확 일치 적중이 0이므로 줄일 여지는 여기에 있다.
+2. `DustExact`의 x 거울 불변을 증명해 S5에서도 `mref`를 되살리기.
+3. 라이브러리의 "외부 인증서" 항목 종류(10.6).
