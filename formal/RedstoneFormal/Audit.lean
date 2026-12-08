@@ -59,6 +59,7 @@ import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.PhiMirrorTrust
 import RedstoneFormal.TreeLibraryPhi
 import RedstoneFormal.SearchCheckS5
+import RedstoneFormal.SearchCheckFastS5
 import RedstoneFormal.Domain.SurvivorWitness
 import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples
@@ -3141,6 +3142,71 @@ info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on 
 /-- info: 'RedstoneFormal.Domain.GeoCert.Examples.or2_merged_b4_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.GeoCert.Examples.or2_merged_b4_bound
 
+/-! ## Track S6: fast S5 checker on pre-order bytes (`SearchCheckFastS5.lean`) -/
+
+/-- info: 'RedstoneFormal.Search.FastS5.allowA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.allowA_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.countA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.countA_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.closedOkF_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.closedOkF_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.kindsKF_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.kindsKF_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.swCountF_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.swCountF_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.compA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.compA_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.xStateOkF_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.xStateOkF_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.xsemA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.xsemA_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.xcompA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.xcompA_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.ext_arr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.ext_arr
+
+/-- info: 'RedstoneFormal.Search.FastS5.leafB_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.leafB_sound
+
+/-- info: 'RedstoneFormal.Search.FastS5.chkB_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.chkB_sound
+
+/-- info: 'RedstoneFormal.Search.FastS5.lemmasB_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.lemmasB_refuted
+
+/-- info: 'RedstoneFormal.Search.FastS5.checkFastS5_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.checkFastS5_sound
+
+/-- info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.phiOpt_default_of_checkFastS5
+
+/-- info: 'RedstoneFormal.Search.FastS5.maskFn_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.maskFn_eq
+
+/-- info: 'RedstoneFormal.Search.FastS5.binInst_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.binInst_eq
+
+/--
+info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Search.FastS5.phiOpt_default_of_checkFastS5_bin
+
+/-- info: 'RedstoneFormal.Search.FastS5.nand9_phiWit_default' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.nand9_phiWit_default
+
+/-- info: 'RedstoneFormal.Search.FastS5.nand9_phiOpt_default' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Search.FastS5.nand9_phiOpt_default
 /-! ### Track G6: general-list slack bounds for XOR2 (`Domain/GeoTight6.lean`) -/
 
 /-- info: 'RedstoneFormal.Domain.Tight6.xorA_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
