@@ -776,7 +776,12 @@ function claimSection(d: Decl): HTMLElement | null {
   const refs = G.data.claims?.byDecl?.[d.name];
   if (!refs?.length) return null;
   const box = h('div', { class: 'claim-chips' });
-  for (const r of refs) box.append(h('a', { class: 'claim-chip', href: statusHref(r.id), title: r.title }, r.title));
+  for (const r of refs) {
+    // endpoint ids are `<instance>.<mode>.<lo|up>[.<tag>]`, relation ids `<from>~<to>`
+    const ep = /^([^.~]+)\.(spec|phi-default|phi-merged)\.(lo|up)/.exec(r.id);
+    const text = ep ? `${ep[1]} · ${ep[2]} · ${ep[3] === 'lo' ? 'lower' : 'upper'}: ${r.title}` : r.title;
+    box.append(h('a', { class: 'claim-chip', href: statusHref(r.id), title: `${r.id}: ${r.title}` }, text));
+  }
   return h('section', {}, h('div', { class: 'section-label' }, `STATUS CLAIMS (${refs.length})`), box);
 }
 

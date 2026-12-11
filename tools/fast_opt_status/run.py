@@ -57,27 +57,29 @@ KNOWN = {
     ("and2", "merged"): dict(opt=9, ev="물리 하한 9 (증명) = 배치 (측정); LRAT `VERIFIED` (검사)"),
     ("nand2", "default"): dict(opt=9, ev="Φ 하한: LRAT `VERIFIED` (검사, `BudgetFaithful` 가정) / 클래스 하한 9; 배치 9 (측정). 물리 최적은 8. SAT 없이: S6 탐색 트리 Lean 검사 `VERIFIED` (`nand9_phiOpt_default`, `search_driver.md` 10.4, 측정), 9칸 증인 `nand9_phiWit_default` (증명)"),
     ("nand2", "merged"): dict(opt=8, ev="물리 하한 8 (`nand2_needs_eight_blocks`, 증명) = 배치 (측정); LRAT `VERIFIED` (검사)"),
-    ("xor2", "default"): dict(opt=20, lower_sat=20, ev="상한: N2 20칸 배치 (`fast_optimal_xor.md`, 측정). 하한: N3 큐브 + N4 위치 분할 UNSAT (`fast_optimal_xor_closed.md`, CaDiCaL 가정, 거울 Φ-닫힘 가정); L0 잎 7,401/7,518 LRAT `VERIFIED` (`xor_split_certificate.md`). SAT 없는 Lean 사슬 ≥ 16: geo-cert2 b16 `VERIFIED` + `phi_cert_bound_default'` (`geometric_network_bound.md` 14.7.2, 측정)"),
+    ("xor2", "default"): dict(opt=20, lower_sat=20, ev="상한: N2 20칸 배치 (`fast_optimal_xor.md`, 측정). 하한: N3 큐브 + N4 위치 분할 UNSAT (`fast_optimal_xor_closed.md`; CaDiCaL 가정, `BudgetFaithful` 가정, 클래스 CNF 사영은 논증, 거울 Φ-닫힘은 Lean Φ에서 증명 `yz_split_refutes`); L0 잎 7,401/7,518 LRAT `VERIFIED` (`xor_split_certificate.md`). SAT 없는 Lean 사슬 ≥ 16: geo-cert2 b16 `VERIFIED` + `phi_cert_bound_default'` (`geometric_network_bound.md` 14.7.2, 측정)"),
     ("xor2", "merged"): dict(opt=14, ev="상한 14: 병합 Φ 증인 `mx_merged_phi` (`geometric_network_bound.md` 10절, 증명), `xorAuto14_certified` (`survivor_witness.md` 1절). Lean 사슬 하한 14: geo-cert2 병합 b14 `VERIFIED` + `phi_cert2_bound_merged` (14.7.2, 측정)"),
     ("xnor2", "default"): dict(ev="상자·최적 기록 없음 (하한 16은 G6 일반 목록 규칙, `geometric_network_bound.md` 15.4)"),
-    ("xnor2", "merged"): dict(opt=15, ev="2x6x4 생존 증인 15칸 `xnor15_certified` (`survivor_witness.md` 1절, 증명)"),
+    ("xnor2", "merged"): dict(opt=15, box="2x6x4", ev="2x6x4 생존 증인 15칸 `xnor15_certified` (`survivor_witness.md` 1절, 증명; 자유 핀·전사 안 된 rsdsl 제한은 논증)"),
     ("half_adder", "default"): dict(upper=37, lower_sat=18, ev="상한 37 (N2, 측정). SAT 하한 18: 층 + 예산 17 UNSAT 5.1 s (`fast_optimal_class_cnf.md` 3.3, CaDiCaL 가정)"),
-    ("half_adder", "merged"): dict(upper=18, ev="상한 18: `haM18_certified` (`survivor_witness.md` 6.4, 증명; 레버 b가 상자 안쪽이라 자유 핀 Φ 해는 아님). 이전 상한 40 (`apply_fast_optimal` 60 s, `fast_optimal_a_tier.md` 3.3, 측정)"),
+    ("half_adder", "merged"): dict(upper=40, ev="상한 40: `apply_fast_optimal` 60 s 배치 (`fast_optimal_a_tier.md` 3.3, 측정). `haM18_certified` 18칸은 S0 배치이자 eager 병합 Φ 해이지만 레버 b가 상자 안쪽이라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`, `survivor_witness.md` 6.4) — Φ 상한이 아니다"),
     ("mux", "default"): dict(opt=18, ev="상한: 층 + 예산 18 배치 18칸 (`fast_optimal_class_cnf.md` 3.3, 측정·시뮬레이터 검증); 기본 Φ 증인 `muxD18b_phiAdm` (`survivor_witness.md` 6.3, 증명). 하한: 클래스/기하 하한 18"),
-    ("mux", "merged"): dict(opt=17, ev="3x6x4 생존 증인 17칸 `mux17_certified` (`survivor_witness.md` 1절, 증명)"),
+    ("mux", "merged"): dict(ev="3x6x4 Φ 상한 모름. `mux17_certified` 17칸은 S0 배치이자 eager 병합 Φ 해이지만 레버가 상자 안쪽이라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`, `survivor_witness.md` 1절·6.4). 하한 17은 geo (`class_network_projection.md` 9.4)"),
     ("and3", "default"): dict(ev="상자·최적 기록 없음"),
-    ("and3", "merged"): dict(opt=12, ev="3x6x4 생존 증인 12칸 `and3_12_certified` (`survivor_witness.md` 1절, 증명)"),
-    ("maj3", "default"): dict(ev="상자·최적 기록 없음 (SAT 클래스 하한 22, `geometric_network_bound.md` 3절)"),
+    ("and3", "merged"): dict(opt=12, box="3x6x4", ev="3x6x4 생존 증인 12칸 `and3_12_certified` (`survivor_witness.md` 1절, 증명; 자유 핀·전사 안 된 rsdsl 제한은 논증). 하한 12: 병합 geo (`class_network_projection.md` 9.4, `phi_interference_bound_merged`) = 정적 3입력 값(가정)"),
+    ("maj3", "default"): dict(lower_sat=22, ev="상자·최적 기록 없음. SAT 클래스 하한 22 (`geometric_network_bound.md` 3절, CaDiCaL 가정)"),
     ("maj3", "merged"): dict(ev="상자·최적 기록 없음"),
 }
+
+THREE_INPUT = {"mux", "and3", "maj3"}
 
 ORDER = ["not", "nor2-1x4x2", "nor2-2x5x3", "or2", "and2", "nand2", "xor2", "xnor2",
          "half_adder", "mux", "and3", "maj3"]
 
 BACKING = {
-    "static": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음)",
-    "geo-default": "증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`)",
-    "geo-merged": "증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11)",
+    "static": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
+    "geo-default": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
+    "geo-merged": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
     "s3": "증명 `checkS3_sound` (S0 물리, Φ 무관); 신뢰: JSON 파서, 컴파일된 `search-check`",
 }
 
@@ -134,7 +136,9 @@ def rows(static, geo, s3):
         for mode in ["default", "merged"]:
             k = KNOWN.get((case, mode), {})
             cands = []  # (value, method, secs, backing, note, rank); rank: lower = fewer argued links
-            cands.append((st["value"], "정적 물리 `blockBoundSupp`", st["secs"], BACKING["static"], "", 0))
+            # 3-input static values have no Lean kernel table (assumed), so geo (argued) ranks first there
+            cands.append((st["value"], "정적 물리 `blockBoundSupp`", st["secs"], BACKING["static"], "",
+                          3 if case in THREE_INPUT else 0))
             g = geo.get((case, mode))
             if g and "lower" in g:
                 v = g["exact"] if g["exact"] is not None else g["lower"]
@@ -159,15 +163,17 @@ def rows(static, geo, s3):
             lower_sat = opt if opt is not None else k.get("lower_sat")
             if opt is not None:
                 known = f"**{opt}**"
-            elif upper is not None:
-                known = f"[{lower_sat if lower_sat is not None else '?'}, {upper}]"
+            elif upper is not None or lower_sat is not None:
+                known = f"[{lower_sat if lower_sat is not None else '?'}, {upper if upper is not None else '?'}]"
             else:
                 known = "모름"
             gap = (upper - best) if upper is not None else None
             closed = gap == 0
-            box = st.get("box") or "—"
+            box = k.get("box") or st.get("box") or "—"
             out.append(dict(
                 case=case, mode=mode, box=box, known=known, evidence=k.get("ev", ""),
+                # structured KNOWN values; prepare-status.mjs cross-checks the /status catalog against them
+                known_opt=opt, known_upper=upper, known_lower_sat=lower_sat,
                 lower=best, lower_ge=capped, method=winner[1], secs=winner[2], backing=winner[3], note=winner[4],
                 gap=gap, closed=closed,
                 geo=(None if not g else dict(exact=g.get("exact"), lower=g.get("lower"), secs=g.get("secs"),

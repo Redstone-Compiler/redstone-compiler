@@ -8,9 +8,10 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'crates/nbt-sim-wasm/**'
-      - 'docs/fast_optimal_status.json'
+      - 'docs/**'
       - 'formal/**'
       - 'src/**'
+      - 'tests/**'
       - 'tools/nbt-viewer/**'
   push:
     branches:
@@ -20,9 +21,10 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'crates/nbt-sim-wasm/**'
-      - 'docs/fast_optimal_status.json'
+      - 'docs/**'
       - 'formal/**'
       - 'src/**'
+      - 'tests/**'
       - 'tools/nbt-viewer/**'
 
 permissions:
@@ -128,9 +130,10 @@ jobs:
           name: formal-data
           path: tools/nbt-viewer/public/formal
 
-      # `npm run build` also runs scripts/prepare-status.mjs: it checks the Rust test names and
-      # doc paths of formal/site/claims.json and copies it with docs/fast_optimal_status.json
-      # into public/status/ for the /status page.
+      # `npm run build` also runs scripts/prepare-status.mjs: it merges docs/spec_relations.json
+      # (if present) over formal/site/claims.json, computes weakest-link strengths, checks Rust
+      # test names, doc paths and § anchors, hand labels and the agreement with
+      # docs/fast_optimal_status.json, and writes public/status/ for the /status page.
       - name: Build viewer
         run: npm run build
         env:

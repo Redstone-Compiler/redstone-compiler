@@ -22,16 +22,22 @@ edge through `foo.match_1` still appears as an edge of `foo`.
 unproved list, category overrides). Every declaration name it mentions must exist,
 otherwise the export exits with status 1, like an Audit drift.
 
-`formal/site/claims.json` is the claims catalog of the `/status` page (trust-chain edges,
-assumptions, instances). Every name it lists under `"lean"` must resolve to exactly one
-declaration (its full name, or a unique suffix after a dot); names under `"leanExt"` must
-exist in the imported environment (for example the LRAT checker of the Lean distribution).
-A missing or ambiguous name exits with status 1. The resolved names, with the claims that
-cite them, go into `formal.json` under `claims` so the graph page can link back to `/status/`.
+`formal/site/claims.json` is the claims catalog of the `/status` page (sets, relations
+between sets, per-instance bound intervals, assumptions). Every name it lists under
+`"evidence"` (or the older `"lean"`) must resolve to exactly one declaration (its full name, or
+a unique suffix after a dot); names under `"evidenceExt"`/`"leanExt"` must exist in the
+imported environment (for example the LRAT checker of the Lean distribution). The same check
+runs on `docs/spec_relations.json` (`--spec`) when that file exists. A missing or ambiguous
+name exits with status 1. The resolved names, with the claims that cite them, go into
+`formal.json` under `claims` so the graph page can link back to `/status/`.
+
+Claim ids: an object's `id`; otherwise a relation `{from, to}` is `<from>~<to>`, an interval
+`{instance, mode}` is `<instance>.<mode>` and its `lower`/`upper` endpoints add `.lo`/`.up`
+(the same convention as `scripts/prepare-status.mjs`).
 
 Usage (from `formal/`):
 
-    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH]
+    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH] [--spec PATH]
 
 It also writes `formal-sources.json` (module name → source text) next to `--out`; the
 page fetches it only when a code view is opened.
@@ -117,6 +123,7 @@ structure Args where
   sha : Option String := none
   catalog : System.FilePath := "site/catalog.json"
   claims : System.FilePath := "site/claims.json"
+  spec : System.FilePath := "../docs/spec_relations.json"
 
 def parseArgs : List String → Args → Except String Args
   | [], a => pure a
@@ -124,7 +131,8 @@ def parseArgs : List String → Args → Except String Args
   | "--sha" :: s :: rest, a => parseArgs rest { a with sha := some s }
   | "--catalog" :: p :: rest, a => parseArgs rest { a with catalog := p }
   | "--claims" :: p :: rest, a => parseArgs rest { a with claims := p }
-  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH]"
+  | "--spec" :: p :: rest, a => parseArgs rest { a with spec := p }
+  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH] [--spec PATH]"
 
 /-- Collect user-node dependencies of `e`, following auto-generated constants of our
 modules transitively (their dependencies are charged to the declaration they belong to). -/
@@ -168,29 +176,49 @@ def catalogNames (j : Json) : Array String := Id.run do
     for (k, _) in m.toArray do out := out.push k
   return out
 
-/-- A name the claims catalog cites, with the claim (nearest enclosing object with an `id`)
-that cites it. `ext` marks names under `"leanExt"` (outside `RedstoneFormal`). -/
+/-- A name the claims catalog cites, with the claim (nearest enclosing object with an id,
+see `claimId`) that cites it. `ext` marks names under `"evidenceExt"`/`"leanExt"`
+(outside `RedstoneFormal`). -/
 structure ClaimRef where
   claim : String
   title : String
   name : String
   ext : Bool
 
-/-- Every string under a `"lean"` or `"leanExt"` key of the claims catalog. -/
+/-- The claim id of an object: its `id`, else `<from>~<to>` for a relation, else
+`<instance>.<mode>` for an interval. -/
+def claimId (j : Json) : Option String :=
+  match j.getObjValAs? String "id" with
+  | .ok i => some i
+  | .error _ =>
+    match j.getObjValAs? String "from", j.getObjValAs? String "to" with
+    | .ok f, .ok t => some s!"{f}~{t}"
+    | _, _ =>
+      match j.getObjValAs? String "instance", j.getObjValAs? String "mode" with
+      | .ok i, .ok m => some s!"{i}.{m}"
+      | _, _ => none
+
+/-- Every string under an `"evidence"`/`"lean"` (or `"evidenceExt"`/`"leanExt"`) key. The
+endpoints `lower`/`upper` of an interval without their own id get `<interval>.lo`/`.up`. -/
 partial def claimRefs (j : Json) (owner : String × String) (acc : Array ClaimRef) : Array ClaimRef :=
   match j with
   | .arr xs => xs.foldl (fun a x => claimRefs x owner a) acc
   | .obj m =>
-    let owner := match j.getObjValAs? String "id" with
-      | .ok i => (i, (j.getObjValAs? String "title").toOption.getD i)
-      | .error _ => owner
+    let owner := match claimId j with
+      | some i => (i, (j.getObjValAs? String "title").toOption.getD
+          ((j.getObjValAs? String "name").toOption.getD i))
+      | none => owner
     m.toArray.foldl (fun a (k, v) =>
-      if k == "lean" || k == "leanExt" then
+      if k == "lean" || k == "leanExt" || k == "evidence" || k == "evidenceExt" then
         match v with
         | .arr ns => ns.foldl (fun a n => match n.getStr? with
-            | .ok s => a.push { claim := owner.1, title := owner.2, name := s, ext := k == "leanExt" }
+            | .ok s => a.push { claim := owner.1, title := owner.2, name := s,
+                                ext := k == "leanExt" || k == "evidenceExt" }
             | .error _ => a) a
         | _ => a
+      else if (k == "lower" || k == "upper") && (claimId v).isNone then
+        let sfx := if k == "lower" then ".lo" else ".up"
+        claimRefs v (owner.1 ++ sfx, owner.2 ++ (if k == "lower" then " (하한)" else " (상한)")) a
       else claimRefs v owner a) acc
   | _ => acc
 
@@ -248,7 +276,17 @@ unsafe def run (args : Args) : IO UInt32 := do
   let claimsJ ← match Json.parse claimsSrc with
     | .ok j => pure j
     | .error e => do IO.eprintln s!"site-export: {args.claims}: {e}"; return 1
+  -- docs/spec_relations.json (written by the Spec track) is optional; when present, its
+  -- names are checked like the catalog's and its relations get /status chips too.
+  let specJ ← if ← args.spec.pathExists then
+      match Json.parse (← IO.FS.readFile args.spec) with
+      | .ok j => pure (some j)
+      | .error e => do IO.eprintln s!"site-export: {args.spec}: {e}"; return 1
+    else pure none
   let refs := claimRefs claimsJ ("", "") #[]
+  let refs := match specJ with
+    | some j => claimRefs j ("", "") refs
+    | none => refs
   let nodeStrs := nodeNames.map (·.toString)
   let mut claimProblems : Array String := #[]
   let mut byDecl : Std.HashMap String (Array Json) := {}
@@ -267,7 +305,7 @@ unsafe def run (args : Args) : IO UInt32 := do
     | many =>
       claimProblems := claimProblems.push s!"{r.name} (claim {r.claim}): ambiguous, qualify it: {many.toList}"
   if !claimProblems.isEmpty then
-    return ← fail s!"{args.claims}: {claimProblems.size} bad Lean name(s):\n  {"\n  ".intercalate claimProblems.toList}"
+    return ← fail s!"{args.claims} / {args.spec}: {claimProblems.size} bad Lean name(s):\n  {"\n  ".intercalate claimProblems.toList}"
   let catOverride : Std.HashMap Name String := Id.run do
     let mut m := {}
     if let .ok (.obj o) := catalog.getObjVal? "categories" then

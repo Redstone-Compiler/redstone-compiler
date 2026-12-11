@@ -1,9 +1,11 @@
-// `/status`: what the fast-optimality / Lean track has proved, what is only measured, argued
-// or assumed, and how far each instance has got (docs/formal_site_design.md §8).
-// Data, both copied into `public/status/` by `scripts/prepare-status.mjs`:
-//   claims.json               hand-written catalog `formal/site/claims.json`
-//                             (Lean names checked by `lake exe site-export`)
-//   fast_optimal_status.json  the table of `tools/fast_opt_status/run.py`
+// `/status`: every number is a minimum over a set of layouts (docs/formal_site_design.md §8).
+// A relaxation (a superset of Spec) gives lower bounds, a subset (Φ, a witness) upper bounds,
+// and a claim is as strong as the weakest link it rests on.
+//
+// Data, written into `public/status/` by `scripts/prepare-status.mjs`:
+//   claims.json               formal/site/claims.json merged with docs/spec_relations.json, plus the
+//                             computed `strength` / `weakest` of every relation and endpoint
+//   fast_optimal_status.json  run values of tools/fast_opt_status/run.py (times of static/geo)
 
 import '../formal/style.css';
 import './style.css';
@@ -11,51 +13,44 @@ import { graphHref, navTabs } from '../formal/nav';
 
 // ---------------------------------------------------------------- types
 
-type Label = 'proved' | 'checked' | 'measured' | 'argued' | 'assumed' | 'unclear';
-
-interface Evidence { lean?: string[]; leanExt?: string[]; rust?: string[]; docs?: string[] }
-interface ChainNode { id: string; layer: string; title: string; summary: string; docs?: string[] }
-interface ChainEdge {
-  id: string; from: string; to: string; label: Label; title: string; summary: string;
-  evidence: Evidence; conditions: string[]; bridge?: boolean;
+type Status = 'proved' | 'measured' | 'argued' | 'assumed' | 'unknown' | 'false';
+interface SetDef { id: string; name: string; desc: string; role: string; docs?: string[]; source: string }
+interface Relation {
+  id: string; from: string; to: string; kind: string; status: Status; title: string; note: string;
+  evidence: string[]; evidenceExt?: string[]; hyps: string[]; hypText: string[]; deps: string[];
+  docs?: string[]; rust?: string[]; strength: Status; weakest: string[]; source: string;
 }
-interface Assumption { id: string; label: Label; title: string; summary: string; checkedBy?: string; docs?: string[] }
-interface InstEvidence {
-  id: string; side: 'lower' | 'upper' | 'both'; value: number; ge?: boolean; kind: string; label: Label;
-  title: string; lean?: string[]; rust?: string[]; docs?: string[]; depends: string[];
-  statusRow?: 'static' | 'geo'; check?: string; size?: string; note?: string;
+interface Assumption {
+  id: string; status: Status; title: string; summary: string; checkedBy?: string; docs?: string[];
+  rust?: string[]; evidence?: string[]; scope?: string; strength: Status;
 }
-interface Instance {
-  id: string; case: string; mode: string; box: string; status: 'closed' | 'gap' | 'no-upper';
-  lower: number; lowerGe?: boolean; upper: number | null; satLower?: number; note?: string;
-  evidence: InstEvidence[];
+interface Endpoint {
+  id: string; side: 'lower' | 'upper'; value: number | null; ge?: boolean; status: Status; title: string;
+  evidence: string[]; evidenceExt?: string[]; hyps: string[]; hypText: string[]; deps: string[];
+  docs?: string[]; rust?: string[]; run?: 'static' | 'geo'; check?: string; size?: string; note?: string;
+  strength: Status; weakest: string[]; source?: string;
 }
-interface Claims {
-  schema: string;
-  labels: { id: Label; title: string; summary: string }[];
-  layers: { id: string; title: string }[];
-  nodes: ChainNode[];
-  edges: ChainEdge[];
+interface Interval {
+  instance: string; mode: string; box: string; note?: string; lower: Endpoint; upper: Endpoint; alts: Endpoint[]; source: string;
+}
+interface View {
+  statuses: { id: Status; title: string; summary: string }[];
+  sets: SetDef[]; relations: Relation[]; assumptions: Assumption[];
   observations: { id: string; title: string; summary: string; docs?: string[] }[];
-  assumptions: Assumption[];
-  instances: Instance[];
+  intervals: Interval[];
+  generated: { spec: string | null };
 }
 interface StatusRow {
-  case: string; mode: string; box: string; known: string; lower: number; lower_ge: boolean;
-  method: string; secs: number | null; gap: number | null; closed: boolean; static: number;
+  case: string; mode: string; static: number;
   geo: { exact: number | null; lower: number | null; secs: number | null; visits: number | null } | null;
 }
-interface StatusJson { schema?: string; meta: { when: string; host: string; commit: string; max_visits: string }; rows: StatusRow[] }
+interface StatusJson { meta: { when: string; host: string; commit: string }; rows: StatusRow[] }
 
 const REPO = 'https://github.com/Redstone-Compiler/redstone-compiler';
-const RANK: Record<Label, number> = { proved: 5, checked: 4, measured: 3, argued: 2, assumed: 1, unclear: 0 };
-const KIND_TEXT: Record<string, string> = {
-  'lean-theorem': 'Lean theorem',
-  'checked-certificate': 'theorem + checker run',
-  'theorem+argued': 'theorem + argued enumeration',
-  sat: 'SAT answer (trusted)',
-  measured: 'measured layout',
-};
+const ORDER: Status[] = ['proved', 'measured', 'argued', 'assumed', 'unknown', 'false'];
+const KO: Record<Status, string> = { proved: '증명', measured: '측정', argued: '논증', assumed: '가정', unknown: '모름', false: '거짓' };
+const MODE_KO: Record<string, string> = { spec: 'Spec', 'phi-default': 'Φ 기본', 'phi-merged': 'Φ 병합' };
+const KIND_SYM: Record<string, string> = { subset: '⊆', superset: '⊇', equal: '≈', none: '∥' };
 
 // ---------------------------------------------------------------- helpers
 
@@ -69,110 +64,226 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, 
   for (const c of children) if (c != null && c !== false) el.append(c);
   return el;
 }
-
 const SVG = 'http://www.w3.org/2000/svg';
-function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[K] {
+function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, text?: string): SVGElementTagNameMap[K] {
   const el = document.createElementNS(SVG, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  if (text !== undefined) el.textContent = text;
   return el;
 }
-
 function esc(t: string): string {
   return t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
-
 /** Catalog text: `code` spans only. */
 function md(t: string): HTMLElement {
   const span = document.createElement('span');
   span.innerHTML = esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
   return span;
 }
-
-function labelBadge(l: Label, text?: string, href?: string, title?: string): HTMLElement {
-  const attrs: Record<string, string> = { class: `badge lbl-${l}` };
-  if (title) attrs.title = title;
-  if (href) { attrs.href = href; return h('a', attrs, text ?? l); }
-  return h('span', attrs, text ?? l);
+function badge(st: Status, text?: string, onClick?: () => void, title?: string): HTMLElement {
+  const el = h(onClick ? 'button' : 'span', { class: `badge st-${st}`, title: title ?? KO[st] }, text ?? KO[st]);
+  if (onClick) { (el as HTMLButtonElement).type = 'button'; el.onclick = onClick; }
+  return el;
 }
-
 function leanLink(name: string, ext = false): HTMLElement {
   const short = name.split('.').slice(-2).join('.');
-  if (ext) return h('span', { class: 'lean-link ext', title: `${name} (outside RedstoneFormal)` }, short);
-  return h('a', { class: 'lean-link', href: graphHref(name), title: `${name}: open in the dependency graph` }, short);
+  if (ext) return h('span', { class: 'lean-link ext', title: `${name} (RedstoneFormal 밖)` }, short);
+  return h('a', { class: 'lean-link', href: graphHref(name), title: `${name}: 의존 그래프에서 열기` }, short);
 }
-
 function docLink(ref: string): HTMLElement {
   const [path, sec] = ref.split(' §');
   const file = path.split('/').pop()!;
   return h('a', { class: 'doc-link', href: `${REPO}/blob/master/${path}`, target: '_blank', rel: 'noopener', title: ref },
     sec ? `${file} §${sec}` : file);
 }
-
 function rustRef(name: string): HTMLElement {
   if (name.endsWith('.rs')) {
     return h('a', { class: 'rust-ref', href: `${REPO}/blob/master/${name}`, target: '_blank', rel: 'noopener', title: name }, name.split('/').pop()!);
   }
-  return h('span', { class: 'rust-ref', title: `Rust test ${name}` }, name);
+  return h('span', { class: 'rust-ref', title: `Rust 테스트 ${name}` }, name);
 }
-
-function evidenceBlock(ev: Evidence): HTMLElement {
-  const box = h('div', {});
-  const group = (k: string, items: HTMLElement[]) => {
-    if (items.length) box.append(h('div', { class: 'ev-group' }, h('div', { class: 'k' }, k), h('div', { class: 'ev-list' }, ...items)));
-  };
-  group('Lean', [...(ev.lean ?? []).map(n => leanLink(n)), ...(ev.leanExt ?? []).map(n => leanLink(n, true))]);
-  group('Rust tests', (ev.rust ?? []).map(rustRef));
-  group('Docs', (ev.docs ?? []).map(docLink));
-  return box;
-}
-
 function fmtSecs(x: number | null | undefined): string {
   if (x == null) return '—';
   if (x < 0.001) return '<1 ms';
   if (x < 1) return `${Math.round(x * 1000)} ms`;
   return `${x.toFixed(1)} s`;
 }
+const fmtVal = (e: Endpoint) => (e.value === null ? '?' : `${e.ge ? '≥' : ''}${e.value}`);
 
 // ---------------------------------------------------------------- state
 
-let C: Claims;
+let V: View;
 let S: StatusJson | null = null;
-const assumptionById = new Map<string, Assumption>();
-const nodeById = new Map<string, ChainNode>();
-/** Every addressable claim id → element to scroll to (and, for edges, the SVG edge). */
-const anchors = new Map<string, HTMLElement>();
-let selectChain: (id: string | null) => void = () => {};
+const setById = new Map<string, SetDef>();
+const relById = new Map<string, Relation>();
+const asmById = new Map<string, Assumption>();
+const epById = new Map<string, { ep: Endpoint; iv: Interval }>();
+const relNo = new Map<string, number>();
+/** Elements that represent an id (map badges, list rows, number-line markers). */
+const marks = new Map<string, Element[]>();
+let detail: HTMLElement;
+let current: string | null = null;
+/** Instance filter of the number lines; `?inst=<name>` opens one instance. */
+let shownInstance = new URLSearchParams(location.search).get('inst') ?? 'all';
+let renderLines: () => void = () => {};
 
-function restsOn(deps: string[]): HTMLElement | null {
-  if (!deps.length) return null;
-  const box = h('span', { class: 'rests' }, 'rests on ');
-  for (const d of deps) {
-    const a = assumptionById.get(d);
-    box.append(labelBadge(a?.label ?? 'unclear', d, `#${d}`, a ? `${a.title} (${a.label})` : d), ' ');
+function mark(id: string, el: Element) {
+  if (!marks.has(id)) marks.set(id, []);
+  marks.get(id)!.push(el);
+}
+const setName = (id: string) => setById.get(id)?.name ?? id;
+const relText = (r: Relation) => `${setName(r.from)} ${KIND_SYM[r.kind] ?? r.kind} ${setName(r.to)}`;
+function titleOf(id: string): string {
+  const r = relById.get(id); if (r) return relText(r);
+  const a = asmById.get(id); if (a) return a.title;
+  const e = epById.get(id); if (e) return `${e.iv.instance} · ${MODE_KO[e.iv.mode] ?? e.iv.mode} · ${e.ep.side === 'lower' ? '하한' : '상한'} ${fmtVal(e.ep)}`;
+  return id;
+}
+function strengthOf(id: string): Status {
+  return relById.get(id)?.strength ?? asmById.get(id)?.strength ?? epById.get(id)?.ep.strength ?? 'unknown';
+}
+/** Who depends on this relation/assumption (directly). */
+function dependents(id: string): string[] {
+  const out: string[] = [];
+  for (const r of V.relations) if (r.deps.includes(id)) out.push(r.id);
+  for (const [eid, { ep }] of epById) if (ep.deps.includes(id)) out.push(eid);
+  return out;
+}
+
+// ---------------------------------------------------------------- selection and detail card
+
+function select(id: string | null, scroll = false) {
+  current = id;
+  for (const els of marks.values()) for (const el of els) el.classList.remove('sel');
+  if (id) for (const el of marks.get(id) ?? []) el.classList.add('sel');
+  renderDetail();
+  if (id) {
+    const url = new URL(location.href);
+    url.hash = id;
+    history.replaceState(null, '', url);
+    if (scroll) {
+      const el = (marks.get(id) ?? [])[0] as HTMLElement | undefined;
+      el?.scrollIntoView?.({ block: 'center' });
+    }
   }
+}
+
+function idChip(id: string): HTMLElement {
+  return badge(strengthOf(id), titleOf(id), () => select(id, true), `${id}: ${KO[strengthOf(id)]}`);
+}
+
+function evidenceGroups(lean: string[] = [], ext: string[] = [], rust: string[] = [], docs: string[] = []): HTMLElement {
+  const box = h('div', {});
+  const group = (k: string, items: HTMLElement[]) => {
+    if (items.length) box.append(h('div', { class: 'ev-group' }, h('div', { class: 'k' }, k), h('div', { class: 'ev-list' }, ...items)));
+  };
+  group('Lean 정리', [...lean.map(n => leanLink(n)), ...ext.map(n => leanLink(n, true))]);
+  group('Rust 테스트', rust.map(rustRef));
+  group('문서', docs.map(docLink));
   return box;
+}
+
+function strengthLine(own: Status, strength: Status, weakest: string[]): HTMLElement {
+  const line = h('div', { class: 'strength' },
+    h('span', { class: 'k' }, '이 고리'), badge(own),
+    h('span', { class: 'k' }, '→ 계산한 강도'), badge(strength));
+  if (weakest.length) {
+    const chain = h('div', { class: 'chain' }, h('span', { class: 'k' }, '가장 약한 고리까지'));
+    weakest.forEach((w, i) => { if (i) chain.append(h('span', { class: 'arrow' }, '→')); chain.append(idChip(w)); });
+    line.append(chain);
+  }
+  return line;
+}
+
+function hypsBlock(deps: string[], text: string[]): HTMLElement | null {
+  if (!deps.length && !text.length) return null;
+  const box = h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '기대는 것 (가설)'));
+  const list = h('div', { class: 'ev-list' });
+  for (const d of deps) list.append(idChip(d));
+  for (const t of text) list.append(h('span', { class: 'hyp-text' }, t));
+  box.append(list);
+  return box;
+}
+
+function renderDetail() {
+  detail.replaceChildren();
+  const id = current;
+  if (!id) {
+    detail.append(h('div', { class: 'empty-note' }, '지도의 관계(번호)나 수직선의 끝점을 누르면 근거가 여기에 나온다.'));
+    return;
+  }
+  const r = relById.get(id);
+  const a = asmById.get(id);
+  const e = epById.get(id);
+  if (r) {
+    detail.append(
+      h('div', { class: 'd-kind' }, `관계 ${relNo.get(r.id) ?? ''}`),
+      h('h3', {}, relText(r)),
+      h('div', { class: 'd-sub' }, r.title),
+      strengthLine(r.status, r.strength, r.weakest),
+      r.note ? h('p', { class: 'sum' }, md(r.note)) : '',
+      hypsBlock(r.deps, r.hypText) ?? '',
+      evidenceGroups(r.evidence, r.evidenceExt, r.rust, r.docs),
+      r.source === 'spec' ? h('div', { class: 'd-src' }, '출처: docs/spec_relations.json') : '',
+    );
+  } else if (a) {
+    const deps = dependents(a.id);
+    detail.append(
+      h('div', { class: 'd-kind' }, a.scope === 'global' ? '전역 전제' : '가정·전제'),
+      h('h3', {}, a.title),
+      h('div', { class: 'strength' }, h('span', { class: 'k' }, '상태'), badge(a.status)),
+      h('p', { class: 'sum' }, md(a.summary)),
+      a.checkedBy ? h('p', { class: 'checked' }, h('b', {}, '확인: '), md(a.checkedBy)) : '',
+      evidenceGroups(a.evidence, [], a.rust, a.docs),
+    );
+    if (deps.length) {
+      const list = h('div', { class: 'ev-list' });
+      for (const d of deps) list.append(idChip(d));
+      detail.append(h('div', { class: 'ev-group' }, h('div', { class: 'k' }, `이것에 직접 기대는 것 (${deps.length})`), list));
+    }
+  } else if (e) {
+    const { ep, iv } = e;
+    const row = S?.rows.find(x => `${x.case}.${({ default: 'phi-default', merged: 'phi-merged' } as Record<string, string>)[x.mode]}` === `${iv.instance}.${iv.mode}`);
+    let run: HTMLElement | string = '';
+    if (row && ep.run === 'static') run = h('div', { class: 'run-line' }, `실행: 정적 ${row.static} (${S!.meta.commit})`);
+    if (row && ep.run === 'geo' && row.geo) {
+      run = h('div', { class: 'run-line' }, `실행: geo ${row.geo.exact ?? `≥ ${row.geo.lower}`}, ${fmtSecs(row.geo.secs)}`
+        + `${row.geo.visits ? `, ${row.geo.visits.toLocaleString()} 방문` : ''} (${S!.meta.commit})`);
+    }
+    const meta = [ep.check && `검사 ${ep.check}`, ep.size && `크기 ${ep.size}`].filter(Boolean).join(' · ');
+    detail.append(
+      h('div', { class: 'd-kind' }, `${iv.instance} · ${iv.box} · ${MODE_KO[iv.mode] ?? iv.mode} · ${ep.side === 'lower' ? '하한' : '상한'}`),
+      h('h3', {}, h('span', { class: 'big' }, fmtVal(ep)), ' ', ep.title),
+      strengthLine(ep.status, ep.strength, ep.weakest),
+      ep.note ? h('p', { class: 'sum' }, md(ep.note)) : '',
+      meta ? h('div', { class: 'run-line' }, meta) : '', run,
+      hypsBlock(ep.deps, ep.hypText) ?? '',
+      evidenceGroups(ep.evidence, ep.evidenceExt, ep.rust, ep.docs),
+    );
+    const others = [iv.lower, iv.upper, ...iv.alts].filter(x => x !== ep && x.value !== null);
+    if (others.length) {
+      const list = h('div', { class: 'ev-list' });
+      for (const o of others) list.append(idChip(o.id));
+      detail.append(h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '같은 행의 다른 근거'), list));
+    }
+  } else {
+    detail.append(h('div', { class: 'empty-note' }, `알 수 없는 id: ${id}`));
+  }
 }
 
 // ---------------------------------------------------------------- header
 
 function header(): HTMLElement {
-  const themeBtn = h('button', { class: 'icon-btn', type: 'button', title: 'Toggle light/dark theme', 'aria-label': 'Toggle theme' }, '◐');
+  const themeBtn = h('button', { class: 'icon-btn', type: 'button', title: '밝은/어두운 테마', 'aria-label': 'Toggle theme' }, '◐');
   themeBtn.onclick = () => {
     const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('formal-theme', next); } catch { /* private mode */ }
   };
   const chips = h('div', { class: 'chips' });
-  const chip = (label: string, value: string, title: string) =>
-    h('span', { class: 'chip', title }, h('span', { class: 'chip-label' }, label), h('span', { class: 'chip-value' }, value));
-  if (C) {
-    const closed = C.instances.filter(i => i.status === 'closed').length;
-    chips.append(
-      chip('EDGES', String(C.edges.length), 'Trust-chain edges'),
-      chip('ASSUMPTIONS', String(C.assumptions.length), 'Entries of the trust base'),
-      chip('CLOSED', `${closed}/${C.instances.length}`, 'Instance × mode rows whose lower and upper bounds meet'),
-    );
-    if (S) chips.append(chip('RUN', `${S.meta.commit} · ${S.meta.when.slice(0, 10)}`, `fast_optimal_status.json: ${S.meta.host}`));
+  if (S) {
+    chips.append(h('span', { class: 'chip', title: `fast_optimal_status.json: ${S.meta.host}` },
+      h('span', { class: 'chip-label' }, 'RUN'), h('span', { class: 'chip-value' }, `${S.meta.commit} · ${S.meta.when.slice(0, 10)}`)));
   }
   return h('header', { class: 'topbar' },
     h('div', { class: 'top-left' }, h('span', { class: 'brand' }, 'λ'), navTabs('status'),
@@ -181,358 +292,241 @@ function header(): HTMLElement {
     h('div', { class: 'top-right' }, chips, themeBtn));
 }
 
-// ---------------------------------------------------------------- trust-chain map
-
-function chainSection(): HTMLElement {
-  const layers = C.layers;
-  const perLayer = layers.map(l => C.nodes.filter(n => n.layer === l.id));
-  const colW = 158;
-  const nodeW = 140;
-  const nodeH = 38;
-  const rowH = 112;
-  const left = 118;
-  const W = left + Math.max(...perLayer.map(r => r.length)) * colW + 10;
-  const H = layers.length * rowH + 10;
-  const pos = new Map<string, { x: number; y: number }>();
-  const svg = s('svg', { class: 'chain-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Trust-chain map' });
-  const defs = s('defs');
-  for (const l of C.labels) {
-    const m = s('marker', { id: `arrow-${l.id}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
-    const p = s('path', { d: 'M0,0 L10,5 L0,10 z', class: `lbl-${l.id}` });
-    p.setAttribute('style', 'fill: var(--c)');
-    m.append(p);
-    defs.append(m);
-  }
-  svg.append(defs);
-  layers.forEach((l, li) => {
-    const y0 = 6 + li * rowH;
-    svg.append(s('rect', { class: 'layer-band', x: 0, y: y0, width: W, height: rowH - 12, rx: 10 }));
-    const lab = s('text', { class: 'layer-label', x: 10, y: y0 + rowH / 2 - 2 });
-    lab.textContent = l.title;
-    svg.append(lab);
-    const row = perLayer[li];
-    const span = (W - left) / Math.max(1, row.length);
-    row.forEach((n, i) => pos.set(n.id, { x: left + span * (i + 0.5), y: y0 + (rowH - 12) / 2 }));
-  });
-  const edgeEls = new Map<string, SVGGElement>();
-  const nodeEls = new Map<string, SVGGElement>();
-  const edgeLayer = s('g');
-  for (const e of C.edges) {
-    const a = pos.get(e.from)!;
-    const b = pos.get(e.to)!;
-    let d: string;
-    let mx: number;
-    let my: number;
-    if (Math.abs(a.y - b.y) < 1) {
-      // same layer (pairwise bridge): arc above the row
-      const lift = 40 + Math.abs(a.x - b.x) * 0.12;
-      const y = a.y - nodeH / 2;
-      d = `M${a.x},${y} C${a.x},${y - lift} ${b.x},${y - lift} ${b.x},${y}`;
-      mx = (a.x + b.x) / 2; my = y - lift * 0.75;
-    } else {
-      const down = b.y > a.y;
-      const y1 = a.y + (down ? nodeH / 2 : -nodeH / 2);
-      const y2 = b.y + (down ? -nodeH / 2 : nodeH / 2);
-      const c = (y2 - y1) * 0.45;
-      d = `M${a.x},${y1} C${a.x},${y1 + c} ${b.x},${y2 - c} ${b.x},${y2}`;
-      mx = (a.x + b.x) / 2; my = (y1 + y2) / 2;
-    }
-    const g = s('g', { class: `edge lbl-${e.label}${e.bridge ? ' bridge' : ''}`, 'data-id': e.id, tabindex: 0 });
-    const vis = s('path', { class: 'vis', d, 'marker-end': `url(#arrow-${e.label})` });
-    vis.setAttribute('style', 'stroke: var(--c)');
-    const hit = s('path', { class: 'hit', d });
-    const dot = s('circle', { cx: mx, cy: my, r: 4.5 });
-    dot.setAttribute('style', 'fill: var(--c)');
-    const title = s('title');
-    title.textContent = `${e.title} — ${e.label}`;
-    g.append(vis, hit, dot, title);
-    g.addEventListener('click', ev => { ev.stopPropagation(); location.hash = e.id; });
-    g.addEventListener('keydown', ev => { if ((ev as KeyboardEvent).key === 'Enter') location.hash = e.id; });
-    edgeLayer.append(g);
-    edgeEls.set(e.id, g);
-  }
-  svg.append(edgeLayer);
-  for (const n of C.nodes) {
-    const p = pos.get(n.id)!;
-    const g = s('g', { class: 'node', 'data-id': n.id, tabindex: 0 });
-    g.append(s('rect', { x: p.x - nodeW / 2, y: p.y - nodeH / 2, width: nodeW, height: nodeH }));
-    // wrap the title onto two lines
-    const words = n.title.split(' ');
-    const lines: string[] = [''];
-    for (const w of words) {
-      const cur = lines[lines.length - 1];
-      if ((cur + ' ' + w).trim().length > 21 && cur) lines.push(w);
-      else lines[lines.length - 1] = (cur + ' ' + w).trim();
-    }
-    lines.slice(0, 2).forEach((ln, i, arr) => {
-      const t = s('text', { x: p.x, y: p.y + 4 + (i - (arr.length - 1) / 2) * 13, 'text-anchor': 'middle' });
-      t.textContent = ln;
-      g.append(t);
-    });
-    const title = s('title');
-    title.textContent = n.summary.replace(/`/g, '');
-    g.append(title);
-    g.addEventListener('click', ev => { ev.stopPropagation(); location.hash = `node-${n.id}`; });
-    svg.append(g);
-    nodeEls.set(n.id, g);
-  }
-  svg.addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); selectChain(null); });
-
-  const side = h('aside', { class: 'panel-box side-card' });
-  const showDefault = () => {
-    side.replaceChildren(
-      h('h3', {}, 'Trust chain'),
-      h('div', { class: 'sum muted' }, 'Each edge says how one layer is justified against another. Colour = the label its doc gives it; dashed = pairwise bridge between representations. Click an edge or a node.'),
-      legend());
-  };
-  selectChain = (id: string | null) => {
-    svg.classList.remove('dim');
-    for (const g of [...edgeEls.values(), ...nodeEls.values()]) g.classList.remove('sel', 'on');
-    if (!id) { showDefault(); return; }
-    const e = C.edges.find(x => x.id === id);
-    const nid = id.startsWith('node-') ? id.slice(5) : null;
-    if (e) {
-      svg.classList.add('dim');
-      edgeEls.get(e.id)!.classList.add('sel', 'on');
-      nodeEls.get(e.from)!.classList.add('on');
-      nodeEls.get(e.to)!.classList.add('on');
-      side.replaceChildren(edgeCard(e, true));
-    } else if (nid && nodeById.has(nid)) {
-      const n = nodeById.get(nid)!;
-      svg.classList.add('dim');
-      nodeEls.get(n.id)!.classList.add('sel', 'on');
-      const touching = C.edges.filter(x => x.from === n.id || x.to === n.id);
-      for (const x of touching) {
-        edgeEls.get(x.id)!.classList.add('on');
-        nodeEls.get(x.from)!.classList.add('on');
-        nodeEls.get(x.to)!.classList.add('on');
-      }
-      const list = h('ul', { class: 'dep-list' });
-      for (const x of touching) {
-        list.append(h('li', {}, labelBadge(x.label), h('a', { class: 'ref', href: `#${x.id}` },
-          `${x.from === n.id ? '→ ' + nodeById.get(x.to)!.title : '← ' + nodeById.get(x.from)!.title}: ${x.title}`)));
-      }
-      side.replaceChildren(h('h3', {}, n.title), h('div', { class: 'sum' }, md(n.summary)),
-        h('div', { class: 'ev-group' }, h('div', { class: 'k' }, `Edges (${touching.length})`), list),
-        evidenceBlock({ docs: n.docs }));
-    } else showDefault();
-  };
-  showDefault();
-
-  const obs = C.observations.map(o => h('div', { class: 'obs', id: o.id }, h('b', {}, o.title), ' — ', md(o.summary), ' ',
-    ...(o.docs ?? []).map(docLink)));
-  for (const o of obs) anchors.set(o.id, o);
-  // Representation layer: which pairs are bridged, which reach S0/Φ directly.
-  const reprs = C.nodes.filter(n => n.layer === 'repr');
-  const bridges = C.edges.filter(e => e.bridge);
-  const stat = h('div', { class: 'run-line' },
-    `${reprs.length} representations · ${bridges.length} pairwise bridges · `,
-    `${reprs.filter(r => C.edges.some(e => !e.bridge && e.from === r.id && (e.to === 's0' || e.to === 'phi-lean' || e.to === 'classnet'))).length} with their own soundness edge down to S0/Φ/ClassNet · shared IR: none`);
-
-  const sec = h('section', { id: 'chain' },
-    h('h2', {}, 'Trust-chain map ', h('span', { class: 'muted' }, 'physics → S0 → Φ → representations → checkers')),
-    h('p', { class: 'lede' }, 'Every edge carries the label of the doc it comes from. A green edge is a Lean theorem, but it may still have conditions (shown as “rests on”) that are only measured, argued or assumed.'),
-    h('div', { class: 'chain-wrap' }, h('div', { class: 'panel-box' }, svg, stat, ...obs), side));
-  for (const e of C.edges) {
-    anchors.set(e.id, sec);
-  }
-  for (const n of C.nodes) anchors.set(`node-${n.id}`, sec);
-  return sec;
-}
-
 function legend(): HTMLElement {
-  const box = h('div', { class: 'ev-group' }, h('div', { class: 'k' }, 'Labels'));
-  for (const l of C.labels) box.append(h('div', { style: 'margin: 3px 0' }, labelBadge(l.id), ' ', h('span', { class: 'muted' }, l.summary)));
-  return box;
+  const row = h('div', { class: 'legend-row' });
+  for (const st of V.statuses) row.append(h('span', { title: st.summary }, badge(st.id), ' ', st.summary.split('.')[0]));
+  return row;
 }
 
-function edgeCard(e: ChainEdge, withHead: boolean): HTMLElement {
-  const from = nodeById.get(e.from)!;
-  const to = nodeById.get(e.to)!;
-  return h('div', {},
-    withHead ? h('div', { class: 'run-line' }, `${from.title} → ${to.title}${e.bridge ? ' (bridge)' : ''}`) : null,
-    h('h3', {}, labelBadge(e.label), ' ', e.title),
-    h('div', { class: 'sum' }, md(e.summary)),
-    restsOn(e.conditions),
-    evidenceBlock(e.evidence),
-    h('div', { class: 'run-line' }, `#${e.id}`));
-}
+// ---------------------------------------------------------------- set-inclusion map
 
-function edgeList(): HTMLElement {
-  const grid = h('div', { class: 'assume-grid' });
-  for (const e of C.edges) {
-    const card = h('div', { class: 'card', id: e.id }, edgeCard(e, true));
-    grid.append(card);
-    anchors.set(e.id, card);
-  }
-  const det = h('details', {}, h('summary', { class: 'muted', style: 'cursor: pointer; margin: 10px 0 6px' }, `All ${C.edges.length} edges with their evidence`), grid);
-  return det;
-}
+/** Badge positions of the relations the map knows (viewBox 800 × 470). Others are list-only. */
+const REL_POS: Record<string, [number, number]> = {
+  'spec~physics': [606, 222],
+  'phi-default~spec': [132, 196],
+  'spec~phi-default': [104, 330],
+  'phi-merged~spec': [448, 196],
+  'spec~phi-merged': [476, 330],
+  'phi-merged~phi-default': [290, 186],
+  'phi-default~phi-merged': [290, 372],
+};
+const RELAX = ['classnet', 'static-bound', 'cnf', 'class-cnf'];
 
-// ---------------------------------------------------------------- instance table
-
-function statusRow(inst: Instance): StatusRow | undefined {
-  return S?.rows.find(r => r.case === inst.case && r.mode === inst.mode);
-}
-
-function bar(inst: Instance): HTMLElement {
-  const vals = [inst.lower, inst.upper ?? inst.lower, inst.satLower ?? inst.lower];
-  const lo = Math.max(0, Math.min(...vals) - 3);
-  const hi = Math.max(...vals) + (inst.upper == null ? 6 : 3);
-  const x = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
-  const el = h('div', { class: 'bar', title: barTitle(inst) }, h('div', { class: 'axis' }));
-  if (inst.upper == null) {
-    const sp = h('div', { class: 'span open' });
-    sp.style.left = x(inst.lower); sp.style.right = '0';
-    el.append(sp);
-  } else {
-    const sp = h('div', { class: `span ${inst.status === 'closed' ? 'closed' : 'gap'}` });
-    sp.style.left = x(inst.lower);
-    sp.style.width = `max(4px, ${((inst.upper - inst.lower) / (hi - lo)) * 100}%)`;
-    if (inst.status === 'closed') sp.style.transform = 'translateX(-2px)';
-    el.append(sp);
-  }
-  const tick = (v: number, cls: string, text: string, top = false) => {
-    const t = h('div', { class: `tick ${cls}` }); t.style.left = x(v);
-    const l = h('div', { class: `lab ${top ? 'top' : ''} ${cls}` }, text); l.style.left = x(v);
-    el.append(t, l);
+function mapSection(): HTMLElement {
+  const W = 800, H = 470;
+  const svg = s('svg', { class: 'map-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '집합 포함 지도' });
+  const addBadge = (rel: Relation, x: number, y: number, r = 12) => {
+    const g = s('g', { class: `rel-badge st-${rel.strength}`, tabindex: 0 });
+    g.append(s('title', {}, `${relNo.get(rel.id)}. ${relText(rel)}: ${KO[rel.strength]}`));
+    g.append(s('circle', { cx: x, cy: y, r }));
+    g.append(s('text', { x, y: y + 4, 'text-anchor': 'middle' }, String(relNo.get(rel.id))));
+    g.addEventListener('click', ev => { ev.stopPropagation(); select(rel.id); });
+    mark(rel.id, g);
+    svg.append(g);
   };
-  tick(inst.lower, 'lo', `${inst.lowerGe ? '≥' : ''}${inst.lower}`);
-  if (inst.upper != null && inst.upper !== inst.lower) tick(inst.upper, 'up', String(inst.upper));
-  if (inst.satLower != null && inst.satLower !== inst.lower) tick(inst.satLower, 'sat', `SAT ${inst.satLower}`, true);
-  return el;
-}
-
-function barTitle(inst: Instance): string {
-  const u = inst.upper == null ? 'no upper bound' : `upper ${inst.upper}`;
-  const sat = inst.satLower != null ? `; with trusted SAT the lower bound is ${inst.satLower}` : '';
-  return `SAT-free lower ${inst.lowerGe ? '≥ ' : ''}${inst.lower}, ${u}${sat}`;
-}
-
-function evItem(ev: InstEvidence, row?: StatusRow): HTMLElement {
-  const meta: string[] = [];
-  if (ev.statusRow && row) {
-    if (ev.statusRow === 'geo' && row.geo) meta.push(`run: geo ${row.geo.exact ?? '≥ ' + row.geo.lower} in ${fmtSecs(row.geo.secs)}`);
-    if (ev.statusRow === 'static') meta.push(`run: static ${row.static}`);
+  // relaxations: outer dashed region with one card per relaxation set
+  svg.append(s('rect', { class: 'reg-relax', x: 8, y: 8, width: 572, height: 454, rx: 18 }));
+  svg.append(s('text', { class: 'reg-label', x: 24, y: 30 }, '완화 (바깥) — 최소가 하한'));
+  const relaxSets = RELAX.filter(id => setById.has(id));
+  const cw = 128, cgap = 8, cx0 = 24, cy = 42;
+  const rowsFor = ['spec', 'phi-default', 'phi-merged'];
+  const shortName: Record<string, string> = { spec: 'Spec', 'phi-default': '기본', 'phi-merged': '병합' };
+  relaxSets.forEach((sid, i) => {
+    const x = cx0 + i * (cw + cgap);
+    const g = s('g', { class: 'relax-card' });
+    g.append(s('rect', { x, y: cy, width: cw, height: 62, rx: 9 }));
+    g.append(s('title', {}, setById.get(sid)!.desc));
+    g.append(s('text', { class: 'card-title', x: x + cw / 2, y: cy + 17, 'text-anchor': 'middle' }, setName(sid)));
+    svg.append(g);
+    rowsFor.forEach((from, j) => {
+      const rel = relById.get(`${from}~${sid}`);
+      const bx = x + 22 + j * 42, by = cy + 36;
+      if (rel) addBadge(rel, bx, by, 10);
+      else svg.append(s('circle', { class: 'rel-none', cx: bx, cy: by, r: 10 }));
+      svg.append(s('text', { class: 'mini', x: bx, y: by + 22, 'text-anchor': 'middle' }, shortName[from]));
+    });
+  });
+  // Spec
+  svg.append(s('rect', { class: 'reg-spec', x: 36, y: 128, width: 516, height: 318, rx: 16 }));
+  svg.append(s('text', { class: 'reg-label strong', x: 52, y: 152 }, 'Spec — 기준 문제'));
+  svg.append(s('text', { class: 'reg-sub', x: 52, y: 170 }, setById.get('spec')?.source === 'spec' ? 'docs/spec_relations.json' : '정의 중 (pending)'));
+  // Φ default / merged: overlapping, neither claimed inside the other
+  svg.append(s('ellipse', { class: 'reg-phi d', cx: 222, cy: 290, rx: 142, ry: 98 }));
+  svg.append(s('ellipse', { class: 'reg-phi m', cx: 358, cy: 290, rx: 142, ry: 98 }));
+  svg.append(s('text', { class: 'reg-label strong', x: 150, y: 286, 'text-anchor': 'middle' }, 'Φ 기본'));
+  svg.append(s('text', { class: 'reg-label strong', x: 430, y: 286, 'text-anchor': 'middle' }, 'Φ 병합'));
+  svg.append(s('text', { class: 'reg-sub', x: 150, y: 304, 'text-anchor': 'middle' }, '안쪽 — 원소가 상한'));
+  svg.append(s('text', { class: 'reg-sub', x: 430, y: 304, 'text-anchor': 'middle' }, '안쪽 — 원소가 상한'));
+  svg.append(s('text', { class: 'reg-sub', x: 290, y: 294, 'text-anchor': 'middle' }, '겹침'));
+  // physics
+  svg.append(s('line', { class: 'link', x1: 552, y1: 222, x2: 640, y2: 222 }));
+  svg.append(s('rect', { class: 'reg-phys', x: 640, y: 170, width: 150, height: 104, rx: 12 }));
+  svg.append(s('text', { class: 'reg-label strong', x: 715, y: 205, 'text-anchor': 'middle' }, '물리'));
+  svg.append(s('text', { class: 'reg-sub', x: 715, y: 224, 'text-anchor': 'middle' }, 'Rust 시뮬레이터'));
+  svg.append(s('text', { class: 'reg-sub', x: 715, y: 241, 'text-anchor': 'middle' }, '(≈ 마인크래프트, 가정)'));
+  for (const [id, [x, y]] of Object.entries(REL_POS)) {
+    const rel = relById.get(id);
+    if (rel) addBadge(rel, x, y);
   }
-  if (ev.check) meta.push(`check ${ev.check}`);
-  if (ev.size) meta.push(ev.size);
-  const item = h('div', { class: 'ev-item', id: ev.id },
-    h('span', { class: 'v' }, `${ev.ge ? '≥' : ''}${ev.value}`),
-    labelBadge(ev.label, ev.label, undefined, `Label of the cited doc; kind: ${KIND_TEXT[ev.kind] ?? ev.kind}`),
-    h('span', { class: 'badge', title: 'Evidence kind' }, KIND_TEXT[ev.kind] ?? ev.kind),
-    h('span', { class: 't' }, md(ev.title)),
-    meta.length ? h('span', { class: 'meta' }, `· ${meta.join(' · ')}`) : null,
-    restsOn(ev.depends),
-    ev.note ? h('span', { class: 'rests' }, md(ev.note)) : null);
-  const nl = ev.lean?.length ?? 0;
-  const nd = ev.docs?.length ?? 0;
-  const nr = ev.rust?.length ?? 0;
-  if (nl + nd + nr) {
-    const parts = [nl && `${nl} Lean`, nr && `${nr} Rust`, nd && `${nd} doc${nd > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
-    item.append(h('details', { class: 'ev-src' }, h('summary', {}, parts),
-      h('div', { class: 'ev-list' }, ...(ev.lean ?? []).map(n => leanLink(n)), ...(ev.rust ?? []).map(rustRef), ...(ev.docs ?? []).map(docLink))));
+  svg.addEventListener('click', () => select(null));
+
+  // relation list: the same numbers, readable names
+  const list = h('ol', { class: 'rel-list' });
+  for (const r of V.relations) {
+    const li = h('li', { class: 'rel-row', tabindex: '0' },
+      h('span', { class: `num st-${r.strength}` }, String(relNo.get(r.id))),
+      h('span', { class: 'rel-name' }, relText(r)),
+      badge(r.strength),
+      r.status !== r.strength ? h('span', { class: 'muted small' }, `(고리 ${KO[r.status]})`) : '');
+    li.onclick = () => select(r.id);
+    li.onkeydown = ev => { if (ev.key === 'Enter') select(r.id); };
+    mark(r.id, li);
+    list.append(li);
   }
-  anchors.set(ev.id, item);
-  return item;
+  return h('section', { class: 'panel-box' },
+    h('h2', {}, '1. 집합 포함 지도'),
+    h('p', { class: 'lede' }, '각 IR은 한 인스턴스의 배치 집합이다. ',
+      h('b', {}, '바깥 = 하한, 안쪽 = 상한'),
+      ': Spec을 넓힌 집합(완화)의 최소는 Spec 최적의 하한이고, 안쪽 집합의 원소(증인)는 상한이다. 번호는 집합 사이 관계이고 색은 계산한 강도다.'),
+    h('div', { class: 'map-wrap' }, svg, list));
 }
 
-function instanceSection(): HTMLElement {
-  const tbody = h('tbody', {});
-  let prevCase = '';
-  for (const inst of C.instances) {
-    const row = statusRow(inst);
-    const lowers = inst.evidence.filter(e => e.side === 'lower' || e.side === 'both');
-    const uppers = inst.evidence.filter(e => e.side === 'upper' || e.side === 'both');
-    const pill = inst.status === 'closed' ? 'closed' : inst.status === 'gap' ? `gap ${(inst.upper ?? 0) - inst.lower}` : 'no upper bound';
-    const tr = h('tr', { id: inst.id, class: inst.case !== prevCase ? 'group-start' : '' },
-      h('td', { class: 'inst' }, inst.case !== prevCase ? inst.case : ''),
-      h('td', { class: 'num' }, inst.mode),
-      h('td', { class: 'num' }, inst.box),
-      h('td', {}, bar(inst), row ? h('div', { class: 'run-line', title: `fast_optimal_status.json: ${row.method}` },
-        `SAT-free run: ${row.lower_ge ? '≥ ' : ''}${row.lower} · ${fmtSecs(row.secs)}`) : null),
-      h('td', {}, ...lowers.map(e => evItem(e, row))),
-      h('td', {}, ...uppers.map(e => evItem(e, row)), uppers.length ? null : h('span', { class: 'muted' }, '—')),
-      h('td', {}, h('span', { class: `status-pill ${inst.status}` }, pill), inst.note ? h('div', { class: 'rests', style: 'margin-top: 5px; max-width: 220px' }, md(inst.note)) : null));
-    anchors.set(inst.id, tr);
-    tbody.append(tr);
-    prevCase = inst.case;
-  }
-  const runNote = S
-    ? `Run columns come from docs/fast_optimal_status.json (${S.meta.when}, commit ${S.meta.commit}, ${S.meta.host}, geo visit cap ${S.meta.max_visits}).`
-    : 'docs/fast_optimal_status.json was not found: run columns are empty.';
-  return h('section', { id: 'instances' },
-    h('h2', {}, 'Instances ', h('span', { class: 'muted' }, 'instance × Φ mode')),
-    h('p', { class: 'lede' }, 'The bar spans the SAT-free lower bound and the best known upper bound; a dotted red tick is a lower bound that needs a trusted SAT answer. Each evidence line shows the label its doc gives, its kind, its Lean theorems (click to open the graph) and what it rests on. ', runNote),
-    h('div', { class: 'panel-box tbl-wrap' }, h('table', { class: 'st' },
-      h('thead', {}, h('tr', {}, ...['Instance', 'Φ', 'Box', '[lower, upper]', 'Lower bound evidence', 'Upper bound evidence', 'Status'].map(t => h('th', {}, t)))),
-      tbody)));
-}
+// ---------------------------------------------------------------- per-instance number lines
 
-// ---------------------------------------------------------------- trust base
-
-interface Dependent { id: string; title: string; label: Label; deps: string[]; where: string; edge: boolean }
-
-function dependents(): Dependent[] {
-  const out: Dependent[] = [];
-  for (const e of C.edges) out.push({ id: e.id, title: e.title, label: e.label, deps: e.conditions, where: 'edge', edge: true });
-  for (const i of C.instances) {
-    for (const ev of i.evidence) {
-      out.push({ id: ev.id, title: `${i.case} / ${i.mode}: ${ev.side} ${ev.ge ? '≥ ' : ''}${ev.value} — ${ev.title}`, label: ev.label, deps: ev.depends, where: 'instance', edge: false });
+function lineSection(): HTMLElement {
+  const instances = [...new Set(V.intervals.map(i => i.instance))];
+  const picker = h('div', { class: 'seg' });
+  const body = h('div', { class: 'lines' });
+  const btn = (id: string, text: string) => {
+    const b = h('button', { type: 'button', class: id === shownInstance ? 'on' : '' }, text);
+    b.onclick = () => { shownInstance = id; renderLines(); };
+    return b;
+  };
+  renderLines = () => {
+    picker.replaceChildren(btn('all', '모두'), ...instances.map(i => btn(i, i)));
+    body.replaceChildren();
+    for (const m of [...marks.keys()]) if (epById.has(m)) marks.delete(m);
+    for (const inst of instances) {
+      if (shownInstance !== 'all' && shownInstance !== inst) continue;
+      body.append(instanceBlock(inst, shownInstance !== 'all'));
     }
-  }
-  return out;
+    if (current) for (const el of marks.get(current) ?? []) el.classList.add('sel');
+  };
+  renderLines();
+  return h('section', { class: 'panel-box' },
+    h('h2', {}, '2. 인스턴스별 수직선'),
+    h('p', { class: 'lede' }, '한 행이 한 집합의 최소 블록 수다: [하한, 상한]. 끝점 색은 계산한 강도, 점선은 그쪽 끝을 모른다는 뜻이다. ',
+      '작은 눈금은 같은 행의 다른(더 약하거나 더 작은) 근거다. 끝점을 누르면 근거 사슬이 나온다.'),
+    picker, body);
 }
 
-function trustSection(): HTMLElement {
-  const deps = dependents();
-  const grid = h('div', { class: 'assume-grid' });
-  const sorted = [...C.assumptions].sort((a, b) => RANK[a.label] - RANK[b.label]);
-  for (const a of sorted) {
-    const users = deps.filter(d => d.deps.includes(a.id));
-    const list = h('ul', { class: 'dep-list' });
-    let unlocked = 0;
-    for (const u of users) {
-      const rest = u.deps.filter(x => x !== a.id);
-      // Discharging `a` makes `u` proved when nothing else is left and `u` itself is a theorem
-      // (or an edge whose only gap was `a`).
-      const unlock = rest.length === 0 && (u.label === 'proved' || (u.edge && u.label === a.label));
-      if (unlock) unlocked++;
-      list.append(h('li', {}, labelBadge(u.label), h('a', { class: 'ref', href: `#${u.id}` }, md(u.title)),
-        unlock ? h('span', { class: 'unlock' }, '→ proved if discharged') : rest.length ? h('span', { class: 'rests' }, `also rests on ${rest.join(', ')}`) : null));
+function instanceBlock(inst: string, big: boolean): HTMLElement {
+  const rows = V.intervals.filter(i => i.instance === inst)
+    .sort((a, b) => ['spec', 'phi-default', 'phi-merged'].indexOf(a.mode) - ['spec', 'phi-default', 'phi-merged'].indexOf(b.mode));
+  const vals = rows.flatMap(r => [r.lower, r.upper, ...r.alts]).map(e => e.value).filter((v): v is number => v !== null);
+  const lo = Math.max(0, Math.min(...vals) - 1);
+  const hi = Math.max(...vals) + 2;
+  const boxes = [...new Set(rows.map(r => r.box).filter(b => b !== '—'))];
+  const block = h('div', { class: `inst${big ? ' big' : ''}` });
+  block.append(h('div', { class: 'line-row axis-row' },
+    h('div', { class: 'inst-head' }, h('b', {}, inst), boxes.length ? h('div', { class: 'muted small' }, boxes.join(', ')) : ''),
+    axisSvg(lo, hi), h('div', {})));
+  for (const iv of rows) block.append(lineRow(iv, lo, hi, big));
+  return block;
+}
+
+const LW = 640, PAD_L = 16, PAD_R = 26;
+const xOf = (lo: number, hi: number) => (v: number) => PAD_L + ((v - lo) / (hi - lo)) * (LW - PAD_L - PAD_R);
+const tickStep = (lo: number, hi: number) => (hi - lo > 24 ? 5 : hi - lo > 12 ? 2 : 1);
+
+/** Shared scale of an instance: integer block counts above its rows. */
+function axisSvg(lo: number, hi: number): SVGSVGElement {
+  const x = xOf(lo, hi);
+  const svg = s('svg', { class: 'line-svg axis-svg', viewBox: `0 0 ${LW} 18` });
+  const step = tickStep(lo, hi);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    svg.append(s('text', { class: 'gridlab', x: x(v), y: 13, 'text-anchor': 'middle' }, String(v)));
+  }
+  return svg;
+}
+
+function lineRow(iv: Interval, lo: number, hi: number, big: boolean): HTMLElement {
+  const W = LW, H = big ? 40 : 32, padL = PAD_L, padR = PAD_R, y = big ? 24 : 19;
+  const x = xOf(lo, hi);
+  const svg = s('svg', { class: 'line-svg', viewBox: `0 0 ${W} ${H}` });
+  svg.append(s('line', { class: 'axis', x1: padL, y1: y, x2: W - padR, y2: y }));
+  const step = tickStep(lo, hi);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    svg.append(s('line', { class: 'grid', x1: x(v), y1: y - 3, x2: x(v), y2: y + 3 }));
+  }
+  const L = iv.lower, U = iv.upper;
+  const hasL = L.value !== null, hasU = U.value !== null;
+  if (hasL && hasU) {
+    svg.append(s('line', { class: 'span', x1: x(L.value!), y1: y, x2: x(U.value!), y2: y }));
+  } else if (hasL) {
+    svg.append(s('line', { class: 'span open', x1: x(L.value!), y1: y, x2: W - padR, y2: y }));
+    svg.append(s('text', { class: 'q', x: W - padR + 8, y: y + 4 }, '?'));
+  } else if (hasU) {
+    svg.append(s('line', { class: 'span open', x1: padL, y1: y, x2: x(U.value!), y2: y }));
+  } else {
+    svg.append(s('line', { class: 'span open', x1: padL, y1: y, x2: W - padR, y2: y }));
+  }
+  const marker = (e: Endpoint, main: boolean, closed = false) => {
+    if (e.value === null) return;
+    // a closed interval draws `[` and `]` side by side so both colours stay visible
+    const cx = x(e.value) + (closed ? (e.side === 'lower' ? -3 : 3) : 0);
+    const g = s('g', { class: `ep st-${e.strength}${main ? ' main' : ' alt'}`, tabindex: 0 });
+    g.append(s('title', {}, `${e.side === 'lower' ? '하한' : '상한'} ${fmtVal(e)}: ${e.title} — ${KO[e.strength]}`));
+    if (main) {
+      // [ for the lower end, ] for the upper end
+      const d = e.side === 'lower' ? `M${cx + 5} ${y - 9} H${cx} V${y + 9} H${cx + 5}` : `M${cx - 5} ${y - 9} H${cx} V${y + 9} H${cx - 5}`;
+      g.append(s('rect', { class: 'hit', x: cx - 9, y: y - 12, width: 18, height: 24 }));
+      g.append(s('path', { d }));
+      if (!(closed && e.side === 'upper')) g.append(s('text', { class: 'val', x: x(e.value), y: y - 12, 'text-anchor': 'middle' }, fmtVal(e)));
+    } else {
+      const dy = e.side === 'lower' ? 7 : -7;
+      g.append(s('circle', { cx, cy: y + dy, r: 3.6 }));
     }
-    const card = h('div', { class: 'card', id: a.id },
-      h('h3', {}, labelBadge(a.label), h('span', {}, a.title), h('span', { class: 'aid' }, a.id)),
-      h('div', { class: 'sum' }, md(a.summary)),
-      a.checkedBy ? h('div', { class: 'checked' }, 'Checked by: ', md(a.checkedBy)) : null,
-      h('div', { class: 'ev-list' }, ...(a.docs ?? []).map(docLink)),
-      h('div', { class: 'ev-group' }, h('div', { class: 'k' }, `Depends on it: ${users.length} results · ${unlocked} would become proved`), list));
-    anchors.set(a.id, card);
-    grid.append(card);
+    g.addEventListener('click', ev => { ev.stopPropagation(); select(e.id); });
+    mark(e.id, g);
+    svg.append(g);
+  };
+  for (const a of iv.alts) marker(a, false);
+  const closed = hasL && hasU && L.value === U.value;
+  marker(L, true, closed);
+  marker(U, true, closed);
+
+  const sum = h('div', { class: 'row-sum' });
+  const part = (e: Endpoint, word: string) => {
+    if (e.value === null) return h('span', { class: 'muted' }, `${word} 모름`);
+    const b = badge(e.strength, `${word} ${fmtVal(e)} · ${KO[e.strength]}`, () => select(e.id));
+    mark(e.id, b);
+    return b;
+  };
+  if (!hasL && !hasU) {
+    sum.append(h('span', { class: 'muted small' }, iv.mode === 'spec' && iv.source !== 'spec' ? 'Spec 정의 대기 (pending)' : '하한·상한 모름'));
+  } else {
+    if (hasL && hasU && L.value === U.value) sum.append(h('span', { class: 'closed' }, '같음 '));
+    sum.append(part(L, '하한'), ' ', part(U, '상한'));
   }
-  return h('section', { id: 'trust-base' },
-    h('h2', {}, 'Trust base ', h('span', { class: 'muted' }, `${C.assumptions.length} remaining assumptions, weakest first`)),
-    h('p', { class: 'lede' }, 'Every assumption, argument or measurement that a result still rests on, with the reverse index: the edges and instance results that depend on it, and which of them would become proved if it were discharged.'),
-    grid);
+  const label = h('div', { class: 'row-label' }, MODE_KO[iv.mode] ?? iv.mode);
+  if (iv.note) label.title = iv.note;
+  const row = h('div', { class: `line-row mode-${iv.mode}` }, label, svg, sum);
+  if (iv.note && big) row.append(h('div', { class: 'row-note' }, md(iv.note)));
+  return row;
 }
 
-// ---------------------------------------------------------------- deep links
+// ---------------------------------------------------------------- notes and premises
 
-function readHash(smooth = true) {
-  const id = decodeURIComponent(location.hash.slice(1));
-  if (C.edges.some(e => e.id === id) || id.startsWith('node-')) selectChain(id);
-  else selectChain(null);
-  if (!id) return;
-  const el = id.startsWith('node-') || C.edges.some(e => e.id === id) ? document.getElementById('chain') : anchors.get(id) ?? document.getElementById(id);
-  if (!el) return;
-  el.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
-  const target = anchors.get(id) && !C.edges.some(e => e.id === id) ? anchors.get(id)! : null;
-  if (target) {
-    target.querySelector('details.ev-src')?.setAttribute('open', '');
-    target.classList.remove('flash');
-    void target.offsetWidth;
-    target.classList.add('flash');
+function notesSection(): HTMLElement {
+  const box = h('section', { class: 'panel-box' }, h('h2', {}, '3. 읽기 전에'));
+  for (const o of V.observations) {
+    box.append(h('div', { class: 'obs' }, h('b', {}, o.title), ' ', md(o.summary), ' ', ...(o.docs ?? []).map(docLink)));
   }
+  const list = h('div', { class: 'ev-list asm-list' });
+  for (const st of ORDER) for (const a of V.assumptions.filter(x => x.status === st)) list.append(idChip(a.id));
+  box.append(h('details', { class: 'asm' }, h('summary', {}, `가정·전제 ${V.assumptions.length}개 (약한 것부터는 아래, 누르면 오른쪽에 나온다)`), list));
+  return box;
 }
 
 // ---------------------------------------------------------------- boot
@@ -541,36 +535,43 @@ async function boot() {
   const app = document.getElementById('app')!;
   const base = import.meta.env.BASE_URL;
   try {
-    const res = await fetch(`${base}status/claims.json`);
-    if (!res.ok) throw new Error(String(res.status));
-    C = await res.json() as Claims;
+    V = await (await fetch(`${base}status/claims.json`)).json();
   } catch (err) {
-    app.append(header(), h('div', { class: 'empty-note' },
-      `No data (status/claims.json: ${String(err)}). Run: cd tools/nbt-viewer && node scripts/prepare-status.mjs`));
+    app.append(header(), h('div', { class: 'empty-note' }, `status/claims.json을 읽지 못했다: ${err}`));
     return;
   }
   try {
-    const res = await fetch(`${base}status/fast_optimal_status.json`);
-    if (res.ok) S = await res.json() as StatusJson;
+    const r = await fetch(`${base}status/fast_optimal_status.json`);
+    if (r.ok) S = await r.json();
   } catch { /* optional */ }
-  for (const a of C.assumptions) assumptionById.set(a.id, a);
-  for (const n of C.nodes) nodeById.set(n.id, n);
-  const page = h('main', { class: 'page' },
-    h('p', { class: 'lede', style: 'margin-top: 6px' },
-      'What the fast-optimality track has proved in Lean, what is only measured, argued or assumed, and how far each instance has got. Generated from ',
-      h('code', {}, 'formal/site/claims.json'), ' (every Lean name checked by ', h('code', {}, 'lake exe site-export'), ') and ',
-      h('code', {}, 'docs/fast_optimal_status.json'), '.'),
-    h('div', { class: 'legend-row' }, ...C.labels.map(l => h('span', {}, labelBadge(l.id), l.summary))),
-    chainSection(),
-    edgeList(),
-    instanceSection(),
-    trustSection());
-  app.append(header(), page);
-  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  // Once after the first layout, once more after late reflow (fonts), without animation.
-  requestAnimationFrame(() => readHash(false));
-  setTimeout(() => readHash(false), 300);
-  window.addEventListener('hashchange', () => readHash());
+  for (const x of V.sets) setById.set(x.id, x);
+  V.relations.forEach((r, i) => { relById.set(r.id, r); relNo.set(r.id, i + 1); });
+  for (const a of V.assumptions) asmById.set(a.id, a);
+  for (const iv of V.intervals) for (const ep of [iv.lower, iv.upper, ...iv.alts]) epById.set(ep.id, { ep, iv });
+
+  detail = h('aside', { class: 'side-card panel-box' });
+  const intro = h('div', { class: 'intro' },
+    h('h1', {}, '무엇이 어디까지 증명됐나'),
+    h('p', { class: 'lede' }, '모든 숫자는 어떤 배치 집합 위의 최소다. ', h('b', {}, '바깥 = 하한, 안쪽 = 상한.'),
+      ' 주장의 강도는 손으로 붙이지 않고, 기대는 고리 중 가장 약한 것으로 계산한다.'),
+    legend());
+  const main = h('div', { class: 'col' }, intro, mapSection(), lineSection(), notesSection());
+  app.append(header(), h('div', { class: 'page' }, h('div', { class: 'layout' }, main, detail)));
+
+  const fromHash = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) { renderDetail(); return; }
+    const e = epById.get(id);
+    if (e && shownInstance !== 'all' && shownInstance !== e.iv.instance) { shownInstance = e.iv.instance; renderLines(); }
+    if (relById.has(id) || asmById.has(id) || e) select(id, true);
+    else {
+      // an interval id `<instance>.<mode>` selects its lower end
+      const iv = V.intervals.find(i => `${i.instance}.${i.mode}` === id);
+      if (iv) select(iv.lower.id, true); else renderDetail();
+    }
+  };
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
 }
 
-void boot();
+boot();

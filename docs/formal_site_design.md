@@ -530,109 +530,135 @@ CSS 15 KB; Graphviz wasm 번들(1.27 MB, gzip 486 KB)은 데이터와 병렬로 
 * 큰 모듈(Candidates 142 선언) 안에서 `Cxx` 묶음 접기.
 * 공리 조합·Audit 여부 필터, 허브 간선 숨김 토글(전체 그래프).
 
-## 8. `/status` 페이지: 무엇이 증명·측정·논증·가정인가
+## 8. `/status` 페이지: 집합과 그 사이 관계, 인스턴스별 구간
 
-2026-12-11 추가. 대상 URL: <https://redstone-compiler.github.io/redstone-compiler/status/>.
-`/formal/` 옆의 두 번째 페이지다. 질문은 하나다: **무엇이 증명됐고, 무엇이 측정·논증·가정일 뿐이며,
-인스턴스마다 어디까지 왔나.** `/formal/`이 Lean 환경에서 기계적으로 뽑은 사실(선언·의존·공리)을 보인다면,
-`/status/`는 그 정리들이 fast-optimality 주장에서 어디에 쓰이고 그 사이에 무엇이 비어 있는지를 보인다.
+2026-12-11 추가, 같은 날 다시 설계했다(v2). 대상 URL: <https://redstone-compiler.github.io/redstone-compiler/status/>.
+`/formal/` 옆의 두 번째 페이지다. 첫 판(신뢰 사슬 지도, 인스턴스 표, 신뢰 기반 목록, 커밋 `ba1ef6c`)은 읽기 어려웠고,
+독립 감사에서 등급 오류가 나왔다(8.6). v2는 하나의 모델 위에 두 화면만 둔다.
 
-### 8.1 세 화면
+### 8.1 모델
 
-1. **신뢰 사슬 지도.** 층 다섯 개(물리 → S0 Lean 의미론 → Φ(rsdsl, Lean 전사) → 표현(정적 하한, CNF/LRAT,
-   ClassNet/ClassNetM, geo_bound 열거기, geo-cert, 탐색 트리 S0–S5, 생존 증인, 인증 라이브러리) → 검사기)를
-   SVG로 그린다. 간선 색은 출처 문서의 등급(proved 초록, checked 청록, measured 하늘, argued 주황, assumed 빨강,
-   unclear 보라), 점선은 표현 사이의 짝 다리(bridge)다. 간선이나 노드를 누르면 옆(좁은 화면에서는 아래) 카드에
-   요약, 조건("rests on" 가정 칩), Lean 정리(누르면 `/formal/`), Rust 테스트, 문서 절이 나온다. 지도 아래에
-   "공통 IR 없음" 관찰(표현은 각자의 건전성 정리로 S0/Φ에 닿고, 서로는 짝 다리로만 이어진다)과
-   표현 수·다리 수를 계산해 적는다. 전체 간선 카드는 접힌 목록으로 둔다.
-2. **인스턴스 표.** 인스턴스 × Φ 모드(24행)마다 [하한, 상한] 막대(닫힘 초록, 틈 주황, 상한 없음은 열린 띠,
-   SAT를 믿어야 하는 하한은 빨간 점선 눈금), 하한·상한 증거 줄(값, 출처 등급, 증거 종류: Lean 정리 /
-   정리 + 검사기 실행 / 정리 + 논증된 열거 / SAT 답 / 측정 배치, 검사 시간·인증서 크기, 기대는 가정),
-   상태(closed / gap n / no upper bound). 증거 줄의 Lean·Rust·문서 목록은 접혀 있고 해시로 들어오면 펼친다.
-   `fast_optimal_status.json`의 같은 (case, mode) 행에서 SAT 없는 실행 값과 시간(정적, geo)을 붙인다.
-3. **신뢰 기반 목록.** 남은 가정 15개를 약한 등급부터. 카드마다 요약, "무엇으로 확인했나", 문서, 그리고
-   **역색인**: 그 가정에 기대는 간선과 인스턴스 증거, 그중 "가정을 없애면 proved가 되는 것"(그 가정 말고 남는
-   의존이 없고 자신이 proved인 것, 또는 등급이 같은 간선)의 수와 표시.
+* 모든 IR은 한 인스턴스의 **배치 집합**이고, 모든 숫자는 어떤 집합 위의 **최소**다.
+* 기준 문제 **Spec**(상자 안에서 S0 의미론으로 진리표를 실현하는 배치)을 넓힌 집합(완화: 클래스 네트워크, 정적 하한,
+  Rust CNF, 클래스 CNF 층)의 최소는 **하한**이다. 좁은 집합(Φ 기본, Φ 병합, 증인 하나)의 원소는 **상한**이다.
+  페이지는 이것을 "바깥 = 하한, 안쪽 = 상한" 한 줄로 적는다.
+* 집합 사이 관계마다 상태가 있다: `proved`(증명) `measured`(측정) `argued`(논증) `assumed`(가정) `unknown`(모름) `false`(거짓).
+* 관계와 구간 끝점은 **자기 고리의 상태**(`status`)와 **기대는 것**(`hyps`: 다른 관계 id `<from>~<to>` 또는 가정 id)을 갖는다.
+  강도는 손으로 붙이지 않고 계산한다: `strength(x) = min(status(x), strength(h) for h in hyps)`
+  (순서 proved > measured > argued > assumed > unknown > false). 페이지는 강도와 함께 그 강도를 정한 고리까지의 경로를 보인다.
+* 전역 전제 둘은 고리마다 세지 않고 "읽기 전에"에 적는다: 배치기 rsdsl Φ ≡ Lean `PhiSol`(전사, `A-transcription`)과
+  Rust 시뮬레이터 ≡ 마인크래프트(`A-minecraft`). 그래서 Φ 행은 "Lean 전사 기준 Φ"의 최소다. 전사 안 된 rsdsl 제한(어휘,
+  `require_useful` 등)은 Φ를 좁히기만 하므로 하한에는 상관없고, 상한 증인에는 가정으로 붙인다(라이브러리: 측정, 생존·손 증인: 논증).
 
-등급 규칙: 페이지의 모든 등급은 catalog가 인용한 문서가 붙인 등급 그대로다. 올리지 않는다. 증거 줄의
-`label`은 그 고리 자체의 등급(예: 정리는 proved, 컴파일된 검사기 실행은 문서가 measured라 하면 measured)이고,
-남은 약한 고리는 `depends`의 가정으로 따로 보인다. 문서가 등급을 분명히 하지 않는 곳은 `unclear`로 둔다
-(현재 둘: 3입력 정적 하한 값이 Lean `blockBoundSupp`와 같다는 것 `A-static-3input`, 병합 반가산기 18칸 증인
-`haM18`이 자유 핀 Φ 최적의 상한인지 `ha-merged-up`).
+### 8.2 두 화면
+
+1. **집합 포함 지도.** 바깥 점선 영역은 완화, 그 안에 Spec, Spec 안에 Φ 기본과 Φ 병합을 **겹치는 두 타원**으로 그린다
+   (어느 쪽도 다른 쪽의 부분집합이라고 주장하지 않는다; "Φ 병합 ⊆ Φ 기본"은 8블록 NAND로 거짓, 반대 방향은 모름). 오른쪽에 물리
+   (Rust 시뮬레이터) 상자. 관계는 번호 붙은 원이고 색이 계산한 강도다. 완화 카드마다 Spec·기본·병합 세 원이 그 완화로 가는 관계다.
+   지도 아래 목록이 같은 번호를 이름으로 푼다. 원이나 목록을 누르면 오른쪽 카드에 관계, 고리 상태 → 계산한 강도, 가장 약한 고리까지의
+   경로, 가설, 노트, Lean 정리(누르면 `/formal/#decl=…`), Rust 테스트, 문서 절이 나온다. 지금 관계는 16개:
+   Spec ≈ 물리(측정, P1–P5), Φ ⊆ Spec 둘(모름, pending), Spec ⊆ Φ 둘(거짓, `representation_loss.md`, `nand8_not_default_phi`),
+   두 Φ 사이 둘, Spec → 완화 둘(모름), Φ → 정적 하한·클래스 네트워크 넷(증명, `GateAcyclic` 때문에 측정), Φ 기본 ⊆ Rust CNF
+   (V-CNF, `A-dimacs` 때문에 논증), Φ 병합 ⊆ Rust CNF(BudgetFaithful 가정), Φ 기본 ⊆ 클래스 CNF 층(논증, BudgetFaithful 때문에 가정).
+2. **인스턴스별 수직선.** 인스턴스마다 공유 눈금(블록 수) 아래 Spec, Φ 기본, Φ 병합 세 행. 행은 [하한, 상한] 막대이고 끝점 `[`·`]`의
+   색이 계산한 강도다. 모르는 끝은 점선과 `?`. 같은 행의 다른 근거(더 약하거나 더 작은 하한, 다른 증인)는 작은 원(하한은 선 아래,
+   상한은 위)이다. 대표 끝점은 가장 좋은 값(가장 큰 하한, 가장 작은 상한), 같으면 더 강한 것이다(`prepare-status.mjs`가 고른다).
+   위의 `모두 | not | … | maj3` 단추로 하나만 볼 수 있고 `?inst=xor2`로도 연다. 끝점을 누르면 카드에 근거 사슬, 검사 시간·인증서
+   크기, `fast_optimal_status.json`의 실행 값(정적·geo 값과 시간)이 나온다.
+
+"읽기 전에"에는 관찰 둘(최적은 Φ에 상대적이다; 전사 전제)과 접힌 가정 목록(19개)이 있다. 가정을 누르면 카드에 "이것에 직접 기대는 것"이 나온다.
+
+스크린샷(1440 폭, 어두운 테마): [지도, 관계 12 "Φ 기본 → 클래스 네트워크" 선택](images/formal_status_map.png),
+[수직선, XOR2 기본 geo 하한 ≥ 17 선택](images/formal_status_lines.png).
 
 깊은 링크:
 
-* Status → Graph: Lean 이름을 누르면 `/formal/#decl=<이름>`. 이름은 catalog에 적힌 그대로(짧은 접미사)이고,
-  `/formal/`의 `readHash`가 정확한 이름 → `RedstoneFormal.` 접두 → **유일한 `.<이름>` 접미사** 순서로 찾는다
-  (site-export의 검사와 같은 규칙이라 catalog에 있는 이름은 항상 하나로 풀린다).
-* Graph → Status: 선언 상세 패널의 `STATUS CLAIMS (n)` 칩이 그 선언을 인용하는 claim으로 간다
-  (`/status/#<claim id>`). 칩 자료는 site-export가 `formal.json`의 `claims.byDecl`(전체 이름 → `[{id, title}]`)에 넣는다.
-* `/status/#<id>`: 간선 id면 지도에서 선택, 노드는 `#node-<id>`, 인스턴스·증거·가정 id면 그 줄로 스크롤하고 강조.
-* 두 페이지의 머리에 공유 탭 `Graph | Status`(`src/formal/nav.ts`)를 둔다.
+* Status → Graph: Lean 이름은 `/formal/#decl=<이름>`(전체 이름 → `RedstoneFormal.` 접두 → 유일한 `.<이름>` 접미사).
+* Graph → Status: 선언 상세 패널의 `STATUS CLAIMS (n)` 칩이 그 선언을 인용하는 관계·끝점·가정으로 간다(`/status/#<id>`).
+  끝점 칩은 "인스턴스 · 모드 · lower/upper: 제목"으로 적는다. 칩 자료는 site-export가 `formal.json`의 `claims.byDecl`에 넣는다.
+* id 규칙(site-export와 prepare-status가 같다): 객체의 `id`, 없으면 관계는 `<from>~<to>`, 구간은 `<instance>.<mode>`, 그 `lower`/`upper`는
+  `.lo`/`.up`을 붙인다. catalog의 끝점은 `<instance>.<mode>.lo.<tag>` 꼴의 id를 직접 적는다. `/status/#<구간 id>`는 그 하한을 연다.
 
-### 8.2 자료 흐름
+### 8.3 자료 흐름
 
 ```text
-formal/site/claims.json ──(lake exe site-export: Lean 이름 검사, claims.byDecl)──► public/formal/formal.json ─► /formal/ 칩
-        │
-        └──(scripts/prepare-status.mjs: Rust 테스트·문서 경로·id 검사, 복사)──► public/status/claims.json ─┐
-tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(prepare-status.mjs 복사)──► public/status/ ─┴► /status/
+formal/site/claims.json ─┬─(lake exe site-export: Lean 이름 검사, claims.byDecl)──► public/formal/formal.json ─► /formal/ 칩
+docs/spec_relations.json ┤        (있으면 --spec으로 같이 검사)
+   (Spec 트랙, 선택)     └─(scripts/prepare-status.mjs: 병합, 강도 계산, 검사)──► public/status/claims.json ─┐
+tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(교차 검사, 복사)──► public/status/ ──────────┴► /status/
 ```
 
-* `tools/fast_opt_status/run.py`가 markdown 표와 함께 `docs/fast_optimal_status.json`(스키마
-  `fast-opt-status/1`: `meta{when, host, commit, max_visits, s_cap}`, `rows[{case, mode, box, known, evidence, lower,
-  lower_ge, method, secs, backing, note, gap, closed, geo, static}]`, `s3[...]`)을 쓴다. 이 브랜치에서 한 번
-  다시 돌렸다(`22fc073`, CPU 잠금 아래 약 5분). `KNOWN`도 문서에 맞췄다: 병합 XOR2 14, 병합 XNOR2 15,
-  병합 MUX 17, 병합 AND3 12(생존 증인), 병합 반가산기 상한 18(`haM18`), 기본 NAND2·MUX의 Lean 증인, 기본 XOR2의
-  Lean 사슬 ≥ 16.
-* 숫자 중 문서에서 오는 것(인증서 크기, 검사 시간, Lean 사슬 하한, SAT 하한, 상한 증인)은 catalog의
-  `instances`에 문서 절과 함께 적는다. 실행에서 오는 것(정적·geo 값과 시간)은 JSON에서 읽는다.
-* CI(`deploy-nbt-viewer.yml`): `formal-data` job의 `lake exe site-export`가 claims의 Lean 이름을 검사하고(없거나
-  모호하면 exit 1), `build` job의 `npm run build`가 `prepare:status`를 먼저 돈다(Rust 테스트·문서·id가 틀리면 exit 1).
-  트리거 `paths`에 `docs/fast_optimal_status.json`을 더했다. 다른 문서만 바뀌는 PR은 이 워크플로를 돌리지 않으므로
-  문서 이름을 바꾸면 `npm run prepare:status`로 직접 확인한다.
+* **`docs/spec_relations.json`이 생기면 그것이 이긴다.** 스키마(Spec 트랙이 정한 것):
+  `{sets:[{id,name,desc}], relations:[{from,to,kind:"subset|superset|equal|none",status,evidence:[Lean 이름],hypotheses:[...],note}],
+  intervals:[{instance,box,mode:"spec|phi-default|phi-merged",lower:{value,status,evidence,hyps},upper:{...}}]}`.
+  병합 규칙: 집합은 id로 덮어쓰고(지도 자리 `role`은 catalog 것을 유지, 새 집합은 목록에만), 관계는 `<from>~<to>`로 통째로 바꾸고,
+  구간은 `<instance>.<mode>`로 `lower`/`upper`를 바꾸고 catalog의 다른 근거(`alts`)는 남긴다. Spec 파일의 `hyps`/`hypotheses` 중
+  catalog의 관계·가정 id인 것은 의존으로 세고, 나머지 글은 그대로 보인다. 그 전까지 catalog의 Spec 행과 Spec 관계는 모두
+  `unknown`, 노트 "pending docs/spec_relations.md"다.
+  병합은 `STATUS_SPEC=<경로> npm run prepare:status`로 시험할 수 있다(가짜 파일로 확인: Spec 관계 하나가 `hypotheses`의 `A-gate-acyclic`
+  때문에 증명 → 측정으로 계산되고, 새 집합 하나가 목록에 붙었다).
+* `prepare-status.mjs`의 검사(하나라도 걸리면 exit 1, 문제를 모두 나열):
+  - id 중복, 모르는 상태, 집합이 아닌 관계 끝, catalog의 `hyps`가 관계·가정 id가 아님, 의존 순환;
+  - **손 등급**: 관계·끝점·가정의 선택 필드 `label`이 계산한 강도보다 강하면 거부한다(경로를 함께 출력);
+  - Rust: `*.rs`는 파일 존재, 이름은 `src/`·`tests/`의 `fn <이름>`;
+  - 문서: 파일 존재와 **`§n.m` 앵커가 그 파일의 번호 붙은 제목**(`#… n.m …`)인지;
+  - `fast_optimal_status.json`과의 교차 검사: 상자, `run: static|geo` 끝점의 값(≥ 포함), 가장 좋은 하한 = `KNOWN`의 `opt`/`lower_sat`
+    (없으면 실행의 SAT 없는 최선 하한), 가장 좋은 상한 = `KNOWN`의 `opt`/`upper`. `run.py`는 이를 위해 행마다
+    `known_opt`, `known_upper`, `known_lower_sat`을 JSON에 쓴다.
+  음성 시험: xor2 기본 SAT 하한에 `label: "proved"`, 없는 절 `§9.9`, 병합 MUX 상한 17을 넣으면 세 문제를 출력하고 exit 1이다.
+* CI(`deploy-nbt-viewer.yml`): `formal-data` job의 `lake exe site-export`가 claims와(있으면) spec 파일의 Lean 이름을 검사하고,
+  `build` job의 `npm run build`가 `prepare:status`를 먼저 돈다. 트리거 `paths`에 `docs/**`와 `tests/**`를 더했다(문서 절 이름이나
+  Rust 테스트 이름이 바뀌면 이 워크플로가 돈다).
 
-### 8.3 catalog 형식 (`formal/site/claims.json`, 스키마 `formal-claims/1`)
+### 8.4 catalog 형식 (`formal/site/claims.json`, 스키마 `formal-claims/2`)
 
 | 키 | 내용 |
 |---|---|
-| `labels[]` | `{id, title, summary}`. id는 `proved`, `checked`, `measured`, `argued`, `assumed`, `unclear` |
-| `layers[]` | `{id, title}`. 지도의 행 순서 |
-| `nodes[]` | `{id, layer, title, summary, docs}` |
-| `edges[]` | `{id, from, to, label, title, summary, evidence{lean, leanExt, rust, docs}, conditions[가정 id], bridge?}` |
-| `observations[]` | `{id, title, summary, docs}` (현재 "공통 IR 없음") |
-| `assumptions[]` | `{id, label, title, summary, checkedBy, docs}` |
-| `instances[]` | `{id, case, mode, box, status: closed\|gap\|no-upper, lower, lowerGe?, upper\|null, satLower?, note?, evidence[]}` |
-| `instances[].evidence[]` | `{id, side: lower\|upper\|both, value, ge?, kind, label, title, lean, rust, docs, depends[가정 id], statusRow?: static\|geo, check?, size?, note?}` |
+| `statuses[]` | `{id, title, summary}`, 여섯 상태 |
+| `sets[]` | `{id, role, name, desc, docs}`. `role`: `relaxation-group`, `relaxation`, `spec`, `subset`, `physics`(지도 자리) |
+| `relations[]` | `{id, from, to, kind, status, title, evidence[Lean], evidenceExt?, hyps[id], note, docs, rust?, label?}` |
+| `assumptions[]` | `{id, status, scope?: "global", title, summary, checkedBy, docs, evidence?, rust?, label?}` |
+| `observations[]` | `{id, title, summary, docs}` |
+| `intervals[]` | `{instance, box, mode, lower, upper, alts[], note?}` |
+| 끝점 | `{id, value\|null, ge?, status, title, evidence, evidenceExt?, hyps, docs, rust?, run?: static\|geo, check?, size?, note?, label?}` |
 
-* `lean`: 전체 이름 또는 `.` 뒤의 유일한 접미사(`GeoCert.check_sound`처럼 모호하면 한정한다). `leanExt`: Lean 배포판
-  등 `RedstoneFormal` 밖의 이름(`Std.Tactic.BVDecide.LRAT.check_sound`), 환경에 있는지만 본다.
-* `rust`: `*.rs` 경로(존재 확인) 또는 테스트 함수 이름(`src/`·`tests/`에서 `fn <이름>` 확인).
-* `docs`: `"docs/x.md §n.m"`. 경로만 확인한다(절 번호는 표시용).
-* site-export는 JSON을 재귀로 훑어 `lean`/`leanExt` 아래의 모든 문자열을 가장 가까운 `id`(와 `title`)를 가진 객체에
-  묶는다. 그래서 새 키를 더해도 검사가 따라온다.
+* `evidence`(옛 `lean`도 받는다): 전체 이름이나 `.` 뒤의 유일한 접미사. `evidenceExt`/`leanExt`: `RedstoneFormal` 밖 이름.
+* `Reach15` 규칙: 하한 L은 예산 L − 1을 반박하므로 L ≤ 16이면 `A-reach15-le15`(증명, `phiAdm_of_L`), L ≥ 17이면 `A-reach15`(가정)를 단다.
+* 지금 catalog: 집합 10, 관계 16, 가정 19, 구간 36(12 인스턴스 × 3), 끝점 117, Lean 이름 162개(선언 70개), Rust 참조 30, 문서 참조 206(§ 앵커 188).
+  계산한 강도 분포(관계 + 끝점): 증명 3, 측정 48, 논증 19, 가정 26, 모름 34, 거짓 3.
 
-확인: 없는 이름·모호한 이름(`check_sound`)·없는 외부 이름을 넣은 catalog로 돌리면
-`site-export: …: 3 bad Lean name(s)`와 각 이름, claim id, 후보 목록을 출력하고 exit 1이다.
-현재 catalog: 간선 25, 가정 15, 인스턴스 24행, Lean 이름 142개(선언 86개), Rust 참조 35, 문서 참조 165.
+### 8.5 구현과 측정
 
-### 8.4 구현과 측정
+* `tools/nbt-viewer/status/index.html`, `src/status/main.ts`(약 560줄, 의존성 없음, 손으로 배치한 SVG 두 종류),
+  `src/status/style.css`(`../formal/style.css`의 테마를 그대로 쓴다). `src/formal/main.ts`는 칩 글만 바꿨다.
+* 번들: `status-*.js` 16 KB(gzip 6.9 KB), `status-*.css` 8 KB. 데이터 `public/status/claims.json`은 병합·계산 결과다.
+* `formal/SiteExport.lean`: `evidence`/`evidenceExt` 키, 관계·구간의 파생 id, `--spec`(기본 `../docs/spec_relations.json`, 없으면 건너뜀).
+  가짜 spec 파일(없는 이름, 모호한 `check_sound`)로 돌리면 두 이름을 claim id와 후보와 함께 출력하고 exit 1이다.
 
-* `tools/nbt-viewer/status/index.html`(Vite 입력 `status`), `src/status/main.ts`(약 580줄, 의존성 없음: DOM과 손으로
-  배치한 SVG), `src/status/style.css`(`../formal/style.css`의 테마 변수·머리·칩을 그대로 쓰고 스크롤 페이지로 바꿈).
-  지도 배치는 층별 등간격 고정 배치다(노드 20개라 Graphviz가 필요 없다; 같은 층 다리는 행 위 호).
-* 번들(프로덕션): `status-*.js` 16 KB(gzip 6.6 KB), `status-*.css` 7 KB, 공유 `nav` 청크 0.6 KB. 데이터: `claims.json`
-  72 KB(gzip 11 KB), `fast_optimal_status.json` 24 KB. `formal.json`은 `claims.byDecl`로 17 KB 늘었다.
-* `/formal/`에 바뀐 것: 머리 탭, `#decl=` 접미사 해석, 상세 패널의 `STATUS CLAIMS` 칩. 그래프·배치는 그대로다.
-* 스크린샷(1440×900, 어두운 테마): [신뢰 사슬 지도, G1 간선 선택](images/formal_status_chain.jpg),
-  [인스턴스 표, XOR2 기본의 Lean 사슬 증거로 깊은 링크](images/formal_status_instances.jpg).
+### 8.6 v1에서 고친 등급 (모두 문서로 확인)
 
-### 8.5 남은 것
+* 병합 MUX는 닫히지 않았다. `mux17`은 안쪽 레버가 있어 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`): "S0 + eager 병합 Φ 배치,
+  안쪽 레버". 병합 MUX 상한은 모름. `run.py` `KNOWN`과 `survivor_witness.md` 1절도 고쳤다.
+* 병합 반가산기의 Φ 상한은 40(측정, `fast_optimal_a_tier.md` 3.3). `haM18`(18칸)은 같은 이유로 Φ 상한이 아니다.
+* `A-static-3input`은 가정이다(`block_lower_bound.md` 2·5절). 병합 AND3에 geo 하한 12(`phi_interference_bound_merged`)를 더했다.
+* 기본(과 병합) geo 하한은 `GateAcyclic`과 `Reach15`를 가설로 갖는다(`phi_class_network_bound_default`의 `hga`, `h15`).
+* geo 하한은 열거 완전성과 평가기 대응(논증)에 기대므로 계산하면 논증 이하다(v1은 "proved").
+* Φ 최적은 Φ에 상대적이고 Φ는 배치를 잃는다: 지도의 "Spec ⊆ Φ: 거짓".
+* 증인 상한은 전사 안 된 rsdsl 제한에 기댄다(`certified_optimum_library.md` 9.6): 라이브러리 측정, 생존 증인 논증.
+* SAT 하한은 클래스 CNF 사영 논증과 `A-budget-faithful`에 기댄다(`fast_optimal_class_cnf.md` 2절, `fast_optimal_xor_closed.md` 1절).
+* `A-mirror-closure`는 Lean Φ에서 증명이다(`PhiMirror.eagerPhi_map`, `PhiMirrorTrust.yz_split_refutes`; 전사 전제 위).
+* V-CNF 덤프 7개는 NOT, NOR×2, OR, AND, NAND, XOR2다. A 등급 기본 LRAT 하한은 `CnfGround.no_phiInst_of_lrat`과 가정
+  `A-cnfrules`(측정), `A-dimacs`(논증), `A-compiled-checker`(측정)를 인용한다. XOR2 덤프에는 CNF 전체의 LRAT이 없다.
+* 컴파일된 검사기 실행은 문서대로 측정이다(v1은 가정). 그래서 opt-check 라이브러리 항목과 S6 NAND 트리는 측정이다.
 
-* catalog는 손으로 쓴다. 문서가 등급을 바꾸면 catalog도 고쳐야 한다(검사는 이름·경로만 본다, 등급 일치는 보지 않는다).
-* `fast_optimal_status.md` 3절 "읽는 법"은 2026-12-06 첫 실행 기준 서술이라 숫자가 표와 다르다(표와 JSON이 기준).
-* 간선 카드의 `docs` 절 번호는 링크가 아니라 표시다(한국어 제목 앵커가 불안정해서 파일 링크만 건다).
+### 8.7 남은 것
+
+* Spec 행과 Spec 관계 9개는 `docs/spec_relations.json`이 올 때까지 모름이다.
+* 문서가 붙인 등급과 계산이 다른 곳: geo-cert2 XOR2 b16(`geometric_network_bound.md` 14.7.2는 측정, 계산은 `A-instance-match` 때문에 가정),
+  V-CNF 끝에서 끝(`cnf_grounding_check.md` 요약은 "증명됨(가정 포함)", 계산은 `A-dimacs` 때문에 논증). catalog는 계산을 따른다.
+* `A-cnfrules`를 측정으로 둔 것(문서는 "가정, 인스턴스마다 cnf-check로 측정")과 merged 모드도 `ReachConfig`를 만족한다고 본 것(`lazy`가
+  병합 가루를 포함한다는 `PhiMirror.Flags` 주석)은 판단이다.
+* 지도의 자리는 알려진 집합 id에만 있다. Spec 트랙이 새 집합을 더하면 목록과 카드에는 나오지만 지도에는 그려지지 않는다.
 
 ## 부록 A. 추출 프로토타입
 
