@@ -66,6 +66,7 @@ import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples
 import RedstoneFormal.Domain.GeoCert2Tight
 import RedstoneFormal.Domain.GeoCert2
+import RedstoneFormal.SpecIntervals
 
 /-!
 # Axiom audit
@@ -3312,3 +3313,176 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Domain.Tight6.phi_xorBc_gen_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.Tight6.phi_xorBc_gen_bound
+
+/-! ### The reference problem `Spec` and the IR relations (`Spec*.lean`, `docs/spec_relations.md`) -/
+
+/-- info: 'RedstoneFormal.Spec.hBoundary_iff' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.hBoundary_iff
+
+/-- info: 'RedstoneFormal.Spec.Spec.mono' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Spec.mono
+
+/-- info: 'RedstoneFormal.Spec.Spec.realizes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Spec.realizes
+
+/-- info: 'RedstoneFormal.Spec.spec_none_of_noLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_none_of_noLayout
+
+/-- info: 'RedstoneFormal.Spec.spec_lower_of_noLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_lower_of_noLayout
+
+/-- info: 'RedstoneFormal.Spec.spec_static_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_static_bound
+
+/-- info: 'RedstoneFormal.Spec.specOpt_of' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.specOpt_of
+
+/-- info: 'RedstoneFormal.Spec.specOpt_of_bound' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.specOpt_of_bound
+
+/-- info: 'RedstoneFormal.Spec.isOpt_le_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.isOpt_le_spec
+
+/-- info: 'RedstoneFormal.Spec.specOpt_of_isOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.specOpt_of_isOpt
+
+/-- info: 'RedstoneFormal.Spec.not_spec_of_interior_lever' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.not_spec_of_interior_lever
+
+/-- info: 'RedstoneFormal.Spec.leverInj_of_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.leverInj_of_bits
+
+/-- info: 'RedstoneFormal.Spec.spec_of_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_of_phi
+
+/-- info: 'RedstoneFormal.Spec.spec_of_phiAdm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_of_phiAdm
+
+/-- info: 'RedstoneFormal.Spec.spec_of_phiAdmL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_of_phiAdmL
+
+/-- info: 'RedstoneFormal.Spec.phi_lower_of_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.phi_lower_of_spec
+
+/-- info: 'RedstoneFormal.Spec.specOpt_le_phiOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.specOpt_le_phiOpt
+
+/-- info: 'RedstoneFormal.Spec.specWitOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.specWitOk_sound
+
+/-- info: 'RedstoneFormal.Spec.nand8_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand8_spec
+
+/-- info: 'RedstoneFormal.Spec.nand8_specOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand8_specOpt
+
+/-- info: 'RedstoneFormal.Spec.nand8_specOpt_any' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand8_specOpt_any
+
+/-- info: 'RedstoneFormal.Spec.inverter132_specOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.inverter132_specOpt
+
+/-- info: 'RedstoneFormal.Spec.xorAuto14_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xorAuto14_spec
+
+/-- info: 'RedstoneFormal.Spec.xorAuto14_specWit_face' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xorAuto14_specWit_face
+
+/-- info: 'RedstoneFormal.Spec.xorAuto14_same' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xorAuto14_same
+
+/-- info: 'RedstoneFormal.Spec.xor14_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor14_spec
+
+/-- info: 'RedstoneFormal.Spec.xnor15_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xnor15_spec
+
+/-- info: 'RedstoneFormal.Spec.and3_12_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.and3_12_spec
+
+/-- info: 'RedstoneFormal.Spec.muxD18b_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.muxD18b_spec
+
+/-- info: 'RedstoneFormal.Spec.mux17_spec_any' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux17_spec_any
+
+/-- info: 'RedstoneFormal.Spec.mux17_not_spec' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux17_not_spec
+
+/-- info: 'RedstoneFormal.Spec.haM18_spec_any' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.haM18_spec_any
+
+/-- info: 'RedstoneFormal.Spec.haM18_not_spec' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.haM18_not_spec
+
+/-- info: 'RedstoneFormal.Spec.nand8_spec_face' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand8_spec_face
+
+/-- info: 'RedstoneFormal.Spec.dust_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.dust_chain
+
+/-- info: 'RedstoneFormal.Spec.thirty_of_level_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.thirty_of_level_one
+
+/-- info: 'RedstoneFormal.Spec.lit_of_feeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.lit_of_feeds
+
+/-- info: 'RedstoneFormal.Spec.dustUniform_of_small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.dustUniform_of_small
+
+/-- info: 'RedstoneFormal.Spec.inMask_inj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.inMask_inj
+
+/-- info: 'RedstoneFormal.Spec.spec_merged_interference_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_merged_interference_bound
+
+/-- info: 'RedstoneFormal.Spec.xor2_spec_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_spec_lower
+
+/-- info: 'RedstoneFormal.Spec.xnor2_spec_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xnor2_spec_lower
+
+/-- info: 'RedstoneFormal.Spec.ha_spec_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.ha_spec_lower
+
+/-- info: 'RedstoneFormal.Spec.mux_spec_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux_spec_lower
+
+/-- info: 'RedstoneFormal.Spec.xor2_spec_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_spec_interval
+
+/-- info: 'RedstoneFormal.Spec.xnor2_spec_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xnor2_spec_interval
+
+/-- info: 'RedstoneFormal.Spec.mux_spec_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux_spec_interval
+
+/-- info: 'RedstoneFormal.Spec.mux_spec_any_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux_spec_any_interval
+
+/-- info: 'RedstoneFormal.Spec.ha_spec_any_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.ha_spec_any_interval
+
+/-- info: 'RedstoneFormal.Spec.and3_spec_upper' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.and3_spec_upper
+
+/-- info: 'RedstoneFormal.Spec.nand_default_phi_strict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_default_phi_strict
+
+/-- info: 'RedstoneFormal.Spec.nand_spec_vs_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_spec_vs_phi
+
+/-- info: 'RedstoneFormal.Spec.xor14_phiAdm_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor14_phiAdm_merged
+
+/-- info: 'RedstoneFormal.Spec.muxD18b_phiAdm_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.muxD18b_phiAdm_merged
+
+/-- info: 'RedstoneFormal.Spec.survivor_switchSide_fails' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.survivor_switchSide_fails
+
+/-- info: 'RedstoneFormal.Spec.xor2_phi_merged_upper' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_phi_merged_upper
+
+/-- info: 'RedstoneFormal.Spec.xor2_phi_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_phi_lower

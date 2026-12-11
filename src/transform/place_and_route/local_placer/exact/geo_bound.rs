@@ -1375,6 +1375,41 @@ mod tests {
         }
     }
 
+    /// Merged bound with the **full vocabulary** (every mask `0 ..= full`), the problem shape
+    /// of `Spec.spec_merged_interference_bound` (`docs/spec_relations.md`): a physical layout
+    /// may use classes outside the netlist vocabulary. Measurement:
+    /// `GEO_ONLY=xor2 GEO_MAX_VISITS=... cargo test --release geo_bound_full_vocab -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn geo_bound_full_vocab() {
+        let only = std::env::var("GEO_ONLY").unwrap_or_else(|_| "xor2".into());
+        let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        for (name, a) in instances() {
+            if !only.split(',').any(|x| x == name) {
+                continue;
+            }
+            let mut p = of_class_problem(&problem(&a, true));
+            let full: u64 = if p.cases >= 64 { u64::MAX } else { (1u64 << p.cases) - 1 };
+            let netlist_vocab = p.vocab.len();
+            p.vocab = (0..=full).collect();
+            for (support, interference, torch_support) in [(false, false, false), (true, true, true)] {
+                let t = std::time::Instant::now();
+                let opt = Options { support, interference, torch_support, merged_rep_src: true, max_visits: cap, ..Options::default() };
+                let r = geo_bound(&p, opt, 41);
+                println!(
+                    "GEOFULL {name} vocab={} (netlist {netlist_vocab}) support={support} contrib={interference} torch={torch_support} exact={:?} lower={} aborted={} visits={} time={:.3}s [{}]",
+                    p.vocab.len(),
+                    r.exact,
+                    r.lower,
+                    r.stats.aborted,
+                    r.stats.visits,
+                    t.elapsed().as_secs_f64(),
+                    fmt(&r.witness)
+                );
+            }
+        }
+    }
+
     /// Values and times on every instance (measurement; `--ignored --nocapture`).
     #[test]
     #[ignore = "measurement"]
