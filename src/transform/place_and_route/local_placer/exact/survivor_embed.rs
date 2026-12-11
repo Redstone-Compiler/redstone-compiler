@@ -1424,12 +1424,8 @@ mod tests {
             interference: !env_flag("SW_NO_SUPPORT"),
             torch_support: !env_flag("SW_NO_SUPPORT"),
             xor_tight: !merged && name == "xor2",
-            xor_tight4: false,
-            xor_tight5r: false,
-            xor_slack_b: false,
-            xor_slack_a: false,
             merged_rep_src: merged,
-            max_visits: 0,
+            ..geo_bound::Options::default()
         };
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
             "target/sw/{name}-{}-{budget}{}.txt",

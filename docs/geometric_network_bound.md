@@ -20,6 +20,7 @@ G0(`docs/class_network_projection.md`)의 사영 정리 위에 받침 블록 계
 | 계산 시간 | XOR2 기본 10.4 s, MUX 기본 22.8 s, 반가산기 기본 164 s. SAT(0.3–1.0 s)보다 10–500배 느리다. 1 s 목표 미달 |
 | G2 시작: 국소 간섭 사실 | **증명됨** 6개(`GeoLocal.lean`). 비용 15 XOR 증인 하나를 손으로 없앤다(5절, **논증**) |
 | G2: 간섭 제약 (8절) | **증명됨**(`GeoInterfere.lean`): 기여 가루 `h ⊆ x`, 블록 밑 토치의 받침 위에 가루 없음(`clash` 항). 반가산기 기본 17 → **18**, XOR2 15 그대로(남는 네트워크 36 → 4, 이 4개는 빡빡한 배치 검색으로 없음 → ≥ 16은 **측정 + 논증**) |
+| G6: 일반 목록 여유 규칙 (15절) | **증명됨**(`GeoTight6.lean`). XOR2 예산 17 집합 173 → 167, XOR2는 17 그대로, **XNOR2 기본 15 → 16** |
 
 결론은 **부정적**이다. 받침 블록은 최소 네트워크에서 이미 남는다. 최소 네트워크는 가루마다 맞는 클래스의
 블록을 하나씩 갖고, 리피터는 아무 블록에나 설 수 있다. 그래서 받침 수요가 블록 노드 수를 넘지 않는다.
@@ -919,4 +920,221 @@ GEO_CERT_OUT=target/geo-cert GEO_CERT_ONLY=not,nor2,or2,and2,nand2 cargo test --
 GEO_CERT_OUT=target/geo-cert-xor GEO_CERT_ONLY=xor2 GEO_CERT_MERGED=0 GEO_CERT_BOUND=15 cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
 python3 tools/geo_cert/to_lean.py target/geo-cert/*.json   # GeoCertExamples.lean 본문
 cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert-check ../target/geo-cert ../target/geo-cert-xor
+```
+
+### 14.7 G-cert2: 생존 잎과 더 강한 의무로 XOR2 16 (`GeoCert2.lean`, `GeoCert2Tight.lean`)
+
+2026-12-08 추가(트랙 G-cert2). 14.5의 첫 틈(XOR2 16이 증명서 사슬 밖)을 닫는다. SAT은 쓰지 않는다.
+Lean `formal/RedstoneFormal/Domain/{GeoCert2,GeoCert2Tight}.lean`(네임스페이스 `…Domain.GeoCert2`, `…Domain.TightBB`),
+실행 파일 `lake exe geo-cert2-check`(`formal/GeoCert2Check.lean`), Rust 방출기 `exact/geo_cert.rs`의 `geo_cert2_emit`
+(`#[cfg(test)]`, `#[ignore]`). `sorry`·`native_decide` 없음. 공리 가드는 `Audit.lean` 끝 "Track G-cert2" 절(16개, 표준 공리만;
+`classNet_widen`은 `propext`만).
+
+#### 14.7.1 설계 (논증)
+
+생존 정리(G3–G5b, G-cert2의 `TightBB`)는 `ClassNet`이 아니라 S0 배치/Φ 해에 대한 정리다. 그래서 증명서 검사기는 규칙을
+**뜻 없이** 들고 다니고, 건전성 정리는 규칙의 뜻을 가설로 받는다.
+
+- `Rule tight L R val`. 묶은(tight) 규칙: 모든 노드가 `L` 안이고 `R`이 있으면 `입력 + 노드 수 + 1 ≤ B`.
+  상위집합 규칙: `R`이 있으면 `val ≤ B`.
+- 새 잎 `Tree2.sv i cls`. 경로의 참 노드가 `R`을 포함하면 닫힌다. 묶은 규칙에는 추가 조건이 붙는다: 참 노드가 `L` 안,
+  `cls`가 유효하고 서로소이며 모든 멤버가 `L` 안, `b ≤ 입력 + |참 노드| + |cls| + 1`. `cls`는 나머지 노드에 대한 서로 다른 증인이다.
+  상위집합 규칙은 `b ≤ val`만 본다.
+- `check2_sound` (**증명됨**). `Matches I P`, `ClassNet P net`, `입력 + |net.nodes| ≤ B`, 모든 규칙의 `RuleHolds`, 그리고
+  `checkCert2 I cs b rules t = true`이면 `b ≤ B`이다. `B`는 비용이 아니라 블록 수를 둘 수 있게 열어 둔다.
+- `xorRules_hold` (**증명됨**). XOR2 규칙 13개 모두에 대해 Φ 사영 `proj w (phiSel w pw) 4 cells …`과 `B = blocks w cells`로
+  `RuleHolds`가 성립한다. 규칙은 G3 `phi_xor2_survivor_bound`, G4 `phi_xorC/Da/Dc_bound`, G5a `phi_xorC5/C3_bound`,
+  G5b `phi_xorB_set_bound`/`phi_xorBc_set_bound`/`phi_xorA_set_bound'`(`r∈{2,4}`, `o∈{D6,R6}`), 새 `TightBB.phi_xorBB_bound`에서 온다.
+  사영 노드에서 `norm 4`가 항등이라는 `norm_nodesOf`/`presA_proj`가 다리다.
+- **`phi_cert_bound_default'`** (**증명됨**). `phi_cert_bound_default`와 같은 가설(N=4)에 `I.inputs = [10, 12]`, `I.merged = false`를
+  더한다. 이때 `checkCert2 I cs b xorRules t = true`이면 모든 기본 모드 Φ 해에 대해 `b ≤ blocks w cells`이다.
+
+**더 강한 의무 `rkX`** (모두 Lean이 인스턴스에서 계산한다).
+
+- 순위 블록 절. `blockA`를 순위 의무에도 넣는다(`blockA_ranked`). 근거: 블록 경우의 원천(토치·리피터·기여 더스트)은
+  `case_src_ranked`로 순위가 더 낮다.
+- 기여 절 `csA`(`cs = true`일 때). 블록 `S s h`의 경우 `k`마다 원천이 셋 중 하나다: 토치·리피터 원천, `h ⊆ x ⊆ s`이고 비트 `k`인 더스트
+  `D x`, 비트 `k`이고 `l ⊆ h`인 부착 레버. 건전성은 `ContribStrong`(`GeoInterfere`)에서 온다(`csA_ranked`).
+  기본 모드에서는 `proj_contribStrong`와 `wireRanked_of_phi_default`로 Φ 해에서 유도된다. 병합 모드에는 `ContribStrong`이 없으므로 `cs = false`로 둔다.
+- `rkX_sound`, `validX_sound` (**증명됨**). 빠른 검사기는 `checkCert2Fast_eq : checkCert2Fast … = checkCert2 …`(**증명됨**)이다.
+
+**`TightBB` (새 생존 정리, 증명됨).** `xorNodesBB = {S(6,6), S(10,0), S(11,11), S(12,0), S(13,13), T2–T5, R2, R4, R6, D6, D10, D12}` 안에서
+`S(13,13)`와 `D(10)`을 가진 묶은 배치는 없다(`xorBB_tight_false`). 증명 줄거리는 이렇다.
+
+1. 비트 0을 가진 리피터 클래스가 없고, `T3`은 13에 들어가지 않는다. 그래서 `S(13,13)`의 경우 0 원천은 바로 아래의 `T(5)`다.
+2. `T(5)`는 유일한 클래스 10 블록 `S(10,0)`에 매달린다.
+3. 그 블록 위에는 `D(10)`이 있다(`dust_block`). 그래서 토치는 벽 토치이고, `D(10)`은 `S(13,13)`의 옆 이웃이다(`Tight4.adj_up`).
+4. 따라서 `D(10)`은 경우 0에서 켜진다(`Local.dust_lit_of_strong_adj`). 그런데 클래스 10에는 비트 0이 없다.
+
+이것은 G4 `xorDa_tight_false`의 첫 가지다. Φ 판은 `phi_xorBB_bound`다.
+
+**형식 `geo-cert-text/2`.** 1행은 JSON 헤더이고 키는 `format, name, N, inputs, outputs, merged, vocab, bound, rules ("xor2"|"none"), contrib, table`이다.
+그다음 줄은 노드를 자식 먼저 나열한다: `l C…`(잎, 절은 쉼표로 나눈 원자 번호, 빈 절은 `-`), `v i C…`(생존 잎), `s x`(분기).
+JSON보다 작고 한 줄씩 스트리밍 파싱된다. 규칙 목록은 증명서가 아니라 검사기가 이름으로 고른다(`xorRules` 또는 `[]`).
+
+#### 14.7.2 측정
+
+b16 기본 Φ에서 남는 13노드 집합 수다(`GEO_CERT2_FAILS=1`, **측정**).
+
+| 의무 | 실패 집합 | 탐색 |
+|---|---|---|
+| G-cert 완화 + 생존 규칙 | 150 | 119 s, RSS 5.8 GB |
+| + 기여 절 `csA` | 58 | 46 s |
+| + 순위 블록 절 | 4 (모두 `xorNodesBB`, `S(13,13)`·`D(10)` 포함) | 90 s, RSS 2.8 GB |
+| + `TightBB` 규칙 | **0** | 89 s |
+
+증명서와 검사 결과다(CPU 잠금 안, **측정**).
+
+| 증명서 | 분기 | 노드 | 생존 잎 | 텍스트 | 방출 | 파싱 | 검사 | 최대 RSS(검사) | 결과 |
+|---|---|---|---|---|---|---|---|---|---|
+| `xor2-default-b16` | 20,340,908 | 40,681,817 | 79 | 387 MB | 89 s(RSS 3.7 GB) | 15.1 s | 935.8 s | 3.5 GB | **VERIFIED** |
+| `xor2-merged-b14` | 5,574,012 | 11,148,025 | 0 | 122 MB | 24 s(RSS 0.8 GB) | 4.8 s | 193.7 s | 1.1 GB | **VERIFIED** |
+
+SHA-256은 b16 `affb30c60f133a7ff5710f26cbd2e818c1bc68380cc7bd6e93682412f31744ec`, 병합 b14 `f6967c81c430ed265cfce7075dee3632de4010b547f49337ae6bb8f05fdf574d`다. 증명서는 크기 때문에 커밋하지 않는다.
+
+결론은 둘이다.
+
+- **기본 Φ XOR2 2x6x4의 모든 Φ 해는 블록 ≥ 16**이다. `phi_cert_bound_default'`가 정리이고, 증명서 확인은 실행 파일을 신뢰한
+  **측정**이다(인스턴스 일치는 14.3처럼 **가정**). 생존 정리는 이제 한 사슬 안에 있다.
+- **병합 Φ XOR2의 블록 ≥ 14**는 `phi_cert2_bound_merged`로 얻는다. `GeoMergedNet.phi_projects_to_merged_network`(`WireRanked` 없음) →
+  `classNet_widen`(`ClassNetM`의 `RepSrcM` 간선을 리피터 더스트로 넓혀 `ClassNet`으로) → `check2_sound`로 이어진다. 이것으로 14.5의
+  "병합 모드의 Φ 판 사슬이 없다"가 닫힌다. 같은 파일의 `phi_cert_bound_merged`는 옛 `checkCert`(geo-cert/1) 증명서를 병합 Φ에 잇는다.
+
+#### 14.7.3 b17 (측정 + 외삽)
+
+b17 실패 집합은 73개다(탐색 321 s, RSS 9.5 GB, **측정**).
+
+- 13노드 4개. 위의 BB 집합으로, `TightBB`는 +1만 주므로 16에서 멈춘다. +2(묶은 배치도, 여유 한 칸 배치도 없음)가 필요하다.
+- 14노드 69개. 분류는 다음과 같다.
+
+| 개수 | 특징 노드 |
+|---|---|
+| 16 | `S(11,11)`, `D(12)`, `D(5)`, `R(10)` |
+| 16 | `S(13,13)`, `D(10)`, `D(3)`, `R(12)` |
+| 8 | `S(13,13)`, `D(10)`, `D(12)`, `D(3)`, `S(12,0)` |
+| 8 | `S(11,11)`, `D(10)`, `D(12)`, `D(5)`, `S(10,0)` |
+| 13 | `S(13,13)`, `S(11,11)`, `D(10)`, `D(12)`, `S(10,0)`, `S(12,0)` (±`R10`/`R12`) |
+| 4 | `S(13,13)`, `S(11,11)`, `R(10)`, `R(12)` |
+| 4 | 두 하위 경우: `S(12,0)`+`D(12)`+`R(10)`, 그리고 `S(10,0)`+`D(10)`+`R(12)` |
+
+입력 대칭(`swNode`)으로 짝을 이룬다. 새 생존 정리 묶음(더스트 `D(3)`/`D(5)` 계열, 두 더스트 +2)이 있어야 하므로 이 트랙에서 하지 않았다.
+
+크기를 외삽하면(**논증**), 분기가 `b`마다 약 4배이므로 b17은 약 8천만 분기, 텍스트 약 1.5 GB, 검사 약 1시간, RSS 약 14 GB다
+(b16 실측의 4배). 메모리가 64 GB이므로 형식을 압축하지 않아도 가능한 범위다.
+
+#### 14.7.4 남은 틈
+
+- b17에는 위 73개 집합의 생존 정리가 필요하다.
+- 증명서 확인은 컴파일된 `checkCert2Fast`와 텍스트 파서를 믿는다(커널 `decide` 아님).
+- 인스턴스 일치(`hin`, `hvoc`, `hout'`)는 정리의 가정이다.
+- 병합 모드는 기여 절을 쓸 수 없다(`ContribStrong` 미증명). 그래서 병합 b14 트리는 순위 블록 절만 더해지고 줄지 않는다(G-cert 533만 → G-cert2 557만 분기, **측정**).
+
+#### 14.7.5 재현
+
+```bash
+GEO_CERT2_BOUND=16 GEO_CERT2_FAILS=1 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --lib geo_cert2_emit -- --ignored --nocapture  # 실패 집합만
+GEO_CERT2_BOUND=16 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
+GEO_CERT2_MERGED=1 GEO_CERT2_BOUND=14 GEO_CERT2_OUT=target/geo-cert2-m cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
+cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert2-check ../target/geo-cert2 ../target/geo-cert2-m
+```
+(`GEO_CERT2_CONTRIB=0`은 기여 절을 끄고, `GEO_CERT2_RULES=0`은 규칙을 끈다.)
+## 15. G6: 예산 17의 XOR2 노드 집합 (`GeoTight6.lean`)
+
+2026-12-08 추가. 목표는 XOR2 기본 Φ 2x6x4 하한 17 → 18이었다. **목표에 닿지 못했다**: XOR2는 17 그대로다.
+대신 G5b 정리를 일반 목록으로 쓰는 평가기 규칙을 더해 예산 17의 집합 173개 중 6개를 없앴고, 부수 효과로
+**XNOR2 기본 Φ 하한이 15 → 16**이 됐다(정리는 출력에 의존하지 않는다). 남은 167개를 분류하고 막힌 곳을 적는다.
+SAT는 한 번도 돌리지 않았다. 분류 기호는 앞 절과 같다.
+
+### 15.1 준비: `Options::default`
+
+`geo_bound::Options`에 `impl Default`(모든 플래그 끔, `max_visits: 0`)를 두고 저장소의 구조체 리터럴을 모두
+`Options { <켠 필드>, ..Options::default() }`로 바꿨다(`geo_bound.rs`, `fast_opt_status.rs`, `survivor_embed.rs`,
+`geo_cert.rs`, 값은 같다). 새 플래그가 모든 리터럴을 건드려 생기던 병합 충돌을 없애려는 것이다. 별도 커밋이다.
+
+### 15.2 예산 17의 집합 (측정)
+
+`GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=17`
+(`geo_node_sets`, 88 s, 7,103만 방문): 값 17인 집합 **173개**. 모두 값이 정확히 17이다.
+분류는 `tools/geo_bound/g6_classify.py`(장부 계산)로 했다. "여유"는 17블록에서 레버와 노드마다 칸 하나를 빼고 남는 칸 수다.
+
+| 노드 수 | 여유 | 수 | 뜻 |
+|---|---|---|---|
+| 15 | 0 | 76 | 빡빡함(G3–G4 꼴). 노드 목록이 기존 빡빡한 정리(`xorNodes`, `xorNodesC`, `Da/Dc`, `C5/C3`)의 우주 밖 |
+| 14 | 1 | 81 | 여유 칸 하나(G5b 꼴). 13노드 핵심 + 노드 하나, 또는 핵심 없음 |
+| 13 | 2 | 16 | 여유 칸 둘. G5b의 A 4개, B 4개, Bc 4개(값 17은 G5b 규칙)와 BB 4개(레버 블록 둘 다 위에 가루, 값 17은 G2의 `clash` 2) |
+
+173개 중 148개가 13노드 핵심(A = `xorA r o`, B = `xorB r o`, Bc = B의 입력 거울, BB = `S(a,0)`·`D(a)`·`S(c,0)`·`D(c)`)을 포함한다.
+나머지 25개는 핵심이 없다(가루 `D(3)`, `D(5)`, `D(2)`+`D(4)`로 강한 블록을 대신하는 경로 23개, `S(9,9)`+`T(6)`+`T(9)` 2개).
+
+### 15.3 정리 (`GeoTight6.lean`)
+
+G5b의 `xorA_bound`, `xorB_bound`는 13노드 집합에 한정되지 않는다. 우주(`xorNodes` 또는 `xorBAll`) 안의 **아무 목록**
+`L`이 결정적 노드 다섯 개를 가지면 `levers + |L| + 2 ≤ blocks`다. G5b 평가기 규칙은 `|L| = 13`에만 썼다.
+
+| 정리 | 내용 | 상태 |
+|---|---|---|
+| `xorA_gen_bound` | `L ⊆ xorNodes`, `S(13,13)`, `S(11,11)`, `S(12,12)`, `S(10,10)`, `S(6,6)` ∈ `L`, `D(6)`·`R(6)` 둘 다는 아님, 투영이 `L`을 포함 ⇒ `levers + |L| + 2 ≤ blocks`. `TightFreeC` 가정은 G5a 정리로 지움 | **증명됨**(무조건) |
+| `xorBc_gen_bound` | B의 입력 거울을 일반 목록으로: 투영이 `L.map swNode`를 포함하면 같은 하한. 경우 1↔2와 레버를 바꿔 `xorB_bound`에 넘김 | **증명됨**(무조건) |
+| `phi_xorA_gen_bound`, `phi_xorB_gen_bound`, `phi_xorBc_gen_bound` | 기본 Φ 해에 바로 적용(G2와 같은 Φ 가정만) | **증명됨** |
+
+B 쪽 일반 목록은 G5b의 `xorB_bound` 그대로다. 공리 가드 5개(`Audit.lean` "Track G6"), 표준 공리만.
+`sorry`, `native_decide` 없음. 파일 단독 빌드 0.2 s(증명은 G5b 정리에 넘김).
+
+### 15.4 평가기 플래그 `xor_slack_gen`
+
+`Options.xor_slack_gen`(`GEO_XOR_SLACK_GEN=1`): XOR2 레버(`{0xa, 0xc}`)에서 잎 노드 `N`에 대해 `L = N ∩ xorNodes`(A),
+`N ∩ xorBAll`(B), `swap_ab(N) ∩ xorBAll`(Bc)를 만들고, 결정적 노드 다섯 개를 가지면 값을 `levers + |L| + 2`로 올린다
+(`D(6)`, `R(6)`이 둘 다 있으면 `R(6)`을 뺀 길이). 건전성(**논증**): 투영 노드 `R ⊇ N ⊇ L`이라 정리의 가정
+(`L ⊆` 투영)이 선다. `xor_slack_a`/`xor_slack_b`(`|L| = 13`)를 포함한다. `fast_opt_status.rs`의 `lean_backed`가
+기본 모드에서 켠다. `interference_bound_within_known_optima_small`(새 플래그 켬),
+`enumeration_matches_sat_class_bound_small`, `merged_rep_src_is_a_relaxation_small`이 통과한다(**측정**).
+
+| 인스턴스 (기본 Φ) | G5b (13.3절) | G6 `t5r` + slack A/B + gen (시간) | 알려진 최적 |
+|---|---|---|---|
+| NOT / NOR2 / OR2 / AND2 / NAND2 / AND3 | 3 / 4 / 4 / 9 / 9 / 13 | 같음 (≤ 15 ms) | |
+| XOR2 2x6x4 | 17 | **17** (90.1 s, 4,530만 방문) | 20 |
+| **XNOR2** | 15 | **16** (4.8 s, 392만 방문) | 모름 |
+| MUX 3x6x4 | 18 | 18 (6.1 s) | 18 |
+
+XNOR2가 오른 이유: 예산 15의 생존 집합 둘은 A 핵심에서 `R(r)` 하나와 출력 노드를 뺀 12노드 + 출력 토치 `T(9)`이다
+(`L = N ∩ xorNodes`가 12노드이고 다섯 블록을 가진다). `xorA_gen_bound`는 출력이 무엇이든 성립하므로 값이
+`2 + 12 + 2 = 16`이 된다. 예산 16에서 XNOR2는 18개 집합이 남는다(노드 13개 6, 14개 12, **측정**).
+
+예산 17의 XOR2: 173 → **167개**(139 s). 없어진 6개는 노드 14개, `L`이 14노드인 것(A + `R(2)`·`R(4)` 둘 다 2개,
+B + `R(4)` 2개, Bc + `R(2)` 2개)이다.
+
+### 15.5 남은 167개와 막힌 곳 (측정 + 논증)
+
+| 무리 | 수 | 막힌 곳 |
+|---|---|---|
+| 핵심 + 우주 밖 노드 하나(여유 1) | 75 중 66 | 추가 노드 `x`: A에 `R(3)`/`R(5)`(G5a 경로), `D(10)`/`D(12)`(우주 밖 가루), `S(2,2)`/`S(4,4)`, `D(6)`과 함께 `R(6)`; B에 `R(3)`, `R(5)`, `R(10)`, `R(6)`, `S(2,2)`/`S(4,4)`; BB + `R(3)`/`R(5)`. 각 `x`마다 `Slack` 구조의 우주(`xorAll`)와 분류 보조정리(`torch_cls`, `rep_cls`, `solid_cls`, `s6_src`, `A_back`, …)가 바뀐다. 예: `D(10)`이 있으면 `A_dust3`(경우 3에 켜진 가루 없음)와 `A_back`(`R(10)`의 뒷칸)이 깨진다. `D(10)`의 받침이 `S(10,10)`이고 `~a`가 그 블록의 벽 토치면 G4 창으로 죽지만(**논증**), 여유 칸이 받침·토치 받침·`R(5)`가 되는 갈래가 각각 새 기하를 요구한다 |
+| 핵심 없음, 여유 1 | 9 | 가루 `D(3)`/`D(5)`로 `S(11,0)`/`S(13,0)`를 켜는 경로. G4 `Da`와 비슷한 새 구조 |
+| 빡빡함(노드 15개) | 76 | 여유 칸은 없지만 노드 목록이 기존 우주 밖이다. G4처럼 목록마다 빡빡한 정리가 필요하다(`XorTight` 꼴 분류 보조정리를 새 우주로 다시 증명) |
+| 여유 2(노드 13개) | 16 | A/B/Bc 12개는 여유 칸 둘. G5b의 비둘기집(`src3_list`: 경우 3에 강하게 켜진 블록 ≤ 4)이 여유 칸 하나가 `R(10)`이면 깨진다(블록이 다섯이 될 수 있음). BB 4개는 `clash` 칸 둘이 정해진 빡빡한 꼴 |
+
+그래서 18에는 집합별 증명이 아니라 **여유 칸 수에 일반적인 도구**가 필요하다(**논증**). 후보:
+
+1. `Slack`을 우주 매개변수로 일반화하고 분류 보조정리를 우주 목록에서 `decide`로 만드는 생성기(G5a의 `g5a_rt_geom.py`처럼).
+   그러면 "핵심 + `x`" 66개가 `x`별 기하 정리 몇 개로 줄어든다(**미검증**).
+2. 여유 칸 둘: `Slack2`(`e₁`, `e₂`)와 비둘기집의 강화(경우 3 원천을 레버 둘 + `R(10)`/`R(12)` 칸 수로 세기).
+   핵심 포함 집합 148개는 모두 핵심의 "여유 2" 정리 하나씩(A, B, BB)으로 닫힌다(포함 관계, `L =` 핵심이면 17블록 = 여유 2).
+3. G-cert(14절)의 증명서 잎에 물리 수준 정리를 붙이는 쪽으로 열거 자체를 Lean 검사로 바꾸기.
+
+### 15.6 신뢰 기반 (갱신)
+
+| 고리 | 상태 |
+|---|---|
+| 일반 목록 `L`이면 `levers + |L| + 2 ≤ blocks`(A, B, Bc, Φ 판) | **증명됨** |
+| 잎 노드 `N ⊆` 투영이므로 `N ∩ 우주`가 정리의 `L` | **논증**(13.3절과 같은 꼴) |
+| XNOR2 기본 ≥ 16 | 위 둘 + 열거 완전성(**논증**, D1–D9, D11) + Φ 옮겨 적기(**가정**, `lean_rule_drift`) |
+| XOR2 기본 ≥ 17 | 13절 그대로. 18은 미해결(남은 167개) |
+
+### 15.7 재현
+
+```bash
+cd formal && ~/.elan/bin/lake build
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture > sets17.txt
+python3 tools/geo_bound/g6_classify.py sets17.txt
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_CONFIGS=t5r GEO_MERGED=0 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=not,nor2,or2,and2,nand2,xnor2,mux,and3 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
 ```

@@ -106,6 +106,7 @@ mod s3_sem;
 mod s4_comp;
 #[cfg(test)]
 mod s5_exact;
+mod s5_bin;
 #[cfg(test)]
 mod cnf_grounding;
 mod s3_bin;

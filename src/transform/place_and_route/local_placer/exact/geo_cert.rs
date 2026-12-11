@@ -42,11 +42,18 @@ pub(super) struct Inst {
     pub(super) outputs: Vec<u64>,
     pub(super) merged: bool,
     pub(super) vocab: Vec<u64>,
+    /// `GeoCert2` interference: a dust covering a weak case of `S(s,h)` also has `h ⊆ x`
+    /// (`ContribStrong`, `GeoInterfere.lean`). Off for `geo-cert/1`.
+    pub(super) contrib_strong: bool,
+    /// `GeoCert2` ranked block clauses: `blockA` also as a ranked obligation whose lever
+    /// attachments are unranked (a torch under, a facing repeater and a contributing dust
+    /// are all ranked before the block). Off for `geo-cert/1`.
+    pub(super) ranked_block: bool,
 }
 
 impl Inst {
     pub(super) fn of_geo(p: &GeoProblem) -> Self {
-        Inst { n: p.cases, inputs: p.inputs.clone(), outputs: p.outputs.clone(), merged: p.merged, vocab: p.vocab.clone() }
+        Inst { n: p.cases, inputs: p.inputs.clone(), outputs: p.outputs.clone(), merged: p.merged, vocab: p.vocab.clone(), contrib_strong: false, ranked_block: false }
     }
 
     fn masks(&self) -> std::ops::Range<u64> {
@@ -301,7 +308,31 @@ impl Index {
                 }
                 v.sort();
                 v.dedup();
+                if inst.ranked_block {
+                    rk[y].push(v.clone());
+                }
                 ur[y].push(v);
+            }
+            // `GeoCert2.csA`: per case, a torch/repeater source, a dust with `h ⊆ x ⊆ s`, or
+            // an attached lever (ranked; attachments unranked).
+            if inst.contrib_strong {
+                for &k in &cases {
+                    let mut v: Vec<usize> = inst.srcs(k, h).iter().map(|x| pos[x]).collect();
+                    v.extend(
+                        inst.vocab
+                            .iter()
+                            .filter(|&&x| x != 0 && bit(x, k) && sub(inst.n, x, s) && sub(inst.n, h, x))
+                            .map(|&x| pos[&Inst::d(x)]),
+                    );
+                    for &l in &inst.inputs {
+                        if bit(l, k) && sub(inst.n, l, h) {
+                            v.push(att_ix[&(l, y)]);
+                        }
+                    }
+                    v.sort();
+                    v.dedup();
+                    rk[y].push(v);
+                }
             }
         }
         rk.resize(total, Vec::new());
@@ -327,7 +358,122 @@ impl Index {
 /// A certificate tree (children first when written).
 pub(super) enum Tree {
     Leaf(Vec<Vec<usize>>),
+    /// A survivor leaf (`GeoCert2.Tree2.sv`): rule index and disjoint clauses.
+    Sv(usize, Vec<Vec<usize>>),
     Split(usize, Box<Tree>, Box<Tree>),
+}
+
+/// A survivor rule (`GeoCert2.Rule`), over abstract nodes.
+///
+/// * `tight`: present nodes inside `list`, `req` present, clause members inside `list`:
+///   `levers + |present| + |clauses| + 1 >= b` closes (the G3/G4/G5a theorems give
+///   `levers + nodes + 1` when every node lies in `list`, `nodes_count` gives one more node
+///   otherwise).
+/// * not `tight` (superset): `req` present and `b <= val` closes (the G5b set theorems).
+#[derive(Clone, Debug)]
+pub(super) struct Rule {
+    pub(super) tight: bool,
+    pub(super) list: Vec<Nd>,
+    pub(super) req: Vec<Nd>,
+    pub(super) val: usize,
+}
+
+fn nd(k: char, c: u64, h: u64) -> Nd {
+    let kind = match k {
+        'S' => Kind::S,
+        'T' => Kind::T,
+        'D' => Kind::D,
+        _ => Kind::R,
+    };
+    Nd { kind, c, h: if kind == Kind::S { h } else { 0 } }
+}
+
+/// `Tight4.swM`.
+fn swm(m: u64) -> u64 {
+    (m & !6) | ((m & 2) << 1) | ((m & 4) >> 1)
+}
+
+/// `GeoCert2.xorRules`: the XOR2 (`a = 0xa`, `b = 0xc`, four cases) survivor rules, in the
+/// Lean order (the certificate names a rule by its index).
+pub(super) fn xor_rules() -> Vec<Rule> {
+    let l = |v: &[(char, u64, u64)]| v.iter().map(|&(k, c, h)| nd(k, c, h)).collect::<Vec<_>>();
+    let xor_nodes = l(&[
+        ('S', 6, 6), ('S', 10, 10), ('S', 11, 11), ('S', 12, 12), ('S', 13, 13), ('T', 2, 0), ('T', 3, 0),
+        ('T', 4, 0), ('T', 5, 0), ('R', 10, 0), ('R', 12, 0), ('R', 2, 0), ('R', 4, 0), ('R', 6, 0), ('D', 6, 0),
+    ]);
+    let c = l(&[
+        ('S', 6, 6), ('S', 10, 10), ('S', 11, 11), ('S', 12, 12), ('S', 13, 13), ('S', 2, 2), ('S', 4, 4),
+        ('T', 2, 0), ('T', 3, 0), ('T', 4, 0), ('T', 5, 0), ('R', 10, 0), ('R', 12, 0), ('R', 2, 0), ('R', 4, 0),
+        ('R', 6, 0), ('D', 6, 0),
+    ]);
+    let da = l(&[
+        ('S', 6, 6), ('S', 10, 0), ('S', 11, 11), ('S', 12, 12), ('S', 13, 13), ('T', 2, 0), ('T', 3, 0),
+        ('T', 4, 0), ('T', 5, 0), ('R', 12, 0), ('R', 2, 0), ('R', 4, 0), ('R', 6, 0), ('R', 5, 0), ('D', 6, 0),
+        ('D', 10, 0),
+    ]);
+    let dc = l(&[
+        ('S', 6, 6), ('S', 12, 0), ('S', 13, 13), ('S', 10, 10), ('S', 11, 11), ('T', 4, 0), ('T', 5, 0),
+        ('T', 2, 0), ('T', 3, 0), ('R', 10, 0), ('R', 4, 0), ('R', 2, 0), ('R', 6, 0), ('R', 3, 0), ('D', 6, 0),
+        ('D', 12, 0),
+    ]);
+    let sd = nd('S', 13, 13);
+    let sb = nd('S', 11, 11);
+    let mut c5 = c.clone();
+    c5.push(nd('R', 5, 0));
+    let mut c3 = c.clone();
+    c3.push(nd('R', 3, 0));
+    let tight = |list: Vec<Nd>, req: Vec<Nd>| Rule { tight: true, list, req, val: 0 };
+    let mut rules = vec![
+        tight(xor_nodes, vec![sd, sb]),
+        tight(c, vec![sd, sb]),
+        tight(da, vec![sd, sb, nd('D', 10, 0)]),
+        tight(dc, vec![sd, sb, nd('D', 12, 0)]),
+        tight(c5, vec![sd, sb]),
+        tight(c3, vec![sd, sb]),
+    ];
+    let set_a = |r: u64, o: Nd| {
+        let mut v = l(&[
+            ('S', 6, 6), ('S', 10, 10), ('S', 11, 11), ('S', 12, 12), ('S', 13, 13), ('T', 2, 0), ('T', 3, 0),
+            ('T', 4, 0), ('T', 5, 0), ('R', 10, 0), ('R', 12, 0),
+        ]);
+        v.push(nd('R', r, 0));
+        v.push(o);
+        v
+    };
+    let set_b = |r: u64, o: Nd| {
+        let mut v = l(&[
+            ('S', 6, 6), ('S', 10, 0), ('S', 11, 11), ('S', 12, 12), ('S', 13, 13), ('T', 2, 0), ('T', 3, 0),
+            ('T', 4, 0), ('T', 5, 0), ('D', 10, 0), ('R', 12, 0),
+        ]);
+        v.push(nd('R', r, 0));
+        v.push(o);
+        v
+    };
+    let sup = |req: Vec<Nd>| Rule { tight: false, list: Vec::new(), req, val: 17 };
+    for r in [2, 4] {
+        for o in [nd('D', 6, 0), nd('R', 6, 0)] {
+            rules.push(sup(set_b(r, o)));
+            rules.push(sup(set_b(r, o).into_iter().map(|x| Nd { kind: x.kind, c: swm(x.c), h: swm(x.h) }).collect()));
+            rules.push(sup(set_a(r, o)));
+        }
+    }
+    // G-cert2 `TightBB.xorNodesBB`: the two-dust sets (`D(10)` on `S(10,0)` beside `S(13,13)`).
+    let bb = l(&[
+        ('S', 6, 6), ('S', 10, 0), ('S', 11, 11), ('S', 12, 0), ('S', 13, 13), ('T', 2, 0), ('T', 3, 0),
+        ('T', 4, 0), ('T', 5, 0), ('R', 2, 0), ('R', 4, 0), ('R', 6, 0), ('D', 6, 0), ('D', 10, 0),
+        ('D', 12, 0),
+    ]);
+    rules.push(tight(bb, vec![sd, nd('D', 10, 0)]));
+    rules
+}
+
+/// A rule over atom indices.
+struct RuleIx {
+    tight: bool,
+    /// Membership in `list` per atom (node atoms only).
+    inl: Vec<bool>,
+    req: Vec<usize>,
+    val: usize,
 }
 
 pub(super) struct CertSearch<'a> {
@@ -342,13 +488,81 @@ pub(super) struct CertSearch<'a> {
     /// The least relaxed network value found below `b` (the bound fails).
     pub(super) failure: Option<(usize, Vec<Nd>)>,
     pub(super) max_nodes: u64,
+    rules: Vec<RuleIx>,
+    rule_set: String,
+    /// Survivor leaves written.
+    pub(super) sv_leaves: u64,
+    /// When set, failing leaves are collected (present node sets) instead of only the least.
+    pub(super) fails: Option<BTreeMap<Vec<Nd>, u64>>,
 }
 
 impl<'a> CertSearch<'a> {
     pub(super) fn new(inst: &'a Inst, b: usize) -> Self {
         let ix = Index::new(inst);
         let n = ix.len();
-        CertSearch { inst, ix, b, st: vec![0; n], pos: Vec::new(), splits: 0, leaves: 0, failure: None, max_nodes: 0 }
+        CertSearch {
+            inst,
+            ix,
+            b,
+            st: vec![0; n],
+            pos: Vec::new(),
+            splits: 0,
+            leaves: 0,
+            failure: None,
+            max_nodes: 0,
+            rules: Vec::new(),
+            rule_set: String::new(),
+            sv_leaves: 0,
+            fails: None,
+        }
+    }
+
+    /// Survivor rules (`GeoCert2`). A rule naming a node outside the atom table can never
+    /// fire (its required node is never present), so it is kept with an unsatisfiable `req`.
+    pub(super) fn set_rules(&mut self, name: &str, rules: &[Rule]) {
+        self.rule_set = name.to_string();
+        let n = self.ix.len();
+        let find = |x: &Nd| self.ix.nodes.iter().position(|y| y == x);
+        self.rules = rules
+            .iter()
+            .map(|r| {
+                let mut inl = vec![false; n];
+                for x in &r.list {
+                    if let Some(i) = find(x) {
+                        inl[i] = true;
+                    }
+                }
+                let req: Vec<usize> = r.req.iter().map(|x| find(x).unwrap_or(usize::MAX)).collect();
+                RuleIx { tight: r.tight, inl, req, val: r.val }
+            })
+            .collect();
+    }
+
+    /// The first rule that closes the current path, with its clauses.
+    fn try_rules(&self, cl: &[Vec<usize>]) -> Option<(usize, Vec<Vec<usize>>)> {
+        let base = self.inst.inputs.len() + self.pos_nodes();
+        for (i, r) in self.rules.iter().enumerate() {
+            if !r.req.iter().all(|&x| x != usize::MAX && self.st[x] == 1) {
+                continue;
+            }
+            if !r.tight {
+                if self.b <= r.val {
+                    return Some((i, Vec::new()));
+                }
+                continue;
+            }
+            if !self.pos.iter().all(|&a| !self.ix.is_node(a) || r.inl[a]) {
+                continue;
+            }
+            let inside: Vec<Vec<usize>> =
+                cl.iter().filter(|c| c.iter().all(|&x| self.ix.is_node(x) && r.inl[x])).cloned().collect();
+            let need = self.b.saturating_sub(base + 1);
+            let pack = Self::packing(&inside, &self.ix, need);
+            if base + 1 + pack.len() >= self.b {
+                return Some((i, pack));
+            }
+        }
+        None
     }
 
     pub(super) fn universe(&self) -> usize {
@@ -477,8 +691,20 @@ impl<'a> CertSearch<'a> {
             self.leaves += 1;
             return Tree::Leaf(pack);
         }
+        if !self.rules.is_empty() {
+            if let Some((i, pack)) = self.try_rules(&cl) {
+                self.leaves += 1;
+                self.sv_leaves += 1;
+                return Tree::Sv(i, pack);
+            }
+        }
         if cl.is_empty() {
             let v = self.inst.inputs.len() + self.pos_nodes();
+            if let Some(f) = &mut self.fails {
+                let set: Vec<Nd> =
+                    self.pos.iter().filter(|&&i| self.ix.is_node(i)).map(|&i| self.ix.nodes[i]).collect();
+                *f.entry(set).or_insert(0) += 1;
+            }
             if self.failure.as_ref().is_none_or(|f| v < f.0) {
                 self.failure =
                     Some((v, self.pos.iter().filter(|&&i| self.ix.is_node(i)).map(|&i| self.ix.nodes[i]).collect()));
@@ -535,9 +761,15 @@ impl<'a> CertSearch<'a> {
     pub(super) fn to_json(&self, tree: &Tree, name: &str) -> String {
         let mut out = String::new();
         let list = |v: &[u64]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        // `geo-cert/2` (survivor leaves) names its rule set; `geo-cert/1` has none.
+        let fmt = if self.rules.is_empty() {
+            "\"format\":\"geo-cert/1\"".to_string()
+        } else {
+            format!("\"format\":\"geo-cert/2\",\"rules\":\"{}\"", self.rule_set)
+        };
         let _ = write!(
             out,
-            "{{\"format\":\"geo-cert/1\",\"name\":\"{name}\",\"N\":{},\"inputs\":[{}],\"outputs\":[{}],\"merged\":{},\"vocab\":[{}],\"bound\":{},\"table\":[{}],\"tree\":[",
+            "{{{fmt},\"name\":\"{name}\",\"N\":{},\"inputs\":[{}],\"outputs\":[{}],\"merged\":{},\"vocab\":[{}],\"bound\":{},\"table\":[{}],\"tree\":[",
             self.inst.n,
             list(&self.inst.inputs),
             list(&self.inst.outputs),
@@ -562,6 +794,75 @@ impl<'a> CertSearch<'a> {
         out
     }
 
+    /// Format `geo-cert-text/2` (`formal/GeoCert2Check.lean`): a JSON header line, then one
+    /// line per tree node, children first. Written straight to `path` (the trees are large).
+    pub(super) fn write_text(&self, tree: &Tree, name: &str, path: &str) -> std::io::Result<u64> {
+        use std::io::Write as _;
+        let list = |v: &[u64]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+        let rules = if self.rules.is_empty() { "none" } else { self.rule_set.as_str() };
+        let table = self
+            .ix
+            .nodes
+            .iter()
+            .map(Self::node_json)
+            .chain(self.ix.att.iter().map(|&(l, y)| {
+                let b = self.ix.nodes[y];
+                format!("[\"A\",{l},{},{}]", b.c, b.h)
+            }))
+            .collect::<Vec<_>>()
+            .join(",");
+        let f = std::fs::File::create(path)?;
+        let mut w = std::io::BufWriter::with_capacity(1 << 22, f);
+        writeln!(
+            w,
+            "{{\"format\":\"geo-cert-text/2\",\"name\":\"{name}\",\"N\":{},\"inputs\":[{}],\"outputs\":[{}],\"merged\":{},\"vocab\":[{}],\"bound\":{},\"rules\":\"{rules}\",\"contrib\":{},\"table\":[{table}]}}",
+            self.inst.n,
+            list(&self.inst.inputs),
+            list(&self.inst.outputs),
+            self.inst.merged,
+            list(&self.inst.vocab),
+            self.b,
+            self.inst.contrib_strong,
+        )?;
+        fn clauses(w: &mut impl std::io::Write, cl: &[Vec<usize>]) -> std::io::Result<()> {
+            for c in cl {
+                if c.is_empty() {
+                    w.write_all(b" -")?;
+                } else {
+                    let mut first = true;
+                    for x in c {
+                        write!(w, "{}{x}", if first { " " } else { "," })?;
+                        first = false;
+                    }
+                }
+            }
+            writeln!(w)
+        }
+        fn go(w: &mut impl std::io::Write, t: &Tree, n: &mut u64) -> std::io::Result<()> {
+            match t {
+                Tree::Leaf(cl) => {
+                    w.write_all(b"l")?;
+                    clauses(w, cl)?;
+                }
+                Tree::Sv(i, cl) => {
+                    write!(w, "v {i}")?;
+                    clauses(w, cl)?;
+                }
+                Tree::Split(x, yes, no) => {
+                    go(w, yes, n)?;
+                    go(w, no, n)?;
+                    writeln!(w, "s {x}")?;
+                }
+            }
+            *n += 1;
+            Ok(())
+        }
+        let mut n = 0;
+        go(&mut w, tree, &mut n)?;
+        w.flush()?;
+        Ok(n)
+    }
+
     fn emit(t: &Tree, out: &mut String, count: &mut usize, first: &mut bool) -> usize {
         let line = match t {
             Tree::Leaf(cl) => {
@@ -570,6 +871,13 @@ impl<'a> CertSearch<'a> {
                     .map(|c| format!("[{}]", c.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")))
                     .collect();
                 format!("{{\"leaf\":[{}]}}", cs.join(","))
+            }
+            Tree::Sv(i, cl) => {
+                let cs: Vec<String> = cl
+                    .iter()
+                    .map(|c| format!("[{}]", c.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")))
+                    .collect();
+                format!("{{\"sv\":{i},\"leaf\":[{}]}}", cs.join(","))
             }
             Tree::Split(x, yes, no) => {
                 let y = Self::emit(yes, out, count, first);
@@ -647,11 +955,69 @@ mod tests {
                 let p = problem(&a, merged);
                 let inst = Inst::of_geo(&p);
                 let (b, _, _) = best_bound(&inst, 0);
-                let opt = geo_bound::Options { support: false, interference: false, torch_support: false, xor_tight: false, xor_tight4: false, xor_tight5r: false, xor_slack_a: false, xor_slack_b: false, merged_rep_src: false, max_visits: 0 };
+                let opt = geo_bound::Options::default();
                 let en = geo_bound::geo_bound(&p, opt, 41).exact.unwrap();
                 assert_eq!(b, en, "{name} merged={merged}");
             }
         }
+    }
+
+    /// Track G-cert2: XOR2 certificates with survivor leaves (`GeoCert2`), measurement:
+    /// `GEO_CERT2_BOUND=16 GEO_CERT2_MERGED=0 GEO_CERT2_OUT=target/geo-cert2`.
+    /// `GEO_CERT2_RULES=0` drops the rules, `GEO_CERT2_FAILS=1` lists every failing node set.
+    #[test]
+    #[ignore = "measurement"]
+    fn geo_cert2_emit() {
+        let b: usize = std::env::var("GEO_CERT2_BOUND").ok().and_then(|v| v.parse().ok()).unwrap_or(16);
+        let merged = std::env::var("GEO_CERT2_MERGED").ok().as_deref() == Some("1");
+        let rules_on = std::env::var("GEO_CERT2_RULES").ok().as_deref() != Some("0");
+        let fails = std::env::var("GEO_CERT2_FAILS").ok().as_deref() == Some("1");
+        let out = std::env::var("GEO_CERT2_OUT").ok();
+        let p = problem(&[("out", "a^b")], merged);
+        let mut inst = Inst::of_geo(&p);
+        // `geo-cert-text/2` always has ranked block clauses (`GeoCert2.rkX`); contributor
+        // clauses are on by default in default mode (`GEO_CERT2_CONTRIB=0` drops them).
+        inst.ranked_block = true;
+        inst.contrib_strong = !merged && std::env::var("GEO_CERT2_CONTRIB").ok().as_deref() != Some("0");
+        assert_eq!((inst.n, inst.inputs.clone()), (4, vec![0xa, 0xc]), "the XOR2 instance of the rules");
+        let t0 = std::time::Instant::now();
+        let mut s = CertSearch::new(&inst, b);
+        if rules_on && !merged {
+            s.set_rules("xor2", &xor_rules());
+        }
+        if fails {
+            s.fails = Some(BTreeMap::new());
+        }
+        let tree = s.run();
+        let secs = t0.elapsed().as_secs_f64();
+        if let Some(f) = &s.fails {
+            for (set, n) in f {
+                let txt: Vec<String> = set.iter().map(|x| format!("{:?}({},{})", x.kind, x.c, x.h)).collect();
+                println!("FAIL n={} hits={n} {}", set.len(), txt.join(" "));
+            }
+            println!("FAILSETS {}", f.len());
+        }
+        if let Some(fl) = &s.failure {
+            println!("GEOCERT2 merged={merged} bound={b} FAILED value={} {:?} time={secs:.3}s", fl.0, fl.1);
+            return;
+        }
+        let mut bytes = 0;
+        if let Some(dir) = &out {
+            std::fs::create_dir_all(dir).unwrap();
+            let tag = format!("xor2-{}-b{b}", if merged { "merged" } else { "default" });
+            let t1 = std::time::Instant::now();
+            let path = format!("{dir}/{tag}.txt");
+            let n = s.write_text(&tree, &tag, &path).unwrap();
+            bytes = std::fs::metadata(&path).unwrap().len() as usize;
+            println!("write {path} nodes={n} {:.3}s", t1.elapsed().as_secs_f64());
+        }
+        println!(
+            "GEOCERT2 xor2 merged={merged} bound={b} rules={rules_on} universe={} splits={} leaves={} sv_leaves={} bytes={bytes} time={secs:.3}s",
+            s.universe(),
+            s.splits,
+            s.leaves,
+            s.sv_leaves
+        );
     }
 
     /// Certified values, tree sizes and emission (measurement):
