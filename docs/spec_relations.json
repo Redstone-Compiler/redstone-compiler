@@ -566,14 +566,26 @@
    "box": "2x6x4",
    "mode": "spec",
    "lower": {
-    "value": 9,
+    "value": 12,
     "status": "proved",
     "evidence": [
-     "RedstoneFormal.Spec.xor2_spec_lower",
-     "RedstoneFormal.Spec.xor2_spec_interval"
+     "RedstoneFormal.Spec.xor2_spec_certIvFast_bound",
+     "RedstoneFormal.Spec.spec_certIv_bound",
+     "RedstoneFormal.Domain.GeoCertIv.checkIv_sound_m",
+     "RedstoneFormal.Domain.GeoCertIv.checkCertIvFast_eq"
     ],
-    "hyps": [],
-    "title": "정적 9 (커널)"
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "전체 어휘 병합 클래스 네트워크 증명서 12 (geo-cert2-check)",
+    "note": "`xor2-merged-full-b12.txt`(29,862,613 노드, 449 MB, SHA-256 ea8780c3…c11e)를 컴파일된 `geo-cert2-check`가 VERIFIED(검사 572 s)하고, 머리가 `xor2FullInst`, contrib, 규칙 없음, b ≤ 30과 맞는지 코드로 확인해 `SPEC xor2 2x6x4 ≥ 12`를 찍는다. 맞춤 절과 간섭 잎(overload + clash)으로 닫힌다. `spec_certIv_bound`의 가정: `Spec`, 0이 아닌 출력(커널 decide), `SpecInst`(`xor2FullInst_spec`, 커널), `b ≤ 30`(12), 검사기 수용(컴파일된 실행, A-compiled-checker). WireRanked, Reach15, Φ, 열거기 완전성 없음. 상자는 증명서에 들어가지 않는다. 변이 시험(감사): bound 12→13 REJECTED 177 ms, 출력 [6]→[9] REJECTED 552 s.",
+    "docs": [
+     "docs/spec_relations.md §8.4",
+     "docs/spec_relations.md §8.5"
+    ],
+    "rust": [
+     "geo_cert2_emit"
+    ]
    },
    "upper": {
     "value": 14,
@@ -586,6 +598,18 @@
    },
    "alts": [
     {
+     "value": 9,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.xor2_spec_lower",
+      "RedstoneFormal.Spec.xor2_spec_interval"
+     ],
+     "hyps": [],
+     "title": "정적 9 (커널)",
+     "id": "xor2.spec.lo.static",
+     "side": "lower"
+    },
+    {
      "value": 12,
      "status": "measured",
      "evidence": [
@@ -596,8 +620,8 @@
       "A-enum-complete",
       "A-evaluator-classnet"
      ],
-     "title": "전체 어휘 병합 클래스 네트워크 12",
-     "note": "`geo_bound_full_vocab` = 12 (35,012,485 방문, 108 s, 끝까지 돎).",
+     "title": "전체 어휘 병합 클래스 네트워크 12 (열거기)",
+     "note": "`geo_bound_full_vocab` = 12 (35,012,485 방문, 108 s, 끝까지 돎). 증명서 사슬(주 하한)과 독립인 측정.",
      "id": "xor2.spec.lo.fullvocab",
      "side": "lower",
      "docs": [

@@ -955,7 +955,7 @@ Lean `formal/RedstoneFormal/Domain/{GeoCert2,GeoCert2Tight}.lean`(네임스페�
   `case_src_ranked`로 순위가 더 낮다.
 - 기여 절 `csA`(`cs = true`일 때). 블록 `S s h`의 경우 `k`마다 원천이 셋 중 하나다: 토치·리피터 원천, `h ⊆ x ⊆ s`이고 비트 `k`인 더스트
   `D x`, 비트 `k`이고 `l ⊆ h`인 부착 레버. 건전성은 `ContribStrong`(`GeoInterfere`)에서 온다(`csA_ranked`).
-  기본 모드에서는 `proj_contribStrong`와 `wireRanked_of_phi_default`로 Φ 해에서 유도된다. 병합 모드에는 `ContribStrong`이 없으므로 `cs = false`로 둔다.
+  기본 모드에서는 `proj_contribStrong`와 `wireRanked_of_phi_default`로 Φ 해에서 유도된다. 병합 모드의 `phi_cert2_bound_merged`는 `cs = false`로 진술되어 있지만, 그것은 필요가 아니다: 병합 사영의 `ContribStrong`은 `WireRanked` 없이 `MergedNet.proj_contribStrong_m`로 증명되어 있고, `Spec.spec_certIv_bound`는 병합 모드에서 `cs = true`를 쓴다(`docs/spec_relations.md` 8.1절).
 - `rkX_sound`, `validX_sound` (**증명됨**). 빠른 검사기는 `checkCert2Fast_eq : checkCert2Fast … = checkCert2 …`(**증명됨**)이다.
 
 **`TightBB` (새 생존 정리, 증명됨).** `xorNodesBB = {S(6,6), S(10,0), S(11,11), S(12,0), S(13,13), T2–T5, R2, R4, R6, D6, D10, D12}` 안에서

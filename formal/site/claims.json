@@ -525,11 +525,12 @@
    "id": "A-compiled-checker",
    "status": "measured",
    "title": "컴파일된 Lean 검사기 실행",
-   "summary": "lrat-check, cnf-check, opt-check, search-check, geo-cert-check를 컴파일해 돌리고 VERIFIED를 봤다. 신뢰: Lean 컴파일러·런타임, JSON/텍스트 파서, `.s5b` 머리 읽기.",
-   "checkedBy": "변이 시험: 예산·출력 마스크·비트를 바꾸면 REJECTED (측정)",
+   "summary": "lrat-check, cnf-check, opt-check, search-check, geo-cert-check, geo-cert2-check(fit/iv 증명서 포함)를 컴파일해 돌리고 VERIFIED를 봤다. 신뢰: Lean 컴파일러·런타임, JSON/텍스트 파서, `.s5b` 머리 읽기.",
+   "checkedBy": "변이 시험: 예산·출력 마스크·비트를 바꾸면 REJECTED (측정). geo-cert2-check fit/iv: bound 12→13 REJECTED 177 ms, 출력 [6]→[9] REJECTED 552 s (감사)",
    "docs": [
     "docs/search_driver.md §10.5",
-    "docs/geometric_network_bound.md §14.3"
+    "docs/geometric_network_bound.md §14.3",
+    "docs/spec_relations.md §8.5"
    ]
   },
   {

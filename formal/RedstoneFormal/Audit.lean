@@ -68,6 +68,7 @@ import RedstoneFormal.Domain.GeoCert2Tight
 import RedstoneFormal.Domain.GeoCert2
 import RedstoneFormal.SpecIntervals
 import RedstoneFormal.IR.Registry
+import RedstoneFormal.SpecCert
 
 /-!
 # Axiom audit
@@ -3590,3 +3591,62 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.IR.classNetDefault_nand2_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.IR.classNetDefault_nand2_false
+
+/-! ## Track Spec-XOR: certified full-vocabulary merged bound for `Spec` (`Domain/GeoCertFit.lean`, `Domain/GeoCertIv.lean`, `SpecCert.lean`) -/
+
+/-- info: 'RedstoneFormal.Domain.GeoCertFit.fitA_sound' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertFit.fitA_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCertFit.dustFit_of_plan' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertFit.dustFit_of_plan
+
+/-- info: 'RedstoneFormal.Domain.GeoCertFit.vsound_validF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertFit.vsound_validF
+
+/-- info: 'RedstoneFormal.Domain.GeoCertFit.checkFit_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertFit.checkFit_sound
+
+/-- info: 'RedstoneFormal.Domain.GeoCertFit.checkCertFitFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertFit.checkCertFitFast_eq
+
+/-- info: 'RedstoneFormal.Domain.GeoCertFit.checkCertFit_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertFit.checkCertFit_false
+
+/-- info: 'RedstoneFormal.Domain.GeoCertIv.ivVal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertIv.ivVal_le
+
+/-- info: 'RedstoneFormal.Domain.GeoCertIv.checkV3_sound_aux' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertIv.checkV3_sound_aux
+
+/-- info: 'RedstoneFormal.Domain.GeoCertIv.checkIv_sound_m' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertIv.checkIv_sound_m
+
+/-- info: 'RedstoneFormal.Domain.GeoCertIv.checkCertIvFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertIv.checkCertIvFast_eq
+
+/-- info: 'RedstoneFormal.Domain.GeoCertIv.zip_unique' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertIv.zip_unique
+
+/-- info: 'RedstoneFormal.Domain.GeoCertIv.count_demand_le_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.GeoCertIv.count_demand_le_one
+
+/-- info: 'RedstoneFormal.Spec.classNetM_inputs' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.classNetM_inputs
+
+/-- info: 'RedstoneFormal.Spec.mem_inMask_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mem_inMask_iff
+
+/-- info: 'RedstoneFormal.Spec.spec_certIv_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_certIv_bound
+
+/-- info: 'RedstoneFormal.Spec.xor2FullInst_spec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2FullInst_spec
+
+/-- info: 'RedstoneFormal.Spec.xor2_spec_certIv_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_spec_certIv_bound
+
+/-- info: 'RedstoneFormal.Spec.xor2_spec_certIvFast_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_spec_certIvFast_bound
+
+/-- info: 'RedstoneFormal.Spec.xor2_spec_none_of_certIv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor2_spec_none_of_certIv

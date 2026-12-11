@@ -49,11 +49,14 @@ pub(super) struct Inst {
     /// attachments are unranked (a torch under, a facing repeater and a contributing dust
     /// are all ranked before the block). Off for `geo-cert/1`.
     pub(super) ranked_block: bool,
+    /// Support fit of dust (`GeoCertFit.fitA`): a dust `D d` stands on a block node
+    /// `S(s,h)` with `h ⊆ d ⊆ s` (`Supp.SuppFit`). Off for `geo-cert/1`.
+    pub(super) dust_fit: bool,
 }
 
 impl Inst {
     pub(super) fn of_geo(p: &GeoProblem) -> Self {
-        Inst { n: p.cases, inputs: p.inputs.clone(), outputs: p.outputs.clone(), merged: p.merged, vocab: p.vocab.clone(), contrib_strong: false, ranked_block: false }
+        Inst { n: p.cases, inputs: p.inputs.clone(), outputs: p.outputs.clone(), merged: p.merged, vocab: p.vocab.clone(), contrib_strong: false, ranked_block: false, dust_fit: false }
     }
 
     fn masks(&self) -> std::ops::Range<u64> {
@@ -335,6 +338,23 @@ impl Index {
                 }
             }
         }
+        // `GeoCertFit.fitA`: a dust stands on a block node with `h ⊆ d ⊆ s` (unranked).
+        if inst.dust_fit {
+            for (y, x) in nodes.iter().enumerate() {
+                if x.kind != Kind::D {
+                    continue;
+                }
+                let d = x.c;
+                let mut v: Vec<usize> = nodes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, z)| z.kind == Kind::S && inst.adm(z) && sub(inst.n, d, z.c) && sub(inst.n, z.h, d))
+                    .map(|(j, _)| j)
+                    .collect();
+                v.sort();
+                ur[y].push(v);
+            }
+        }
         rk.resize(total, Vec::new());
         ur.resize(total, Vec::new());
         let mut gl = idx(inst.raw_gl());
@@ -360,7 +380,51 @@ pub(super) enum Tree {
     Leaf(Vec<Vec<usize>>),
     /// A survivor leaf (`GeoCert2.Tree2.sv`): rule index and disjoint clauses.
     Sv(usize, Vec<Vec<usize>>),
+    /// An interference leaf (`GeoCertIv.Tree3.iv`): under-torch witnesses `(t, s, h, k)` and
+    /// disjoint clauses; the checker adds the least overload + clash of the decided dust
+    /// supports and torch supports (`GeoCertIv.ivVal`).
+    Iv(Vec<(u64, u64, u64, usize)>, Vec<Vec<usize>>),
     Split(usize, Box<Tree>, Box<Tree>),
+}
+
+/// `GeoCertIv.choices`: one member of every list, in order.
+fn choices(l: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    let mut out: Vec<Vec<usize>> = vec![Vec::new()];
+    for c in l {
+        let mut next = Vec::new();
+        for pre in &out {
+            for &x in c {
+                let mut v = pre.clone();
+                v.push(x);
+                next.push(v);
+            }
+        }
+        out = next;
+    }
+    out
+}
+
+/// `GeoCertIv.ivVal`: least `(|us| - |dedup ys|) + |dedup ys ∩ zs|` over the choices.
+fn iv_value(ucs: &[Vec<usize>], tcs: &[Vec<usize>]) -> usize {
+    let ys_all = choices(ucs);
+    let zs_all = choices(tcs);
+    let mut best = usize::MAX;
+    for ys in &ys_all {
+        let mut d = ys.clone();
+        d.sort();
+        d.dedup();
+        for zs in &zs_all {
+            let v = (ucs.len() - d.len()) + d.iter().filter(|y| zs.contains(y)).count();
+            best = best.min(v);
+        }
+    }
+    if best == usize::MAX { 0 } else { best }
+}
+
+enum IvRes {
+    Close(Vec<(u64, u64, u64, usize)>),
+    Split(usize),
+    Fail,
 }
 
 /// A survivor rule (`GeoCert2.Rule`), over abstract nodes.
@@ -494,6 +558,9 @@ pub(super) struct CertSearch<'a> {
     pub(super) sv_leaves: u64,
     /// When set, failing leaves are collected (present node sets) instead of only the least.
     pub(super) fails: Option<BTreeMap<Vec<Nd>, u64>>,
+    /// Interference leaves (`GeoCertIv`): overload + clash of decided supports.
+    pub(super) iv: bool,
+    pub(super) iv_leaves: u64,
 }
 
 impl<'a> CertSearch<'a> {
@@ -514,6 +581,8 @@ impl<'a> CertSearch<'a> {
             rule_set: String::new(),
             sv_leaves: 0,
             fails: None,
+            iv: false,
+            iv_leaves: 0,
         }
     }
 
@@ -674,6 +743,146 @@ impl<'a> CertSearch<'a> {
         Self::mis(conflict, avail & !(1 << i), cur, best, target, budget);
     }
 
+    fn idx(&self, x: &Nd) -> Option<usize> {
+        self.ix.nodes.binary_search(x).ok()
+    }
+
+    /// `GeoCertIv.fitNodes`: block nodes a dust `D d` can stand on (`m ⊆ d ⊆ s`).
+    fn fit_nodes(&self, d: u64) -> Vec<usize> {
+        let n = self.inst.n;
+        let mut v = Vec::new();
+        for &s in &self.inst.vocab {
+            for m in self.inst.masks() {
+                if sub(n, d, s) && sub(n, m, d) && sub(n, m, s) {
+                    v.push(self.idx(&Inst::s(s, m)).expect("fit node in the table"));
+                }
+            }
+        }
+        v
+    }
+
+    /// `GeoCertIv.complNodes`: block nodes of the complement class of torch `t`.
+    fn compl_nodes(&self, t: u64) -> Vec<usize> {
+        let n = self.inst.n;
+        let mut v = Vec::new();
+        for &s in &self.inst.vocab {
+            if (0..n).all(|k| bit(s, k) != bit(t, k)) {
+                for m in self.inst.masks() {
+                    if sub(n, m, s) {
+                        v.push(self.idx(&Inst::s(s, m)).expect("block node in the table"));
+                    }
+                }
+            }
+        }
+        v
+    }
+
+    /// The interference leaf at a failing point: close, split on an undecided atom the
+    /// value needs, or fail.
+    fn iv_eval(&self, base: usize) -> IvRes {
+        let n = self.inst.n;
+        let present = |i: usize| self.st[i] == 1;
+        let dusts: Vec<u64> = self
+            .pos
+            .iter()
+            .filter(|&&a| self.ix.is_node(a) && self.ix.nodes[a].kind == Kind::D)
+            .map(|&a| self.ix.nodes[a].c)
+            .collect();
+        let mut ucs = Vec::new();
+        for &d in &dusts {
+            let f = self.fit_nodes(d);
+            if let Some(&x) = f.iter().find(|&&x| self.st[x] == 0) {
+                return IvRes::Split(x);
+            }
+            ucs.push(f.into_iter().filter(|&x| present(x)).collect::<Vec<_>>());
+        }
+        if base + iv_value(&ucs, &[]) >= self.b {
+            return IvRes::Close(Vec::new());
+        }
+        // Clash: every repeater absent, torches forced under a block.
+        for &x in &self.inst.vocab {
+            if x == 0 {
+                continue;
+            }
+            let r = self.idx(&Inst::r(x)).unwrap();
+            match self.st[r] {
+                0 => return IvRes::Split(r),
+                1 => return IvRes::Fail,
+                _ => {}
+            }
+        }
+        let mut wit: Vec<(u64, u64, u64, usize)> = Vec::new();
+        for &a in &self.pos {
+            if !self.ix.is_node(a) || self.ix.nodes[a].kind != Kind::S {
+                continue;
+            }
+            let (s, h) = (self.ix.nodes[a].c, self.ix.nodes[a].h);
+            for k in 0..n {
+                if !bit(h, k) || self.inst.lever_ok(k, h) {
+                    continue;
+                }
+                let us: Vec<usize> = self
+                    .inst
+                    .vocab
+                    .iter()
+                    .filter(|&&u| u != 0 && bit(u, k) && sub(n, u, h))
+                    .map(|&u| self.idx(&Inst::t(u)).unwrap())
+                    .collect();
+                let pres: Vec<usize> = us.iter().copied().filter(|&x| present(x)).collect();
+                if pres.len() != 1 {
+                    continue;
+                }
+                if let Some(&x) = us.iter().find(|&&x| self.st[x] == 0) {
+                    return IvRes::Split(x);
+                }
+                let t = self.ix.nodes[pres[0]].c;
+                if !wit.iter().any(|w| w.0 == t) {
+                    wit.push((t, s, h, k));
+                }
+            }
+        }
+        let mut tcs = Vec::new();
+        for w in &wit {
+            let c = self.compl_nodes(w.0);
+            if let Some(&x) = c.iter().find(|&&x| self.st[x] == 0) {
+                return IvRes::Split(x);
+            }
+            tcs.push(c.into_iter().filter(|&x| present(x)).collect::<Vec<_>>());
+        }
+        if base + iv_value(&ucs, &tcs) >= self.b {
+            IvRes::Close(wit)
+        } else {
+            IvRes::Fail
+        }
+    }
+
+    fn split(&mut self, x: usize) -> Tree {
+        self.splits += 1;
+        self.st[x] = 1;
+        self.pos.push(x);
+        // `GeoCert.effNeg`: the lever's other attachments are absent.
+        let mut blocked = Vec::new();
+        if !self.ix.is_node(x) {
+            let lever = self.ix.att[x - self.ix.nodes.len()].0;
+            for (j, a) in self.ix.att.iter().enumerate() {
+                let k = self.ix.nodes.len() + j;
+                if a.0 == lever && k != x && self.st[k] == 0 {
+                    self.st[k] = 2;
+                    blocked.push(k);
+                }
+            }
+        }
+        let yes = self.dfs();
+        for k in blocked {
+            self.st[k] = 0;
+        }
+        self.pos.pop();
+        self.st[x] = 2;
+        let no = self.dfs();
+        self.st[x] = 0;
+        Tree::Split(x, Box::new(yes), Box::new(no))
+    }
+
     pub(super) fn run(&mut self) -> Tree {
         self.dfs()
     }
@@ -696,6 +905,17 @@ impl<'a> CertSearch<'a> {
                 self.leaves += 1;
                 self.sv_leaves += 1;
                 return Tree::Sv(i, pack);
+            }
+        }
+        if cl.is_empty() && self.iv {
+            match self.iv_eval(base) {
+                IvRes::Close(w) => {
+                    self.leaves += 1;
+                    self.iv_leaves += 1;
+                    return Tree::Iv(w, Vec::new());
+                }
+                IvRes::Split(x) => return self.split(x),
+                IvRes::Fail => {}
             }
         }
         if cl.is_empty() {
@@ -721,30 +941,7 @@ impl<'a> CertSearch<'a> {
             .iter()
             .max_by_key(|&&x| (cl.iter().filter(|c| c.contains(&x)).count(), std::cmp::Reverse(x)))
             .unwrap();
-        self.splits += 1;
-        self.st[x] = 1;
-        self.pos.push(x);
-        // `GeoCert.effNeg`: the lever's other attachments are absent.
-        let mut blocked = Vec::new();
-        if !self.ix.is_node(x) {
-            let lever = self.ix.att[x - self.ix.nodes.len()].0;
-            for (j, a) in self.ix.att.iter().enumerate() {
-                let k = self.ix.nodes.len() + j;
-                if a.0 == lever && k != x && self.st[k] == 0 {
-                    self.st[k] = 2;
-                    blocked.push(k);
-                }
-            }
-        }
-        let yes = self.dfs();
-        for k in blocked {
-            self.st[k] = 0;
-        }
-        self.pos.pop();
-        self.st[x] = 2;
-        let no = self.dfs();
-        self.st[x] = 0;
-        Tree::Split(x, Box::new(yes), Box::new(no))
+        self.split(x)
     }
 
     fn node_json(x: &Nd) -> String {
@@ -815,7 +1012,7 @@ impl<'a> CertSearch<'a> {
         let mut w = std::io::BufWriter::with_capacity(1 << 22, f);
         writeln!(
             w,
-            "{{\"format\":\"geo-cert-text/2\",\"name\":\"{name}\",\"N\":{},\"inputs\":[{}],\"outputs\":[{}],\"merged\":{},\"vocab\":[{}],\"bound\":{},\"rules\":\"{rules}\",\"contrib\":{},\"table\":[{table}]}}",
+            "{{\"format\":\"geo-cert-text/2\",\"name\":\"{name}\",\"N\":{},\"inputs\":[{}],\"outputs\":[{}],\"merged\":{},\"vocab\":[{}],\"bound\":{},\"rules\":\"{rules}\",\"contrib\":{},\"fit\":{},\"iv\":{},\"table\":[{table}]}}",
             self.inst.n,
             list(&self.inst.inputs),
             list(&self.inst.outputs),
@@ -823,6 +1020,8 @@ impl<'a> CertSearch<'a> {
             list(&self.inst.vocab),
             self.b,
             self.inst.contrib_strong,
+            self.inst.dust_fit,
+            self.iv,
         )?;
         fn clauses(w: &mut impl std::io::Write, cl: &[Vec<usize>]) -> std::io::Result<()> {
             for c in cl {
@@ -846,6 +1045,16 @@ impl<'a> CertSearch<'a> {
                 }
                 Tree::Sv(i, cl) => {
                     write!(w, "v {i}")?;
+                    clauses(w, cl)?;
+                }
+                Tree::Iv(wit, cl) => {
+                    w.write_all(b"i ")?;
+                    if wit.is_empty() {
+                        w.write_all(b"-")?;
+                    } else {
+                        let ws: Vec<String> = wit.iter().map(|(t, s, h, k)| format!("{t}.{s}.{h}.{k}")).collect();
+                        w.write_all(ws.join(";").as_bytes())?;
+                    }
                     clauses(w, cl)?;
                 }
                 Tree::Split(x, yes, no) => {
@@ -872,6 +1081,7 @@ impl<'a> CertSearch<'a> {
                     .collect();
                 format!("{{\"leaf\":[{}]}}", cs.join(","))
             }
+            Tree::Iv(..) => unreachable!("interference leaves are only written as geo-cert-text/2"),
             Tree::Sv(i, cl) => {
                 let cs: Vec<String> = cl
                     .iter()
@@ -973,15 +1183,34 @@ mod tests {
         let rules_on = std::env::var("GEO_CERT2_RULES").ok().as_deref() != Some("0");
         let fails = std::env::var("GEO_CERT2_FAILS").ok().as_deref() == Some("1");
         let out = std::env::var("GEO_CERT2_OUT").ok();
-        let p = problem(&[("out", "a^b")], merged);
+        // `GEO_CERT2_FULL=1`: full class vocabulary `0..2^N` (the `Spec` chain
+        // `Spec.spec_certIv_bound`; the netlist vocabulary only bounds Φ).
+        let full = std::env::var("GEO_CERT2_FULL").ok().as_deref() == Some("1");
+        let func = std::env::var("GEO_CERT2_FUNC").unwrap_or_else(|_| "a^b".into());
+        let p = problem(&[("out", func.as_str())], merged);
         let mut inst = Inst::of_geo(&p);
+        if full {
+            inst.vocab = (0..(1u64 << inst.n)).collect();
+        }
         // `geo-cert-text/2` always has ranked block clauses (`GeoCert2.rkX`); contributor
-        // clauses are on by default in default mode (`GEO_CERT2_CONTRIB=0` drops them).
+        // clauses are on by default (`GEO_CERT2_CONTRIB=0` drops them). In merged mode they
+        // are sound too: `MergedNet.proj_contribStrong_m` gives `ContribStrong` without
+        // `WireRanked`.
         inst.ranked_block = true;
-        inst.contrib_strong = !merged && std::env::var("GEO_CERT2_CONTRIB").ok().as_deref() != Some("0");
-        assert_eq!((inst.n, inst.inputs.clone()), (4, vec![0xa, 0xc]), "the XOR2 instance of the rules");
+        inst.dust_fit = std::env::var("GEO_CERT2_FIT").ok().as_deref() == Some("1");
+        let contrib_default = !merged || full;
+        inst.contrib_strong = match std::env::var("GEO_CERT2_CONTRIB").ok().as_deref() {
+            Some("0") => false,
+            Some("1") => true,
+            _ => contrib_default,
+        };
+        assert_eq!((inst.n, inst.inputs.clone()), (4, vec![0xa, 0xc]), "the 2-input instance of the rules");
+        let rules_on = rules_on && func == "a^b";
         let t0 = std::time::Instant::now();
         let mut s = CertSearch::new(&inst, b);
+        // `GEO_CERT2_IV=1`: interference leaves (needs `GEO_CERT2_FIT=1`, `GeoCertIv`).
+        s.iv = std::env::var("GEO_CERT2_IV").ok().as_deref() == Some("1");
+        assert!(!s.iv || inst.dust_fit, "interference leaves need the fit clauses");
         if rules_on && !merged {
             s.set_rules("xor2", &xor_rules());
         }
@@ -1004,7 +1233,8 @@ mod tests {
         let mut bytes = 0;
         if let Some(dir) = &out {
             std::fs::create_dir_all(dir).unwrap();
-            let tag = format!("xor2-{}-b{b}", if merged { "merged" } else { "default" });
+            let fname = if func == "a^b" { "xor2".to_string() } else { std::env::var("GEO_CERT2_NAME").unwrap_or_else(|_| "f2".into()) };
+            let tag = format!("{fname}-{}{}-b{b}", if merged { "merged" } else { "default" }, if full { "-full" } else { "" });
             let t1 = std::time::Instant::now();
             let path = format!("{dir}/{tag}.txt");
             let n = s.write_text(&tree, &tag, &path).unwrap();
@@ -1012,11 +1242,14 @@ mod tests {
             println!("write {path} nodes={n} {:.3}s", t1.elapsed().as_secs_f64());
         }
         println!(
-            "GEOCERT2 xor2 merged={merged} bound={b} rules={rules_on} universe={} splits={} leaves={} sv_leaves={} bytes={bytes} time={secs:.3}s",
+            "GEOCERT2 func={func} full={full} merged={merged} contrib={} bound={b} rules={} universe={} splits={} leaves={} sv_leaves={} iv_leaves={} bytes={bytes} time={secs:.3}s",
+            inst.contrib_strong,
+            rules_on && !merged,
             s.universe(),
             s.splits,
             s.leaves,
-            s.sv_leaves
+            s.sv_leaves,
+            s.iv_leaves
         );
     }
 

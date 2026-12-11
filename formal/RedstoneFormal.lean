@@ -100,3 +100,4 @@ import RedstoneFormal.SpecWitness
 import RedstoneFormal.SpecNetwork
 import RedstoneFormal.SpecIntervals
 import RedstoneFormal.IR.Registry
+import RedstoneFormal.SpecCert
