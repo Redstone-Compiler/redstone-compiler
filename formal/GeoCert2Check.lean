@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import RedstoneFormal.Domain.GeoCert2
+import RedstoneFormal.Domain.GeoCertIv
 
 /-!
 # `lake exe geo-cert2-check`: certificates with survivor leaves (track G-cert2)
@@ -23,12 +23,20 @@ checker's `cs` switch; `table` lists the atoms as in `geo-cert/1`). Every furthe
 
 At the end the stack holds the root alone. The text format replaces JSON for size: the
 `geo-cert/1` parser held 12 GB for the 702 MB XOR2 b15 file.
+
+**Fit clauses and interference leaves** (`docs/spec_relations.md` 8절). Optional header keys
+`fit` and `iv` (default `false`). When either is `true` the file is checked by
+`GeoCertIv.checkCertIvFast` (equal to `checkCertIv` by `checkCertIvFast_eq`; sound by
+`GeoCertIv.checkIv_sound_m`, chained to `Spec` by `Spec.spec_certIv_bound`), and lines
+`i W C1 C2 …` are interference leaves (`Tree3.iv`): `W` is `-` or `t.s.h.k` witnesses
+separated by `;`.
 -/
 
 open Lean
 open RedstoneFormal.Domain.Net
 open RedstoneFormal.Domain.GeoCert
 open RedstoneFormal.Domain.GeoCert2
+open RedstoneFormal.Domain.GeoCertIv
 
 namespace RedstoneFormal.GeoCert2Check
 
@@ -60,6 +68,8 @@ structure Header where
   rules : List Rule
   ruleName : String
   cs : Bool
+  fit : Bool
+  iv : Bool
   table : Array Atom
 
 def parseHeader (text : String) : Except String Header := do
@@ -78,8 +88,9 @@ def parseHeader (text : String) : Except String Header := do
     | "none" => pure []
     | s => throw s!"unknown rule set {s}"
   let table ← (← (← j.getObjVal? "table").getArr?).mapM parseAtom
+  let flag (k : String) : Bool := (j.getObjValAs? Bool k).toOption.getD false
   return ⟨← j.getObjValAs? String "name", inst, ← nat j "bound", rules, rn,
-    ← j.getObjValAs? Bool "contrib", table⟩
+    ← j.getObjValAs? Bool "contrib", flag "fit", flag "iv", table⟩
 
 def atomAt (table : Array Atom) (s : String) : Except String Atom :=
   match s.toNat? with
@@ -89,14 +100,21 @@ def atomAt (table : Array Atom) (s : String) : Except String Atom :=
 def parseClause (table : Array Atom) (s : String) : Except String (List Atom) :=
   if s == "-" then pure [] else (s.splitOn ",").mapM (atomAt table)
 
+def parseWit (s : String) : Except String (List (Nat × Nat × Nat × Nat)) :=
+  if s == "-" then pure [] else (s.splitOn ";").mapM fun w =>
+    match (w.splitOn ".").map String.toNat? with
+    | [some t, some s, some h, some k] => pure (t, s, h, k)
+    | _ => throw s!"bad witness {w}"
+
 /-- One tree line onto the stack. -/
-def step (table : Array Atom) (st : Array Tree2) (line : String) : Except String (Array Tree2) := do
+def step (table : Array Atom) (st : Array Tree3) (line : String) : Except String (Array Tree3) := do
   match line.splitOn " " |>.filter (· ≠ "") with
   | "l" :: cls => return st.push (.leaf (← cls.mapM (parseClause table)))
   | "v" :: i :: cls =>
     match i.toNat? with
     | some i => return st.push (.sv i (← cls.mapM (parseClause table)))
     | none => throw s!"bad rule index {i}"
+  | "i" :: w :: cls => return st.push (.iv (← parseWit w) (← cls.mapM (parseClause table)))
   | ["s", x] =>
     let x ← atomAt table x
     match st.back?, st.pop.back? with
@@ -119,8 +137,16 @@ partial def findBad (I : Inst) (cs : Bool) (b : Nat) (rules : List Rule) :
       | some e => some e
       | none => findBad I cs b rules pos (x :: neg) n
 
-partial def readTree (h : IO.FS.Handle) (table : Array Atom) (st : Array Tree2) (n : Nat)
-    (svs : Nat) : IO (Except String (Array Tree2 × Nat × Nat)) := do
+/-- A `Tree3` without interference leaves as a `Tree2` (an interference leaf becomes an
+empty plain leaf, which `checkCert2` only judges more strictly). -/
+def toTree2 : Tree3 → Tree2
+  | .leaf cls => .leaf cls
+  | .sv i cls => .sv i cls
+  | .iv _ _ => .leaf []
+  | .split x y n => .split x (toTree2 y) (toTree2 n)
+
+partial def readTree (h : IO.FS.Handle) (table : Array Atom) (st : Array Tree3) (n : Nat)
+    (svs : Nat) : IO (Except String (Array Tree3 × Nat × Nat)) := do
   let line ← h.getLine
   if line.isEmpty then return .ok (st, n, svs)
   let line := line.trimAsciiEnd.toString
@@ -128,7 +154,7 @@ partial def readTree (h : IO.FS.Handle) (table : Array Atom) (st : Array Tree2) 
   else
     match step table st line with
     | .error e => return .error s!"line {n + 2}: {e}"
-    | .ok st' => readTree h table st' (n + 1) (if line.startsWith "v" then svs + 1 else svs)
+    | .ok st' => readTree h table st' (n + 1) (if line.startsWith "v" || line.startsWith "i" then svs + 1 else svs)
 
 end RedstoneFormal.GeoCert2Check
 
@@ -166,14 +192,18 @@ def main (args : List String) : IO UInt32 := do
           IO.println s!"{f}: PARSE ERROR {st.size} trees left on the stack"
           bad := bad + 1
         else
-          let t := st[0]?.getD (.leaf [])
+          let t3 := st[0]?.getD (.leaf [])
+          let t := toTree2 t3
           let t1 ← IO.monoMsNow
-          let ok := checkCert2Fast H.inst H.cs H.bound H.rules H.table.toList t
+          let ok := if H.fit || H.iv then
+              checkCertIvFast H.inst H.cs H.fit H.bound H.rules H.table.toList t3
+            else checkCert2Fast H.inst H.cs H.bound H.rules H.table.toList t
           let t2 ← IO.monoMsNow
           let verdict := if ok then "VERIFIED" else "REJECTED"
-          IO.println s!"{H.name}: {verdict} bound={H.bound} rules={H.ruleName} contrib={H.cs} nodes={n} sv_leaves={svs} parse={t1 - t0}ms check={t2 - t1}ms"
+          IO.println s!"{H.name}: {verdict} bound={H.bound} rules={H.ruleName} contrib={H.cs} fit={H.fit} iv={H.iv} nodes={n} sv_iv_leaves={svs} parse={t1 - t0}ms check={t2 - t1}ms"
           if !ok then
             bad := bad + 1
-            if let some e := findBad H.inst H.cs H.bound H.rules [] [] t then
-              IO.println s!"  first failure: {e}"
+            if !(H.fit || H.iv) then
+              if let some e := findBad H.inst H.cs H.bound H.rules [] [] t then
+                IO.println s!"  first failure: {e}"
   return if bad == 0 then 0 else 1
