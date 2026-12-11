@@ -125,8 +125,6 @@ const marks = new Map<string, Element[]>();
 let detail: HTMLElement;
 let current: string | null = null;
 /** Instance filter of the number lines; `?inst=<name>` opens one instance. */
-let shownInstance = new URLSearchParams(location.search).get('inst') ?? 'all';
-let renderLines: () => void = () => {};
 
 function mark(id: string, el: Element) {
   if (!marks.has(id)) marks.set(id, []);
@@ -135,6 +133,7 @@ function mark(id: string, el: Element) {
 const setName = (id: string) => setById.get(id)?.name ?? id;
 const relText = (r: Relation) => `${setName(r.from)} ${KIND_SYM[r.kind] ?? r.kind} ${setName(r.to)}`;
 function titleOf(id: string): string {
+  const st0 = setById.get(id); if (st0 && !relById.has(id)) return st0.name;
   const r = relById.get(id); if (r) return relText(r);
   const a = asmById.get(id); if (a) return a.title;
   const e = epById.get(id); if (e) return `${e.iv.instance} · ${MODE_KO[e.iv.mode] ?? e.iv.mode} · ${e.ep.side === 'lower' ? '하한' : '상한'} ${fmtVal(e.ep)}`;
@@ -210,7 +209,7 @@ function renderDetail() {
   detail.replaceChildren();
   const id = current;
   if (!id) {
-    detail.append(h('div', { class: 'empty-note' }, '지도의 관계(번호)나 수직선의 끝점을 누르면 근거가 여기에 나온다.'));
+    detail.append(h('div', { class: 'empty-note' }, '상자나 화살표를 누르면 근거가 여기에 나온다.'));
     return;
   }
   const r = relById.get(id);
@@ -218,7 +217,7 @@ function renderDetail() {
   const e = epById.get(id);
   if (r) {
     detail.append(
-      h('div', { class: 'd-kind' }, `관계 ${relNo.get(r.id) ?? ''}`),
+      h('div', { class: 'd-kind' }, '관계'),
       h('h3', {}, relText(r)),
       h('div', { class: 'd-sub' }, r.title),
       strengthLine(r.status, r.strength, r.weakest),
@@ -242,6 +241,18 @@ function renderDetail() {
       for (const d of deps) list.append(idChip(d));
       detail.append(h('div', { class: 'ev-group' }, h('div', { class: 'k' }, `이것에 직접 기대는 것 (${deps.length})`), list));
     }
+  } else if (setById.has(id)) {
+    const st = setById.get(id)!;
+    const rels = V.relations.filter(x => x.from === id || x.to === id);
+    const list = h('div', { class: 'ev-list' });
+    for (const x of rels) list.append(idChip(x.id));
+    detail.append(
+      h('div', { class: 'd-kind' }, '집합'),
+      h('h3', {}, st.name),
+      h('p', { class: 'sum' }, md(st.desc)),
+      evidenceGroups([], [], [], st.docs),
+      rels.length ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, `이 집합의 관계 (${rels.length})`), list) : '',
+    );
   } else if (e) {
     const { ep, iv } = e;
     const row = S?.rows.find(x => `${x.case}.${({ default: 'phi-default', merged: 'phi-merged' } as Record<string, string>)[x.mode]}` === `${iv.instance}.${iv.mode}`);
@@ -293,251 +304,226 @@ function header(): HTMLElement {
     h('div', { class: 'top-right' }, chips, themeBtn));
 }
 
-function legend(): HTMLElement {
-  const row = h('div', { class: 'legend-row' });
-  for (const st of V.statuses) row.append(h('span', { title: st.summary }, badge(st.id), ' ', st.summary.split('.')[0]));
-  return row;
-}
 
-// ---------------------------------------------------------------- set-inclusion map
+// ---------------------------------------------------------------- layer stack
 
-/** Badge positions of the relations the map knows (viewBox 800 × 470). Others are list-only. */
-const REL_POS: Record<string, [number, number]> = {
-  'spec~physics': [606, 222],
-  'phi-default~spec': [132, 196],
-  'spec~phi-default': [104, 330],
-  'phi-merged~spec': [448, 196],
-  'spec~phi-merged': [476, 330],
-  'phi-merged~phi-default': [290, 186],
-  'phi-default~phi-merged': [290, 372],
+/**
+ * One long picture of every set and every relation (docs/formal_site_design.md §8).
+ * Rows are layers, from the game at the top to the model and its relaxations at the bottom.
+ * An edge points from the smaller set to the bigger one (⊆), so an arrow into Spec from below
+ * is soundness and an arrow from Spec down is completeness. Colour and dash are the edge's own
+ * status; a small number on the chip counts the hypotheses it carries.
+ * Positions are fixed by hand so the picture does not move between builds.
+ */
+interface Layer { title: string; sub: string; y: number; cls: string }
+const LAYERS: Layer[] = [
+  { title: '물리', sub: '게임과 그 흉내', y: 70, cls: 'ly-phys' },
+  { title: 'Spec', sub: 'Lean S0로 정의한 정답', y: 260, cls: 'ly-spec' },
+  { title: 'Spec을 감싸는 완화', sub: '하한 = 진짜 최소의 하한', y: 450, cls: 'ly-relax' },
+  { title: '배치기 모델 Φ', sub: '건전, 그러나 불완전', y: 640, cls: 'ly-phi' },
+  { title: 'Φ만 감싸는 완화', sub: '하한 = 모델 안 최소의 하한', y: 830, cls: 'ly-mrelax' },
+];
+/** set id → [layer, x, label, sub]. `minecraft` and `rsdsl` are not sets of the data; their edges are the global premises. */
+const NODES: Record<string, [number, number, string, string]> = {
+  minecraft: [0, 450, '마인크래프트', '실제 게임'],
+  physics: [0, 700, 'Rust 시뮬레이터', '차분 테스트 상대'],
+  'spec-face': [1, 450, 'Spec (면 핀)', 'facePins'],
+  spec: [1, 700, 'Spec (경계 핀)', 'phiPins · 기준'],
+  'spec-any': [1, 950, 'Spec (모든 핀)', 'anyPins'],
+  'static-bound': [2, 250, '정적 하한', 'blockBoundSupp'],
+  'torch-bound': [2, 390, '토치 하한', 'TorchBound'],
+  classnet: [2, 530, '클래스 네트워크', 'ClassNetM · 전체 어휘'],
+  'trees-s0s4': [2, 960, '탐색 트리 S0–S4', 'NoLayoutWithin'],
+  realizes: [2, 1100, 'Search.Realizes', '트리의 명세'],
+  rsdsl: [3, 250, 'rsdsl Φ', '배치기 실제 규칙'],
+  'phi-default': [3, 560, 'Φ 기본', 'PhiAdm formula'],
+  'phi-merged': [3, 840, 'Φ 병합', 'PhiAdm mergedDust'],
+  witnesses: [3, 1100, 'Lean 증인', 'nand8 · xor14 · …'],
+  'classnet-default': [4, 250, '클래스 네트워크', '기본 · GeoTight/Cert'],
+  'trees-s5': [4, 420, '탐색 트리 S5', 'DustExact'],
+  lrat: [4, 590, 'LRAT 인증서', 'lrat-check'],
+  cnf: [4, 760, 'Rust CNF', 'SAT 입력'],
+  'class-cnf': [4, 930, '클래스 CNF', 'N3'],
+  'classnetm-netlist': [4, 1100, '클래스 네트워크', '병합 · 넷리스트 어휘'],
 };
-const RELAX = ['classnet', 'static-bound', 'cnf', 'class-cnf'];
+const NW = 132, NH = 48;
 
-function mapSection(): HTMLElement {
-  const W = 800, H = 470;
-  const svg = s('svg', { class: 'map-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '집합 포함 지도' });
-  const addBadge = (rel: Relation, x: number, y: number, r = 12) => {
-    const g = s('g', { class: `rel-badge st-${rel.strength}`, tabindex: 0 });
-    g.append(s('title', {}, `${relNo.get(rel.id)}. ${relText(rel)}: ${KO[rel.strength]}`));
-    g.append(s('circle', { cx: x, cy: y, r }));
-    g.append(s('text', { x, y: y + 4, 'text-anchor': 'middle' }, String(relNo.get(rel.id))));
-    g.addEventListener('click', ev => { ev.stopPropagation(); select(rel.id); });
-    mark(rel.id, g);
-    svg.append(g);
-  };
-  // relaxations: outer dashed region with one card per relaxation set
-  svg.append(s('rect', { class: 'reg-relax', x: 8, y: 8, width: 572, height: 454, rx: 18 }));
-  svg.append(s('text', { class: 'reg-label', x: 24, y: 30 }, '완화 (바깥) — 최소가 하한'));
-  const relaxSets = RELAX.filter(id => setById.has(id));
-  const cw = 128, cgap = 8, cx0 = 24, cy = 42;
-  const rowsFor = ['spec', 'phi-default', 'phi-merged'];
-  const shortName: Record<string, string> = { spec: 'Spec', 'phi-default': '기본', 'phi-merged': '병합' };
-  relaxSets.forEach((sid, i) => {
-    const x = cx0 + i * (cw + cgap);
-    const g = s('g', { class: 'relax-card' });
-    g.append(s('rect', { x, y: cy, width: cw, height: 62, rx: 9 }));
-    g.append(s('title', {}, setById.get(sid)!.desc));
-    g.append(s('text', { class: 'card-title', x: x + cw / 2, y: cy + 17, 'text-anchor': 'middle' }, setName(sid)));
-    svg.append(g);
-    rowsFor.forEach((from, j) => {
-      const rel = relById.get(`${from}~${sid}`);
-      const bx = x + 22 + j * 42, by = cy + 36;
-      if (rel) addBadge(rel, bx, by, 10);
-      else svg.append(s('circle', { class: 'rel-none', cx: bx, cy: by, r: 10 }));
-      svg.append(s('text', { class: 'mini', x: bx, y: by + 22, 'text-anchor': 'middle' }, shortName[from]));
-    });
-  });
-  // Spec
-  svg.append(s('rect', { class: 'reg-spec', x: 36, y: 128, width: 516, height: 318, rx: 16 }));
-  svg.append(s('text', { class: 'reg-label strong', x: 52, y: 152 }, 'Spec — 기준 문제'));
-  svg.append(s('text', { class: 'reg-sub', x: 52, y: 170 }, setById.get('spec')?.source === 'spec'
-    ? '의미론: Lean S0 (시뮬레이터 아님) · docs/spec_relations.json' : '정의 중 (pending)'));
-  // Φ default / merged: overlapping, neither claimed inside the other
-  svg.append(s('ellipse', { class: 'reg-phi d', cx: 222, cy: 290, rx: 142, ry: 98 }));
-  svg.append(s('ellipse', { class: 'reg-phi m', cx: 358, cy: 290, rx: 142, ry: 98 }));
-  svg.append(s('text', { class: 'reg-label strong', x: 150, y: 286, 'text-anchor': 'middle' }, 'Φ 기본'));
-  svg.append(s('text', { class: 'reg-label strong', x: 430, y: 286, 'text-anchor': 'middle' }, 'Φ 병합'));
-  svg.append(s('text', { class: 'reg-sub', x: 150, y: 304, 'text-anchor': 'middle' }, '안쪽 — 원소가 상한'));
-  svg.append(s('text', { class: 'reg-sub', x: 430, y: 304, 'text-anchor': 'middle' }, '안쪽 — 원소가 상한'));
-  svg.append(s('text', { class: 'reg-sub', x: 290, y: 294, 'text-anchor': 'middle' }, '겹침'));
-  // physics
-  svg.append(s('line', { class: 'link', x1: 552, y1: 222, x2: 640, y2: 222 }));
-  svg.append(s('rect', { class: 'reg-phys', x: 640, y: 170, width: 150, height: 104, rx: 12 }));
-  svg.append(s('text', { class: 'reg-label strong', x: 715, y: 205, 'text-anchor': 'middle' }, '물리'));
-  svg.append(s('text', { class: 'reg-sub', x: 715, y: 224, 'text-anchor': 'middle' }, 'Rust 시뮬레이터'));
-  svg.append(s('text', { class: 'reg-sub', x: 715, y: 241, 'text-anchor': 'middle' }, '(≈ 마인크래프트, 가정)'));
-  for (const [id, [x, y]] of Object.entries(REL_POS)) {
-    const rel = relById.get(id);
-    if (rel) addBadge(rel, x, y);
-  }
-  svg.addEventListener('click', () => select(null));
+interface Edge {
+  id: string; small: string; big: string; sym: string; status: Status; hyps: string[];
+  title: string; strict: boolean; arrow: boolean;
+}
 
-  // relation list: the same numbers, readable names
-  const list = h('ol', { class: 'rel-list' });
+function stackEdges(): Edge[] {
+  const strict = new Set(V.relations.filter(r => r.kind === 'strict-subset').map(r => `${r.from}|${r.to}`));
+  const out: Edge[] = [];
   for (const r of V.relations) {
-    const li = h('li', { class: 'rel-row', tabindex: '0' },
-      h('span', { class: `num st-${r.strength}` }, String(relNo.get(r.id))),
-      h('span', { class: 'rel-name' }, relText(r)),
-      badge(r.strength),
-      r.status !== r.strength ? h('span', { class: 'muted small' }, `(고리 ${KO[r.status]})`) : '');
-    li.onclick = () => select(r.id);
-    li.onkeydown = ev => { if (ev.key === 'Enter') select(r.id); };
-    mark(r.id, li);
-    list.append(li);
+    if (r.kind === 'strict-subset') continue; // folded into its base edge as ⊊
+    if (!(r.from in NODES) || !(r.to in NODES)) continue;
+    let small = r.from, big = r.to, sym = '⊆', arrow = true;
+    if (r.kind === 'superset') { small = r.to; big = r.from; }
+    if (r.kind === 'equal') { sym = '≈'; arrow = false; }
+    if (r.kind === 'none') { sym = '⊄'; arrow = false; }
+    if (r.status === 'false' && r.kind === 'subset') sym = '⊄';
+    const isStrict = strict.has(`${r.from}|${r.to}`);
+    if (isStrict && sym === '⊆') sym = '⊊';
+    out.push({ id: r.id, small, big, sym, status: r.status, hyps: r.deps.filter(d => !d.endsWith('.strict')),
+      title: `${setName(r.from)} ${KIND_SYM[r.kind] ?? r.kind} ${setName(r.to)} — ${KO[r.status]}`, strict: isStrict, arrow });
   }
-  return h('section', { class: 'panel-box' },
-    h('h2', {}, '1. 집합 포함 지도'),
-    h('p', { class: 'lede' }, '각 IR은 한 인스턴스의 배치 집합이다. ',
-      h('b', {}, '바깥 = 하한, 안쪽 = 상한'),
-      ': Spec을 넓힌 집합(완화)의 최소는 Spec 최적의 하한이고, 안쪽 집합의 원소(증인)는 상한이다. 번호는 집합 사이 관계이고 색은 계산한 강도다.'),
-    h('div', { class: 'map-wrap' }, svg, list));
-}
-
-// ---------------------------------------------------------------- per-instance number lines
-
-function lineSection(): HTMLElement {
-  const instances = [...new Set(V.intervals.map(i => i.instance))];
-  const picker = h('div', { class: 'seg' });
-  const body = h('div', { class: 'lines' });
-  const btn = (id: string, text: string) => {
-    const b = h('button', { type: 'button', class: id === shownInstance ? 'on' : '' }, text);
-    b.onclick = () => { shownInstance = id; renderLines(); };
-    return b;
+  // global premises as edges of their own (click opens the assumption)
+  const g = (id: string, a: string, b: string, t: string) => {
+    const asm = asmById.get(id);
+    if (asm) out.push({ id, small: a, big: b, sym: '≈', status: asm.status, hyps: [], title: `${t} — ${KO[asm.status]}`, strict: false, arrow: false });
   };
-  renderLines = () => {
-    picker.replaceChildren(btn('all', '모두'), ...instances.map(i => btn(i, i)));
-    body.replaceChildren();
-    for (const m of [...marks.keys()]) if (epById.has(m)) marks.delete(m);
-    for (const inst of instances) {
-      if (shownInstance !== 'all' && shownInstance !== inst) continue;
-      body.append(instanceBlock(inst, shownInstance !== 'all'));
-    }
-    if (current) for (const el of marks.get(current) ?? []) el.classList.add('sel');
-  };
-  renderLines();
-  return h('section', { class: 'panel-box' },
-    h('h2', {}, '2. 인스턴스별 수직선'),
-    h('p', { class: 'lede' }, '한 행이 한 집합의 최소 블록 수다: [하한, 상한]. 끝점 색은 계산한 강도, 점선은 그쪽 끝을 모른다는 뜻이다. ',
-      '작은 눈금은 같은 행의 다른(더 약하거나 더 작은) 근거다. 끝점을 누르면 근거 사슬이 나온다.'),
-    picker, body);
+  g('A-minecraft', 'physics', 'minecraft', 'Rust 시뮬레이터 ≈ 마인크래프트');
+  g('A-transcription', 'rsdsl', 'phi-default', 'rsdsl Φ ≈ Lean Φ 기본 (전사)');
+  g('A-transcription', 'rsdsl', 'phi-merged', 'rsdsl Φ ≈ Lean Φ 병합 (전사)');
+  return out;
 }
 
-function instanceBlock(inst: string, big: boolean): HTMLElement {
-  const rows = V.intervals.filter(i => i.instance === inst)
-    .sort((a, b) => MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode));
-  const vals = rows.flatMap(r => [r.lower, r.upper, ...r.alts]).map(e => e.value).filter((v): v is number => v !== null);
-  const lo = Math.max(0, Math.min(...vals) - 1);
-  const hi = Math.max(...vals) + 2;
-  const boxes = [...new Set(rows.map(r => r.box).filter(b => b !== '—'))];
-  const block = h('div', { class: `inst${big ? ' big' : ''}` });
-  block.append(h('div', { class: 'line-row axis-row' },
-    h('div', { class: 'inst-head' }, h('b', {}, inst), boxes.length ? h('div', { class: 'muted small' }, boxes.join(', ')) : ''),
-    axisSvg(lo, hi), h('div', {})));
-  for (const iv of rows) block.append(lineRow(iv, lo, hi, big));
-  return block;
+const bez = (u: number, p0: number, p1: number, p2: number, p3: number) =>
+  (1 - u) ** 3 * p0 + 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u * u * p2 + u ** 3 * p3;
+/** Parameter where one coordinate of a monotone cubic reaches `target`. */
+function solveT(target: number, p0: number, p1: number, p2: number, p3: number): number {
+  const up = p3 > p0;
+  let lo = 0, hi = 1;
+  for (let it = 0; it < 30; it++) {
+    const mid = (lo + hi) / 2;
+    if ((bez(mid, p0, p1, p2, p3) < target) === up) lo = mid; else hi = mid;
+  }
+  return lo;
 }
 
-const LW = 640, PAD_L = 16, PAD_R = 26;
-const xOf = (lo: number, hi: number) => (v: number) => PAD_L + ((v - lo) / (hi - lo)) * (LW - PAD_L - PAD_R);
-const tickStep = (lo: number, hi: number) => (hi - lo > 24 ? 5 : hi - lo > 12 ? 2 : 1);
+function stackSection(): HTMLElement {
+  const W = 1180, H = 910;
+  const svg = s('svg', { class: 'stack-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '층과 관계' });
+  const defs = s('defs');
+  const mk = s('marker', { id: 'stk-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+  mk.append(s('path', { d: 'M1 1L9 5L1 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  defs.append(mk);
+  svg.append(defs);
 
-/** Shared scale of an instance: integer block counts above its rows. */
-function axisSvg(lo: number, hi: number): SVGSVGElement {
-  const x = xOf(lo, hi);
-  const svg = s('svg', { class: 'line-svg axis-svg', viewBox: `0 0 ${LW} 18` });
-  const step = tickStep(lo, hi);
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    svg.append(s('text', { class: 'gridlab', x: x(v), y: 13, 'text-anchor': 'middle' }, String(v)));
+  // layer bands with their labels in the left gutter
+  for (const [i, L] of LAYERS.entries()) {
+    svg.append(s('rect', { class: `band ${L.cls}`, x: 8, y: L.y - 70, width: W - 16, height: 140, rx: 14 }));
+    svg.append(s('text', { class: 'band-title', x: 24, y: L.y - 4 }, `${i + 1}. ${L.title}`));
+    svg.append(s('text', { class: 'band-sub', x: 24, y: L.y + 16 }, L.sub));
   }
-  return svg;
-}
 
-function lineRow(iv: Interval, lo: number, hi: number, big: boolean): HTMLElement {
-  const W = LW, H = big ? 40 : 32, padL = PAD_L, padR = PAD_R, y = big ? 24 : 19;
-  const x = xOf(lo, hi);
-  const svg = s('svg', { class: 'line-svg', viewBox: `0 0 ${W} ${H}` });
-  svg.append(s('line', { class: 'axis', x1: padL, y1: y, x2: W - padR, y2: y }));
-  const step = tickStep(lo, hi);
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    svg.append(s('line', { class: 'grid', x1: x(v), y1: y - 3, x2: x(v), y2: y + 3 }));
-  }
-  const L = iv.lower, U = iv.upper;
-  const hasL = L.value !== null, hasU = U.value !== null;
-  if (hasL && hasU) {
-    svg.append(s('line', { class: 'span', x1: x(L.value!), y1: y, x2: x(U.value!), y2: y }));
-  } else if (hasL) {
-    svg.append(s('line', { class: 'span open', x1: x(L.value!), y1: y, x2: W - padR, y2: y }));
-    svg.append(s('text', { class: 'q', x: W - padR + 8, y: y + 4 }, '?'));
-  } else if (hasU) {
-    svg.append(s('line', { class: 'span open', x1: padL, y1: y, x2: x(U.value!), y2: y }));
-  } else {
-    svg.append(s('line', { class: 'span open', x1: padL, y1: y, x2: W - padR, y2: y }));
-  }
-  const marker = (e: Endpoint, main: boolean, closed = false) => {
-    if (e.value === null) return;
-    // a closed interval draws `[` and `]` side by side so both colours stay visible
-    const cx = x(e.value) + (closed ? (e.side === 'lower' ? -3 : 3) : 0);
-    const g = s('g', { class: `ep st-${e.strength}${main ? ' main' : ' alt'}`, tabindex: 0 });
-    g.append(s('title', {}, `${e.side === 'lower' ? '하한' : '상한'} ${fmtVal(e)}: ${e.title} — ${KO[e.strength]}`));
-    if (main) {
-      // [ for the lower end, ] for the upper end
-      const d = e.side === 'lower' ? `M${cx + 5} ${y - 9} H${cx} V${y + 9} H${cx + 5}` : `M${cx - 5} ${y - 9} H${cx} V${y + 9} H${cx - 5}`;
-      g.append(s('rect', { class: 'hit', x: cx - 9, y: y - 12, width: 18, height: 24 }));
-      g.append(s('path', { d }));
-      if (!(closed && e.side === 'upper')) g.append(s('text', { class: 'val', x: x(e.value), y: y - 12, 'text-anchor': 'middle' }, fmtVal(e)));
+  const pos = (id: string) => { const [l, x] = NODES[id]; return { x, y: LAYERS[l].y, l }; };
+  const edges = stackEdges();
+  // pairs of edges between the same two nodes are drawn side by side
+  const pairKey = (e: Edge) => [e.small, e.big].sort().join('|');
+  const pairCount = new Map<string, number>();
+  for (const e of edges) pairCount.set(pairKey(e), (pairCount.get(pairKey(e)) ?? 0) + 1);
+  const pairSeen = new Map<string, number>();
+
+  const edgeLayer = s('g', { class: 'edges' });
+  const chipLayer = s('g', { class: 'chips' });
+  const byNode = new Map<string, Element[]>();
+  const byHyp = new Map<string, Element[]>();
+  const tag = (m: Map<string, Element[]>, k: string, el: Element) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(el); };
+  const chipSpots: [number, number][] = [];
+
+  for (const e of edges) {
+    const a = pos(e.small), b = pos(e.big);
+    const key = pairKey(e);
+    const n = pairCount.get(key)!, k = pairSeen.get(key) ?? 0;
+    pairSeen.set(key, k + 1);
+    const off = n > 1 ? (k - (n - 1) / 2) * 30 : 0;
+    let d: string, mx: number, my: number;
+    if (a.l === b.l) {
+      // same layer: an arc under the boxes
+      const y = a.y + NH / 2, dip = 44 + Math.abs(off);
+      const x1 = a.x + off / 2, x2 = b.x + off / 2;
+      d = `M${x1} ${y} C${x1} ${y + dip}, ${x2} ${y + dip}, ${x2} ${y}`;
+      mx = (x1 + x2) / 2; my = y + dip * 0.75;
     } else {
-      const dy = e.side === 'lower' ? 7 : -7;
-      g.append(s('circle', { cx, cy: y + dy, r: 3.6 }));
+      const down = b.y > a.y; // arrow goes down when the bigger set sits lower
+      const y1 = a.y + (down ? NH / 2 : -NH / 2), y2 = b.y + (down ? -NH / 2 : NH / 2);
+      const x1 = a.x + off, x2 = b.x + off;
+      const c = (y2 - y1) * 0.45;
+      d = `M${x1} ${y1} C${x1} ${y1 + c}, ${x2} ${y2 - c}, ${x2} ${y2}`;
+      // the chip sits in the first gap after the smaller set, never on a box
+      const gapY = (LAYERS[a.l].y + LAYERS[a.l + (down ? 1 : -1)].y) / 2;
+      const u = solveT(gapY, y1, y1 + c, y2 - c, y2);
+      mx = bez(u, x1, x1, x2, x2); my = gapY;
     }
-    g.addEventListener('click', ev => { ev.stopPropagation(); select(e.id); });
-    mark(e.id, g);
-    svg.append(g);
-  };
-  for (const a of iv.alts) marker(a, false);
-  const closed = hasL && hasU && L.value === U.value;
-  marker(L, true, closed);
-  marker(U, true, closed);
+    for (let it = 0; it < 12 && chipSpots.some(([px, py]) => Math.abs(px - mx) < 50 && Math.abs(py - my) < 20); it++) mx += 26;
+    chipSpots.push([mx, my]);
+    const path = s('path', { class: `edge st-${e.status}`, d, ...(e.arrow ? { 'marker-end': 'url(#stk-arrow)' } : {}) });
+    const hit = s('path', { class: 'edge-hit', d });
+    const eg = s('g', { class: `edge-g st-${e.status}`, tabindex: 0 });
+    eg.append(s('title', {}, e.title), path, hit);
+    edgeLayer.append(eg);
 
-  const sum = h('div', { class: 'row-sum' });
-  const part = (e: Endpoint, word: string) => {
-    if (e.value === null) return h('span', { class: 'muted' }, `${word} 모름`);
-    const b = badge(e.strength, `${word} ${fmtVal(e)} · ${KO[e.strength]}`, () => select(e.id));
-    mark(e.id, b);
-    return b;
-  };
-  if (!hasL && !hasU) {
-    sum.append(h('span', { class: 'muted small', title: iv.note ?? '' }, '하한·상한 모름'));
-  } else {
-    if (hasL && hasU && L.value === U.value) sum.append(h('span', { class: 'closed' }, '같음 '));
-    sum.append(part(L, '하한'), ' ', part(U, '상한'));
-    // when a headline end is weaker than proved, also show the best proved interval of the row
-    if (L.strength !== 'proved' || U.strength !== 'proved') {
-      const proved = [L, U, ...iv.alts].filter(e => e.strength === 'proved' && e.value !== null);
-      const pl = proved.filter(e => e.side === 'lower').map(e => e.value!);
-      const pu = proved.filter(e => e.side === 'upper').map(e => e.value!);
-      if (pl.length || pu.length) {
-        sum.append(' ', h('span', { class: 'proved-iv', title: '증명된 끝점만으로 된 구간' },
-          `증명 [${pl.length ? Math.max(...pl) : '?'}, ${pu.length ? Math.min(...pu) : '?'}]`));
-      }
+    const label = e.sym + (e.status === 'false' ? ' ✗' : '') + (e.hyps.length ? ` · ${e.hyps.length}` : '');
+    const cw = 14 + label.length * 7.5;
+    const cg = s('g', { class: `edge-chip st-${e.status}`, tabindex: 0 });
+    cg.append(s('title', {}, e.title + (e.hyps.length ? `\n조건 ${e.hyps.length}개: ${e.hyps.map(titleOf).join(', ')}` : '')));
+    cg.append(s('rect', { x: mx - cw / 2, y: my - 10, width: cw, height: 20, rx: 10 }));
+    cg.append(s('text', { x: mx, y: my + 4, 'text-anchor': 'middle' }, label));
+    chipLayer.append(cg);
+
+    for (const el of [eg, cg]) {
+      el.addEventListener('click', ev => { ev.stopPropagation(); select(e.id); });
+      mark(e.id, el);
+      tag(byNode, e.small, el); tag(byNode, e.big, el);
+      for (const h0 of e.hyps) tag(byHyp, h0, el);
+      if (e.id.startsWith('A-')) tag(byHyp, e.id, el);
     }
   }
-  const label = h('div', { class: 'row-label' }, MODE_KO[iv.mode] ?? iv.mode);
-  if (iv.note) label.title = iv.note;
-  const row = h('div', { class: `line-row mode-${iv.mode}` }, label, svg, sum);
-  if (iv.note && big) row.append(h('div', { class: 'row-note' }, md(iv.note)));
-  return row;
+  svg.append(edgeLayer);
+
+  // nodes on top of the edges, chips on top of everything
+  const nodeLayer = s('g', { class: 'nodes' });
+  for (const [id, [l, x, label, sub]] of Object.entries(NODES)) {
+    const y = LAYERS[l].y;
+    const g = s('g', { class: `node ${LAYERS[l].cls}${id === 'spec' ? ' node-spec' : ''}`, tabindex: 0 });
+    g.append(s('title', {}, setById.get(id)?.desc ?? label));
+    g.append(s('rect', { x: x - NW / 2, y: y - NH / 2, width: NW, height: NH, rx: 9 }));
+    g.append(s('text', { class: 'n-title', x, y: y - 3, 'text-anchor': 'middle' }, label));
+    g.append(s('text', { class: 'n-sub', x, y: y + 13, 'text-anchor': 'middle' }, sub));
+    g.addEventListener('click', ev => { ev.stopPropagation(); if (setById.has(id)) select(id); });
+    g.addEventListener('mouseenter', () => focusOn(byNode.get(id) ?? []));
+    g.addEventListener('mouseleave', () => focusOn(null));
+    mark(id, g);
+    nodeLayer.append(g);
+  }
+  svg.append(nodeLayer, chipLayer);
+
+  const focusOn = (els: Element[] | null) => {
+    svg.classList.toggle('focusing', !!els);
+    for (const el of svg.querySelectorAll('.lit')) el.classList.remove('lit');
+    if (els) for (const el of els) el.classList.add('lit');
+  };
+  stackFocus = (hyp: string | null) => focusOn(hyp ? byHyp.get(hyp) ?? [] : null);
+
+  const key = h('div', { class: 'stack-key' },
+    h('span', {}, h('b', {}, '화살표'), ' 작은 집합 → 큰 집합 (⊆). Φ에서 Spec으로 올라가는 ⊆ = 건전성, Spec에서 Φ로 내려가는 ⊄ = 불완전성.'),
+    h('span', {}, h('b', {}, '색'), ' ', ...ORDER.map(st => badge(st)), ' · 칩의 숫자 = 기대는 조건 수'));
+  return h('section', { class: 'panel-box stack-box' }, key, svg);
 }
 
-// ---------------------------------------------------------------- notes and premises
+let stackFocus: (hyp: string | null) => void = () => {};
 
-function notesSection(): HTMLElement {
-  const box = h('section', { class: 'panel-box' }, h('h2', {}, '3. 읽기 전에'));
-  for (const o of V.observations) {
-    box.append(h('div', { class: 'obs' }, h('b', {}, o.title), ' ', md(o.summary), ' ', ...(o.docs ?? []).map(docLink)));
+function asmSection(): HTMLElement {
+  const box = h('section', { class: 'panel-box' },
+    h('h2', {}, '기대는 조건'),
+    h('p', { class: 'lede' }, '올려 두면 그 조건에 기대는 화살표만 밝아진다. 누르면 오른쪽에 설명이 나온다.'));
+  for (const st of ORDER) {
+    const list = V.assumptions.filter(a => a.status === st);
+    if (!list.length) continue;
+    const row = h('div', { class: 'asm-row' }, h('span', { class: 'asm-k' }, badge(st)));
+    for (const a of list) {
+      const chip = h('button', { class: `asm-chip st-${st}`, type: 'button', title: a.summary }, a.title);
+      chip.onclick = () => select(a.id, false);
+      chip.onmouseenter = () => stackFocus(a.id);
+      chip.onmouseleave = () => stackFocus(null);
+      mark(a.id, chip);
+      row.append(chip);
+    }
+    box.append(row);
   }
-  const list = h('div', { class: 'ev-list asm-list' });
-  for (const st of ORDER) for (const a of V.assumptions.filter(x => x.status === st)) list.append(idChip(a.id));
-  box.append(h('details', { class: 'asm' }, h('summary', {}, `가정·전제 ${V.assumptions.length}개 (약한 것부터는 아래, 누르면 오른쪽에 나온다)`), list));
   return box;
 }
 
@@ -563,20 +549,16 @@ async function boot() {
 
   detail = h('aside', { class: 'side-card panel-box' });
   const intro = h('div', { class: 'intro' },
-    h('h1', {}, '무엇이 어디까지 증명됐나'),
-    h('p', { class: 'lede' }, '모든 숫자는 어떤 배치 집합 위의 최소다. ', h('b', {}, '바깥 = 하한, 안쪽 = 상한.'),
-      ' 주장의 강도는 손으로 붙이지 않고, 기대는 고리 중 가장 약한 것으로 계산한다. ',
-      h('b', {}, 'Spec의 의미론은 Lean S0'), '이다(Rust 시뮬레이터가 아니다; 둘은 SwitchGap 허용 세계에서 같다고 측정했다).'),
-    legend());
-  const main = h('div', { class: 'col' }, intro, mapSection(), lineSection(), notesSection());
+    h('h1', {}, '층과 관계: 건전성·완전성'),
+    h('p', { class: 'lede' }, '집합 하나가 상자 하나, 두 집합 사이에 증명하거나 반박한 관계 하나가 화살표 하나다. 상자나 화살표를 누르면 오른쪽에 Lean 정리와 조건이 나온다.'));
+  const main = h('div', { class: 'col' }, intro, stackSection(), asmSection());
   app.append(header(), h('div', { class: 'page' }, h('div', { class: 'layout' }, main, detail)));
 
   const fromHash = () => {
     const id = decodeURIComponent(location.hash.slice(1));
     if (!id) { renderDetail(); return; }
     const e = epById.get(id);
-    if (e && shownInstance !== 'all' && shownInstance !== e.iv.instance) { shownInstance = e.iv.instance; renderLines(); }
-    if (relById.has(id) || asmById.has(id) || e) select(id, true);
+    if (relById.has(id) || asmById.has(id) || setById.has(id) || e) select(id, true);
     else {
       // an interval id `<instance>.<mode>` selects its lower end
       const iv = V.intervals.find(i => `${i.instance}.${i.mode}` === id);

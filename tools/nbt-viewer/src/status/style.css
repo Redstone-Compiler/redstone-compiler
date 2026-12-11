@@ -8,9 +8,9 @@ body.status-page { overflow: auto; }
 .st-proved { --c: var(--ok); }
 .st-measured { --c: var(--sky); }
 .st-argued { --c: var(--warn); }
-.st-assumed { --c: var(--fail); }
+.st-assumed { --c: var(--violet); }
 .st-unknown { --c: var(--muted-fg); }
-.st-false { --c: var(--violet); }
+.st-false { --c: var(--fail); }
 
 .page { max-width: 1440px; margin: 0 auto; padding: 14px 16px 60px; font-size: 13px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
@@ -134,3 +134,40 @@ details.asm summary { cursor: pointer; color: var(--muted-fg); font-size: 12px; 
 .doc-link:hover { background: color-mix(in srgb, var(--sky) 12%, transparent); }
 .run-line { font: 11px var(--mono); color: var(--muted-fg); margin-top: 4px; }
 .empty-note { color: var(--muted-fg); font-size: 12.5px; padding: 18px 4px; line-height: 1.5; }
+
+/* ------------------------------------------------------------- layer stack */
+
+.stack-box { display: flex; flex-direction: column; gap: 8px; }
+.stack-key { display: flex; flex-direction: column; gap: 4px; color: var(--muted-fg); font-size: 12px; }
+.stack-key b { color: var(--fg); }
+.stack-key .badge { margin-right: 4px; }
+.stack-svg { width: 100%; height: auto; display: block; }
+.stack-svg .band { stroke: none; }
+.stack-svg .band.ly-phys { fill: color-mix(in srgb, var(--fg) 3%, transparent); }
+.stack-svg .band.ly-relax { fill: color-mix(in srgb, var(--ok) 6%, transparent); }
+.stack-svg .band.ly-mrelax { fill: color-mix(in srgb, var(--warn) 6%, transparent); }
+.stack-svg .band.ly-spec { fill: color-mix(in srgb, var(--fg) 6%, transparent); }
+.stack-svg .band.ly-phi { fill: color-mix(in srgb, var(--sky) 6%, transparent); }
+.stack-svg .band-title { font: 600 13px var(--sans); fill: var(--fg); }
+.stack-svg .band-sub { font: 11px var(--sans); fill: var(--muted-fg); }
+.stack-svg .node rect { fill: var(--card); stroke: var(--border-strong); stroke-width: 1; }
+.stack-svg .node { cursor: pointer; }
+.stack-svg .node:hover rect, .stack-svg .node.sel rect { stroke: var(--fg); stroke-width: 1.6; }
+.stack-svg .node-spec rect { stroke: var(--fg); stroke-width: 2; }
+.stack-svg .n-title { font: 600 12.5px var(--sans); fill: var(--fg); pointer-events: none; }
+.stack-svg .n-sub { font: 10px var(--mono); fill: var(--muted-fg); pointer-events: none; }
+.stack-svg .edge { fill: none; stroke: var(--c); stroke-width: 1.8; }
+.stack-svg .edge.st-measured, .stack-svg .edge.st-argued, .stack-svg .edge.st-false { stroke-dasharray: 7 5; }
+.stack-svg .edge.st-assumed, .stack-svg .edge.st-unknown { stroke-dasharray: 2 4; }
+.stack-svg .edge-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+.stack-svg .edge-g:hover .edge, .stack-svg .edge-g.sel .edge { stroke-width: 3; }
+.stack-svg .edge-chip { cursor: pointer; }
+.stack-svg .edge-chip rect { fill: var(--card); stroke: var(--c); stroke-width: 1.4; }
+.stack-svg .edge-chip text { font: 700 11.5px var(--sans); fill: var(--c); pointer-events: none; }
+.stack-svg .edge-chip:hover rect, .stack-svg .edge-chip.sel rect { fill: color-mix(in srgb, var(--c) 18%, var(--card)); stroke-width: 2.2; }
+.stack-svg.focusing .edge-g:not(.lit), .stack-svg.focusing .edge-chip:not(.lit) { opacity: 0.12; }
+.stack-svg.focusing .edge-g.lit .edge { stroke-width: 2.8; }
+.asm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.asm-k { min-width: 46px; }
+.asm-chip { font: 12px var(--sans); color: var(--fg); background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.asm-chip:hover, .asm-chip.sel { background: color-mix(in srgb, var(--c) 24%, transparent); }

@@ -118,6 +118,19 @@
    "note": "Strict: mux17 and haM18 have interior levers (members of Spec anyPins, not of Spec phiPins)."
   },
   {
+   "id": "spec-face~spec-any",
+   "from": "spec-face",
+   "to": "spec-any",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.Spec.mono",
+    "RedstoneFormal.Spec.le_anyPins"
+   ],
+   "hyps": [],
+   "note": "Every pin rule is below anyPins. phiPins and facePins are not comparable: facePins puts the outputs on a face and phiPins does not (only the lever condition is ordered, `phiPins_le_lever_facePins`)."
+  },
+  {
    "id": "phi-default~spec",
    "from": "phi-default",
    "to": "spec",
