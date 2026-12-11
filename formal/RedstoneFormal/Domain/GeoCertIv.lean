@@ -277,7 +277,7 @@ theorem ivVal_le (hM : Matches I P) (h : ClassNetM P net) {sup : List Node} {ts 
     have hmem : Node.S s hh ∈ complNodes I w.1 := by
       simp only [complNodes, List.mem_flatMap]
       refine ⟨s, hM.vocab _ (h.vocab _ hS), ?_⟩
-      rw [if_pos (complB_iff.2 (hM.N ▸ hc))]
+      rw [ite_eq_left (complB_iff.2 (hM.N ▸ hc))]
       simp only [List.mem_map, List.mem_filter]
       exact ⟨hh, ⟨by rw [← hn']; exact mod_mem_masks _ _,
         subB_iff.2 (hM.N ▸ h.strong_sub s hh hS)⟩, rfl⟩

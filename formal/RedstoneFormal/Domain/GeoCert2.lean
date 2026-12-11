@@ -944,9 +944,11 @@ theorem phi_cert_bound_merged (hfin : FiniteWorld w cells) (hS : Support w)
   omega
 
 /--
-**Merged mode with the strengthened checker** (`cs = false`: `ContribStrong` needs
-`WireRanked`, which merged Φ solutions can lack; no survivor rules). Same hypotheses as
-`phi_cert_bound_merged`.
+**Merged mode with the strengthened checker** (stated with `cs = false` and no survivor
+rules). Same hypotheses as `phi_cert_bound_merged`. Note: `cs = false` is a choice of this
+statement, not a necessity. `ContribStrong` holds for the merged projection without `WireRanked`
+(`MergedNet.proj_contribStrong_m`), and `Spec.spec_certIv_bound` uses `cs = true` in merged mode
+(`docs/spec_relations.md` 8.1).
 -/
 theorem phi_cert2_bound_merged (hfin : FiniteWorld w cells) (hS : Support w)
     (hΦ : EagerPhi Mode.mergedDust cfg (kindsOf w) (torchesOf w) (toElectrical w pw) J)

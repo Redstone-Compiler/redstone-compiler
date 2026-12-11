@@ -256,9 +256,24 @@ Rust 방출기 `exact/geo_cert.rs`의 `geo_cert2_emit`(새 환경 변수). `sorr
 | XOR2 `Spec` 원소(모든 핀 규칙)는 `b ≤ 30`인 증명서마다 `b`칸 이상 | `xor2_spec_certIv_bound`, `xor2_spec_certIvFast_bound`, `xor2_spec_none_of_certIv` | **증명** |
 | `xor2-merged-full-b12.txt`를 `checkCertIvFast`가 받아들임 | `lake exe geo-cert2-check` | **측정**(`A-compiled-checker`) |
 
-`spec_certIv_bound`의 가정은 `Spec`과 0이 아닌 출력뿐이다. `WireRanked`, `Reach15`, Φ, Rust 열거기 완전성은 쓰지 않는다.
-인스턴스 일치도 가정이 아니다: `SpecInst`를 커널이 확인하고, 증명서 머리의 인스턴스가 `xor2FullInst`와 같다는 것만 실행 파일이
-읽는다(파서는 신뢰 기반).
+**가정 전부.** `spec_certIv_bound`의 가정은 다섯 개다. XOR2에서 각각 이렇게 풀린다.
+
+| 가정 | 뜻 | XOR2에서 |
+|---|---|---|
+| `h : Spec P I w` | 배치가 `Spec` 원소(임의의 핀 규칙 `P`) | 정리의 전제 그대로 |
+| `hnz : ∀ m ∈ outMasks I, m ≠ 0` | 출력 마스크가 0이 아님 | `xor2_spec_certIv_bound` 안에서 커널 `decide` (출력 마스크 6) |
+| `hJ : SpecInst I J` | 증명서 인스턴스 `J`가 `I`의 N, 병합, 출력, 입력 마스크와 같고 어휘가 전체 | `xor2FullInst_spec` (커널 `decide`/`rfl`) |
+| `hb30 : b ≤ 30` | `dustUniform_of_small`이 쓰는 30칸 미만 | `b = 12` |
+| `hc : checkCertIv J true fit b [] t = true` | 증명서를 검사기가 받음(`cs = true`, 규칙 없음) | 컴파일된 `geo-cert2-check`의 실행(`A-compiled-checker`), 빠른 검사기와의 같음은 `checkCertIvFast_eq`로 증명 |
+
+`WireRanked`, `Reach15`, Φ, Rust 열거기 완전성은 쓰지 않는다. **상자는 증명서에 들어가지 않는다**: `Inst`에는 N, 입력, 출력, 모드,
+어휘만 있고 `SpecInst`도 상자를 읽지 않으므로, 같은 증명서가 `ttInst B 2 [6]`의 모든 상자 `B`에서 같은 하한을 준다(`Spec`이
+상자를 쓰는 것은 배치가 상자 안에 있다는 것뿐이다). XOR2 정리들은 2x6x4로 진술했다.
+
+**머리 묶기(코드로 확인).** 실행 파일은 fit/iv 증명서가 VERIFIED이고 머리가 `xor2_spec_certIvFast_bound`의 가정과 정확히 맞을
+때만 `SPEC xor2 2x6x4 ≥ b (xor2_spec_certIvFast_bound)`를 찍는다: 인스턴스가 `Spec.xor2FullInst`와 같음(`Inst`의 `DecidableEq`),
+`contrib = true`, 규칙 없음, `bound ≤ 30`. 맞지 않으면 읽은 인스턴스 전체를 찍고 `Spec` 정리가 걸리지 않는다고 말한다
+(`formal/GeoCert2Check.lean`). 남은 신뢰는 머리·트리 파서다.
 
 ### 8.5 측정
 
@@ -271,6 +286,8 @@ CPU 잠금 안, 릴리스.
 | + 간섭 잎, b12 | **닫힘**: 분기 14,931,306, 잎 14,931,307, 간섭 잎 35, 탐색 95.6 s, RSS 3.0 GB |
 | 증명서 `xor2-merged-full-b12.txt` | 29,862,613 노드, 449,114,731 B, SHA-256 `ea8780c3fe795aef35776d0787a6a1be238c6ddcfc56a01c2ddc02e463f7c11e` |
 | 검사 `geo-cert2-check` | **VERIFIED**: 읽기 15.3 s, 검사 572.5 s(한 스레드), 전체 589 s, RSS 4.5 GB |
+| 머리 묶기 추가 후 재검사 | VERIFIED(읽기 15.5 s, 검사 568.3 s, 전체 585 s, RSS 4.5 GB), 이어서 `SPEC xor2 2x6x4 ≥ 12 (xor2_spec_certIvFast_bound)` |
+| 변이(감사, 2026-12-12) | 머리 `bound` 12 → 13: REJECTED 177 ms. 출력 `[6]` → `[9]`: REJECTED 552 s. 독립 감사가 같은 SHA-256으로 증명서를 비트 단위로 재현 |
 
 트리가 크므로 커널 `decide`는 할 수 없다(G-cert A 등급 151노드까지가 커널 범위였다). 증명서는 크기 때문에 커밋하지 않는다(`target/`
 아래, 재현 명령으로 다시 만든다).
@@ -280,7 +297,7 @@ CPU 잠금 안, 릴리스.
 **측정.** 같은 완화(맞춤 절 + 간섭 잎, 전체 어휘, 병합)로 b = 13을 돌리면 닫히지 않는다: 실패 노드 집합 183개(8노드 1, 9노드 16,
 10노드 166), 탐색 492 s, 전체 1,096 s, RSS 14.6 GB. 183개 모두 토치 `T(1) T(2) T(4)`를 담고, 181개가 출력 `D(6)`을 담는다.
 가장 작은 것은 8.1절의 실패 집합 `D6 S(11,11) S(13,13) T1 S(14,0) D14 T2 T4`(값 `2 + 8 + 2 = 12`)다. 열거기 자체도 12칸
-네트워크(5절)를 가지므로 이 완화들(클래스 네트워크, 받침, 기여, 맞춤, overload, clash)만으로는 13이 나올 수 없다.
+네트워크(5절)를 가지므로 이 완화들(클래스 네트워크, 받침, 기여, 맞춤, overload, clash)만으로는 13이 나올 수 없다(**논증**: 열거기의 12칸 네트워크가 이 완화들을 모두 만족한다는 것은 열거기 평가기에 기대며, Lean에서 확인하지 않았다).
 
 **`Spec`에서 쓸 수 있는 것과 없는 것(논증).**
 

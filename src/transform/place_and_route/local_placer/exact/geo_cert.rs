@@ -1184,7 +1184,7 @@ mod tests {
         let fails = std::env::var("GEO_CERT2_FAILS").ok().as_deref() == Some("1");
         let out = std::env::var("GEO_CERT2_OUT").ok();
         // `GEO_CERT2_FULL=1`: full class vocabulary `0..2^N` (the `Spec` chain
-        // `SpecCert.spec_cert2_bound`; the netlist vocabulary only bounds Φ).
+        // `Spec.spec_certIv_bound`; the netlist vocabulary only bounds Φ).
         let full = std::env::var("GEO_CERT2_FULL").ok().as_deref() == Some("1");
         let func = std::env::var("GEO_CERT2_FUNC").unwrap_or_else(|_| "a^b".into());
         let p = problem(&[("out", func.as_str())], merged);
@@ -1242,8 +1242,9 @@ mod tests {
             println!("write {path} nodes={n} {:.3}s", t1.elapsed().as_secs_f64());
         }
         println!(
-            "GEOCERT2 func={func} full={full} merged={merged} contrib={} bound={b} rules={rules_on} universe={} splits={} leaves={} sv_leaves={} iv_leaves={} bytes={bytes} time={secs:.3}s",
+            "GEOCERT2 func={func} full={full} merged={merged} contrib={} bound={b} rules={} universe={} splits={} leaves={} sv_leaves={} iv_leaves={} bytes={bytes} time={secs:.3}s",
             inst.contrib_strong,
+            rules_on && !merged,
             s.universe(),
             s.splits,
             s.leaves,

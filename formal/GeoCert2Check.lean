@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import RedstoneFormal.Domain.GeoCertIv
+import RedstoneFormal.SpecCert
 
 /-!
 # `lake exe geo-cert2-check`: certificates with survivor leaves (track G-cert2)
@@ -30,6 +31,12 @@ At the end the stack holds the root alone. The text format replaces JSON for siz
 `GeoCertIv.checkIv_sound_m`, chained to `Spec` by `Spec.spec_certIv_bound`), and lines
 `i W C1 C2 …` are interference leaves (`Tree3.iv`): `W` is `-` or `t.s.h.k` witnesses
 separated by `;`.
+
+**Header binding.** A fit/iv run reports a `Spec` bound only when the header matches the
+hypotheses of `Spec.xor2_spec_certIvFast_bound` exactly: instance `= Spec.xor2FullInst`
+(decided equality), `contrib = true`, no rules and `bound ≤ 30`. Then it prints
+`SPEC xor2 2x6x4 ≥ b (xor2_spec_certIvFast_bound)`; otherwise it prints the parsed instance
+and says no `Spec` theorem applies.
 -/
 
 open Lean
@@ -201,6 +208,12 @@ def main (args : List String) : IO UInt32 := do
           let t2 ← IO.monoMsNow
           let verdict := if ok then "VERIFIED" else "REJECTED"
           IO.println s!"{H.name}: {verdict} bound={H.bound} rules={H.ruleName} contrib={H.cs} fit={H.fit} iv={H.iv} nodes={n} sv_iv_leaves={svs} parse={t1 - t0}ms check={t2 - t1}ms"
+          if ok && (H.fit || H.iv) then
+            if decide (H.inst = RedstoneFormal.Spec.xor2FullInst) && H.cs && H.rules.isEmpty &&
+                H.bound ≤ 30 then
+              IO.println s!"SPEC xor2 2x6x4 ≥ {H.bound} (xor2_spec_certIvFast_bound)"
+            else
+              IO.println s!"  no Spec theorem binds this header (needs xor2FullInst, contrib, no rules, bound ≤ 30): inst={reprStr H.inst} contrib={H.cs} rules={H.rules.length} bound={H.bound}"
           if !ok then
             bad := bad + 1
             if !(H.fit || H.iv) then
