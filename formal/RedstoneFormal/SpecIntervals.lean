@@ -146,9 +146,10 @@ theorem muxD18b_phiAdm_merged (fl : PhiMirror.Flags) :
       phiBlocks box364 (witKappa box364 SurvivorWitnessPhi.muxD18bCells [0, 2, 1]) = 18 :=
   phiWitOkσ_sound fl muxD18b_phiWit_merged
 
-/-- **`xorAuto14`, `xnor15` and `and3_12` break the rsdsl switch-side ban** ("스위치 옆 블록에
-다른 것이 붙지 않음", `noSwitchSideCheck`), so they fail the free-pin Φ witness check in
-either mode; they are `Spec` members but not certified Φ solutions. -/
+/-- **`xorAuto14`, `xnor15` and `and3_12` break the rsdsl switch-side ban** (`noSwitchSideCheck`:
+the block beside a switch carries weak power that torches ignore but repeaters take, so the
+rsdsl model forbids such placements), so they fail the free-pin Φ witness check in either
+mode; they are `Spec` members but not certified Φ solutions. -/
 theorem survivor_switchSide_fails :
     noSwitchSideCheck (witWorld box264 (witCells xorAuto14)) (nonAir box264 (witWorld box264 (witCells xorAuto14))) = false ∧
       noSwitchSideCheck (witWorld box264 (witCells xnor15)) (nonAir box264 (witWorld box264 (witCells xnor15))) = false ∧

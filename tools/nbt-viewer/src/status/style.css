@@ -93,6 +93,7 @@ body.status-page { overflow: auto; }
 .row-sum { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .row-sum .badge.sel { outline: 2px solid var(--fg); }
 .row-sum .closed { font: 600 11px var(--sans); color: var(--muted-fg); }
+.row-sum .proved-iv { font: 600 11px var(--mono, monospace); color: var(--muted-fg); border: 1px dashed currentColor; border-radius: 4px; padding: 0 4px; }
 .row-note { grid-column: 2 / 4; color: var(--muted-fg); font-size: 12px; margin: -2px 0 4px; }
 
 /* ------------------------------------------------------------- notes */

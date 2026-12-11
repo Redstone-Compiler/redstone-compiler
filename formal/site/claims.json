@@ -1,5 +1,5 @@
 {
- "_comment": "Claims catalog of the /status page (docs/formal_site_design.md §8). Sets, relations between sets, per-instance [lower, upper] intervals and assumptions. Every relation and endpoint carries the status of its own step (`status`) and its dependencies (`hyps`: relation ids `<from>~<to>` or assumption ids); prepare-status.mjs computes the weakest link. Lean names under evidence/evidenceExt are checked by `lake exe site-export`; rust/docs (and doc § anchors) by scripts/prepare-status.mjs, which also merges docs/spec_relations.json over this file when it exists.",
+ "_comment": "Claims catalog of the /status page (docs/formal_site_design.md §8). Sets, relations between sets, per-instance [lower, upper] intervals and assumptions. Every relation and endpoint carries the status of its own step (`status`) and its dependencies (`hyps`: relation ids `<from>~<to>` or assumption ids); prepare-status.mjs computes the weakest link. Lean names under evidence/evidenceExt are checked by `lake exe site-export`; rust/docs (and doc § anchors) by scripts/prepare-status.mjs, which also merges docs/spec_relations.json into this file when it exists (spec relations by explicit unique id, a catalog id is replaced; spec interval endpoints are added to the catalog's and the best per side is the headline).",
  "schema": "formal-claims/2",
  "statuses": [
   {
@@ -121,16 +121,17 @@
    "to": "physics",
    "kind": "equal",
    "status": "measured",
-   "title": "S0 의미론 ↔ 물리(Rust 시뮬레이터)",
+   "title": "S0 의미론 ↔ 물리(Rust 시뮬레이터), SwitchGap 허용 세계에서",
    "evidence": [
     "Physics.settled_unique"
    ],
    "hyps": [],
-   "note": "차분 시험 P1–P5: 작은 상자의 모든 세계, 저장소 NBT, 시뮬레이터 변이에서 Lean `settledOn`/tick과 Rust가 같다(분류된 차이는 고쳤다). 시뮬레이터 ≡ 마인크래프트는 따로 가정(A-minecraft).",
+   "note": "SwitchGap 허용 세계에서 같다(측정). 차분 시험 P1–P5(작은 상자의 모든 허용 세계, 저장소 NBT, 시뮬레이터 변이)에서 Lean `settledOn`/tick과 Rust가 같다(분류된 차이는 고쳤다). 생성기는 허용 세계만 만들고, Rust 시뮬레이터는 레버 옆 블록의 약전원을 잘못 다룬다(`lean_exact_placer_verification.md` 2.5절). Spec 증인 `xorAuto14`, `xnor15`, `and3_12`는 이 조각 밖이라 Lean S0 ≡ 마인크래프트에만 기댄다(XOR2 상한 14는 `xor14`로도 선다). Spec의 의미론은 Lean S0이지 시뮬레이터가 아니다. 시뮬레이터 ≡ 마인크래프트는 따로 가정(A-minecraft).",
    "docs": [
     "docs/lean_differential_p1.md",
     "docs/lean_differential_p2_p4.md",
-    "docs/lean_g1_run_observation.md"
+    "docs/lean_g1_run_observation.md",
+    "docs/lean_exact_placer_verification.md §2.5"
    ],
    "rust": [
     "tests/lean_differential.rs",
@@ -151,7 +152,8 @@
     "Geo.timing_iff_gateAcyclic"
    ],
    "hyps": [
-    "A-gate-acyclic"
+    "A-gate-acyclic",
+    "A-reach15"
    ],
    "note": "pending docs/spec_relations.md. 지금 있는 Lean 사실: Φ 해(`PhiAdm`, GateAcyclic)는 S0에서 정착하고 진리표를 실현한다(G1, `realizes_of_phiAdm`).",
    "docs": [
@@ -172,7 +174,8 @@
     "Geo.reach_of_founded"
    ],
    "hyps": [
-    "A-gate-acyclic"
+    "A-gate-acyclic",
+    "A-reach15"
    ],
    "note": "pending docs/spec_relations.md. 지금 있는 Lean 사실: 병합 Φ 해도 G1을 만족한다(`g1_merged`).",
    "docs": [
@@ -461,11 +464,11 @@
    "id": "A-reach15-le15",
    "status": "proved",
    "title": "Reach15, 예산 ≤ 15",
-   "summary": "예산 ≤ 15이고 lazy(병합 가루 포함) 또는 rank가 켜져 있으면 `Reach15`는 Φ에서 나온다.",
+   "summary": "예산 ≤ 15이고 lazy(병합 가루 포함) 또는 rank가 켜져 있으면 `Reach15`는 Φ에서 나온다. 증명이되, 병합 모드에서 lazy 루프 절이 켜진다(병합 모드 ⇒ lazy = true)는 것은 전사에 기댄다.",
    "evidence": [
     "Search.LibPhi.phiAdm_of_L"
    ],
-   "checkedBy": "Lean 정리",
+   "checkedBy": "Lean 정리 (증명, 병합 모드 ⇒ lazy = true는 전사)",
    "docs": [
     "docs/certified_optimum_library.md §9.6"
    ]
@@ -610,9 +613,10 @@
    "id": "A-witness-free-pins",
    "status": "argued",
    "title": "생존 증인이 자유 핀 Φ 인스턴스의 해",
-   "summary": "생존 증인은 S0 배치이자 eager 병합 Φ 해로 증명됐다. 입출력 위치가 자유 핀 규칙(레버는 수평 경계)을 지킨다는 것은 논증. `mux17`, `haM18`은 안쪽 레버라 아니다(`interior_lever_not_phi`).",
+   "summary": "생존 증인은 S0 배치이자 eager 병합 Φ 해로 증명됐다. 입출력 위치가 자유 핀 규칙(레버는 수평 경계)을 지킨다는 것은 논증. 자유 핀 Φ 인스턴스(`PhiAdm`)는 rsdsl 금지 규칙도 요구한다: `xorAuto14`, `xnor15`, `and3_12`는 스위치 옆 금지를 어긴다(`survivor_switchSide_fails`, 증명). `mux17`, `haM18`은 안쪽 레버라 아니다(`interior_lever_not_phi`). `xor14`, `muxD18b`는 `PhiAdm`이 증명돼 이 가정이 필요 없다.",
    "evidence": [
-    "Search.LibPhi.interior_lever_not_phi"
+    "Search.LibPhi.interior_lever_not_phi",
+    "Spec.survivor_switchSide_fails"
    ],
    "checkedBy": "survivor_witnesses_simulate (측정)",
    "docs": [
@@ -2005,22 +2009,23 @@
     "id": "xor2.phi-merged.up.wit",
     "value": 14,
     "status": "proved",
-    "title": "14칸 병합 Φ 증인 (커널)",
+    "title": "xor14: 14칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
     "evidence": [
-     "TightM.Witness.mx_merged_phi",
-     "SurvivorWitness.xorAuto14_certified"
+     "Spec.xor14_phiAdm_merged",
+     "Spec.xor2_phi_merged_upper",
+     "TightM.Witness.mx_merged_phi"
     ],
     "hyps": [
-     "A-witness-free-pins",
      "A-untranscribed-surv"
     ],
     "docs": [
-     "docs/geometric_network_bound.md §10",
-     "docs/survivor_witness.md §1"
+     "docs/spec_relations.md §4",
+     "docs/geometric_network_bound.md §10"
     ],
     "rust": [
      "merged_xor2_14_blocks_simulates"
-    ]
+    ],
+    "note": "`xorAuto14`(생존 증인)는 스위치 옆 금지를 어겨 Φ 해가 아니다(`survivor_switchSide_fails`). 손 증인 `xor14`(= `mx_merged_phi` 배치)가 자유 핀 병합 Φ 해다."
    },
    "alts": [
     {
@@ -2178,23 +2183,19 @@
     "run": "geo"
    },
    "upper": {
-    "id": "xnor2.phi-merged.up.wit",
-    "value": 15,
-    "status": "proved",
-    "title": "생존 증인 15칸 (S0 + 병합 Φ, 커널)",
+    "id": "xnor2.phi-merged.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름: Lean Φ 증인 없음",
     "evidence": [
-     "SurvivorWitness.xnor15_certified"
-    ],
-    "hyps": [
-     "A-witness-free-pins",
-     "A-untranscribed-surv"
+     "Spec.survivor_switchSide_fails"
     ],
     "docs": [
+     "docs/spec_relations.md §4",
      "docs/survivor_witness.md §1"
     ],
-    "rust": [
-     "survivor_witnesses_simulate"
-    ]
+    "hyps": [],
+    "note": "생존 증인 `xnor15`(15칸)는 S0 배치이고 `Spec` 원소지만 rsdsl 스위치 옆 금지를 어겨 자유 핀 Φ 해가 아니다(`survivor_switchSide_fails`, 증명). 병합 Φ 상한 기록이 없다."
    },
    "alts": [
     {
@@ -2216,7 +2217,8 @@
      ],
      "run": "static"
     }
-   ]
+   ],
+   "note": "`xnor15`(15칸)는 Spec 상한일 뿐이다(Φ 검사 실패)."
   },
   {
    "instance": "half_adder",
@@ -2502,14 +2504,21 @@
     "check": "한도 없이 약 2분 (1.38억 방문)"
    },
    "upper": {
-    "id": "mux.phi-merged.up",
-    "value": null,
-    "status": "unknown",
-    "title": "모름",
-    "evidence": [],
-    "hyps": [],
-    "docs": [],
-    "note": "Φ 상한 기록 없음"
+    "id": "mux.phi-merged.up.wit",
+    "value": 18,
+    "status": "proved",
+    "title": "muxD18b: 18칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
+    "evidence": [
+     "Spec.muxD18b_phiAdm_merged",
+     "Spec.muxD18b_phiWit_merged"
+    ],
+    "hyps": [
+     "A-untranscribed-surv"
+    ],
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/survivor_witness.md §6.3"
+    ]
    },
    "alts": [
     {
@@ -2532,7 +2541,7 @@
      "run": "static"
     }
    ],
-   "note": "`mux17`(17칸)은 S0 + eager 병합 Φ 배치이고 안쪽 레버가 있다(`interior_lever_not_phi`): 자유 핀 Φ 해가 아니다. 3x6x4 병합 Φ 상한은 모른다(2x6x4 상자의 fast 프리셋 배치 20은 다른 상자)."
+   "note": "`mux17`(17칸)은 S0 + eager 병합 Φ 배치이고 안쪽 레버가 있다(`interior_lever_not_phi`): 자유 핀 Φ 해가 아니다. 병합 Φ 상한은 기본 Φ 증인 `muxD18b`의 18이다(`muxD18b_phiAdm_merged`)."
   },
   {
    "instance": "and3",
@@ -2642,23 +2651,19 @@
     "run": "geo"
    },
    "upper": {
-    "id": "and3.phi-merged.up.wit",
-    "value": 12,
-    "status": "proved",
-    "title": "생존 증인 12칸 (S0 + 병합 Φ, 커널)",
+    "id": "and3.phi-merged.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름: Lean Φ 증인 없음",
     "evidence": [
-     "SurvivorWitness.and3_12_certified"
-    ],
-    "hyps": [
-     "A-witness-free-pins",
-     "A-untranscribed-surv"
+     "Spec.survivor_switchSide_fails"
     ],
     "docs": [
+     "docs/spec_relations.md §4",
      "docs/survivor_witness.md §1"
     ],
-    "rust": [
-     "survivor_witnesses_simulate"
-    ]
+    "hyps": [],
+    "note": "생존 증인 `and3_12`(12칸)는 S0 배치이고 `Spec` 원소지만 rsdsl 스위치 옆 금지를 어겨 자유 핀 Φ 해가 아니다(`survivor_switchSide_fails`, 증명). 병합 Φ 상한 기록이 없다."
    },
    "alts": [
     {
@@ -2680,7 +2685,8 @@
      ],
      "run": "static"
     }
-   ]
+   ],
+   "note": "`and3_12`(12칸)는 Spec 상한일 뿐이다(Φ 검사 실패)."
   },
   {
    "instance": "maj3",

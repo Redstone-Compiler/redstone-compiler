@@ -26,8 +26,9 @@ instance and states how the other sets relate to it.
 
 **The pin rule is a parameter, and a choice.** `phiPins` is the default: levers on the
 horizontal boundary of the box (`PhiMirror.boundary`, Rust `default_input_sites`), outputs
-anywhere in the box. It is exactly Φ's free-pin rule, so Φ solutions are `Spec phiPins`
-members (`spec_of_phiAdm`). `facePins` (levers and outputs on any of the six faces) and
+anywhere in the box. It matches Φ's free-pin rule in the pin sites only: Φ also has the
+rsdsl bans (`NoSwitchSide`, `NoLock`, the repeater box rules), so Φ is narrower, and Φ
+solutions are `Spec phiPins` members (`spec_of_phiAdm`). `facePins` (levers and outputs on any of the six faces) and
 `anyPins` (no pin condition) are the other readings; `Spec.mono` moves between them. Every
 lower bound in this file is proved for `anyPins` and so holds for every pin rule.
 

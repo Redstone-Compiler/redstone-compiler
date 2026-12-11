@@ -14,8 +14,8 @@ SAT 인코딩도 없음). 표기: **증명됨**(Lean 정리, `Audit.lean` 공리
 | 인스턴스 | 모드 | 하한 (근거) | 생존 집합 | 증인 | 상자 | 열거 시간 | 매장 시간 (전체 / 첫 증인) |
 |---|---|---|---|---|---|---|---|
 | XOR2 | 병합 | 14 (`geometric_network_bound.md` 10절) | 23 | **14** (1개 집합) | 2x6x4 | 132.7 s | 0.028 s / 0.001 s (440 방문) |
-| XNOR2 | 병합 | 15 (`class_network_projection.md` 9.4) | 31 | **15** (1개) | 2x6x4 | 28.5 s | 0.079 s / 0.001 s (436 방문) |
-| AND3 | 병합 | 12 (9.4) | 4 | **12** (4개 모두) | 3x6x4 | < 0.1 s | 0.002 s |
+| XNOR2 | 병합 | 15 (`class_network_projection.md` 9.4) | 31 | **15** (1개, 스위치 옆 금지 위반: Φ 상한 아님) | 2x6x4 | 28.5 s | 0.079 s / 0.001 s (436 방문) |
+| AND3 | 병합 | 12 (9.4) | 4 | **12** (4개 모두, `and3_12`는 스위치 옆 금지 위반: Φ 상한 아님) | 3x6x4 | < 0.1 s | 0.002 s |
 | 반가산기 | 병합 | 15 (9.4, 받침 없는 값) | 27 | 없음 | 3x6x4 | 110.2 s | 0.75 s |
 | 반가산기 | 병합 | 예산 16 (하한보다 1 큼) | 1946 | 없음 (1개 집합 한도 중단) | 3x6x4 | 1781.9 s | 25.0 s |
 | MUX | 병합 | 17 (9.4, 받침 없이 한도 없음) | 129 | **17** (13개, 안쪽 레버: Φ 상한 아님) | 3x6x4 | 1017.6 s | 2.0 s / 0.002 s |
@@ -34,16 +34,21 @@ SAT 인코딩도 없음). 표기: **증명됨**(Lean 정리, `Audit.lean` 공리
 
 | 인스턴스 | 모드 | 이전 | 지금 | 상한 근거 |
 |---|---|---|---|---|
-| XNOR2 | 병합 | 하한 15, 최적 모름 | **15** | `xnor15_certified` |
-| AND3 | 병합 | 하한 12, 최적 모름 | **12** | `and3_12_certified` |
 | MUX | 기본 | 18 (SAT 층 + 예산 18, `fast_optimal_class_cnf.md`) | **18**, SAT 없이 다시 | `muxD18_certified` (+ 기본 Φ 논증, 2절) |
-| XOR2 | 병합 | 14 (손 증인) | 14, 자동으로 재발견 | `xorAuto14_certified` |
+| XOR2 | 병합 | 14 (손 증인) | 14 (상한은 손 증인 `xor14`) | `xor14_phiAdm_merged`(자유 핀 병합 Φ 해, 증명). 자동 증인 `xorAuto14_certified`는 스위치 옆 금지 위반이라 Φ 상한이 아니다 |
 
 **정정 (2026-12-11).** 처음 판에는 이 표에 "MUX 병합 17 닫힘(`mux17_certified`)"이 있었다. 틀렸다. `mux17`은 레버
 `(1, 3, 1)`, `(2, 1, 2)`가 상자 안쪽이라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`가 그런 배치 전부를 배제한다,
 **증명됨**). 그래서 `mux17`은 "S0 배치 + eager 병합 Φ 해, 안쪽 레버"이고, 3x6x4 병합 Φ 최적의 상한이 아니다.
-병합 MUX는 하한 17(geo, 논증)만 있고 Φ 상한은 모른다(`docs/fast_optimal_status.md`). 같은 이유로 6.4절의 `haM18`도
-병합 반가산기의 Φ 상한이 아니다(그 Φ 상한은 `fast_optimal_a_tier.md` 3.3의 40, 측정).
+병합 MUX의 Φ 구간은 [17, 18]이다: 하한 17(geo, 논증), 상한은 기본 Φ 증인 `muxD18b`가 자유 핀 병합 Φ 해이기도 해서
+18이다(`muxD18b_phiAdm_merged`, `spec_relations.md` 4절, **증명됨**; 전사 안 된 rsdsl 제한은 논증). 같은 이유로 6.4절의
+`haM18`도 병합 반가산기의 Φ 상한이 아니다(그 Φ 상한은 `fast_optimal_a_tier.md` 3.3의 40, 측정).
+
+**정정 (2026-12-11, Spec 감사).** 처음 판의 이 표에는 "병합 XNOR2 15, 병합 AND3 12 닫힘"도 있었다. 틀렸다. 생존 증인은
+S0 배치이면서 eager 병합 Φ를 만족한다는 것까지만 증명되어 있었다(`Wit.Certified.mergedPhi`). 자유 핀 Φ 인스턴스(`PhiAdm`)는
+rsdsl 금지 규칙도 요구하는데, `xnor15`, `and3_12`(그리고 `xorAuto14`)는 스위치 옆 금지를 어긴다
+(`survivor_switchSide_fails`, **증명됨**). 그래서 병합 XNOR2와 병합 AND3는 Φ 상한이 없다(하한 15, 12만 있다). 세 배치는
+`Spec` 원소다(`spec_relations.md` 3절). 병합 XOR2 14는 손 증인 `xor14`가 자유 핀 병합 Φ 해라서(`xor14_phiAdm_merged`) 그대로 닫혀 있다.
 
 "최적 = 하한"의 하한 쪽은 기존 문서의 상태 그대로다: Lean 정리(`phi_interference_bound_merged`,
 `phi_class_network_bound_default` 등) + 평가기 열거의 완전성 **논증**. 하한은 상자를 쓰지 않으므로 상자 안 증인이 그
@@ -57,6 +62,7 @@ SAT 인코딩도 없음). 표기: **증명됨**(Lean 정리, `Audit.lean` 공리
 | 병합 Φ 해(eager 병합 Φ, `lazy_dust_merge`의 경우별 가루 절, 모든 경우 founded) | **증명됨** | 같은 정리의 `mergedPhi` 필드 (`Geo.physical_merged`) |
 | Rust 시뮬레이터: 모든 칸이 제 클래스, 모든 전이 뒤 출력, 토치 번아웃 없음 | **측정** | `survivor_embed::tests::survivor_witnesses_simulate`, `embeds_merged_xor14_survivor` |
 | Lean이 옮기지 않은 Φ 제한(신호 어휘, 늘 꺼진 선·토치 금지, 대칭 규칙) | **논증** | 칸 클래스는 생존 노드의 클래스이고 `geo_bound`의 어휘에서 왔다. 클래스 0이나 전체인 칸이 없다. 입출력 위치는 자유 |
+| 자유 핀 Φ 해(`PhiAdm`: rsdsl 금지 규칙, 상자·핀 규칙) | `xorAuto14`, `xnor15`, `and3_12`: **거짓** (2026-12-11 정정) | 스위치 옆 금지를 어긴다(`Spec.survivor_switchSide_fails`, **증명됨**). 그래서 이 셋은 Φ 상한이 아니고 `Spec` 원소일 뿐이다. 병합 XOR2 14는 손 증인 `xor14`(`xor14_phiAdm_merged`)가 받친다 |
 | 기본 Φ 해 (`muxD18`) | **논증** → W2에서 정정 | `muxD18` 자체는 레버 둘이 상자 안쪽이라 자유 핀 Φ 해가 아니다(`muxD18_phiWit_fails`, **증명됨**). 같은 생존 집합의 새 증인 `muxD18b`가 기본 Φ 해다(`muxD18b_phiAdm`, **증명됨**, 6.3절) |
 
 Lean 쪽은 `Wit`(칸, 블록, 클래스, 단계) 하나와 Boolean 검사 `Wit.check` 하나다. `Wit.certified_of_check`가 검사 통과를

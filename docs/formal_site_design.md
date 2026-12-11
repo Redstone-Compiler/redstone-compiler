@@ -556,20 +556,24 @@ CSS 15 KB; Graphviz wasm 번들(1.27 MB, gzip 486 KB)은 데이터와 병렬로 
    (어느 쪽도 다른 쪽의 부분집합이라고 주장하지 않는다; "Φ 병합 ⊆ Φ 기본"은 8블록 NAND로 거짓, 반대 방향은 모름). 오른쪽에 물리
    (Rust 시뮬레이터) 상자. 관계는 번호 붙은 원이고 색이 계산한 강도다. 완화 카드마다 Spec·기본·병합 세 원이 그 완화로 가는 관계다.
    지도 아래 목록이 같은 번호를 이름으로 푼다. 원이나 목록을 누르면 오른쪽 카드에 관계, 고리 상태 → 계산한 강도, 가장 약한 고리까지의
-   경로, 가설, 노트, Lean 정리(누르면 `/formal/#decl=…`), Rust 테스트, 문서 절이 나온다. 지금 관계는 16개:
-   Spec ≈ 물리(측정, P1–P5), Φ ⊆ Spec 둘(모름, pending), Spec ⊆ Φ 둘(거짓, `representation_loss.md`, `nand8_not_default_phi`),
-   두 Φ 사이 둘, Spec → 완화 둘(모름), Φ → 정적 하한·클래스 네트워크 넷(증명, `GateAcyclic` 때문에 측정), Φ 기본 ⊆ Rust CNF
-   (V-CNF, `A-dimacs` 때문에 논증), Φ 병합 ⊆ Rust CNF(BudgetFaithful 가정), Φ 기본 ⊆ 클래스 CNF 층(논증, BudgetFaithful 때문에 가정).
-2. **인스턴스별 수직선.** 인스턴스마다 공유 눈금(블록 수) 아래 Spec, Φ 기본, Φ 병합 세 행. 행은 [하한, 상한] 막대이고 끝점 `[`·`]`의
+   경로, 가설, 노트, Lean 정리(누르면 `/formal/#decl=…`), Rust 테스트, 문서 절이 나온다. 지금 관계는 29개(catalog 16, 그중 4개는
+   Spec 파일이 같은 id로 바꾼다; Spec 파일 13개가 더해진다): Spec ≈ 물리(**SwitchGap 허용 세계에서** 측정, P1–P5),
+   Φ ⊆ Spec 둘(고리 증명, `A-reach15` 때문에 가정), Spec ⊆ Φ 둘(거짓), 두 Φ 사이 둘, Spec → 정적 하한·클래스 네트워크
+   (`ClassNetM` 전체 어휘, 둘 다 증명), Φ → 정적 하한·클래스 네트워크 넷(증명, `GateAcyclic` 때문에 측정), Φ 기본 ⊆ Rust CNF
+   (V-CNF, `A-dimacs` 때문에 논증), Φ 병합 ⊆ Rust CNF(BudgetFaithful 가정), Φ 기본 ⊆ 클래스 CNF 층(논증, BudgetFaithful 때문에 가정),
+   그리고 목록에만 있는 Spec 파일 관계(엄격성 `⊊` 둘, Realizes, anyPins, 증인, 탐색 트리, S5·기본 클래스 네트워크 반례 등).
+   지도의 Spec 영역에는 "의미론: Lean S0 (시뮬레이터 아님)"을 적는다.
+2. **인스턴스별 수직선.** 인스턴스마다 공유 눈금(블록 수) 아래 Spec, (있으면) Spec (모든 핀), Φ 기본, Φ 병합 행. 행은 [하한, 상한] 막대이고 끝점 `[`·`]`의
    색이 계산한 강도다. 모르는 끝은 점선과 `?`. 같은 행의 다른 근거(더 약하거나 더 작은 하한, 다른 증인)는 작은 원(하한은 선 아래,
    상한은 위)이다. 대표 끝점은 가장 좋은 값(가장 큰 하한, 가장 작은 상한), 같으면 더 강한 것이다(`prepare-status.mjs`가 고른다).
    위의 `모두 | not | … | maj3` 단추로 하나만 볼 수 있고 `?inst=xor2`로도 연다. 끝점을 누르면 카드에 근거 사슬, 검사 시간·인증서
-   크기, `fast_optimal_status.json`의 실행 값(정적·geo 값과 시간)이 나온다.
+   크기, `fast_optimal_status.json`의 실행 값(정적·geo 값과 시간)이 나온다. 대표 끝점 중 하나가 증명보다 약하면 행 요약에
+   증명된 끝점만으로 된 구간을 따로 적는다(예: XOR2 Spec은 대표 [12 논증, 14 증명]이고 `증명 [9, 14]`).
 
 "읽기 전에"에는 관찰 둘(최적은 Φ에 상대적이다; 전사 전제)과 접힌 가정 목록(19개)이 있다. 가정을 누르면 카드에 "이것에 직접 기대는 것"이 나온다.
 
-스크린샷(1440 폭, 어두운 테마): [지도, 관계 12 "Φ 기본 → 클래스 네트워크" 선택](images/formal_status_map.png),
-[수직선, XOR2 기본 geo 하한 ≥ 17 선택](images/formal_status_lines.png).
+스크린샷(1440 폭, 어두운 테마): [지도와 소개 줄, 관계 2 "Φ 기본 ⊆ Spec" 선택(고리 증명 → 가정, `A-reach15`)](images/formal_status_map.png),
+[수직선 nand2–maj3, XOR2 Spec 전체 어휘 하한 12 선택](images/formal_status_lines.png).
 
 깊은 링크:
 
@@ -588,24 +592,30 @@ docs/spec_relations.json ┤        (있으면 --spec으로 같이 검사)
 tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(교차 검사, 복사)──► public/status/ ──────────┴► /status/
 ```
 
-* **`docs/spec_relations.json`이 생기면 그것이 이긴다.** 스키마(Spec 트랙이 정한 것):
-  `{sets:[{id,name,desc}], relations:[{from,to,kind:"subset|superset|equal|none",status,evidence:[Lean 이름],hypotheses:[...],note}],
-  intervals:[{instance,box,mode:"spec|phi-default|phi-merged",lower:{value,status,evidence,hyps},upper:{...}}]}`.
-  병합 규칙: 집합은 id로 덮어쓰고(지도 자리 `role`은 catalog 것을 유지, 새 집합은 목록에만), 관계는 `<from>~<to>`로 통째로 바꾸고,
-  구간은 `<instance>.<mode>`로 `lower`/`upper`를 바꾸고 catalog의 다른 근거(`alts`)는 남긴다. Spec 파일의 `hyps`/`hypotheses` 중
-  catalog의 관계·가정 id인 것은 의존으로 세고, 나머지 글은 그대로 보인다. 그 전까지 catalog의 Spec 행과 Spec 관계는 모두
-  `unknown`, 노트 "pending docs/spec_relations.md"다.
-  병합은 `STATUS_SPEC=<경로> npm run prepare:status`로 시험할 수 있다(가짜 파일로 확인: Spec 관계 하나가 `hypotheses`의 `A-gate-acyclic`
-  때문에 증명 → 측정으로 계산되고, 새 집합 하나가 목록에 붙었다).
+* **`docs/spec_relations.json`은 catalog에 합쳐진다.** 스키마(`spec-relations/2`):
+  `{sets:[{id,name,desc}], relations:[{id,from,to,kind:"subset|strict-subset|superset|equal|none",status,evidence:[Lean 이름],hyps:[id],note}],
+  intervals:[{instance,box,mode:"spec|spec-any|phi-default|phi-merged",note?,lower:{value,status,evidence,hyps},upper:{...},alts:[{id,side,...}]}]}`.
+  병합 규칙: 집합은 id로 덮어쓴다(지도 자리 `role`은 catalog 것을 유지, 새 집합은 목록에만). 관계는 **명시적 고유 `id`**가 있어야 하고
+  (`<from>~<to>`로 묶지 않는다: 같은 두 집합 사이에 포함과 엄격성 같은 관계가 둘 있을 수 있다, 예 `phi-default~spec`과
+  `phi-default~spec.strict`), catalog id와 같으면 그 catalog 관계(자리표시)를 제자리에서 바꾼다(지도 번호 유지). 구간은
+  `<instance>.<mode>`마다 하나이고, 그 끝점(`lower`, `upper`, `alts`)은 catalog 끝점에 **더해진다**(바꾸지 않는다). 대표 끝점은
+  모은 끝점 중 쪽마다 가장 좋은 값(같으면 계산한 강도가 센 것)이고, 나머지 값 있는 끝점은 작은 눈금으로 남는다. 그래서 Spec 파일이
+  Φ 구간에 끝점을 보태도 catalog의 SAT 하한 같은 근거가 사라지지 않는다. Spec 파일의 끝점 id는 `<구간>.lo.spec`/`.up.spec`이
+  기본이고 alts는 `id`와 `side`를 직접 적는다. `hyps`는 catalog의 관계·가정 id다. 자유 글은 자기 고리가 `proved`가 아닌 경우에만
+  남고(보이지만 세지 않는다) `proved` 고리에 붙으면 거부한다.
+  병합은 `STATUS_SPEC=<경로>`(그리고 catalog 사본은 `STATUS_CLAIMS=<경로>`)로 시험할 수 있다.
 * `prepare-status.mjs`의 검사(하나라도 걸리면 exit 1, 문제를 모두 나열):
-  - id 중복, 모르는 상태, 집합이 아닌 관계 끝, catalog의 `hyps`가 관계·가정 id가 아님, 의존 순환;
+  - id 중복(Spec 관계의 `id` 누락·중복, 같은 `<instance>.<mode>`의 Spec 구간 둘 포함), 모르는 상태, 집합이 아닌 관계 끝,
+    catalog의 `hyps`가 관계·가정 id가 아님, `proved` Spec 고리의 자유 글 가설, 의존 순환;
   - **손 등급**: 관계·끝점·가정의 선택 필드 `label`이 계산한 강도보다 강하면 거부한다(경로를 함께 출력);
   - Rust: `*.rs`는 파일 존재, 이름은 `src/`·`tests/`의 `fn <이름>`;
   - 문서: 파일 존재와 **`§n.m` 앵커가 그 파일의 번호 붙은 제목**(`#… n.m …`)인지;
   - `fast_optimal_status.json`과의 교차 검사: 상자, `run: static|geo` 끝점의 값(≥ 포함), 가장 좋은 하한 = `KNOWN`의 `opt`/`lower_sat`
     (없으면 실행의 SAT 없는 최선 하한), 가장 좋은 상한 = `KNOWN`의 `opt`/`upper`. `run.py`는 이를 위해 행마다
     `known_opt`, `known_upper`, `known_lower_sat`을 JSON에 쓴다.
-  음성 시험: xor2 기본 SAT 하한에 `label: "proved"`, 없는 절 `§9.9`, 병합 MUX 상한 17을 넣으면 세 문제를 출력하고 exit 1이다.
+  음성 시험(`STATUS_CLAIMS`/`STATUS_SPEC` 사본): xor2 기본 SAT 하한에 `label: "proved"`, 없는 절 `§9.9`, 병합 MUX 상한 17을 넣으면
+  세 문제를 출력하고 exit 1이다. Spec 관계 id 중복, `proved` 고리의 자유 글 가설, 같은 Spec 구간 둘, `status: "none"`, id 없는 Spec
+  관계도 각각 exit 1이다.
 * CI(`deploy-nbt-viewer.yml`): `formal-data` job의 `lake exe site-export`가 claims와(있으면) spec 파일의 Lean 이름을 검사하고,
   `build` job의 `npm run build`가 `prepare:status`를 먼저 돈다. 트리거 `paths`에 `docs/**`와 `tests/**`를 더했다(문서 절 이름이나
   Rust 테스트 이름이 바뀌면 이 워크플로가 돈다).
@@ -624,8 +634,9 @@ tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(교�
 
 * `evidence`(옛 `lean`도 받는다): 전체 이름이나 `.` 뒤의 유일한 접미사. `evidenceExt`/`leanExt`: `RedstoneFormal` 밖 이름.
 * `Reach15` 규칙: 하한 L은 예산 L − 1을 반박하므로 L ≤ 16이면 `A-reach15-le15`(증명, `phiAdm_of_L`), L ≥ 17이면 `A-reach15`(가정)를 단다.
-* 지금 catalog: 집합 10, 관계 16, 가정 19, 구간 36(12 인스턴스 × 3), 끝점 117, Lean 이름 162개(선언 70개), Rust 참조 30, 문서 참조 206(§ 앵커 188).
-  계산한 강도 분포(관계 + 끝점): 증명 3, 측정 48, 논증 19, 가정 26, 모름 34, 거짓 3.
+* 지금(catalog + Spec 파일 병합 후): 집합 14, 관계 29, 가정 19, 구간 38(12 인스턴스 × 3 + Spec (모든 핀) 2), 끝점 152,
+  Rust 참조 38, 문서 참조 266(§ 앵커 211). site-export: Lean 이름 252개(선언 114개).
+  계산한 강도 분포(관계 + 끝점 181개): 증명 27, 측정 58, 논증 23, 가정 35, 모름 33, 거짓 5.
 
 ### 8.5 구현과 측정
 
@@ -638,7 +649,7 @@ tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(교�
 ### 8.6 v1에서 고친 등급 (모두 문서로 확인)
 
 * 병합 MUX는 닫히지 않았다. `mux17`은 안쪽 레버가 있어 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`): "S0 + eager 병합 Φ 배치,
-  안쪽 레버". 병합 MUX 상한은 모름. `run.py` `KNOWN`과 `survivor_witness.md` 1절도 고쳤다.
+  안쪽 레버". (v2 Spec 감사 뒤: 병합 MUX 상한은 `muxD18b_phiAdm_merged`의 18이다.) `run.py` `KNOWN`과 `survivor_witness.md` 1절도 고쳤다.
 * 병합 반가산기의 Φ 상한은 40(측정, `fast_optimal_a_tier.md` 3.3). `haM18`(18칸)은 같은 이유로 Φ 상한이 아니다.
 * `A-static-3input`은 가정이다(`block_lower_bound.md` 2·5절). 병합 AND3에 geo 하한 12(`phi_interference_bound_merged`)를 더했다.
 * 기본(과 병합) geo 하한은 `GateAcyclic`과 `Reach15`를 가설로 갖는다(`phi_class_network_bound_default`의 `hga`, `h15`).
@@ -651,9 +662,24 @@ tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(교�
   `A-cnfrules`(측정), `A-dimacs`(논증), `A-compiled-checker`(측정)를 인용한다. XOR2 덤프에는 CNF 전체의 LRAT이 없다.
 * 컴파일된 검사기 실행은 문서대로 측정이다(v1은 가정). 그래서 opt-check 라이브러리 항목과 S6 NAND 트리는 측정이다.
 
+### 8.6.1 Spec 병합 뒤 감사에서 고친 것 (2026-12-11)
+
+* 빌드가 실제 spec 파일로 깨졌다(`status: "none"`, Spec 구간이 catalog 끝점을 지워 XOR2 기본 SAT 하한 20이 사라짐). 병합을
+  끝점 더하기로 바꾸고, `none`을 `unknown`/`value: null`로 고쳤다.
+* 관계를 `<from>~<to>`로 묶어 `phi-default~spec`(포함)과 엄격성 줄, `Spec.mono`와 mux17 엄격성 줄이 서로 덮어썼다. 그래서
+  Φ 기본 ⊆ Spec이 가설 없이 "증명"으로 보였다. 이제 Spec 관계마다 고유 `id`이고 중복은 거부한다. Φ ⊆ Spec은
+  `A-gate-acyclic`, `A-reach15`에 기대어 가정으로 계산된다.
+* Spec 파일의 자유 글 가설을 catalog id로 바꿨다. `proved` 고리의 자유 글은 거부한다.
+* 병합 XNOR2 15, 병합 AND3 12의 Φ 상한(생존 증인)은 스위치 옆 금지 위반(`survivor_switchSide_fails`)이라 지웠다. 병합 XOR2 14는
+  `xor14_phiAdm_merged`, 병합 MUX 18은 `muxD18b_phiAdm_merged`(둘 다 `A-untranscribed-surv`)다.
+* 반가산기 Spec 상한 37은 `spec_of_phiAdm`을 15칸 넘게 쓰므로 `A-reach15`, `A-gate-acyclic`(가정)이다.
+* Spec ≈ 물리는 SwitchGap 허용 세계에서만 측정이다. `xorAuto14`, `xnor15`, `and3_12`는 그 밖이다.
+* 지도의 Spec → 정적 하한, Spec → 클래스 네트워크 자리는 같은 id(`spec~static-bound`, `spec~classnet`)로 채웠다. NOR2, OR2, AND2의
+  Spec 행은 라이브러리 S3 트리(`spec_none_of_noLayout`)와 Φ 증인(`spec_of_phiAdm`)으로 채웠다(opt-check, 측정). maj3는 상자가 없다.
+
 ### 8.7 남은 것
 
-* Spec 행과 Spec 관계 9개는 `docs/spec_relations.json`이 올 때까지 모름이다.
+* maj3 Spec 행은 모름이다(상자 없음).
 * 문서가 붙인 등급과 계산이 다른 곳: geo-cert2 XOR2 b16(`geometric_network_bound.md` 14.7.2는 측정, 계산은 `A-instance-match` 때문에 가정),
   V-CNF 끝에서 끝(`cnf_grounding_check.md` 요약은 "증명됨(가정 포함)", 계산은 `A-dimacs` 때문에 논증). catalog는 계산을 따른다.
 * `A-cnfrules`를 측정으로 둔 것(문서는 "가정, 인스턴스마다 cnf-check로 측정")과 merged 모드도 `ReachConfig`를 만족한다고 본 것(`lazy`가

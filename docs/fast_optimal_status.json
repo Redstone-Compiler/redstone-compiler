@@ -1,9 +1,9 @@
 {
  "schema": "fast-opt-status/1",
  "meta": {
-  "when": "2026-12-11 21:59",
-  "host": "Darwin arm64, load 3.2",
-  "commit": "ba1ef6c",
+  "when": "2026-12-11 22:42",
+  "host": "Darwin arm64, load 2.5",
+  "commit": "ad913a0",
   "max_visits": "30000000",
   "s_cap": "2000000"
  },
@@ -20,7 +20,7 @@
    "lower": 3,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 0.000111709,
+   "secs": 8.3167e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -28,7 +28,7 @@
    "geo": {
     "exact": 3,
     "lower": 3,
-    "secs": 0.000133666,
+    "secs": 0.000141209,
     "visits": 9,
     "aborted": false
    },
@@ -46,7 +46,7 @@
    "lower": 3,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 0.000111709,
+   "secs": 8.3167e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -54,7 +54,7 @@
    "geo": {
     "exact": 3,
     "lower": 3,
-    "secs": 1.5667e-05,
+    "secs": 8.958e-06,
     "visits": 9,
     "aborted": false
    },
@@ -72,7 +72,7 @@
    "lower": 4,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 2.6041e-05,
+   "secs": 1.1542e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -80,7 +80,7 @@
    "geo": {
     "exact": 4,
     "lower": 4,
-    "secs": 5.3958e-05,
+    "secs": 2.5292e-05,
     "visits": 11,
     "aborted": false
    },
@@ -98,7 +98,7 @@
    "lower": 4,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 2.6041e-05,
+   "secs": 1.1542e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -106,7 +106,7 @@
    "geo": {
     "exact": 4,
     "lower": 4,
-    "secs": 0.000138542,
+    "secs": 0.000147167,
     "visits": 11,
     "aborted": false
    },
@@ -124,7 +124,7 @@
    "lower": 4,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 8.875e-06,
+   "secs": 1.2916e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -132,7 +132,7 @@
    "geo": {
     "exact": 4,
     "lower": 4,
-    "secs": 4.425e-05,
+    "secs": 5.1334e-05,
     "visits": 11,
     "aborted": false
    },
@@ -150,7 +150,7 @@
    "lower": 4,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 8.875e-06,
+   "secs": 1.2916e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -158,7 +158,7 @@
    "geo": {
     "exact": 4,
     "lower": 4,
-    "secs": 4.8458e-05,
+    "secs": 4.1708e-05,
     "visits": 11,
     "aborted": false
    },
@@ -176,7 +176,7 @@
    "lower": 4,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 2.625e-06,
+   "secs": 1.792e-06,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -184,7 +184,7 @@
    "geo": {
     "exact": 4,
     "lower": 4,
-    "secs": 0.000189459,
+    "secs": 0.000177333,
     "visits": 38,
     "aborted": false
    },
@@ -202,7 +202,7 @@
    "lower": 4,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 2.625e-06,
+   "secs": 1.792e-06,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -210,7 +210,7 @@
    "geo": {
     "exact": 4,
     "lower": 4,
-    "secs": 0.000168083,
+    "secs": 0.000152084,
     "visits": 64,
     "aborted": false
    },
@@ -228,7 +228,7 @@
    "lower": 9,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 0.000208875,
+   "secs": 0.000259875,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -236,7 +236,7 @@
    "geo": {
     "exact": 9,
     "lower": 9,
-    "secs": 0.000519459,
+    "secs": 0.000417583,
     "visits": 182,
     "aborted": false
    },
@@ -254,7 +254,7 @@
    "lower": 9,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 0.000208875,
+   "secs": 0.000259875,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -262,7 +262,7 @@
    "geo": {
     "exact": 9,
     "lower": 9,
-    "secs": 0.000403416,
+    "secs": 0.000228458,
     "visits": 167,
     "aborted": false
    },
@@ -280,7 +280,7 @@
    "lower": 9,
    "lower_ge": false,
    "method": "geo_bound (G0–G3)",
-   "secs": 0.004385208,
+   "secs": 0.004301166,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
    "gap": 0,
@@ -288,7 +288,7 @@
    "geo": {
     "exact": 9,
     "lower": 9,
-    "secs": 0.004385208,
+    "secs": 0.004301166,
     "visits": 1671,
     "aborted": false
    },
@@ -306,7 +306,7 @@
    "lower": 8,
    "lower_ge": false,
    "method": "정적 물리 `blockBoundSupp`",
-   "secs": 6.7875e-05,
+   "secs": 5.1166e-05,
    "backing": "증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic` 설정은 측정, `Reach15`는 예산 ≤ 15에서 `phiAdm_of_L`로 증명); 값은 2입력이면 Lean 커널 표(`blockBound_table2`), 3입력이면 Rust 값뿐(가정, `block_lower_bound.md` 2·5절)",
    "note": "",
    "gap": 0,
@@ -314,7 +314,7 @@
    "geo": {
     "exact": 8,
     "lower": 8,
-    "secs": 0.00189375,
+    "secs": 0.002027875,
     "visits": 760,
     "aborted": false
    },
@@ -332,7 +332,7 @@
    "lower": 17,
    "lower_ge": true,
    "method": "geo_bound (G0–G3)",
-   "secs": 44.477859625,
+   "secs": 43.753702584,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "한도 30,000,022 방문에서 멈춤 (≥)",
    "gap": 3,
@@ -340,7 +340,7 @@
    "geo": {
     "exact": null,
     "lower": 17,
-    "secs": 44.477859625,
+    "secs": 43.753702584,
     "visits": 30000022,
     "aborted": true
    },
@@ -351,14 +351,14 @@
    "mode": "merged",
    "box": "2x6x4",
    "known": "**14**",
-   "evidence": "상한 14: 병합 Φ 증인 `mx_merged_phi` (`geometric_network_bound.md` 10절, 증명), `xorAuto14_certified` (`survivor_witness.md` 1절). Lean 사슬 하한 14: geo-cert2 병합 b14 `VERIFIED` + `phi_cert2_bound_merged` (14.7.2, 측정)",
+   "evidence": "상한 14: 손 증인 `xor14`(= `mx_merged_phi` 배치)가 자유 핀 병합 Φ 해 (`xor14_phiAdm_merged`, `spec_relations.md` 4절, 증명; 전사 안 된 rsdsl 제한은 논증). 생존 증인 `xorAuto14`는 스위치 옆 금지를 어겨 Φ 해가 아니다(`survivor_switchSide_fails`). Lean 사슬 하한 14: geo-cert2 병합 b14 `VERIFIED` + `phi_cert2_bound_merged` (14.7.2, 측정)",
    "known_opt": 14,
    "known_upper": 14,
    "known_lower_sat": 14,
    "lower": 14,
    "lower_ge": false,
    "method": "geo_bound (G0–G3, D10b)",
-   "secs": 25.360458167,
+   "secs": 25.501617834,
    "backing": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
    "gap": 0,
@@ -366,7 +366,7 @@
    "geo": {
     "exact": 14,
     "lower": 14,
-    "secs": 25.360458167,
+    "secs": 25.501617834,
     "visits": 18505113,
     "aborted": false
    },
@@ -384,7 +384,7 @@
    "lower": 16,
    "lower_ge": false,
    "method": "geo_bound (G0–G3)",
-   "secs": 5.674459292,
+   "secs": 5.560350833,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
    "gap": null,
@@ -392,7 +392,7 @@
    "geo": {
     "exact": 16,
     "lower": 16,
-    "secs": 5.674459292,
+    "secs": 5.560350833,
     "visits": 3922554,
     "aborted": false
    },
@@ -402,23 +402,23 @@
    "case": "xnor2",
    "mode": "merged",
    "box": "2x6x4",
-   "known": "**15**",
-   "evidence": "2x6x4 생존 증인 15칸 `xnor15_certified` (`survivor_witness.md` 1절, 증명; 자유 핀·전사 안 된 rsdsl 제한은 논증)",
-   "known_opt": 15,
-   "known_upper": 15,
-   "known_lower_sat": 15,
+   "known": "모름",
+   "evidence": "Φ 상한 모름: 2x6x4 생존 증인 `xnor15`(15칸)는 S0 배치이고 Spec 원소지만 rsdsl 스위치 옆 금지를 어겨 자유 핀 Φ 해가 아니다(`survivor_switchSide_fails`, `spec_relations.md` 4절, 증명). 하한 15는 geo",
+   "known_opt": null,
+   "known_upper": null,
+   "known_lower_sat": null,
    "lower": 15,
    "lower_ge": false,
    "method": "geo_bound (G0–G3, D10b)",
-   "secs": 4.262718042,
+   "secs": 4.649103916,
    "backing": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
-   "gap": 0,
-   "closed": true,
+   "gap": null,
+   "closed": false,
    "geo": {
     "exact": 15,
     "lower": 15,
-    "secs": 4.262718042,
+    "secs": 4.649103916,
     "visits": 3559743,
     "aborted": false
    },
@@ -436,7 +436,7 @@
    "lower": 18,
    "lower_ge": false,
    "method": "geo_bound (G0–G3)",
-   "secs": 201.287020125,
+   "secs": 198.786354208,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
    "gap": 19,
@@ -444,7 +444,7 @@
    "geo": {
     "exact": 18,
     "lower": 18,
-    "secs": 201.287020125,
+    "secs": 198.786354208,
     "visits": 159496604,
     "aborted": false
    },
@@ -462,7 +462,7 @@
    "lower": 15,
    "lower_ge": true,
    "method": "geo_bound (G0–G3, D10b)",
-   "secs": 36.078533459,
+   "secs": 34.488973417,
    "backing": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "한도 30,000,134 방문에서 멈춤 (≥)",
    "gap": 25,
@@ -470,7 +470,7 @@
    "geo": {
     "exact": null,
     "lower": 15,
-    "secs": 36.078533459,
+    "secs": 34.488973417,
     "visits": 30000134,
     "aborted": true
    },
@@ -488,7 +488,7 @@
    "lower": 18,
    "lower_ge": false,
    "method": "geo_bound (G0–G3)",
-   "secs": 8.297671833,
+   "secs": 7.961265375,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
    "gap": 0,
@@ -496,7 +496,7 @@
    "geo": {
     "exact": 18,
     "lower": 18,
-    "secs": 8.297671833,
+    "secs": 7.961265375,
     "visits": 4853990,
     "aborted": false
    },
@@ -506,23 +506,23 @@
    "case": "mux",
    "mode": "merged",
    "box": "3x6x4",
-   "known": "모름",
-   "evidence": "3x6x4 Φ 상한 모름. `mux17_certified` 17칸은 S0 배치이자 eager 병합 Φ 해이지만 레버가 상자 안쪽이라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`, `survivor_witness.md` 1절·6.4). 하한 17은 geo (`class_network_projection.md` 9.4)",
+   "known": "[?, 18]",
+   "evidence": "상한 18: 기본 Φ 증인 `muxD18b`가 자유 핀 병합 Φ 해이기도 하다 (`muxD18b_phiAdm_merged`, `spec_relations.md` 4절, 증명; 전사 안 된 rsdsl 제한은 논증). `mux17_certified` 17칸은 S0 배치이자 eager 병합 Φ 해이지만 레버가 상자 안쪽이라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`, `survivor_witness.md` 1절·6.4). 하한 17은 geo (`class_network_projection.md` 9.4)",
    "known_opt": null,
-   "known_upper": null,
+   "known_upper": 18,
    "known_lower_sat": null,
    "lower": 17,
    "lower_ge": false,
    "method": "geo_bound (G0–G3, D10b)",
-   "secs": 122.900580125,
+   "secs": 120.303356209,
    "backing": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
-   "gap": null,
+   "gap": 1,
    "closed": false,
    "geo": {
     "exact": 17,
     "lower": 17,
-    "secs": 122.900580125,
+    "secs": 120.303356209,
     "visits": 96691731,
     "aborted": false
    },
@@ -540,7 +540,7 @@
    "lower": 13,
    "lower_ge": false,
    "method": "geo_bound (G0–G3)",
-   "secs": 0.017709792,
+   "secs": 0.018028208,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
    "gap": null,
@@ -548,7 +548,7 @@
    "geo": {
     "exact": 13,
     "lower": 13,
-    "secs": 0.017709792,
+    "secs": 0.018028208,
     "visits": 14691,
     "aborted": false
    },
@@ -558,23 +558,23 @@
    "case": "and3",
    "mode": "merged",
    "box": "3x6x4",
-   "known": "**12**",
-   "evidence": "3x6x4 생존 증인 12칸 `and3_12_certified` (`survivor_witness.md` 1절, 증명; 자유 핀·전사 안 된 rsdsl 제한은 논증). 하한 12: 병합 geo (`class_network_projection.md` 9.4, `phi_interference_bound_merged`) = 정적 3입력 값(가정)",
-   "known_opt": 12,
-   "known_upper": 12,
-   "known_lower_sat": 12,
+   "known": "모름",
+   "evidence": "Φ 상한 모름: 3x6x4 생존 증인 `and3_12`(12칸)는 S0 배치이고 Spec 원소지만 rsdsl 스위치 옆 금지를 어겨 자유 핀 Φ 해가 아니다(`survivor_switchSide_fails`, `spec_relations.md` 4절, 증명). 하한 12: 병합 geo (`class_network_projection.md` 9.4, `phi_interference_bound_merged`) = 정적 3입력 값(가정)",
+   "known_opt": null,
+   "known_upper": null,
+   "known_lower_sat": null,
    "lower": 12,
    "lower_ge": false,
    "method": "geo_bound (G0–G3, D10b)",
-   "secs": 0.005190708,
+   "secs": 0.004939375,
    "backing": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "",
-   "gap": 0,
-   "closed": true,
+   "gap": null,
+   "closed": false,
    "geo": {
     "exact": 12,
     "lower": 12,
-    "secs": 0.005190708,
+    "secs": 0.004939375,
     "visits": 3197,
     "aborted": false
    },
@@ -592,7 +592,7 @@
    "lower": 21,
    "lower_ge": true,
    "method": "geo_bound (G0–G3)",
-   "secs": 52.373932416,
+   "secs": 51.252032792,
    "backing": "Lean 정리 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "한도 30,000,030 방문에서 멈춤 (≥)",
    "gap": null,
@@ -600,7 +600,7 @@
    "geo": {
     "exact": null,
     "lower": 21,
-    "secs": 52.373932416,
+    "secs": 51.252032792,
     "visits": 30000030,
     "aborted": true
    },
@@ -618,7 +618,7 @@
    "lower": 18,
    "lower_ge": true,
    "method": "geo_bound (G0–G3, D10b)",
-   "secs": 55.032218625,
+   "secs": 54.880322875,
    "backing": "Lean 정리 `phi_interference_bound_merged` (`ClassNetM`), 가설 `GateAcyclic`(설정, 측정)과 `Reach15`(예산 ≤ 15면 `phiAdm_of_L`, 넘으면 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11). 가장 약한 고리는 논증(값 ≥ 17이면 가정)",
    "note": "한도 30,001,451 방문에서 멈춤 (≥)",
    "gap": null,
@@ -626,7 +626,7 @@
    "geo": {
     "exact": null,
     "lower": 18,
-    "secs": 55.032218625,
+    "secs": 54.880322875,
     "visits": 30001451,
     "aborted": true
    },
@@ -638,15 +638,15 @@
    "budget": 2,
    "case": "not",
    "cert": true,
-   "check_s": 1.262149583,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-not-b2.json: budget 2, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
+   "check_s": 1.181050917,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-not-b2.json: budget 2, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 7.6333e-05,
+   "search_s": 5.6917e-05,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000190292
+   "write_s": 0.000193708
   },
   {
    "budget": 3,
@@ -655,21 +655,21 @@
    "cert": false,
    "fail": "Open",
    "kind": "s3",
-   "search_s": 0.000128125
+   "search_s": 0.000102625
   },
   {
    "budget": 3,
    "case": "nor2-1x4x2",
    "cert": true,
-   "check_s": 0.021016417,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-nor2-1x4x2-b3.json: budget 3, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
+   "check_s": 0.021572209,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-nor2-1x4x2-b3.json: budget 3, 1 nodes (1 expanded), parse 0 ms, check 1 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 4.958e-06,
+   "search_s": 5.167e-06,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000208042
+   "write_s": 0.000170167
   },
   {
    "budget": 4,
@@ -678,21 +678,21 @@
    "cert": false,
    "fail": "Open",
    "kind": "s3",
-   "search_s": 0.00034575
+   "search_s": 0.000358667
   },
   {
    "budget": 3,
    "case": "nor2-2x5x3",
    "cert": true,
-   "check_s": 0.018306791,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-nor2-2x5x3-b3.json: budget 3, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
+   "check_s": 0.019041833,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-nor2-2x5x3-b3.json: budget 3, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 6.166e-06,
+   "search_s": 6.25e-06,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000138875
+   "write_s": 0.000144791
   },
   {
    "budget": 4,
@@ -701,21 +701,21 @@
    "cert": false,
    "fail": "Open",
    "kind": "s3",
-   "search_s": 0.004874291
+   "search_s": 0.004741708
   },
   {
    "budget": 3,
    "case": "or2",
    "cert": true,
-   "check_s": 0.016478625,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-or2-b3.json: budget 3, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
+   "check_s": 0.017318542,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-or2-b3.json: budget 3, 1 nodes (1 expanded), parse 0 ms, check 0 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 3.417e-06,
+   "search_s": 3.708e-06,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000117833
+   "write_s": 0.000137292
   },
   {
    "budget": 4,
@@ -724,21 +724,21 @@
    "cert": false,
    "fail": "Open",
    "kind": "s3",
-   "search_s": 0.002952625
+   "search_s": 0.002974209
   },
   {
    "budget": 8,
    "case": "and2",
    "cert": true,
-   "check_s": 0.021721083,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-and2-b8.json: budget 8, 1 nodes (1 expanded), parse 0 ms, check 5 ms",
+   "check_s": 0.023094083,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-and2-b8.json: budget 8, 1 nodes (1 expanded), parse 0 ms, check 6 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 4.3291e-05,
+   "search_s": 4.4417e-05,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000103833
+   "write_s": 0.000135584
   },
   {
    "budget": 9,
@@ -747,21 +747,21 @@
    "cert": false,
    "fail": "Open",
    "kind": "s3",
-   "search_s": 0.137607459
+   "search_s": 0.159462084
   },
   {
    "budget": 7,
    "case": "nand2",
    "cert": true,
-   "check_s": 0.018512625,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-nand2-b7.json: budget 7, 1 nodes (1 expanded), parse 0 ms, check 1 ms",
+   "check_s": 0.019150917,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-nand2-b7.json: budget 7, 1 nodes (1 expanded), parse 0 ms, check 1 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 1.4209e-05,
+   "search_s": 1.475e-05,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.00015125
+   "write_s": 0.000192125
   },
   {
    "budget": 8,
@@ -770,21 +770,21 @@
    "cert": false,
    "fail": "Open",
    "kind": "s3",
-   "search_s": 0.031694375
+   "search_s": 0.060177375
   },
   {
    "budget": 8,
    "case": "xor2",
    "cert": true,
-   "check_s": 0.022752709,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-xor2-b8.json: budget 8, 1 nodes (1 expanded), parse 0 ms, check 6 ms",
+   "check_s": 0.023008875,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-xor2-b8.json: budget 8, 1 nodes (1 expanded), parse 0 ms, check 6 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 4.5042e-05,
+   "search_s": 5.075e-05,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000132167
+   "write_s": 0.00016275
   },
   {
    "budget": 9,
@@ -793,21 +793,21 @@
    "cert": false,
    "fail": "Cap",
    "kind": "s3",
-   "search_s": 1.3493917500000001
+   "search_s": 1.544217084
   },
   {
    "budget": 10,
    "case": "half_adder",
    "cert": true,
-   "check_s": 0.040620709,
-   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a89ab9d4b922ec811/target/fast-opt-status/s3-half_adder-b10.json: budget 10, 1 nodes (1 expanded), parse 0 ms, check 22 ms",
+   "check_s": 0.041293917,
+   "checker": "VERIFIED /Users/rollrat/Desktop/redstone-compiler/.claude/worktrees/agent-a1c1706c6c13deb5b/target/fast-opt-status/s3-half_adder-b10.json: budget 10, 1 nodes (1 expanded), parse 0 ms, check 22 ms",
    "kind": "s3",
    "lemmas": 0,
    "nodes": 1,
-   "search_s": 0.000145833,
+   "search_s": 0.000177,
    "stats": "Stats { split: 0, fix: 0, refs: 0, mrefs: 0, dead: 0, budget: 0, quota: 0, sem: 0, comp_cut: 0, comp_sim: 0, reach: 0, xsem: 0, xcomp: 0, xdrv: 0, levers: 0, no_out: 0, no_torch: 0, bound: 1 }",
    "verified": true,
-   "write_s": 0.000178667
+   "write_s": 0.000248334
   },
   {
    "budget": 11,
@@ -816,7 +816,7 @@
    "cert": false,
    "fail": "Cap",
    "kind": "s3",
-   "search_s": 2.102091125
+   "search_s": 2.399104042
   },
   {
    "case": "mux",

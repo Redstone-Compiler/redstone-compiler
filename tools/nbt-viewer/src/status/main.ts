@@ -49,8 +49,9 @@ interface StatusJson { meta: { when: string; host: string; commit: string }; row
 const REPO = 'https://github.com/Redstone-Compiler/redstone-compiler';
 const ORDER: Status[] = ['proved', 'measured', 'argued', 'assumed', 'unknown', 'false'];
 const KO: Record<Status, string> = { proved: '증명', measured: '측정', argued: '논증', assumed: '가정', unknown: '모름', false: '거짓' };
-const MODE_KO: Record<string, string> = { spec: 'Spec', 'phi-default': 'Φ 기본', 'phi-merged': 'Φ 병합' };
-const KIND_SYM: Record<string, string> = { subset: '⊆', superset: '⊇', equal: '≈', none: '∥' };
+const MODE_KO: Record<string, string> = { spec: 'Spec', 'spec-any': 'Spec (모든 핀)', 'phi-default': 'Φ 기본', 'phi-merged': 'Φ 병합' };
+const MODE_ORDER = ['spec', 'spec-any', 'phi-default', 'phi-merged'];
+const KIND_SYM: Record<string, string> = { subset: '⊆', 'strict-subset': '⊊', superset: '⊇', equal: '≈', none: '∥' };
 
 // ---------------------------------------------------------------- helpers
 
@@ -349,7 +350,8 @@ function mapSection(): HTMLElement {
   // Spec
   svg.append(s('rect', { class: 'reg-spec', x: 36, y: 128, width: 516, height: 318, rx: 16 }));
   svg.append(s('text', { class: 'reg-label strong', x: 52, y: 152 }, 'Spec — 기준 문제'));
-  svg.append(s('text', { class: 'reg-sub', x: 52, y: 170 }, setById.get('spec')?.source === 'spec' ? 'docs/spec_relations.json' : '정의 중 (pending)'));
+  svg.append(s('text', { class: 'reg-sub', x: 52, y: 170 }, setById.get('spec')?.source === 'spec'
+    ? '의미론: Lean S0 (시뮬레이터 아님) · docs/spec_relations.json' : '정의 중 (pending)'));
   // Φ default / merged: overlapping, neither claimed inside the other
   svg.append(s('ellipse', { class: 'reg-phi d', cx: 222, cy: 290, rx: 142, ry: 98 }));
   svg.append(s('ellipse', { class: 'reg-phi m', cx: 358, cy: 290, rx: 142, ry: 98 }));
@@ -422,7 +424,7 @@ function lineSection(): HTMLElement {
 
 function instanceBlock(inst: string, big: boolean): HTMLElement {
   const rows = V.intervals.filter(i => i.instance === inst)
-    .sort((a, b) => ['spec', 'phi-default', 'phi-merged'].indexOf(a.mode) - ['spec', 'phi-default', 'phi-merged'].indexOf(b.mode));
+    .sort((a, b) => MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode));
   const vals = rows.flatMap(r => [r.lower, r.upper, ...r.alts]).map(e => e.value).filter((v): v is number => v !== null);
   const lo = Math.max(0, Math.min(...vals) - 1);
   const hi = Math.max(...vals) + 2;
@@ -504,10 +506,20 @@ function lineRow(iv: Interval, lo: number, hi: number, big: boolean): HTMLElemen
     return b;
   };
   if (!hasL && !hasU) {
-    sum.append(h('span', { class: 'muted small' }, iv.mode === 'spec' && iv.source !== 'spec' ? 'Spec 정의 대기 (pending)' : '하한·상한 모름'));
+    sum.append(h('span', { class: 'muted small', title: iv.note ?? '' }, '하한·상한 모름'));
   } else {
     if (hasL && hasU && L.value === U.value) sum.append(h('span', { class: 'closed' }, '같음 '));
     sum.append(part(L, '하한'), ' ', part(U, '상한'));
+    // when a headline end is weaker than proved, also show the best proved interval of the row
+    if (L.strength !== 'proved' || U.strength !== 'proved') {
+      const proved = [L, U, ...iv.alts].filter(e => e.strength === 'proved' && e.value !== null);
+      const pl = proved.filter(e => e.side === 'lower').map(e => e.value!);
+      const pu = proved.filter(e => e.side === 'upper').map(e => e.value!);
+      if (pl.length || pu.length) {
+        sum.append(' ', h('span', { class: 'proved-iv', title: '증명된 끝점만으로 된 구간' },
+          `증명 [${pl.length ? Math.max(...pl) : '?'}, ${pu.length ? Math.min(...pu) : '?'}]`));
+      }
+    }
   }
   const label = h('div', { class: 'row-label' }, MODE_KO[iv.mode] ?? iv.mode);
   if (iv.note) label.title = iv.note;
@@ -553,7 +565,8 @@ async function boot() {
   const intro = h('div', { class: 'intro' },
     h('h1', {}, '무엇이 어디까지 증명됐나'),
     h('p', { class: 'lede' }, '모든 숫자는 어떤 배치 집합 위의 최소다. ', h('b', {}, '바깥 = 하한, 안쪽 = 상한.'),
-      ' 주장의 강도는 손으로 붙이지 않고, 기대는 고리 중 가장 약한 것으로 계산한다.'),
+      ' 주장의 강도는 손으로 붙이지 않고, 기대는 고리 중 가장 약한 것으로 계산한다. ',
+      h('b', {}, 'Spec의 의미론은 Lean S0'), '이다(Rust 시뮬레이터가 아니다; 둘은 SwitchGap 허용 세계에서 같다고 측정했다).'),
     legend());
   const main = h('div', { class: 'col' }, intro, mapSection(), lineSection(), notesSection());
   app.append(header(), h('div', { class: 'page' }, h('div', { class: 'layout' }, main, detail)));
