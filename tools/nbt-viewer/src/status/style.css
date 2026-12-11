@@ -177,3 +177,8 @@ details.asm summary { cursor: pointer; color: var(--muted-fg); font-size: 12px; 
 .spine-svg .edge.st-unknown { stroke-dasharray: 5 5; }
 details.more > summary { cursor: pointer; font: 600 14px var(--sans); }
 details.more[open] > summary { margin-bottom: 10px; }
+.spine-svg .lateral { fill: none; stroke: var(--muted-fg); stroke-width: 1.2; stroke-dasharray: 2 5; opacity: 0.35; }
+.spine-svg.focusing .lateral-g.lit .lateral { opacity: 0.9; }
+.spine-svg.focusing .lateral-g:not(.lit) { opacity: 0.15; }
+.spine-svg .node-exp rect { stroke-dasharray: 4 4; fill: transparent; }
+.spine-svg .node-exp .n-title { fill: var(--muted-fg); }

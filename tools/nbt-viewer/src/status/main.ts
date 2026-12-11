@@ -316,13 +316,15 @@ function header(): HTMLElement {
  * edge, and its status is computed by Lean: proved, false (negation proved) or open.
  */
 interface IrRef { name: string; file: string; audited: boolean }
-interface IrNode { id: string; name: string; level: 'above' | 'world' | 'below'; note: string; file: string; sets: IrRef[] }
+interface IrNode { id: string; name: string; level: 'above' | 'world' | 'below'; note: string; file: string; sets: IrRef[]; formats?: string[]; experimental?: boolean }
 interface IrBridge {
   id: string; ir: string; from: string; to: string; kind: string; direction: string; spine: boolean;
   status: 'proved' | 'false' | 'open'; note: string; statement: IrRef; theorem: IrRef | null; negation: IrRef | null;
   hypotheses: { decls: string[]; claims: string[] };
+  conditional?: { binder: string; claim: string }[]; counterexample?: string; variants?: { decl: string; label: string }[];
 }
-interface IrSpine { irs: IrNode[]; bridges: IrBridge[]; rules: string[]; stats: Record<string, number>; meta: { sha: string; doc: string } }
+interface IrLateral { id: string; from: string; to: string; status: string; theorems: string[]; note: string }
+interface IrSpine { irs: IrNode[]; bridges: IrBridge[]; lateral?: IrLateral[]; rules: string[]; stats: Record<string, number>; meta: { sha: string; doc: string } }
 
 let IRS: IrSpine | null = null;
 const irById = new Map<string, IrNode>();
@@ -331,19 +333,23 @@ const bridgeById = new Map<string, IrBridge>();
 const IR_KO: Record<string, [string, string]> = {
   phi: ['Φ 배정', '배치기 모델 · κ'],
   cnf: ['CNF', 'SAT 입력'],
-  spec: ['World · Spec', '기준 (hub)'],
-  realizes: ['Realizes', '탐색 트리의 명세'],
   witness: ['증인', '직접 적은 배치'],
-  'search-tree': ['탐색 트리 S0–S4', 'NoLayoutWithin'],
-  'exact-layout': ['DustExact 배치', 'S5의 명세'],
-  's5-tree': ['탐색 트리 S5', 'NoExactLayoutWithin'],
+  'phi-on': ['PhiOn', '경우 일부만 (실험)'],
+  'survivor-wit': ['생존 증인 Wit', '실험'],
+  spec: ['World · Spec', '기준 (hub)'],
+  realizes: ['Realizes', '탐색 트리 S0–S4의 명세'],
+  'exact-layout': ['DustExact 배치', '탐색 트리 S5의 명세'],
   'static-bound': ['정적 하한', '개수 요약'],
-  'classnet-merged': ['병합 네트워크', 'ClassNetM'],
+  'classnet-merged': ['병합 네트워크', 'ClassNetM · 전체 어휘'],
   'classnet-default': ['기본 네트워크', 'ClassNet'],
+  'classnet-merged-netlist': ['병합 네트워크', '넷리스트 어휘 (실험)'],
+  'geo-cert': ['GeoCert 트리', '실험'],
+  frontier: ['경계 요약', '실험'],
 };
 const KIND_KO: Record<string, string> = {
   sound: '건전', complete: '완전', optComplete: '최소 보존', contains: '포함',
   projects: '사영', transfers: '하한 이전', refutes: '반박 이전',
+  containsUpTo: '비용 이하로 포함', transfersUpTo: '하한 이전',
 };
 const ST_IR: Record<string, { cls: Status; mark: string; ko: string }> = {
   proved: { cls: 'proved', mark: '✓', ko: '증명' },
@@ -351,12 +357,12 @@ const ST_IR: Record<string, { cls: Status; mark: string; ko: string }> = {
   open: { cls: 'unknown', mark: '?', ko: '열림' },
 };
 const SPINE_POS: Record<string, [number, number]> = {
-  phi: [430, 95], cnf: [720, 95],
-  realizes: [290, 285], witness: [290, 375], spec: [550, 330],
-  'search-tree': [810, 285], 'exact-layout': [810, 375], 's5-tree': [1010, 330],
-  'static-bound': [330, 560], 'classnet-merged': [550, 560], 'classnet-default': [770, 560],
+  witness: [200, 105], 'survivor-wit': [370, 105], phi: [550, 105], cnf: [760, 105], 'phi-on': [940, 105],
+  realizes: [290, 330], spec: [550, 330], 'exact-layout': [810, 330],
+  'static-bound': [130, 575], 'classnet-merged': [300, 575], 'classnet-default': [470, 575],
+  'classnet-merged-netlist': [640, 575], 'geo-cert': [810, 575], frontier: [980, 575],
 };
-const SNW = 150, SNH = 44;
+const SNW = 148, SNH = 44;
 
 function bridgeTitle(b: IrBridge): string {
   return `${IR_KO[b.from]?.[0] ?? b.from} → ${IR_KO[b.to]?.[0] ?? b.to}: ${KIND_KO[b.kind] ?? b.kind} ${ST_IR[b.status].ko}`;
@@ -395,10 +401,19 @@ function spineSection(): HTMLElement {
   const byNode = new Map<string, Element[]>();
   const tag = (k: string, el: Element) => { if (!byNode.has(k)) byNode.set(k, []); byNode.get(k)!.push(el); };
 
+  for (const l of IRS.lateral ?? []) {
+    if (!(l.from in SPINE_POS) || !(l.to in SPINE_POS)) continue;
+    const a = pos(l.from), c = pos(l.to);
+    const d = `M${a.x} ${a.y} C${a.x} ${(a.y + c.y) / 2}, ${c.x} ${(a.y + c.y) / 2}, ${c.x} ${c.y}`;
+    const g = s('g', { class: 'lateral-g' });
+    g.append(s('title', {}, `옆 다리 (World를 거치지 않음): ${l.id}\n${l.note}`), s('path', { class: 'lateral', d }));
+    edgeLayer.append(g);
+    tag(l.from, g); tag(l.to, g);
+  }
   for (const list of groups.values()) {
     list.forEach((b, k) => {
       const a = pos(b.from), c = pos(b.to), n = list.length;
-      const off = (k - (n - 1) / 2) * 20;
+      const off = (k - (n - 1) / 2) * 24;
       const dx = c.x - a.x, dy = c.y - a.y;
       let x1: number, y1: number, x2: number, y2: number, c1x: number, c1y: number, c2x: number, c2y: number;
       const horiz = Math.abs(dx) > Math.abs(dy) * 1.4;
@@ -418,8 +433,9 @@ function spineSection(): HTMLElement {
       if (horiz) {
         mx = (x1 + x2) / 2 + (k - (n - 1) / 2) * 0; my = bez(0.5, y1, c1y, c2y, y2);
       } else {
-        my = (y1 + y2) / 2 + (k - (n - 1) / 2) * 24;
-        // a bundle of three or more gets one tidy column of chips on its centre line
+        // a bundle of three or more gets one tidy column of chips on its centre line;
+        // other chips sit just before the arrow head, where the targets are spread out
+        my = n >= 3 ? (y1 + y2) / 2 + (k - (n - 1) / 2) * 24 : y2 - Math.sign(y2 - y1) * (34 + k * 24);
         mx = n >= 3 ? (a.x + c.x) / 2 : bez(solveT(my, y1, c1y, c2y, y2), x1, c1x, c2x, x2);
       }
       const g = s('g', { class: `edge-g st-${st.cls}${b.spine ? '' : ' off-spine'}`, tabindex: 0 });
@@ -428,7 +444,8 @@ function spineSection(): HTMLElement {
         s('path', { class: 'edge-hit', d }));
       edgeLayer.append(g);
       const nh = b.hypotheses.decls.length + b.hypotheses.claims.length;
-      const label = `${KIND_KO[b.kind] ?? b.kind} ${st.mark}${nh ? ` · ${nh}` : ''}`;
+      const cond = (b.conditional ?? []).length > 0;
+      const label = `${KIND_KO[b.kind] ?? b.kind} ${st.mark}${cond ? '*' : ''}${nh ? ` · ${nh}` : ''}`;
       const cw = 16 + [...label].length * 9;
       const cg = s('g', { class: `edge-chip st-${st.cls}`, tabindex: 0 });
       cg.append(s('title', {}, bridgeTitle(b) + (b.note ? `\n${b.note}` : '')),
@@ -445,9 +462,10 @@ function spineSection(): HTMLElement {
   }
   svg.append(edgeLayer);
   for (const ir of IRS.irs) {
+    if (!(ir.id in SPINE_POS)) continue;
     const { x, y } = pos(ir.id);
     const [ko, sub] = IR_KO[ir.id] ?? [ir.name, ''];
-    const g = s('g', { class: `node${ir.id === 'spec' ? ' node-spec' : ''}`, tabindex: 0 });
+    const g = s('g', { class: `node${ir.id === 'spec' ? ' node-spec' : ''}${ir.experimental ? ' node-exp' : ''}`, tabindex: 0 });
     g.append(s('title', {}, `${ir.name}\n${ir.note}`),
       s('rect', { x: x - SNW / 2, y: y - SNH / 2, width: SNW, height: SNH, rx: 9 }),
       s('text', { class: 'n-title', x, y: y - 3, 'text-anchor': 'middle' }, ko),
@@ -468,10 +486,10 @@ function spineSection(): HTMLElement {
   const stats = IRS.stats;
   box.append(
     h('div', { class: 'stack-key' },
-      h('span', {}, h('b', {}, `다리 ${IRS.bridges.length}개`), ` · 증명 ${stats.proved ?? 0} · 거짓 ${stats.false ?? 0} · 열림 ${stats.open ?? 0}`,
+      h('span', {}, h('b', {}, `다리 ${IRS.bridges.length}개`), ` · 증명 ${stats.proved ?? 0} · 거짓 ${stats.false ?? 0} · 열림 ${stats.open ?? 0} · 거짓 중 ${(stats as any).sharedCounterexamples?.nand8?.length ?? 0}개는 같은 반례(8블록 NAND)`,
         ' · 상태는 Lean이 계산 (정리가 있으면 증명, 부정이 증명되면 거짓, 둘 다 없으면 열림)'),
       h('span', {}, h('b', {}, '선'), ' ', badge('proved', '✓ 증명'), ' ', badge('false', '✗ 거짓 (반례)'), ' ', badge('unknown', '? 열림'),
-        ' · 칩의 숫자 = 기대는 조건 수 · 점선 화살표는 World를 거치지 않는 다리')),
+        ' · * = 컴파일된 검사기 실행에 기댐 · 칩의 숫자 = 기대는 조건 수 · 흐린 점선 = World를 거치지 않는 옆 다리 · 점선 상자 = 다리 없는 실험 IR')),
     svg);
   return box;
 }
@@ -490,6 +508,8 @@ function renderIrDetail(id: string): boolean {
       h('h3', {}, bridgeTitle(b)),
       h('div', { class: 'strength' }, h('span', { class: 'k' }, '상태 (Lean 계산)'), badge(st.cls, `${st.mark} ${st.ko}`)),
       b.note ? h('p', { class: 'sum' }, md(b.note)) : '',
+      b.counterexample ? h('p', { class: 'sum' }, h('b', {}, '반례: '), b.counterexample) : '',
+      (b.conditional ?? []).length ? h('p', { class: 'sum' }, h('b', {}, '조건부: '), (b.conditional ?? []).map(c => `${c.binder} → ${c.claim}`).join(', ')) : '',
       h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '명제'), h('div', { class: 'ev-list' }, ref(b.statement))),
       b.theorem ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '증명'), h('div', { class: 'ev-list' }, ref(b.theorem))) : '',
       b.negation ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '반박 (부정의 증명)'), h('div', { class: 'ev-list' }, ref(b.negation))) : '',
@@ -508,7 +528,9 @@ function renderIrDetail(id: string): boolean {
       h('div', { class: 'd-kind' }, `IR · ${({ above: '위', world: 'World', below: '아래' } as Record<string, string>)[ir.level]}`),
       h('h3', {}, ir.name),
       ir.note ? h('p', { class: 'sum' }, md(ir.note)) : '',
+      ir.experimental ? h('p', { class: 'sum' }, '실험 IR: World로 가는 다리가 아직 없어서 이 IR의 숫자는 결과로 세지 않는다.') : '',
       h('div', { class: 'ev-group' }, h('div', { class: 'k' }, 'Lean 정의'), h('div', { class: 'ev-list' }, ...ir.sets.map(r => leanLink(r.name)))),
+      (ir.formats ?? []).length ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '증명서 형식'), h('div', { class: 'ev-list' }, ...(ir.formats ?? []).map(n => leanLink(n)))) : '',
       list.childElementCount ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '다리'), list) : '',
     );
     return true;
