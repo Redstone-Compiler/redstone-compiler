@@ -171,3 +171,9 @@ details.asm summary { cursor: pointer; color: var(--muted-fg); font-size: 12px; 
 .asm-k { min-width: 46px; }
 .asm-chip { font: 12px var(--sans); color: var(--fg); background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 .asm-chip:hover, .asm-chip.sel { background: color-mix(in srgb, var(--c) 24%, transparent); }
+
+/* ------------------------------------------------------------- IR spine */
+.spine-svg .off-spine .edge { stroke-dasharray: 3 4; opacity: 0.8; }
+.spine-svg .edge.st-unknown { stroke-dasharray: 5 5; }
+details.more > summary { cursor: pointer; font: 600 14px var(--sans); }
+details.more[open] > summary { margin-bottom: 10px; }

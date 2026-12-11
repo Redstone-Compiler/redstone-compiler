@@ -212,6 +212,7 @@ function renderDetail() {
     detail.append(h('div', { class: 'empty-note' }, '상자나 화살표를 누르면 근거가 여기에 나온다.'));
     return;
   }
+  if (renderIrDetail(id)) return;
   const r = relById.get(id);
   const a = asmById.get(id);
   const e = epById.get(id);
@@ -304,6 +305,216 @@ function header(): HTMLElement {
     h('div', { class: 'top-right' }, chips, themeBtn));
 }
 
+
+// ---------------------------------------------------------------- IR spine
+
+/**
+ * The IR spine (docs/ir_hierarchy.md), read from `formal/ir.json` that `lake exe site-export`
+ * writes from `formal/RedstoneFormal/IR/Registry.lean`. Three levels around the hub World/Spec:
+ * IRs above it find layouts (they need soundness: a solution decodes into Spec), IRs below it
+ * prove impossibility (they need completeness: every Spec member gets in). Each bridge is one
+ * edge, and its status is computed by Lean: proved, false (negation proved) or open.
+ */
+interface IrRef { name: string; file: string; audited: boolean }
+interface IrNode { id: string; name: string; level: 'above' | 'world' | 'below'; note: string; file: string; sets: IrRef[] }
+interface IrBridge {
+  id: string; ir: string; from: string; to: string; kind: string; direction: string; spine: boolean;
+  status: 'proved' | 'false' | 'open'; note: string; statement: IrRef; theorem: IrRef | null; negation: IrRef | null;
+  hypotheses: { decls: string[]; claims: string[] };
+}
+interface IrSpine { irs: IrNode[]; bridges: IrBridge[]; rules: string[]; stats: Record<string, number>; meta: { sha: string; doc: string } }
+
+let IRS: IrSpine | null = null;
+const irById = new Map<string, IrNode>();
+const bridgeById = new Map<string, IrBridge>();
+
+const IR_KO: Record<string, [string, string]> = {
+  phi: ['Φ 배정', '배치기 모델 · κ'],
+  cnf: ['CNF', 'SAT 입력'],
+  spec: ['World · Spec', '기준 (hub)'],
+  realizes: ['Realizes', '탐색 트리의 명세'],
+  witness: ['증인', '직접 적은 배치'],
+  'search-tree': ['탐색 트리 S0–S4', 'NoLayoutWithin'],
+  'exact-layout': ['DustExact 배치', 'S5의 명세'],
+  's5-tree': ['탐색 트리 S5', 'NoExactLayoutWithin'],
+  'static-bound': ['정적 하한', '개수 요약'],
+  'classnet-merged': ['병합 네트워크', 'ClassNetM'],
+  'classnet-default': ['기본 네트워크', 'ClassNet'],
+};
+const KIND_KO: Record<string, string> = {
+  sound: '건전', complete: '완전', optComplete: '최소 보존', contains: '포함',
+  projects: '사영', transfers: '하한 이전', refutes: '반박 이전',
+};
+const ST_IR: Record<string, { cls: Status; mark: string; ko: string }> = {
+  proved: { cls: 'proved', mark: '✓', ko: '증명' },
+  false: { cls: 'false', mark: '✗', ko: '거짓' },
+  open: { cls: 'unknown', mark: '?', ko: '열림' },
+};
+const SPINE_POS: Record<string, [number, number]> = {
+  phi: [430, 95], cnf: [720, 95],
+  realizes: [290, 285], witness: [290, 375], spec: [550, 330],
+  'search-tree': [810, 285], 'exact-layout': [810, 375], 's5-tree': [1010, 330],
+  'static-bound': [330, 560], 'classnet-merged': [550, 560], 'classnet-default': [770, 560],
+};
+const SNW = 150, SNH = 44;
+
+function bridgeTitle(b: IrBridge): string {
+  return `${IR_KO[b.from]?.[0] ?? b.from} → ${IR_KO[b.to]?.[0] ?? b.to}: ${KIND_KO[b.kind] ?? b.kind} ${ST_IR[b.status].ko}`;
+}
+
+function spineSection(): HTMLElement {
+  const box = h('section', { class: 'panel-box stack-box' });
+  if (!IRS) {
+    box.append(h('h2', {}, 'IR 계층'), h('div', { class: 'empty-note' }, 'formal/ir.json이 없다 (lake exe site-export가 만든다).'));
+    return box;
+  }
+  const W = 1100, H = 640;
+  const svg = s('svg', { class: 'stack-svg spine-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'IR 계층과 다리' });
+  const defs = s('defs');
+  const mk = s('marker', { id: 'spn-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+  mk.append(s('path', { d: 'M1 1L9 5L1 9', fill: 'none', stroke: 'context-stroke', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  defs.append(mk);
+  svg.append(defs);
+
+  const bands: [number, number, string, string, string][] = [
+    [20, 170, 'ly-phi', '위 · 배치를 찾는 IR', '해를 풀면 정답이어야 한다 → 건전성'],
+    [200, 460, 'ly-spec', 'World · 기준', '최종 숫자는 여기 (Spec) 기준으로만'],
+    [490, 630, 'ly-mrelax', '아래 · 불가능을 증명하는 IR', '모든 정답이 들어와야 한다 → 완전성'],
+  ];
+  for (const [y0, y1, cls, t, sub] of bands) {
+    svg.append(s('rect', { class: `band ${cls}`, x: 8, y: y0, width: W - 16, height: y1 - y0, rx: 14 }));
+    svg.append(s('text', { class: 'band-title', x: 24, y: y0 + 26 }, t));
+    svg.append(s('text', { class: 'band-sub', x: 24, y: y0 + 44 }, sub));
+  }
+
+  const pos = (id: string) => { const [x, y] = SPINE_POS[id] ?? [W / 2, H / 2]; return { x, y }; };
+  const pairKey = (b: IrBridge) => [b.from, b.to].sort().join('|');
+  const groups = new Map<string, IrBridge[]>();
+  for (const b of IRS.bridges) { const k = pairKey(b); if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(b); }
+  const edgeLayer = s('g'), chipLayer = s('g');
+  const byNode = new Map<string, Element[]>();
+  const tag = (k: string, el: Element) => { if (!byNode.has(k)) byNode.set(k, []); byNode.get(k)!.push(el); };
+
+  for (const list of groups.values()) {
+    list.forEach((b, k) => {
+      const a = pos(b.from), c = pos(b.to), n = list.length;
+      const off = (k - (n - 1) / 2) * 20;
+      const dx = c.x - a.x, dy = c.y - a.y;
+      let x1: number, y1: number, x2: number, y2: number, c1x: number, c1y: number, c2x: number, c2y: number;
+      const horiz = Math.abs(dx) > Math.abs(dy) * 1.4;
+      if (horiz) {
+        const r = dx > 0 ? 1 : -1;
+        x1 = a.x + r * SNW / 2; x2 = c.x - r * SNW / 2; y1 = a.y + off; y2 = c.y + off;
+        [c1x, c1y, c2x, c2y] = [(x1 + x2) / 2, y1, (x1 + x2) / 2, y2];
+      } else {
+        const r = dy > 0 ? 1 : -1;
+        y1 = a.y + r * SNH / 2; y2 = c.y - r * SNH / 2; x1 = a.x + off; x2 = c.x + off;
+        [c1x, c1y, c2x, c2y] = [x1, (y1 + y2) / 2, x2, (y1 + y2) / 2];
+      }
+      const d = `M${x1} ${y1} C${c1x} ${c1y}, ${c2x} ${c2y}, ${x2} ${y2}`;
+      const st = ST_IR[b.status];
+      // chips of one pair are stacked along the edge, one row each
+      let mx: number, my: number;
+      if (horiz) {
+        mx = (x1 + x2) / 2 + (k - (n - 1) / 2) * 0; my = bez(0.5, y1, c1y, c2y, y2);
+      } else {
+        my = (y1 + y2) / 2 + (k - (n - 1) / 2) * 24;
+        // a bundle of three or more gets one tidy column of chips on its centre line
+        mx = n >= 3 ? (a.x + c.x) / 2 : bez(solveT(my, y1, c1y, c2y, y2), x1, c1x, c2x, x2);
+      }
+      const g = s('g', { class: `edge-g st-${st.cls}${b.spine ? '' : ' off-spine'}`, tabindex: 0 });
+      g.append(s('title', {}, bridgeTitle(b)),
+        s('path', { class: `edge st-${st.cls}`, d, 'marker-end': 'url(#spn-arrow)' }),
+        s('path', { class: 'edge-hit', d }));
+      edgeLayer.append(g);
+      const nh = b.hypotheses.decls.length + b.hypotheses.claims.length;
+      const label = `${KIND_KO[b.kind] ?? b.kind} ${st.mark}${nh ? ` · ${nh}` : ''}`;
+      const cw = 16 + [...label].length * 9;
+      const cg = s('g', { class: `edge-chip st-${st.cls}`, tabindex: 0 });
+      cg.append(s('title', {}, bridgeTitle(b) + (b.note ? `\n${b.note}` : '')),
+        s('rect', { x: mx - cw / 2, y: my - 10, width: cw, height: 20, rx: 10 }),
+        s('text', { x: mx, y: my + 4, 'text-anchor': 'middle' }, label));
+      chipLayer.append(cg);
+      for (const el of [g, cg]) {
+        el.addEventListener('click', ev => { ev.stopPropagation(); select(b.id); });
+        el.addEventListener('mouseenter', () => focus([g, cg]));
+        el.addEventListener('mouseleave', () => focus(null));
+        mark(b.id, el); tag(b.from, el); tag(b.to, el);
+      }
+    });
+  }
+  svg.append(edgeLayer);
+  for (const ir of IRS.irs) {
+    const { x, y } = pos(ir.id);
+    const [ko, sub] = IR_KO[ir.id] ?? [ir.name, ''];
+    const g = s('g', { class: `node${ir.id === 'spec' ? ' node-spec' : ''}`, tabindex: 0 });
+    g.append(s('title', {}, `${ir.name}\n${ir.note}`),
+      s('rect', { x: x - SNW / 2, y: y - SNH / 2, width: SNW, height: SNH, rx: 9 }),
+      s('text', { class: 'n-title', x, y: y - 3, 'text-anchor': 'middle' }, ko),
+      s('text', { class: 'n-sub', x, y: y + 13, 'text-anchor': 'middle' }, sub));
+    g.addEventListener('click', ev => { ev.stopPropagation(); select(`ir:${ir.id}`); });
+    g.addEventListener('mouseenter', () => focus(byNode.get(ir.id) ?? []));
+    g.addEventListener('mouseleave', () => focus(null));
+    mark(`ir:${ir.id}`, g);
+    svg.append(g);
+  }
+  svg.append(chipLayer);
+  const focus = (els: Element[] | null) => {
+    svg.classList.toggle('focusing', !!els);
+    for (const el of svg.querySelectorAll('.lit')) el.classList.remove('lit');
+    if (els) for (const el of els) el.classList.add('lit');
+  };
+
+  const stats = IRS.stats;
+  box.append(
+    h('div', { class: 'stack-key' },
+      h('span', {}, h('b', {}, `다리 ${IRS.bridges.length}개`), ` · 증명 ${stats.proved ?? 0} · 거짓 ${stats.false ?? 0} · 열림 ${stats.open ?? 0}`,
+        ' · 상태는 Lean이 계산 (정리가 있으면 증명, 부정이 증명되면 거짓, 둘 다 없으면 열림)'),
+      h('span', {}, h('b', {}, '선'), ' ', badge('proved', '✓ 증명'), ' ', badge('false', '✗ 거짓 (반례)'), ' ', badge('unknown', '? 열림'),
+        ' · 칩의 숫자 = 기대는 조건 수 · 점선 화살표는 World를 거치지 않는 다리')),
+    svg);
+  return box;
+}
+
+function renderIrDetail(id: string): boolean {
+  const b = bridgeById.get(id);
+  const ir = id.startsWith('ir:') ? irById.get(id.slice(3)) : undefined;
+  const ref = (r: IrRef | null | undefined) => (r ? leanLink(r.name) : '');
+  if (b) {
+    const st = ST_IR[b.status];
+    const hyp = h('div', { class: 'ev-list' });
+    for (const d of b.hypotheses.decls) hyp.append(leanLink(d));
+    for (const c of b.hypotheses.claims) hyp.append(asmById.has(c) ? idChip(c) : h('span', { class: 'hyp-text' }, c));
+    detail.append(
+      h('div', { class: 'd-kind' }, `다리 · ${b.spine ? 'World를 거침' : 'World를 거치지 않음'}`),
+      h('h3', {}, bridgeTitle(b)),
+      h('div', { class: 'strength' }, h('span', { class: 'k' }, '상태 (Lean 계산)'), badge(st.cls, `${st.mark} ${st.ko}`)),
+      b.note ? h('p', { class: 'sum' }, md(b.note)) : '',
+      h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '명제'), h('div', { class: 'ev-list' }, ref(b.statement))),
+      b.theorem ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '증명'), h('div', { class: 'ev-list' }, ref(b.theorem))) : '',
+      b.negation ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '반박 (부정의 증명)'), h('div', { class: 'ev-list' }, ref(b.negation))) : '',
+      hyp.childElementCount ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '기대는 것'), hyp) : '',
+      evidenceGroups([], [], [], [IRS!.meta.doc]),
+    );
+    return true;
+  }
+  if (ir) {
+    const list = h('div', { class: 'ev-list' });
+    for (const x of IRS!.bridges.filter(x => x.ir === ir.id)) {
+      const st = ST_IR[x.status];
+      list.append(badge(st.cls, `${KIND_KO[x.kind] ?? x.kind} ${st.mark}`, () => select(x.id), bridgeTitle(x)));
+    }
+    detail.append(
+      h('div', { class: 'd-kind' }, `IR · ${({ above: '위', world: 'World', below: '아래' } as Record<string, string>)[ir.level]}`),
+      h('h3', {}, ir.name),
+      ir.note ? h('p', { class: 'sum' }, md(ir.note)) : '',
+      h('div', { class: 'ev-group' }, h('div', { class: 'k' }, 'Lean 정의'), h('div', { class: 'ev-list' }, ...ir.sets.map(r => leanLink(r.name)))),
+      list.childElementCount ? h('div', { class: 'ev-group' }, h('div', { class: 'k' }, '다리'), list) : '',
+    );
+    return true;
+  }
+  return false;
+}
 
 // ---------------------------------------------------------------- layer stack
 
@@ -542,6 +753,12 @@ async function boot() {
     const r = await fetch(`${base}status/fast_optimal_status.json`);
     if (r.ok) S = await r.json();
   } catch { /* optional */ }
+  try {
+    const r = await fetch(`${base}formal/ir.json`);
+    if (r.ok) IRS = await r.json();
+  } catch { /* optional */ }
+  for (const x of IRS?.irs ?? []) irById.set(x.id, x);
+  for (const x of IRS?.bridges ?? []) bridgeById.set(x.id, x);
   for (const x of V.sets) setById.set(x.id, x);
   V.relations.forEach((r, i) => { relById.set(r.id, r); relNo.set(r.id, i + 1); });
   for (const a of V.assumptions) asmById.set(a.id, a);
@@ -549,16 +766,17 @@ async function boot() {
 
   detail = h('aside', { class: 'side-card panel-box' });
   const intro = h('div', { class: 'intro' },
-    h('h1', {}, '층과 관계: 건전성·완전성'),
-    h('p', { class: 'lede' }, '집합 하나가 상자 하나, 두 집합 사이에 증명하거나 반박한 관계 하나가 화살표 하나다. 상자나 화살표를 누르면 오른쪽에 Lean 정리와 조건이 나온다.'));
-  const main = h('div', { class: 'col' }, intro, stackSection(), asmSection());
+    h('h1', {}, 'IR 계층: 건전성·완전성'),
+    h('p', { class: 'lede' }, '배치를 담는 표현(IR)이 상자 하나, 기준 World(Spec)로 가는 다리 정리 하나가 화살표 하나다. 위쪽 IR은 건전해야 쓸모 있고, 아래쪽 IR은 완전해야 쓸모 있다. 누르면 오른쪽에 Lean 정리가 나온다.'));
+  const sets = h('details', { class: 'panel-box more' }, h('summary', {}, '자세히: 집합과 관계 전부 (층별)'), stackSection());
+  const main = h('div', { class: 'col' }, intro, spineSection(), sets, asmSection());
   app.append(header(), h('div', { class: 'page' }, h('div', { class: 'layout' }, main, detail)));
 
   const fromHash = () => {
     const id = decodeURIComponent(location.hash.slice(1));
     if (!id) { renderDetail(); return; }
     const e = epById.get(id);
-    if (relById.has(id) || asmById.has(id) || setById.has(id) || e) select(id, true);
+    if (relById.has(id) || asmById.has(id) || setById.has(id) || bridgeById.has(id) || irById.has(id.replace(/^ir:/, '')) || e) select(id, true);
     else {
       // an interval id `<instance>.<mode>` selects its lower end
       const iv = V.intervals.find(i => `${i.instance}.${i.mode}` === id);
