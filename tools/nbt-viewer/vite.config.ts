@@ -10,11 +10,13 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Two pages: the NBT viewer at `/` and the Lean formalization page at `/formal/`
-      // (docs/formal_site_design.md). Each entry gets its own bundle.
+      // Three pages: the NBT viewer at `/`, the Lean formalization graph at `/formal/` and
+      // the proof-status page at `/status/` (docs/formal_site_design.md). Each entry gets its
+      // own bundle.
       input: {
         main: resolve(__dirname, 'index.html'),
         formal: resolve(__dirname, 'formal/index.html'),
+        status: resolve(__dirname, 'status/index.html'),
       },
     },
   },

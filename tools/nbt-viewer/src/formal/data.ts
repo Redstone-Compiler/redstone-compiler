@@ -48,6 +48,8 @@ export interface FormalData {
   goals: CatalogItem[];
   roadmap: CatalogItem[];
   unproved: CatalogItem[];
+  /** Claims of `formal/site/claims.json` that cite each declaration (resolved by site-export). */
+  claims?: { refs: number; byDecl: Record<string, { id: string; title: string }[]> };
 }
 
 export const PREFIX = 'RedstoneFormal.';

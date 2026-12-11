@@ -10,6 +10,9 @@ between the status markers of docs/fast_optimal_status.md.
     python3 tools/fast_opt_status/run.py --from FILE   # reuse FS_JSON lines, no cargo
     python3 tools/fast_opt_status/run.py --no-doc      # print the table only
 
+Besides the markdown table it writes docs/fast_optimal_status.json (same rows as
+JSON, schema "fast-opt-status/1"), which the /status page of the site reads.
+
 Environment passed through to the bench: FS_ONLY, FS_MODES, FS_MAX_VISITS, FS_UNCAPPED,
 FS_THREADS, FS_S_CAP, FS_S_THREADS, FS_SKIP_GEO, FS_SKIP_S, FS_CHECKER.
 FS_LOCK=<path> runs cargo under the shared CPU lock (flock.py next to it or
@@ -30,6 +33,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "target" / "fast-opt-status"
 DOC = ROOT / "docs" / "fast_optimal_status.md"
+# Machine-readable copy of the same table, read by the /status page
+# (docs/formal_site_design.md section 8). Rewritten together with DOC.
+DOC_JSON = ROOT / "docs" / "fast_optimal_status.json"
 BEGIN = "<!-- status:begin -->"
 END = "<!-- status:end -->"
 
@@ -49,18 +55,18 @@ KNOWN = {
     ("or2", "merged"): dict(opt=4, ev="물리 하한 4 = 배치 (측정)"),
     ("and2", "default"): dict(opt=9, ev="물리 하한 9 (`and2_needs_nine_blocks`, 증명) = 배치 (측정); LRAT `VERIFIED` (검사)"),
     ("and2", "merged"): dict(opt=9, ev="물리 하한 9 (증명) = 배치 (측정); LRAT `VERIFIED` (검사)"),
-    ("nand2", "default"): dict(opt=9, ev="Φ 하한: LRAT `VERIFIED` (검사, `BudgetFaithful` 가정) / 클래스 하한 9; 배치 9 (측정). 물리 최적은 8"),
+    ("nand2", "default"): dict(opt=9, ev="Φ 하한: LRAT `VERIFIED` (검사, `BudgetFaithful` 가정) / 클래스 하한 9; 배치 9 (측정). 물리 최적은 8. SAT 없이: S6 탐색 트리 Lean 검사 `VERIFIED` (`nand9_phiOpt_default`, `search_driver.md` 10.4, 측정), 9칸 증인 `nand9_phiWit_default` (증명)"),
     ("nand2", "merged"): dict(opt=8, ev="물리 하한 8 (`nand2_needs_eight_blocks`, 증명) = 배치 (측정); LRAT `VERIFIED` (검사)"),
-    ("xor2", "default"): dict(opt=20, lower_sat=20, ev="상한: N2 20칸 배치 (`fast_optimal_xor.md`, 측정). 하한: N3 큐브 + N4 위치 분할 UNSAT (`fast_optimal_xor_closed.md`, CaDiCaL 가정, 거울 Φ-닫힘 가정); L0 잎 7,401/7,518 LRAT `VERIFIED` (`xor_split_certificate.md`)"),
-    ("xor2", "merged"): dict(upper=17, lower_sat=14, ev="상한 17 (N2 600 s, 측정). 층+SAT로 14도 120 s 미결 (`fast_optimal_class_cnf.md` 3.1)"),
-    ("xnor2", "default"): dict(ev="상자·최적 기록 없음"),
-    ("xnor2", "merged"): dict(ev="상자·최적 기록 없음"),
+    ("xor2", "default"): dict(opt=20, lower_sat=20, ev="상한: N2 20칸 배치 (`fast_optimal_xor.md`, 측정). 하한: N3 큐브 + N4 위치 분할 UNSAT (`fast_optimal_xor_closed.md`, CaDiCaL 가정, 거울 Φ-닫힘 가정); L0 잎 7,401/7,518 LRAT `VERIFIED` (`xor_split_certificate.md`). SAT 없는 Lean 사슬 ≥ 16: geo-cert2 b16 `VERIFIED` + `phi_cert_bound_default'` (`geometric_network_bound.md` 14.7.2, 측정)"),
+    ("xor2", "merged"): dict(opt=14, ev="상한 14: 병합 Φ 증인 `mx_merged_phi` (`geometric_network_bound.md` 10절, 증명), `xorAuto14_certified` (`survivor_witness.md` 1절). Lean 사슬 하한 14: geo-cert2 병합 b14 `VERIFIED` + `phi_cert2_bound_merged` (14.7.2, 측정)"),
+    ("xnor2", "default"): dict(ev="상자·최적 기록 없음 (하한 16은 G6 일반 목록 규칙, `geometric_network_bound.md` 15.4)"),
+    ("xnor2", "merged"): dict(opt=15, ev="2x6x4 생존 증인 15칸 `xnor15_certified` (`survivor_witness.md` 1절, 증명)"),
     ("half_adder", "default"): dict(upper=37, lower_sat=18, ev="상한 37 (N2, 측정). SAT 하한 18: 층 + 예산 17 UNSAT 5.1 s (`fast_optimal_class_cnf.md` 3.3, CaDiCaL 가정)"),
-    ("half_adder", "merged"): dict(upper=40, ev="상한 40 (`apply_fast_optimal` 60 s, `fast_optimal_a_tier.md` 3.3, 측정)"),
-    ("mux", "default"): dict(opt=18, ev="상한: 층 + 예산 18 배치 18칸 (`fast_optimal_class_cnf.md` 3.3, 측정·시뮬레이터 검증). 하한: 클래스/기하 하한 18"),
-    ("mux", "merged"): dict(ev="3x6x4 기록 없음 (2x6x4에서 프리셋이 20칸, `fast_optimal_a_tier.md` 3.3)"),
+    ("half_adder", "merged"): dict(upper=18, ev="상한 18: `haM18_certified` (`survivor_witness.md` 6.4, 증명; 레버 b가 상자 안쪽이라 자유 핀 Φ 해는 아님). 이전 상한 40 (`apply_fast_optimal` 60 s, `fast_optimal_a_tier.md` 3.3, 측정)"),
+    ("mux", "default"): dict(opt=18, ev="상한: 층 + 예산 18 배치 18칸 (`fast_optimal_class_cnf.md` 3.3, 측정·시뮬레이터 검증); 기본 Φ 증인 `muxD18b_phiAdm` (`survivor_witness.md` 6.3, 증명). 하한: 클래스/기하 하한 18"),
+    ("mux", "merged"): dict(opt=17, ev="3x6x4 생존 증인 17칸 `mux17_certified` (`survivor_witness.md` 1절, 증명)"),
     ("and3", "default"): dict(ev="상자·최적 기록 없음"),
-    ("and3", "merged"): dict(ev="상자·최적 기록 없음"),
+    ("and3", "merged"): dict(opt=12, ev="3x6x4 생존 증인 12칸 `and3_12_certified` (`survivor_witness.md` 1절, 증명)"),
     ("maj3", "default"): dict(ev="상자·최적 기록 없음 (SAT 클래스 하한 22, `geometric_network_bound.md` 3절)"),
     ("maj3", "merged"): dict(ev="상자·최적 기록 없음"),
 }
@@ -245,7 +251,9 @@ def main():
     )
     md = markdown(rs, s3_rows(s3), meta)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "status.json").write_text(json.dumps(dict(meta=meta, rows=rs, s3=s3_rows(s3)), ensure_ascii=False, indent=1))
+    status = json.dumps(dict(schema="fast-opt-status/1", meta=meta, rows=rs, s3=s3_rows(s3)),
+                        ensure_ascii=False, indent=1) + "\n"
+    (OUT / "status.json").write_text(status)
     (OUT / "status.md").write_text(md)
     if a.no_doc:
         print(md)
@@ -253,6 +261,7 @@ def main():
     doc = DOC.read_text()
     i, j = doc.index(BEGIN), doc.index(END)
     DOC.write_text(doc[: i + len(BEGIN)] + "\n" + md + doc[j:])
+    DOC_JSON.write_text(status)
     print(md)
     print(f"updated {DOC.relative_to(ROOT)}", file=sys.stderr)
 

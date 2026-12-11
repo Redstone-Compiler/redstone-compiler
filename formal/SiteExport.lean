@@ -22,9 +22,16 @@ edge through `foo.match_1` still appears as an edge of `foo`.
 unproved list, category overrides). Every declaration name it mentions must exist,
 otherwise the export exits with status 1, like an Audit drift.
 
+`formal/site/claims.json` is the claims catalog of the `/status` page (trust-chain edges,
+assumptions, instances). Every name it lists under `"lean"` must resolve to exactly one
+declaration (its full name, or a unique suffix after a dot); names under `"leanExt"` must
+exist in the imported environment (for example the LRAT checker of the Lean distribution).
+A missing or ambiguous name exits with status 1. The resolved names, with the claims that
+cite them, go into `formal.json` under `claims` so the graph page can link back to `/status/`.
+
 Usage (from `formal/`):
 
-    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH]
+    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH]
 
 It also writes `formal-sources.json` (module name → source text) next to `--out`; the
 page fetches it only when a code view is opened.
@@ -109,13 +116,15 @@ structure Args where
   out : System.FilePath := "site-data/formal.json"
   sha : Option String := none
   catalog : System.FilePath := "site/catalog.json"
+  claims : System.FilePath := "site/claims.json"
 
 def parseArgs : List String → Args → Except String Args
   | [], a => pure a
   | "--out" :: p :: rest, a => parseArgs rest { a with out := p }
   | "--sha" :: s :: rest, a => parseArgs rest { a with sha := some s }
   | "--catalog" :: p :: rest, a => parseArgs rest { a with catalog := p }
-  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH]"
+  | "--claims" :: p :: rest, a => parseArgs rest { a with claims := p }
+  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH]"
 
 /-- Collect user-node dependencies of `e`, following auto-generated constants of our
 modules transitively (their dependencies are charged to the declaration they belong to). -/
@@ -158,6 +167,37 @@ def catalogNames (j : Json) : Array String := Id.run do
   if let .ok (.obj m) := j.getObjVal? "categories" then
     for (k, _) in m.toArray do out := out.push k
   return out
+
+/-- A name the claims catalog cites, with the claim (nearest enclosing object with an `id`)
+that cites it. `ext` marks names under `"leanExt"` (outside `RedstoneFormal`). -/
+structure ClaimRef where
+  claim : String
+  title : String
+  name : String
+  ext : Bool
+
+/-- Every string under a `"lean"` or `"leanExt"` key of the claims catalog. -/
+partial def claimRefs (j : Json) (owner : String × String) (acc : Array ClaimRef) : Array ClaimRef :=
+  match j with
+  | .arr xs => xs.foldl (fun a x => claimRefs x owner a) acc
+  | .obj m =>
+    let owner := match j.getObjValAs? String "id" with
+      | .ok i => (i, (j.getObjValAs? String "title").toOption.getD i)
+      | .error _ => owner
+    m.toArray.foldl (fun a (k, v) =>
+      if k == "lean" || k == "leanExt" then
+        match v with
+        | .arr ns => ns.foldl (fun a n => match n.getStr? with
+            | .ok s => a.push { claim := owner.1, title := owner.2, name := s, ext := k == "leanExt" }
+            | .error _ => a) a
+        | _ => a
+      else claimRefs v owner a) acc
+  | _ => acc
+
+/-- Full names of the nodes that a catalog name denotes: the name itself, or every node
+whose name ends with `.` followed by it. -/
+def resolveClaimName (nodeStrs : Array String) (s : String) : Array String :=
+  nodeStrs.filter fun n => n == s || n.endsWith ("." ++ s)
 
 unsafe def run (args : Args) : IO UInt32 := do
   let t0 ← IO.monoMsNow
@@ -203,6 +243,31 @@ unsafe def run (args : Args) : IO UInt32 := do
     if !isNode s.toName then missing := missing.push s
   if !missing.isEmpty then
     return ← fail s!"{args.catalog} names declarations that do not exist: {missing.toList}"
+  -- claims catalog (/status page): every cited name must resolve to exactly one node
+  let claimsSrc ← IO.FS.readFile args.claims
+  let claimsJ ← match Json.parse claimsSrc with
+    | .ok j => pure j
+    | .error e => do IO.eprintln s!"site-export: {args.claims}: {e}"; return 1
+  let refs := claimRefs claimsJ ("", "") #[]
+  let nodeStrs := nodeNames.map (·.toString)
+  let mut claimProblems : Array String := #[]
+  let mut byDecl : Std.HashMap String (Array Json) := {}
+  for r in refs do
+    if r.ext then
+      if !env.contains r.name.toName then
+        claimProblems := claimProblems.push s!"{r.name} (claim {r.claim}): not in the environment"
+      continue
+    match resolveClaimName nodeStrs r.name with
+    | #[full] =>
+      let entry := Json.mkObj [("id", toJson r.claim), ("title", toJson r.title)]
+      let old := byDecl.getD full #[]
+      unless old.any (fun e => (e.getObjValAs? String "id").toOption == some r.claim) do
+        byDecl := byDecl.insert full (old.push entry)
+    | #[] => claimProblems := claimProblems.push s!"{r.name} (claim {r.claim}): no such declaration"
+    | many =>
+      claimProblems := claimProblems.push s!"{r.name} (claim {r.claim}): ambiguous, qualify it: {many.toList}"
+  if !claimProblems.isEmpty then
+    return ← fail s!"{args.claims}: {claimProblems.size} bad Lean name(s):\n  {"\n  ".intercalate claimProblems.toList}"
   let catOverride : Std.HashMap Name String := Id.run do
     let mut m := {}
     if let .ok (.obj o) := catalog.getObjVal? "categories" then
@@ -300,14 +365,16 @@ unsafe def run (args : Args) : IO UInt32 := do
     ("meta", metaJ), ("stats", stats), ("modules", Json.arr modulesJson),
     ("decls", Json.arr decls),
     ("goals", (catalog.getObjValD "goals")), ("roadmap", (catalog.getObjValD "roadmap")),
-    ("unproved", (catalog.getObjValD "unproved"))]
+    ("unproved", (catalog.getObjValD "unproved")),
+    ("claims", Json.mkObj [("refs", toJson refs.size),
+      ("byDecl", Json.mkObj (byDecl.toList.map fun (k, v) => (k, Json.arr v)))])]
   if let some dir := args.out.parent then IO.FS.createDirAll dir
   IO.FS.writeFile args.out out.compress
   let srcOut := args.out.withFileName "formal-sources.json"
   IO.FS.writeFile srcOut (Json.mkObj sources.toList).compress
   IO.println s!"site-export: {nodeNames.size} decls ({nTheorem} theorems, {nDef} other), \
     {nEdgesType} statement edges, {nEdgesProof} proof edges, sorry {nSorry}, native {nNative}, \
-    audited {nAudited}/{audited.size}, import {tImport - t0} ms, total {tEnd - t0} ms → {args.out}"
+    audited {nAudited}/{audited.size}, claims {refs.size} names ({byDecl.size} decls), import {tImport - t0} ms, total {tEnd - t0} ms → {args.out}"
   if nSorry > 0 || nNative > 0 then
     return ← fail "sorryAx or native evaluation axioms found"
   return 0

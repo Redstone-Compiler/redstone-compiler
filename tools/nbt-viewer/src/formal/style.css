@@ -673,3 +673,41 @@ body.col-resizing .graph { pointer-events: none; }
   .drawer { grid-template-columns: minmax(0, 1fr); }
   .statusbar .status-item:nth-child(3) { display: none; }
 }
+
+/* ------------------------------------------------- shared Graph | Status tabs */
+
+.nav-tabs {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  flex: none;
+}
+.nav-tab {
+  padding: 2px 9px;
+  border-radius: 6px;
+  font: 600 11px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted-fg);
+  text-decoration: none;
+}
+a.nav-tab:hover { color: var(--fg); background: var(--hover); }
+.nav-tab.current { color: var(--fg); background: var(--muted); }
+
+/* Claims of the /status page that cite the selected declaration. */
+.claim-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 10px; }
+.claim-chip {
+  font: 11px var(--mono);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--teal) 40%, transparent);
+  color: var(--teal);
+  text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claim-chip:hover { background: color-mix(in srgb, var(--teal) 12%, transparent); }

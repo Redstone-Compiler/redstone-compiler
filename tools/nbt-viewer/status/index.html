@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Formal Status: proved, measured, argued, assumed</title>
+    <meta name="description" content="What the Redstone Exact placer's fast-optimality track has proved in Lean, what is only measured, argued or assumed, and how far each instance has got." />
+    <script>
+      try {
+        const q = new URLSearchParams(location.search).get('theme');
+        const t = q || localStorage.getItem('formal-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (_) {}
+    </script>
+  </head>
+  <body class="status-page">
+    <div id="app"></div>
+    <script type="module" src="/src/status/main.ts"></script>
+  </body>
+</html>

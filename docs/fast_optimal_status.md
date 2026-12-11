@@ -14,6 +14,7 @@ FS_LOCK="<공유 노트>/cpu.lock" FS_FLOCK=<flock.py> python3 tools/fast_opt_st
 2. 아래 `status:begin`과 `status:end` 사이를 새 표로 바꾼다.
 3. 원자료를 `target/fast-opt-status/{raw.jsonl,status.json,status.md}`에 남긴다.
 4. `git checkout -- test/`로 테스트가 고친 픽스처를 되돌린다.
+5. 같은 표를 `docs/fast_optimal_status.json`(스키마 `fast-opt-status/1`)으로 쓴다. 사이트의 `/status/` 페이지가 이 파일을 읽는다(`docs/formal_site_design.md` 8절).
 
 `--from target/fast-opt-status/raw.jsonl`을 주면 cargo 없이 표만 다시 만든다. `--no-doc`을 주면 문서를 건드리지 않는다.
 
@@ -50,7 +51,7 @@ MUX, AND3, maj3는 건너뛴다(4절 빈틈).
 ## 2. 상태표
 
 <!-- status:begin -->
-측정: 2026-12-08 20:58, `Darwin arm64, load 9.0`, 커밋 `a0623c1`. geo 방문 한도 30000000, S3 노드 상한 2000000. SAT 실행 없음.
+측정: 2026-12-11 21:25, `Darwin arm64, load 4.0`, 커밋 `22fc073`. geo 방문 한도 30000000, S3 노드 상한 2000000. SAT 실행 없음.
 
 | 인스턴스 | 상자 | Φ | 알려진 최적 / 구간 | SAT 없는 최선 하한 | 방법 | 시간 | 틈 | 정적 | geo |
 |---|---|---|---|---|---|---|---|---|---|
@@ -64,41 +65,41 @@ MUX, AND3, maj3는 건너뛴다(4절 빈틈).
 | or2 | 2x4x3 | merged | **4** | 4 | 정적 물리 `blockBoundSupp` | <1 ms | **0 (닫힘)** | 4 | 4 (<1 ms) |
 | and2 | 2x4x3 | default | **9** | 9 | 정적 물리 `blockBoundSupp` | <1 ms | **0 (닫힘)** | 9 | 9 (<1 ms) |
 | and2 | 2x4x3 | merged | **9** | 9 | 정적 물리 `blockBoundSupp` | <1 ms | **0 (닫힘)** | 9 | 9 (<1 ms) |
-| nand2 | 2x4x3 | default | **9** | 9 | geo_bound (G0–G3) | 3 ms | **0 (닫힘)** | 8 | 9 (3 ms) |
+| nand2 | 2x4x3 | default | **9** | 9 | geo_bound (G0–G3) | 4 ms | **0 (닫힘)** | 8 | 9 (4 ms) |
 | nand2 | 2x4x3 | merged | **8** | 8 | 정적 물리 `blockBoundSupp` | <1 ms | **0 (닫힘)** | 8 | 8 (2 ms) |
-| xor2 | 2x6x4 | default | **20** | ≥ 17 | geo_bound (G0–G3) | 57.2 s | 3 | 9 | ≥ 17 (한도, 57.2 s) |
-| xor2 | 2x6x4 | merged | [14, 17] | 14 | geo_bound (G0–G3, D10b) | 26.6 s | 3 | 9 | 14 (26.6 s) |
-| xnor2 | — | default | 모름 | 15 | geo_bound (G0–G3) | 759 ms | — | 11 | 15 (759 ms) |
-| xnor2 | — | merged | 모름 | 15 | geo_bound (G0–G3, D10b) | 6.4 s | — | 11 | 15 (6.4 s) |
-| half_adder | 3x6x4 | default | [18, 37] | 18 | geo_bound (G0–G3) | 219.4 s | 19 | 11 | 18 (219.4 s) |
-| half_adder | 3x6x4 | merged | [?, 40] | ≥ 15 | geo_bound (G0–G3, D10b) | 38.1 s | 25 | 11 | ≥ 15 (한도, 38.1 s) |
-| mux | 3x6x4 | default | **18** | 18 | geo_bound (G0–G3) | 12.0 s | **0 (닫힘)** | 12 | 18 (12.0 s) |
-| mux | 3x6x4 | merged | 모름 | 17 | geo_bound (G0–G3, D10b) | 146.4 s | — | 12 | 17 (146.4 s) |
-| and3 | — | default | 모름 | 13 | geo_bound (G0–G3) | 22 ms | — | 12 | 13 (22 ms) |
-| and3 | — | merged | 모름 | 12 | 정적 물리 `blockBoundSupp` | 4 ms | — | 12 | 12 (4 ms) |
-| maj3 | — | default | 모름 | ≥ 21 | geo_bound (G0–G3) | 67.0 s | — | 12 | ≥ 21 (한도, 67.0 s) |
-| maj3 | — | merged | 모름 | ≥ 18 | geo_bound (G0–G3, D10b) | 61.3 s | — | 12 | ≥ 18 (한도, 61.3 s) |
+| xor2 | 2x6x4 | default | **20** | ≥ 17 | geo_bound (G0–G3) | 46.2 s | 3 | 9 | ≥ 17 (한도, 46.2 s) |
+| xor2 | 2x6x4 | merged | **14** | 14 | geo_bound (G0–G3, D10b) | 27.2 s | **0 (닫힘)** | 9 | 14 (27.2 s) |
+| xnor2 | — | default | 모름 | 16 | geo_bound (G0–G3) | 6.2 s | — | 11 | 16 (6.2 s) |
+| xnor2 | — | merged | **15** | 15 | geo_bound (G0–G3, D10b) | 5.1 s | **0 (닫힘)** | 11 | 15 (5.1 s) |
+| half_adder | 3x6x4 | default | [18, 37] | 18 | geo_bound (G0–G3) | 204.6 s | 19 | 11 | 18 (204.6 s) |
+| half_adder | 3x6x4 | merged | [?, 18] | ≥ 15 | geo_bound (G0–G3, D10b) | 36.4 s | 3 | 11 | ≥ 15 (한도, 36.4 s) |
+| mux | 3x6x4 | default | **18** | 18 | geo_bound (G0–G3) | 9.9 s | **0 (닫힘)** | 12 | 18 (9.9 s) |
+| mux | 3x6x4 | merged | **17** | 17 | geo_bound (G0–G3, D10b) | 124.7 s | **0 (닫힘)** | 12 | 17 (124.7 s) |
+| and3 | — | default | 모름 | 13 | geo_bound (G0–G3) | 17 ms | — | 12 | 13 (17 ms) |
+| and3 | — | merged | **12** | 12 | 정적 물리 `blockBoundSupp` | 5 ms | **0 (닫힘)** | 12 | 12 (5 ms) |
+| maj3 | — | default | 모름 | ≥ 21 | geo_bound (G0–G3) | 54.7 s | — | 12 | ≥ 21 (한도, 54.7 s) |
+| maj3 | — | merged | 모름 | ≥ 18 | geo_bound (G0–G3, D10b) | 57.9 s | — | 12 | ≥ 18 (한도, 57.9 s) |
 
 S3 탐색 (물리 S0, Φ 무관; 예산 = 정적 하한 − 1은 뿌리 `bound` 잎, 예산 = 정적 하한은 첫 실제 탐색):
 
 | 인스턴스 | 예산 | 결과 | 노드 | 탐색 | Lean 검사 |
 |---|---|---|---|---|---|
-| not | 2 | 인증서 | 1 | 1 ms | VERIFIED (1.2 s) |
+| not | 2 | 인증서 | 1 | <1 ms | VERIFIED (1.2 s) |
 | not | 3 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | <1 ms | — |
-| nor2-1x4x2 | 3 | 인증서 | 1 | <1 ms | VERIFIED (20 ms) |
+| nor2-1x4x2 | 3 | 인증서 | 1 | <1 ms | VERIFIED (21 ms) |
 | nor2-1x4x2 | 4 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | <1 ms | — |
-| nor2-2x5x3 | 3 | 인증서 | 1 | <1 ms | VERIFIED (21 ms) |
+| nor2-2x5x3 | 3 | 인증서 | 1 | <1 ms | VERIFIED (19 ms) |
 | nor2-2x5x3 | 4 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | 5 ms | — |
-| or2 | 3 | 인증서 | 1 | <1 ms | VERIFIED (20 ms) |
+| or2 | 3 | 인증서 | 1 | <1 ms | VERIFIED (18 ms) |
 | or2 | 4 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | 3 ms | — |
-| and2 | 8 | 인증서 | 1 | <1 ms | VERIFIED (25 ms) |
-| and2 | 9 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | 59 ms | — |
-| nand2 | 7 | 인증서 | 1 | <1 ms | VERIFIED (20 ms) |
-| nand2 | 8 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | 58 ms | — |
-| xor2 | 8 | 인증서 | 1 | <1 ms | VERIFIED (24 ms) |
-| xor2 | 9 | Cap: 노드 상한 2,000,000 | — | 1.4 s | — |
+| and2 | 8 | 인증서 | 1 | <1 ms | VERIFIED (23 ms) |
+| and2 | 9 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | 61 ms | — |
+| nand2 | 7 | 인증서 | 1 | <1 ms | VERIFIED (19 ms) |
+| nand2 | 8 | Open: 어떤 잎도 닫지 못하는 완전 배정 | — | 60 ms | — |
+| xor2 | 8 | 인증서 | 1 | <1 ms | VERIFIED (23 ms) |
+| xor2 | 9 | Cap: 노드 상한 2,000,000 | — | 1.6 s | — |
 | half_adder | 10 | 인증서 | 1 | <1 ms | VERIFIED (40 ms) |
-| half_adder | 11 | Cap: 노드 상한 2,000,000 | — | 2.2 s | — |
+| half_adder | 11 | Cap: 노드 상한 2,000,000 | — | 2.3 s | — |
 | mux | — | 건너뜀: S driver covers at most 2 inputs | | | |
 
 근거 (행별):
@@ -113,18 +114,18 @@ S3 탐색 (물리 S0, Φ 무관; 예산 = 정적 하한 − 1은 뿌리 `bound` 
 - **or2 / merged**: 최적 — 물리 하한 4 = 배치 (측정). 하한 4 — 증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음).
 - **and2 / default**: 최적 — 물리 하한 9 (`and2_needs_nine_blocks`, 증명) = 배치 (측정); LRAT `VERIFIED` (검사). 하한 9 — 증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음).
 - **and2 / merged**: 최적 — 물리 하한 9 (증명) = 배치 (측정); LRAT `VERIFIED` (검사). 하한 9 — 증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음).
-- **nand2 / default**: 최적 — Φ 하한: LRAT `VERIFIED` (검사, `BudgetFaithful` 가정) / 클래스 하한 9; 배치 9 (측정). 물리 최적은 8. 하한 9 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
+- **nand2 / default**: 최적 — Φ 하한: LRAT `VERIFIED` (검사, `BudgetFaithful` 가정) / 클래스 하한 9; 배치 9 (측정). 물리 최적은 8. SAT 없이: S6 탐색 트리 Lean 검사 `VERIFIED` (`nand9_phiOpt_default`, `search_driver.md` 10.4, 측정), 9칸 증인 `nand9_phiWit_default` (증명). 하한 9 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
 - **nand2 / merged**: 최적 — 물리 하한 8 (`nand2_needs_eight_blocks`, 증명) = 배치 (측정); LRAT `VERIFIED` (검사). 하한 8 — 증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음).
-- **xor2 / default**: 최적 — 상한: N2 20칸 배치 (`fast_optimal_xor.md`, 측정). 하한: N3 큐브 + N4 위치 분할 UNSAT (`fast_optimal_xor_closed.md`, CaDiCaL 가정, 거울 Φ-닫힘 가정); L0 잎 7,401/7,518 LRAT `VERIFIED` (`xor_split_certificate.md`). 하한 ≥ 17 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`) (한도 30,000,022 방문에서 멈춤 (≥)).
-- **xor2 / merged**: 최적 — 상한 17 (N2 600 s, 측정). 층+SAT로 14도 120 s 미결 (`fast_optimal_class_cnf.md` 3.1). 하한 14 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11).
-- **xnor2 / default**: 최적 — 상자·최적 기록 없음. 하한 15 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
-- **xnor2 / merged**: 최적 — 상자·최적 기록 없음. 하한 15 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11).
+- **xor2 / default**: 최적 — 상한: N2 20칸 배치 (`fast_optimal_xor.md`, 측정). 하한: N3 큐브 + N4 위치 분할 UNSAT (`fast_optimal_xor_closed.md`, CaDiCaL 가정, 거울 Φ-닫힘 가정); L0 잎 7,401/7,518 LRAT `VERIFIED` (`xor_split_certificate.md`). SAT 없는 Lean 사슬 ≥ 16: geo-cert2 b16 `VERIFIED` + `phi_cert_bound_default'` (`geometric_network_bound.md` 14.7.2, 측정). 하한 ≥ 17 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`) (한도 30,000,022 방문에서 멈춤 (≥)).
+- **xor2 / merged**: 최적 — 상한 14: 병합 Φ 증인 `mx_merged_phi` (`geometric_network_bound.md` 10절, 증명), `xorAuto14_certified` (`survivor_witness.md` 1절). Lean 사슬 하한 14: geo-cert2 병합 b14 `VERIFIED` + `phi_cert2_bound_merged` (14.7.2, 측정). 하한 14 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11).
+- **xnor2 / default**: 최적 — 상자·최적 기록 없음 (하한 16은 G6 일반 목록 규칙, `geometric_network_bound.md` 15.4). 하한 16 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
+- **xnor2 / merged**: 최적 — 2x6x4 생존 증인 15칸 `xnor15_certified` (`survivor_witness.md` 1절, 증명). 하한 15 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11).
 - **half_adder / default**: 최적 — 상한 37 (N2, 측정). SAT 하한 18: 층 + 예산 17 UNSAT 5.1 s (`fast_optimal_class_cnf.md` 3.3, CaDiCaL 가정). 하한 18 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
-- **half_adder / merged**: 최적 — 상한 40 (`apply_fast_optimal` 60 s, `fast_optimal_a_tier.md` 3.3, 측정). 하한 ≥ 15 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11) (한도 30,000,134 방문에서 멈춤 (≥)).
-- **mux / default**: 최적 — 상한: 층 + 예산 18 배치 18칸 (`fast_optimal_class_cnf.md` 3.3, 측정·시뮬레이터 검증). 하한: 클래스/기하 하한 18. 하한 18 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
-- **mux / merged**: 최적 — 3x6x4 기록 없음 (2x6x4에서 프리셋이 20칸, `fast_optimal_a_tier.md` 3.3). 하한 17 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11).
+- **half_adder / merged**: 최적 — 상한 18: `haM18_certified` (`survivor_witness.md` 6.4, 증명; 레버 b가 상자 안쪽이라 자유 핀 Φ 해는 아님). 이전 상한 40 (`apply_fast_optimal` 60 s, `fast_optimal_a_tier.md` 3.3, 측정). 하한 ≥ 15 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11) (한도 30,000,134 방문에서 멈춤 (≥)).
+- **mux / default**: 최적 — 상한: 층 + 예산 18 배치 18칸 (`fast_optimal_class_cnf.md` 3.3, 측정·시뮬레이터 검증); 기본 Φ 증인 `muxD18b_phiAdm` (`survivor_witness.md` 6.3, 증명). 하한: 클래스/기하 하한 18. 하한 18 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
+- **mux / merged**: 최적 — 3x6x4 생존 증인 17칸 `mux17_certified` (`survivor_witness.md` 1절, 증명). 하한 17 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11).
 - **and3 / default**: 최적 — 상자·최적 기록 없음. 하한 13 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`).
-- **and3 / merged**: 최적 — 상자·최적 기록 없음. 하한 12 — 증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음).
+- **and3 / merged**: 최적 — 3x6x4 생존 증인 12칸 `and3_12_certified` (`survivor_witness.md` 1절, 증명). 하한 12 — 증명 `block_bound_support` (S0, `Staged`, `DustOnSolid`); Φ 해 ⇒ staged S0는 G1 (`GateAcyclic`, 병합은 `Reach15` 가정); 값은 Rust `block_bound` (2입력은 Lean 표와 측정 일치, 3입력은 커널 계산 없음).
 - **maj3 / default**: 최적 — 상자·최적 기록 없음 (SAT 클래스 하한 22, `geometric_network_bound.md` 3절). 하한 ≥ 21 — 증명 `phi_interference_bound_default`(+ XOR2 `phi_xor2_survivor_bound`); 논증: 열거 완전성, Rust 평가기 = Lean `ClassNet` (D1–D9, D11); 가정: Φ의 Lean 옮겨 적기 (`lean_rule_drift`) (한도 30,000,030 방문에서 멈춤 (≥)).
 - **maj3 / merged**: 최적 — 상자·최적 기록 없음. 하한 ≥ 18 — 증명 `phi_interference_bound_merged` (`ClassNetM`, `Reach15`·`GateAcyclic` 가정); 논증: 열거 완전성, Rust 평가기 = Lean (D1–D9, D11) (한도 30,001,451 방문에서 멈춤 (≥)).
 <!-- status:end -->
