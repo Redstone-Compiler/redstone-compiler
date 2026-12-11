@@ -35,9 +35,14 @@ Claim ids: an object's `id`; otherwise a relation `{from, to}` is `<from>~<to>`,
 `{instance, mode}` is `<instance>.<mode>` and its `lower`/`upper` endpoints add `.lo`/`.up`
 (the same convention as `scripts/prepare-status.mjs`).
 
+`ir.json` (next to `--out`, or `--ir PATH`) is the IR spine of `RedstoneFormal.IR.Registry`
+(`docs/ir_hierarchy.md`): IRs with their level and Lean sets, bridges with direction, theorem,
+hypotheses and a status computed here (`irJson`). A missing name, an unguarded theorem or an
+unknown assumption id exits with status 1.
+
 Usage (from `formal/`):
 
-    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH] [--spec PATH]
+    lake exe site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH] [--spec PATH] [--ir PATH]
 
 It also writes `formal-sources.json` (module name → source text) next to `--out`; the
 page fetches it only when a code view is opened.
@@ -124,6 +129,7 @@ structure Args where
   catalog : System.FilePath := "site/catalog.json"
   claims : System.FilePath := "site/claims.json"
   spec : System.FilePath := "../docs/spec_relations.json"
+  ir : Option System.FilePath := none
 
 def parseArgs : List String → Args → Except String Args
   | [], a => pure a
@@ -132,7 +138,8 @@ def parseArgs : List String → Args → Except String Args
   | "--catalog" :: p :: rest, a => parseArgs rest { a with catalog := p }
   | "--claims" :: p :: rest, a => parseArgs rest { a with claims := p }
   | "--spec" :: p :: rest, a => parseArgs rest { a with spec := p }
-  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH] [--spec PATH]"
+  | "--ir" :: p :: rest, a => parseArgs rest { a with ir := some p }
+  | x :: _, _ => throw s!"unknown argument {x}; usage: site-export [--out PATH] [--sha SHA] [--catalog PATH] [--claims PATH] [--spec PATH] [--ir PATH]"
 
 /-- Collect user-node dependencies of `e`, following auto-generated constants of our
 modules transitively (their dependencies are charged to the declaration they belong to). -/
@@ -226,6 +233,96 @@ partial def claimRefs (j : Json) (owner : String × String) (acc : Array ClaimRe
 whose name ends with `.` followed by it. -/
 def resolveClaimName (nodeStrs : Array String) (s : String) : Array String :=
   nodeStrs.filter fun n => n == s || n.endsWith ("." ++ s)
+
+/-- Source path of a module (`formal/...lean`). -/
+def modulePath (m : Name) : String :=
+  "formal/" ++ "/".intercalate (m.components.map (·.toString)) ++ ".lean"
+
+/-- The four rules of the IR spine (`docs/ir_hierarchy.md`). -/
+def irRules : List String := [
+  "Every IR declares its level and one bridge theorem to World: upper IRs decode to Spec members with the same block count; lower IRs receive every Spec member with cost at most its blocks.",
+  "Bridges go through World; there are no lateral bridges.",
+  "Final numbers are reported on Spec only.",
+  "Experimental IRs may exist unbridged but are marked so."]
+
+/--
+`ir.json`: the IR spine of `RedstoneFormal.IR.Registry`. A bridge is `proved` when its `thm`
+exists, is guarded in `Audit.lean` and its statement mentions the bridge's `statement`;
+`false` when the same holds for `neg`; `open` when neither is given. Every name must exist
+and every `hypClaims` id must be an assumption of the claims catalog; otherwise the list of
+problems is returned and the export fails.
+-/
+def irJson (env : Environment) (audited : Std.HashSet Name) (assumptions : Array String)
+    (sha : String) : Json × Array String × (Nat × Nat × Nat) := Id.run do
+  let mut problems : Array String := #[]
+  let declOf (n : Name) : Json :=
+    match moduleOf? env n with
+    | some m => Json.mkObj [("name", toJson n.toString), ("file", toJson (modulePath m)),
+        ("audited", toJson (audited.contains n))]
+    | none => Json.mkObj [("name", toJson n.toString), ("file", Json.null), ("audited", toJson false)]
+  let mut irsJ : Array Json := #[]
+  for ir in RedstoneFormal.IR.irs do
+    for n in ir.sets do
+      unless env.contains n do problems := problems.push s!"IR {ir.id}: set {n} not in the environment"
+    unless env.header.moduleNames.contains ir.module do
+      problems := problems.push s!"IR {ir.id}: module {ir.module} not imported"
+    irsJ := irsJ.push <| Json.mkObj [
+      ("id", toJson ir.id), ("name", toJson ir.name), ("level", toJson ir.level.toString),
+      ("sets", Json.arr (ir.sets.toArray.map declOf)), ("file", toJson (modulePath ir.module)),
+      ("note", toJson ir.note)]
+  let ids := RedstoneFormal.IR.irs.map (·.id)
+  let mut counts : Nat × Nat × Nat := (0, 0, 0)
+  let mut brJ : Array Json := #[]
+  for b in RedstoneFormal.IR.bridges do
+    unless ids.contains b.ir do problems := problems.push s!"bridge {b.id}: unknown IR {b.ir}"
+    unless env.contains b.statement do
+      problems := problems.push s!"bridge {b.id}: statement {b.statement} not in the environment"
+    let check (role : String) (t : Name) : Array String := Id.run do
+      let mut ps := #[]
+      match env.find? t with
+      | none => ps := ps.push s!"bridge {b.id}: {role} {t} not in the environment"
+      | some ci =>
+        unless audited.contains t do ps := ps.push s!"bridge {b.id}: {role} {t} has no Audit.lean guard"
+        unless ci.type.getUsedConstants.contains b.statement do
+          ps := ps.push s!"bridge {b.id}: {role} {t} does not mention {b.statement}"
+      return ps
+    if let some t := b.thm then problems := problems ++ check "theorem" t
+    if let some t := b.neg then problems := problems ++ check "negation" t
+    if b.thm.isSome && b.neg.isSome then
+      problems := problems.push s!"bridge {b.id}: both a proof and a refutation"
+    let status := if b.thm.isSome then "proved" else if b.neg.isSome then "false" else "open"
+    counts := match status with
+      | "proved" => (counts.1 + 1, counts.2.1, counts.2.2)
+      | "false" => (counts.1, counts.2.1 + 1, counts.2.2)
+      | _ => (counts.1, counts.2.1, counts.2.2 + 1)
+    for n in b.alsoBy ++ b.hypDecls do
+      unless env.contains n do problems := problems.push s!"bridge {b.id}: {n} not in the environment"
+    for c in b.hypClaims do
+      unless assumptions.contains c do problems := problems.push s!"bridge {b.id}: unknown assumption id {c}"
+    unless b.target == "spec" || ids.contains b.target do
+      problems := problems.push s!"bridge {b.id}: unknown target {b.target}"
+    if b.spine != (b.target == "spec") then
+      problems := problems.push s!"bridge {b.id}: spine bridges end at spec, others do not"
+    let (frm, to) := if b.dir == "down" then (b.ir, b.target) else (b.target, b.ir)
+    brJ := brJ.push <| Json.mkObj [
+      ("id", toJson b.id), ("ir", toJson b.ir), ("from", toJson frm), ("to", toJson to),
+      ("direction", toJson b.dir), ("kind", toJson b.kind), ("spine", toJson b.spine),
+      ("statement", declOf b.statement), ("args", toJson b.args),
+      ("theorem", match b.thm with | some t => declOf t | none => Json.null),
+      ("negation", match b.neg with | some t => declOf t | none => Json.null),
+      ("alsoBy", Json.arr (b.alsoBy.toArray.map declOf)),
+      ("hypotheses", Json.mkObj [
+        ("decls", Json.arr (b.hypDecls.toArray.map (toJson ·.toString))),
+        ("claims", toJson b.hypClaims)]),
+      ("status", toJson status), ("affects", toJson b.affects), ("note", toJson b.note)]
+  let out := Json.mkObj [
+    ("meta", Json.mkObj [("sha", toJson sha), ("schema", toJson "ir-spine/1"),
+      ("doc", toJson "docs/ir_hierarchy.md"), ("registry", toJson "formal/RedstoneFormal/IR/Registry.lean")]),
+    ("levels", toJson ["above", "world", "below"]), ("hub", toJson "spec"),
+    ("rules", toJson irRules), ("irs", Json.arr irsJ), ("bridges", Json.arr brJ),
+    ("stats", Json.mkObj [("proved", toJson counts.1), ("false", toJson counts.2.1),
+      ("open", toJson counts.2.2)])]
+  return (out, problems, counts)
 
 unsafe def run (args : Args) : IO UInt32 := do
   let t0 ← IO.monoMsNow
@@ -410,6 +507,18 @@ unsafe def run (args : Args) : IO UInt32 := do
   IO.FS.writeFile args.out out.compress
   let srcOut := args.out.withFileName "formal-sources.json"
   IO.FS.writeFile srcOut (Json.mkObj sources.toList).compress
+  -- IR spine (`ir.json`)
+  let assumptionIds : Array String := match claimsJ.getObjVal? "assumptions" with
+    | .ok (.arr xs) => xs.filterMap fun a => (a.getObjValAs? String "id").toOption
+    | _ => #[]
+  let (irOut, irProblems, (nProved, nFalse, nOpen)) := irJson env audited assumptionIds sha
+  if !irProblems.isEmpty then
+    return ← fail s!"IR registry: {irProblems.size} problem(s):\n  {"\n  ".intercalate irProblems.toList}"
+  let irPath := args.ir.getD (args.out.withFileName "ir.json")
+  if let some dir := irPath.parent then IO.FS.createDirAll dir
+  IO.FS.writeFile irPath irOut.pretty
+  IO.println s!"site-export: IR spine {RedstoneFormal.IR.irs.length} IRs, \
+    {RedstoneFormal.IR.bridges.length} bridges (proved {nProved}, false {nFalse}, open {nOpen}) → {irPath}"
   IO.println s!"site-export: {nodeNames.size} decls ({nTheorem} theorems, {nDef} other), \
     {nEdgesType} statement edges, {nEdgesProof} proof edges, sorry {nSorry}, native {nNative}, \
     audited {nAudited}/{audited.size}, claims {refs.size} names ({byDecl.size} decls), import {tImport - t0} ms, total {tEnd - t0} ms → {args.out}"

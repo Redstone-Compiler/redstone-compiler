@@ -67,6 +67,7 @@ import RedstoneFormal.Domain.GeoCertExamples
 import RedstoneFormal.Domain.GeoCert2Tight
 import RedstoneFormal.Domain.GeoCert2
 import RedstoneFormal.SpecIntervals
+import RedstoneFormal.IR.Registry
 
 /-!
 # Axiom audit
@@ -3486,3 +3487,74 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.xor2_phi_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.xor2_phi_lower
+
+/-! ### The IR spine (`IR/*.lean`, `docs/ir_hierarchy.md`) -/
+
+/-- info: 'RedstoneFormal.IR.Sound.upper' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.Sound.upper
+
+/-- info: 'RedstoneFormal.IR.Sound.optComplete' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.Sound.optComplete
+
+/-- info: 'RedstoneFormal.IR.OptComplete.lower' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.OptComplete.lower
+
+/-- info: 'RedstoneFormal.IR.Contains.none' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.Contains.none
+
+/-- info: 'RedstoneFormal.IR.Projects.transfers' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.Projects.transfers
+
+/-- info: 'RedstoneFormal.IR.Transfers.upTo' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.Transfers.upTo
+
+/-- info: 'RedstoneFormal.IR.not_lowerBound' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.not_lowerBound
+
+/-- info: 'RedstoneFormal.IR.phi_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phi_sound
+
+/-- info: 'RedstoneFormal.IR.phi_default_complete_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phi_default_complete_false
+
+/-- info: 'RedstoneFormal.IR.phi_default_optComplete_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phi_default_optComplete_false
+
+/-- info: 'RedstoneFormal.IR.phi_anyPins_complete_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phi_anyPins_complete_false
+
+/-- info: 'RedstoneFormal.IR.cnf_refutes_phiInst' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.cnf_refutes_phiInst
+
+/-- info: 'RedstoneFormal.IR.spec_none_of_cnf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.spec_none_of_cnf
+
+/-- info: 'RedstoneFormal.IR.realizes_contains' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.realizes_contains
+
+/-- info: 'RedstoneFormal.IR.witness_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.witness_sound
+
+/-- info: 'RedstoneFormal.IR.searchTree_transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.searchTree_transfer
+
+/-- info: 'RedstoneFormal.IR.checkS3_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.checkS3_spec
+
+/-- info: 'RedstoneFormal.IR.checkFast_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.checkFast_spec
+
+/-- info: 'RedstoneFormal.IR.exactLayout_contains_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.exactLayout_contains_false
+
+/-- info: 'RedstoneFormal.IR.s5Tree_transfer_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.s5Tree_transfer_false
+
+/-- info: 'RedstoneFormal.IR.staticBound_projects' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.staticBound_projects
+
+/-- info: 'RedstoneFormal.IR.classNetM_full_transfers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.classNetM_full_transfers
+
+/-- info: 'RedstoneFormal.IR.classNet_default_transfers_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.classNet_default_transfers_false
