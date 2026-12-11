@@ -63,6 +63,7 @@ import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.GeoMergedNet
 import RedstoneFormal.Domain.GeoTightMerged
 import RedstoneFormal.Domain.SurvivorWitness
+import RedstoneFormal.Domain.SurvivorWitnessPhi
 import RedstoneFormal.Domain.GeoCert
 import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples

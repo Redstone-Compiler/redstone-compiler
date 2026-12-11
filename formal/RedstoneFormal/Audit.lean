@@ -61,6 +61,7 @@ import RedstoneFormal.TreeLibraryPhi
 import RedstoneFormal.SearchCheckS5
 import RedstoneFormal.SearchCheckFastS5
 import RedstoneFormal.Domain.SurvivorWitness
+import RedstoneFormal.Domain.SurvivorWitnessPhi
 import RedstoneFormal.Domain.GeoCertBound
 import RedstoneFormal.Domain.GeoCertExamples
 import RedstoneFormal.Domain.GeoCert2Tight
@@ -3024,6 +3025,43 @@ info: 'RedstoneFormal.Domain.SurvivorWitness.Wit.certified_of_check' depends on 
 
 /-- info: 'RedstoneFormal.Domain.SurvivorWitness.xorAuto14_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Domain.SurvivorWitness.xorAuto14_certified
+
+/-! ## Track W2: dust wires and default-Φ survivor witnesses (`Domain/SurvivorWitness.lean`, `Domain/SurvivorWitnessPhi.lean`) -/
+
+/--
+info: 'RedstoneFormal.Domain.SurvivorWitness.WitL.certified_of_check' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.SurvivorWitness.WitL.certified_of_check
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.wireInv_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.wireInv_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitness.wireInv_needs_levels' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Domain.SurvivorWitness.wireInv_needs_levels
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitnessPhi.muxD18_same' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.SurvivorWitnessPhi.muxD18_same
+
+/--
+info: 'RedstoneFormal.Domain.SurvivorWitnessPhi.muxD18_phiWit_fails' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms Domain.SurvivorWitnessPhi.muxD18_phiWit_fails
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitnessPhi.muxD18b_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitnessPhi.muxD18b_certified
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitnessPhi.muxD18b_same' does not depend on any axioms -/
+#guard_msgs in #print axioms Domain.SurvivorWitnessPhi.muxD18b_same
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitnessPhi.muxD18b_phiWit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitnessPhi.muxD18b_phiWit
+
+/-- info: 'RedstoneFormal.Domain.SurvivorWitnessPhi.muxD18b_phiAdm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Domain.SurvivorWitnessPhi.muxD18b_phiAdm
 /-! ## Track G-cert: class-network bound certificates (`Domain/GeoCert.lean`, `Domain/GeoCertBound.lean`) -/
 
 /-- info: 'RedstoneFormal.Domain.GeoCert.rawRk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
