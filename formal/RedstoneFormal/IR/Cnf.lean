@@ -10,8 +10,11 @@ Lean is `CnfGround.PhiInst d.inst fl` (default-mode `PhiSol` with the signal voc
 
 * Down (model → `Spec` member): no Lean decoder from valuations to worlds. A SAT model reaches
   `Spec` only after it is re-checked as a witness (`IR.Witness`).
-* From `World` (an LRAT refutation is a `Spec` refutation): **open**. The missing piece is
-  `CnfOptComplete P I d`; `spec_none_of_cnf` shows it suffices. In the default mode it is
+* From `World` (an LRAT refutation is a `Spec` refutation): **open** for every dump. The
+  missing piece is `CnfDumpOptComplete P d`, stated for the instance `dumpInstance d.inst`
+  read off the dump (box, inputs, output truth tables); `spec_none_of_cnf_dump` shows it
+  suffices. (`CnfOptComplete P I d` leaves `I` unrelated to the dump and is kept only as the
+  general form.) In the default mode it is
   expected false (World → default Φ is false, `IR.phi_default_complete_false`).
 * Not a spine bridge (CNF → Φ, inside the upper levels): `cnf_refutes_phiInst`, a wrapper of
   `CnfGround.no_phiInst_of_lrat` (V-CNF).
@@ -51,5 +54,26 @@ theorem spec_none_of_cnf {P : PinRule} {I : Instance} {d : CnfGround.Dump}
   obtain ⟨κ, hκ, hcost⟩ := hc w hw
   exact cnf_refutes_phiInst h CnfGround.flags0
     ⟨κ, hκ, fun b' hb' => by rw [hb] at hb'; cases hb'; omega⟩
+
+/-- The class of output `o` of a dump (as in `Inst.pins`). -/
+def dumpOutClass (D : CnfGround.Inst) (o : Nat) : Nat :=
+  ((D.outputClass.find? (·.1 == o)).map (·.2)).getD 0
+
+/-- **The instance a dump describes**: its box, one input per input class, and the output
+truth tables read off the `on` table (case `x` is input number `x`, the dump's case order). -/
+def dumpInstance (D : CnfGround.Inst) : Instance :=
+  ⟨⟨D.W, D.L, D.H⟩, D.inputClass.length,
+    (List.range D.outputs).map fun o x => D.onCase (dumpOutClass D o) x⟩
+
+/-- **World → CNF for the dump's own instance** (open): every `Spec P` member of
+`dumpInstance d.inst` is matched by a Kind assignment of the dump's Φ that costs no more. -/
+def CnfDumpOptComplete (P : PinRule) (d : CnfGround.Dump) : Prop :=
+  CnfOptComplete P (dumpInstance d.inst) d
+
+/-- `spec_none_of_cnf` for the dump's own instance. -/
+theorem spec_none_of_cnf_dump {P : PinRule} {d : CnfGround.Dump} (hc : CnfDumpOptComplete P d)
+    (h : CnfRefutes d) {b : Nat} (hb : d.inst.maxBlocks = some b) :
+    SpecNoneWithin P (dumpInstance d.inst) b :=
+  spec_none_of_cnf hc h hb
 
 end RedstoneFormal.IR

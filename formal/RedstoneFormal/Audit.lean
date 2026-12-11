@@ -3558,3 +3558,35 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.IR.classNet_default_transfers_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.IR.classNet_default_transfers_false
+
+/-! #### IR spine revision: solver-set Φ bridges, `ContainsUpTo`, dump instance, NAND2 netlist class bound -/
+
+/-- info: 'RedstoneFormal.IR.Contains.upTo' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.Contains.upTo
+
+/-- info: 'RedstoneFormal.IR.ContainsUpTo.none' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.ContainsUpTo.none
+
+/-- info: 'RedstoneFormal.IR.reachConfig_default' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.IR.reachConfig_default
+
+/-- info: 'RedstoneFormal.IR.phiAdm_of_solver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phiAdm_of_solver
+
+/-- info: 'RedstoneFormal.IR.phiSolver_default_complete_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phiSolver_default_complete_false
+
+/-- info: 'RedstoneFormal.IR.phiSolver_default_optComplete_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phiSolver_default_optComplete_false
+
+/-- info: 'RedstoneFormal.IR.phiSolver_anyPins_complete_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.phiSolver_anyPins_complete_false
+
+/-- info: 'RedstoneFormal.IR.exactLayout_containsUpTo_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.exactLayout_containsUpTo_false
+
+/-- info: 'RedstoneFormal.IR.spec_none_of_cnf_dump' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.spec_none_of_cnf_dump
+
+/-- info: 'RedstoneFormal.IR.classNetDefault_nand2_false' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.classNetDefault_nand2_false

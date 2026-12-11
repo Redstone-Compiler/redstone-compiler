@@ -52,4 +52,26 @@ theorem classNet_default_transfers_false (vocab : Instance → Nat → Prop)
   have h8 := nand8_spec.2
   omega
 
+/-- The netlist vocabulary of NAND2 (`geo_bound`, `GeoCert`), as a constant vocabulary. -/
+def nand2NetlistVocab : Instance → Nat → Prop := fun _ x => x ∈ [0, 10, 12, 5, 3, 8, 7]
+
+/-- **World → default class networks of NAND2 2x4x3 with its netlist vocabulary.** -/
+def ClassNetDefaultNand2Transfers : Prop :=
+  ∀ P : PinRule, TransfersUpTo P (ttInst nand8Box 2 [7])
+    (ClassNet (defaultProblem nand2NetlistVocab (ttInst nand8Box 2 [7])))
+    (fun net => (defaultProblem nand2NetlistVocab (ttInst nand8Box 2 [7])).inputs.length + cost net) 30
+
+/-- **False**: the class bound 9 of NAND2 does not transfer; the 8-block NAND is a `Spec` member. -/
+theorem classNetDefault_nand2_false : ¬ ClassNetDefaultNand2Transfers := by
+  intro h
+  have hM : Matches Examples.nand2_default_b9_inst
+      (defaultProblem nand2NetlistVocab (ttInst nand8Box 2 [7])) :=
+    ⟨by show 2 ^ 2 = 4; rfl, by show (List.range 2).map (Spec.inMask 2) = [10, 12]; decide +kernel,
+      by show outMasks (ttInst nand8Box 2 [7]) = [7]; decide +kernel, rfl, fun _ hx => hx⟩
+  have h9 := h phiPins 9 (by decide) (fun _ hn => Examples.nand2_default_b9_bound hM hn) _
+    nand8_spec.1
+  change _ ≤ blocks nand8World nand8Box.cells at h9
+  have h8 := nand8_spec.2
+  omega
+
 end RedstoneFormal.IR

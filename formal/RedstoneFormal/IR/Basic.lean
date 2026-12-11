@@ -10,8 +10,9 @@ Every representation (IR) of a layout sits at one of three levels around the hub
   The bridge goes **down**: a solution decodes to a `Spec` member with the same block count
   (`Sound`). The reverse (`Complete`, `OptComplete`) is what a lower bound proved on the IR
   would need to become a `Spec` bound.
-* `world`: sets of worlds and search states over worlds. The bridge is containment
-  (`Contains`): every `Spec` member is in the set, so refuting the set refutes `Spec`.
+* `world`: sets of worlds (search trees are proof formats of these sets). The bridge is
+  containment (`Contains`), or containment up to cost (`ContainsUpTo`): every `Spec` member is
+  matched by a member of the set that is no larger, so refuting the set refutes `Spec`.
 * `below`: coarser than a world (class networks, count summaries). Used for lower bounds.
   The bridge comes **from** `World`: a bound valid on every object of the IR is a `Spec`
   lower bound (`Transfers`, `TransfersUpTo`, `LowerBound`); the projection form `Projects`
@@ -60,6 +61,11 @@ def OptComplete (sol : X → Prop) (cost : X → Nat) : Prop :=
 def Contains (S : World → Prop) : Prop :=
   ∀ w, Spec P I w → S w
 
+/-- **World-level set, bridge up to cost.** Every `Spec` member is matched by a member of the
+set with at most as many blocks. This is what a refutation of the set within a budget needs. -/
+def ContainsUpTo (S : World → Prop) : Prop :=
+  ∀ w, Spec P I w → ∃ w', S w' ∧ blocks w' I.box.cells ≤ blocks w I.box.cells
+
 /-- `L` is a `Spec` lower bound. -/
 def LowerBound (L : Nat) : Prop :=
   ∀ w, Spec P I w → L ≤ blocks w I.box.cells
@@ -107,6 +113,17 @@ theorem OptComplete.lower {sol : X → Prop} {cost : X → Nat} (h : OptComplete
 theorem Contains.none {S : World → Prop} (h : Contains P I S) {b : Nat}
     (hno : ¬ ∃ w, S w ∧ blocks w I.box.cells ≤ b) : SpecNoneWithin P I b :=
   fun ⟨w, hw, hb⟩ => hno ⟨w, h w hw, hb⟩
+
+/-- Containment gives containment up to cost. -/
+theorem Contains.upTo {S : World → Prop} (h : Contains P I S) : ContainsUpTo P I S :=
+  fun w hw => ⟨w, h w hw, Nat.le_refl _⟩
+
+/-- Refuting a set that contains `Spec` up to cost refutes `Spec`. -/
+theorem ContainsUpTo.none {S : World → Prop} (h : ContainsUpTo P I S) {b : Nat}
+    (hno : ¬ ∃ w, S w ∧ blocks w I.box.cells ≤ b) : SpecNoneWithin P I b := by
+  rintro ⟨w, hw, hb⟩
+  obtain ⟨w', hs, hle⟩ := h w hw
+  exact hno ⟨w', hs, Nat.le_trans hle hb⟩
 
 /-- The projection form implies the transfer form. -/
 theorem Projects.transfers {valid : Y → Prop} {cost : Y → Nat} (h : Projects P I valid cost) :
