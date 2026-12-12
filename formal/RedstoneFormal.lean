@@ -103,3 +103,5 @@ import RedstoneFormal.IR.Registry
 import RedstoneFormal.SpecCert
 import RedstoneFormal.SearchAnytime
 import RedstoneFormal.SpecAnytime
+import RedstoneFormal.Domain.WireBound
+import RedstoneFormal.SpecWire
