@@ -69,3 +69,8 @@ root = "GeoCert2Check"
 [[lean_exe]]
 name = "anytime-check"
 root = "AnytimeCheck"
+
+# Pinned S0 layouts, with state and stage hints.
+[[lean_exe]]
+name = "spec-at-check"
+root = "SpecAtMain"

@@ -74,6 +74,7 @@ import RedstoneFormal.SpecAnytime
 import RedstoneFormal.Domain.WireBound
 import RedstoneFormal.SpecWire
 import RedstoneFormal.SpecWireInst
+import RedstoneFormal.SpecAtCheck
 
 /-!
 # Axiom audit
@@ -4258,3 +4259,17 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.WireInst.pfDecVoxel_2254.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecVoxel_2254.wire
+
+/-! ### Pinned S0 certificates -/
+
+/-- info: 'RedstoneFormal.Spec.Pinned.nearby_of_feed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.nearby_of_feed
+
+/-- info: 'RedstoneFormal.Spec.Pinned.stageOK_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.stageOK_sound
+
+/-- info: 'RedstoneFormal.Spec.Pinned.mountOK_sound' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.mountOK_sound
+
+/-- info: 'RedstoneFormal.Spec.Pinned.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.check_sound
