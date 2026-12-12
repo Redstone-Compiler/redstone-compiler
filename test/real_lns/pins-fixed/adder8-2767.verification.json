@@ -1,5 +1,5 @@
 {
-  "blocks": 2581,
+  "blocks": 2767,
   "box": [
     25,
     180,
@@ -58,8 +58,50 @@
     "b_6",
     "b_7"
   ],
-  "nbt": "test/real_lns/pins-strict/adder8-2581.nbt",
-  "nbt_fnv1a64": "632478aa99c0fb58",
+  "isolated_adder_pairs": [
+    [
+      [
+        63,
+        60
+      ],
+      [
+        93,
+        162
+      ]
+    ],
+    [
+      [
+        187,
+        59
+      ],
+      [
+        75,
+        191
+      ]
+    ],
+    [
+      [
+        244,
+        255
+      ],
+      [
+        222,
+        175
+      ]
+    ],
+    [
+      [
+        252,
+        248
+      ],
+      [
+        139,
+        127
+      ]
+    ]
+  ],
+  "nbt": "test/real_lns/pins-fixed/adder8-2767.nbt",
+  "nbt_fnv1a64": "f9b5fbeefed444c5",
   "nbt_roundtrip": true,
   "new_unsupported_blocks": 0,
   "outputs": [
@@ -75,9 +117,16 @@
   ],
   "passed": true,
   "protocol": "adder_nbt verify (8 bit): 289 fresh static cases (33 directed + 256 seeded random) + the same 289 as one continuous walk (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "sampled_walks": {
+    "first_failure": null,
+    "passed": true,
+    "seed_hex": "adda8f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
   "source": "test/alu_display/nbt/alu-display-adder8-verified.nbt",
   "spec_facts": {
-    "blocks": 2581,
+    "blocks": 2767,
     "gate_acyclic": true,
     "unmounted_levers": 16,
     "unsupported_signal": 0
@@ -87,5 +136,5 @@
   "transitions": "Walk",
   "unsupported_blocks": 16,
   "unsupported_blocks_in_source": 16,
-  "verification_ms": 73086
+  "verification_ms": 114541
 }

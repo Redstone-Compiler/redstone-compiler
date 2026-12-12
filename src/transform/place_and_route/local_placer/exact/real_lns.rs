@@ -10,7 +10,8 @@
 //! the edited world, written to NBT bytes and read back, passes the circuit's
 //! own original verification protocol (every static case, every transition the
 //! original checked, torch burnout after every drive) and the edit makes no
-//! block newly unsupported. Cheap filters (static cases in most-recently-failed
+//! block newly unsupported. For adder8 we additionally check four known
+//! failing transitions on fresh simulators. Cheap filters (static cases in most-recently-failed
 //! order, known killer transitions) only decide which candidates reach that
 //! full check; they never accept anything.
 //!
@@ -25,7 +26,8 @@
 //!   `target/real-lns/`.
 //! * `real_lns_verify` / `real_lns_contract`: re-verify a saved NBT (with the
 //!   contract clauses; `RL_EXHAUSTIVE=1` adds every input pair of the adders)
-//!   / check only the contract.
+//!   / check only the contract. RL_WALK_STEPS=N adds 20 seeded walks of N
+//!   drives to the saved 8-bit adder verification.
 //! * `real_lns_dump`: ASCII layers of a layout (`RL_DUMP`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -336,16 +338,7 @@ fn adder_all_cases(c: &Circuit) -> Option<Circuit> {
     all.expected.clear();
     for a in 0..1usize << width {
         for b in 0..1usize << width {
-            let case = c.input_names.iter().enumerate().fold(0u64, |acc, (i, n)| {
-                let bit = match suffix(n, "a") {
-                    Some(k) => a >> k & 1,
-                    None => b >> suffix(n, "b").unwrap() & 1,
-                };
-                acc | ((bit as u64) << i)
-            });
-            let want = c.outputs.iter().enumerate().fold(0u64, |acc, (j, (n, _))| {
-                acc | ((((a + b) >> suffix(n, "sum").unwrap()) & 1) as u64) << j
-            });
+            let (case, want) = c.operand_words(a, b);
             all.cases.push(case);
             all.expected.push(want);
         }
@@ -490,6 +483,8 @@ pub(crate) enum Fail {
     Static(usize),
     /// Ordered pair of case indices (or a walk position `(i, i)`).
     Transition(usize, usize),
+    /// Index into ADDER8_REGRESSIONS, independent of the static case array.
+    AdderPair(usize),
 }
 
 impl Circuit {
@@ -508,7 +503,10 @@ impl Circuit {
     }
 
     fn drive(&self, sim: &mut Simulator, case: usize) -> bool {
-        let v = self.cases[case];
+        self.drive_word(sim, self.cases[case])
+    }
+
+    fn drive_word(&self, sim: &mut Simulator, v: u64) -> bool {
         let states = self
             .inputs
             .iter()
@@ -520,7 +518,10 @@ impl Circuit {
     }
 
     fn outputs_ok(&self, sim: &Simulator, case: usize, torches: &[Position]) -> bool {
-        let want = self.expected[case];
+        self.word_ok(sim, self.expected[case], torches)
+    }
+
+    fn word_ok(&self, sim: &Simulator, want: u64, torches: &[Position]) -> bool {
         self.outputs
             .iter()
             .enumerate()
@@ -594,7 +595,62 @@ impl Circuit {
         Ok(())
     }
 
-    /// The complete original protocol on `world`.
+    /// Input word and expected output word of the adder for operands `a`, `b`.
+    fn operand_words(&self, a: usize, b: usize) -> (u64, u64) {
+        let word = self
+            .input_names
+            .iter()
+            .enumerate()
+            .fold(0u64, |acc, (i, n)| {
+                let bit = match suffix(n, "a") {
+                    Some(k) => a >> k & 1,
+                    None => b >> suffix(n, "b").unwrap() & 1,
+                };
+                acc | ((bit as u64) << i)
+            });
+        let want = self
+            .outputs
+            .iter()
+            .enumerate()
+            .fold(0u64, |acc, (j, (n, _))| {
+                acc | ((((a + b) >> suffix(n, "sum").unwrap()) & 1) as u64) << j
+            });
+        (word, want)
+    }
+
+    /// One isolated operand transition on a fresh simulator: drive `prev`,
+    /// check, idle, drive `cur`, check.
+    fn operand_pair(
+        &self,
+        world: &World,
+        torches: &[Position],
+        prev: (usize, usize),
+        cur: (usize, usize),
+    ) -> bool {
+        let Some(mut sim) = self.fresh(world) else {
+            return false;
+        };
+        let (w0, e0) = self.operand_words(prev.0, prev.1);
+        let (w1, e1) = self.operand_words(cur.0, cur.1);
+        self.drive_word(&mut sim, w0)
+            && self.word_ok(&sim, e0, torches)
+            && sim.advance_idle_cycles(self.idle).is_ok()
+            && self.drive_word(&mut sim, w1)
+            && self.word_ok(&sim, e1, torches)
+    }
+
+    fn adder8_regressions(&self, world: &World, torches: &[Position]) -> Result<(), Fail> {
+        if self.name == "adder8" {
+            for (i, &(prev, cur)) in ADDER8_REGRESSIONS.iter().enumerate() {
+                if !self.operand_pair(world, torches, prev, cur) {
+                    return Err(Fail::AdderPair(i));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Original protocol plus isolated regressions on the eight-bit adder.
     pub(crate) fn full(&self, world: &World) -> Result<(), Fail> {
         let torches = torch_positions(world);
         let bad = (0..self.cases.len())
@@ -603,7 +659,8 @@ impl Circuit {
         if let Some(c) = bad {
             return Err(Fail::Static(c));
         }
-        self.transitions(world, &torches)
+        self.transitions(world, &torches)?;
+        self.adder8_regressions(world, &torches)
     }
 
     fn base_unsupported(&self) -> HashSet<Position> {
@@ -3635,7 +3692,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                                 hints.killers.truncate(12);
                             }
                         }
-                        Fail::Settle => {}
+                        Fail::AdderPair(_) | Fail::Settle => {}
                     }
                 }
             }
@@ -3790,6 +3847,44 @@ fn load_into(c: &mut Circuit, path: &Path) -> eyre::Result<()> {
     Ok(())
 }
 
+// A 289-case walk missed these transitions on the 2581-, 2765- and
+// 2643-block candidates. Exercise them on every accepted eight-bit move.
+const ADDER8_REGRESSIONS: [((usize, usize), (usize, usize)); 4] = [
+    ((63, 60), (93, 162)),
+    ((187, 59), (75, 191)),
+    ((244, 255), (222, 175)),
+    ((252, 248), (139, 127)),
+];
+
+/// An additional sample for saved files. Index the first failing walk in seed
+/// order, independent of how rayon schedules the simulators.
+fn sampled_walks(c: &Circuit, world: &World, steps: usize) -> serde_json::Value {
+    const SEED: u64 = 0xadda_8f00_deca_2026;
+    const WALKS: usize = 20;
+    let torches = torch_positions(world);
+    let failure = (0..WALKS).into_par_iter().find_map_first(|walk| {
+        let mut rng = StdRng::seed_from_u64(SEED + walk as u64);
+        let Some(mut sim) = c.fresh(world) else {
+            return Some(json!({"walk": walk, "error": "settle"}));
+        };
+        let mut prev = None;
+        for step in 0..steps {
+            let cur = (rng.gen_range(0..256usize), rng.gen_range(0..256usize));
+            let (word, want) = c.operand_words(cur.0, cur.1);
+            if sim.advance_idle_cycles(c.idle).is_err()
+                || !c.drive_word(&mut sim, word)
+                || !c.word_ok(&sim, want, &torches)
+            {
+                return Some(json!({"walk": walk, "step": step, "prev": prev, "cur": cur}));
+            }
+            prev = Some(cur);
+        }
+        None
+    });
+    json!({"seed_hex": format!("{SEED:016x}"), "walks": WALKS, "steps_per_walk": steps,
+           "passed": failure.is_none(), "first_failure": failure})
+}
+
 /// Independent re-verification of a saved NBT with the circuit's protocol.
 pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json::Value> {
     let t0 = Instant::now();
@@ -3830,9 +3925,25 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     let exhaustive_ok = exhaustive
         .as_ref()
         .is_none_or(|v| v["passed"] == json!(true));
+    let walks = if c.name == "adder8" {
+        match std::env::var("RL_WALK_STEPS") {
+            Ok(s) => {
+                let steps = s.parse::<usize>()?;
+                eyre::ensure!(steps > 0, "RL_WALK_STEPS must be positive");
+                Some(sampled_walks(c, &world, steps))
+            }
+            Err(std::env::VarError::NotPresent) => None,
+            Err(e) => return Err(e.into()),
+        }
+    } else {
+        None
+    };
+    let walks_ok = walks.as_ref().is_none_or(|v| v["passed"] == json!(true));
     Ok(json!({
         "format": "redstone-compiler.real-lns-verification.v1",
         "exhaustive_static": exhaustive,
+        "isolated_adder_pairs": (c.name == "adder8").then_some(ADDER8_REGRESSIONS),
+        "sampled_walks": walks,
         "circuit": c.name,
         "source": c.source,
         "nbt": path.strip_prefix(root()).unwrap_or(path).display().to_string(),
@@ -3855,7 +3966,7 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
         "contract_start": c.source,
         "contract": contract,
         "contract_fixed": contract.fixed_ok(),
-        "passed": verdict.is_ok() && new_unsupported == 0 && exhaustive_ok,
+        "passed": verdict.is_ok() && new_unsupported == 0 && exhaustive_ok && walks_ok,
         "failure": verdict.err().map(|f| format!("{f:?}")),
         "verification_ms": t0.elapsed().as_millis() as u64,
     }))
@@ -3889,6 +4000,36 @@ mod tests {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(default)
+    }
+
+    #[test]
+    fn adder8_saved_transition_regressions() -> eyre::Result<()> {
+        let c = circuit("adder8")?;
+        let dir = root().join("test/real_lns");
+        for subdir in ["", "pins-fixed", "pins-strict"] {
+            for entry in std::fs::read_dir(dir.join(subdir))? {
+                let path = entry?.path();
+                if !path
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("adder8-")
+                    || path.extension().is_none_or(|ext| ext != "nbt")
+                {
+                    continue;
+                }
+                let mut layout = c.clone();
+                read_interface(&mut layout, &path.with_extension("interface.json"))?;
+                let world = NBTRoot::from_nbt_bytes(&std::fs::read(&path)?)?.to_world();
+                assert_eq!(
+                    layout.adder8_regressions(&world, &torch_positions(&world)),
+                    Ok(()),
+                    "{}",
+                    path.display()
+                );
+            }
+        }
+        Ok(())
     }
 
     /// Every protocol accepts its stored layout and rejects a broken one.
