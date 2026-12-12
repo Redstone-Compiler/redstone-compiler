@@ -862,7 +862,7 @@ pub(crate) fn mount_levers(c: &Circuit) -> eyre::Result<Option<(Circuit, usize)>
 // Moves
 // ---------------------------------------------------------------------------
 
-pub(crate) const MOVE_KINDS: [&str; 8] = [
+pub(crate) const MOVE_KINDS: [&str; 10] = [
     "remove",
     "cascade",
     "run",
@@ -871,7 +871,11 @@ pub(crate) const MOVE_KINDS: [&str; 8] = [
     "window_sub",
     "steiner",
     "slice",
+    "shift",
+    "fold",
 ];
+const SHIFT: usize = 8;
+const FOLD: usize = 9;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Move {
@@ -882,6 +886,10 @@ pub(crate) struct Move {
     slice: Option<(Cut, u64)>,
     /// Blocks in the deleted plane (slice moves only).
     slice_gain: isize,
+    /// Interface cells the move relocates (`shift`): old and new position.
+    pins: Vec<(Position, Position)>,
+    /// What produced the move (`shift`: axis, direction, rule set, scope).
+    note: String,
 }
 
 impl Move {
@@ -893,6 +901,8 @@ impl Move {
             before,
             slice: None,
             slice_gain: 0,
+            pins: Vec::new(),
+            note: String::new(),
         }
     }
 
@@ -1536,6 +1546,47 @@ impl Ctx<'_> {
         (m.gain() > 0).then_some(m)
     }
 
+    /// Sideways move: the straight repeater chain through `p` becomes dust,
+    /// except every `keep`-th repeater and those whose output is not a wire
+    /// (a repeater that powers a solid block stays a repeater). Block count
+    /// is unchanged; the point is what reroutes and merges afterwards.
+    fn fold(&self, p: Position, keep: usize) -> Option<Move> {
+        let b = at(self.w, p);
+        if !b.kind.is_repeater() {
+            return None;
+        }
+        let same = |q: Position| {
+            let x = at(self.w, q);
+            x.kind.is_repeater() && x.direction == b.direction
+        };
+        let mut chain = VecDeque::from([p]);
+        for d in [b.direction, b.direction.inverse()] {
+            let mut q = p;
+            while let Some(r) = q.walk(d) {
+                if !in_bounds(self.w, r) || !same(r) || chain.len() > 64 {
+                    break;
+                }
+                if d == b.direction {
+                    chain.push_front(r);
+                } else {
+                    chain.push_back(r);
+                }
+                q = r;
+            }
+        }
+        // `chain` runs from the input end to the output end.
+        let mut edits = Vec::new();
+        for (i, q) in chain.iter().enumerate() {
+            let out = q.walk(b.direction.inverse());
+            let feeds_wire = out.is_some_and(|o| self.is_wire(o));
+            if !feeds_wire || (keep > 0 && i % keep == keep - 1) || self.protected.contains(q) {
+                continue;
+            }
+            edits.push((*q, dust_block()));
+        }
+        (!edits.is_empty()).then(|| Move::new(FOLD, self.w, edits))
+    }
+
     /// Removable blocks of the cube `[p - 1, p + side - 2]` (side 3 or 4).
     fn window_blocks(&self, p: Position, side: usize) -> Vec<Position> {
         let mut v = Vec::new();
@@ -2149,6 +2200,536 @@ fn cut_keeps_groups(cut: &Cut, groups: &[Vec<Position>; 2]) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Rigid translation (`shift`): the best one-step compaction as a minimum cut
+// (docs/real_circuit_lns.md section 11)
+// ---------------------------------------------------------------------------
+
+const FLOW_INF: i64 = 1 << 40;
+
+/// Dinic maximum flow on a small graph (edge `e ^ 1` is the reverse of `e`).
+struct Flow {
+    head: Vec<i32>,
+    next: Vec<i32>,
+    to: Vec<u32>,
+    cap: Vec<i64>,
+}
+
+impl Flow {
+    fn new(n: usize) -> Self {
+        Flow {
+            head: vec![-1; n],
+            next: Vec::new(),
+            to: Vec::new(),
+            cap: Vec::new(),
+        }
+    }
+
+    fn edge(&mut self, a: usize, b: usize, c: i64) {
+        for (u, v, c) in [(a, b, c), (b, a, 0)] {
+            self.to.push(v as u32);
+            self.cap.push(c);
+            self.next.push(self.head[u]);
+            self.head[u] = self.to.len() as i32 - 1;
+        }
+    }
+
+    fn max_flow(&mut self, s: usize, t: usize) -> i64 {
+        let n = self.head.len();
+        let mut flow = 0;
+        let mut level = vec![-1i32; n];
+        let mut it = vec![-1i32; n];
+        loop {
+            level.iter_mut().for_each(|l| *l = -1);
+            level[s] = 0;
+            let mut queue = VecDeque::from([s]);
+            while let Some(u) = queue.pop_front() {
+                let mut e = self.head[u];
+                while e >= 0 {
+                    let v = self.to[e as usize] as usize;
+                    if self.cap[e as usize] > 0 && level[v] < 0 {
+                        level[v] = level[u] + 1;
+                        queue.push_back(v);
+                    }
+                    e = self.next[e as usize];
+                }
+            }
+            if level[t] < 0 {
+                return flow;
+            }
+            it.copy_from_slice(&self.head);
+            loop {
+                let mut path: Vec<usize> = Vec::new();
+                let mut u = s;
+                let found = loop {
+                    if u == t {
+                        break true;
+                    }
+                    let mut advanced = false;
+                    while it[u] >= 0 {
+                        let e = it[u] as usize;
+                        let v = self.to[e] as usize;
+                        if self.cap[e] > 0 && level[v] == level[u] + 1 {
+                            path.push(e);
+                            u = v;
+                            advanced = true;
+                            break;
+                        }
+                        it[u] = self.next[e];
+                    }
+                    if !advanced {
+                        match path.pop() {
+                            None => break false,
+                            Some(e) => {
+                                let parent = self.to[e ^ 1] as usize;
+                                it[parent] = self.next[e];
+                                u = parent;
+                            }
+                        }
+                    }
+                };
+                if !found {
+                    break;
+                }
+                let f = path.iter().map(|&e| self.cap[e]).min().unwrap();
+                for &e in &path {
+                    self.cap[e] -= f;
+                    self.cap[e ^ 1] += f;
+                }
+                flow += f;
+                if flow >= FLOW_INF {
+                    return flow;
+                }
+            }
+        }
+    }
+
+    /// Nodes reachable from `s` in the residual graph (the smallest source
+    /// side of a minimum cut).
+    fn source_side(&self, s: usize) -> Vec<bool> {
+        let mut seen = vec![false; self.head.len()];
+        seen[s] = true;
+        let mut stack = vec![s];
+        while let Some(u) = stack.pop() {
+            let mut e = self.head[u];
+            while e >= 0 {
+                let v = self.to[e as usize] as usize;
+                if self.cap[e as usize] > 0 && !seen[v] {
+                    seen[v] = true;
+                    stack.push(v);
+                }
+                e = self.next[e as usize];
+            }
+        }
+        seen
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sk {
+    Air,
+    Solid,
+    Dust,
+    /// Repeater and the horizontal axis it runs along.
+    Rep(usize),
+    Torch,
+    Lever,
+    Other,
+}
+
+fn sk(b: Block) -> Sk {
+    match b.kind {
+        BlockKind::Air => Sk::Air,
+        BlockKind::Cobble { .. } => Sk::Solid,
+        BlockKind::Redstone { .. } => Sk::Dust,
+        BlockKind::Repeater { .. } => match b.direction {
+            Direction::East | Direction::West => Sk::Rep(0),
+            _ => Sk::Rep(1),
+        },
+        BlockKind::Torch { .. } => Sk::Torch,
+        BlockKind::Switch { .. } => Sk::Lever,
+        _ => Sk::Other,
+    }
+}
+
+/// One rigid-translation problem: cells labelled "move" go one step along
+/// `axis` (towards higher coordinates when `forward`), the rest stay.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ShiftSpec {
+    axis: usize,
+    forward: bool,
+    /// Treat more lateral contacts as sliding (a wire running along the axis
+    /// beside or under a solid, a repeater beside a solid).
+    liberal: bool,
+    /// Only cells inside `[lo, hi]` may move.
+    window: Option<([usize; 3], [usize; 3])>,
+    /// This cell must move (gate relocation; allows zero-gain answers).
+    seed: Option<Position>,
+}
+
+/// The interface constraint of a shift: cells that must stay, and groups
+/// that must move together.
+struct ShiftPins {
+    stay: HashSet<Position>,
+    tied: Vec<Vec<Position>>,
+}
+
+fn shift_pins(c: &Circuit, fixed: bool, strict: bool) -> ShiftPins {
+    let [ins, outs] = pin_groups(c);
+    if strict {
+        ShiftPins {
+            stay: ins.into_iter().chain(outs).collect(),
+            tied: Vec::new(),
+        }
+    } else if fixed {
+        ShiftPins {
+            stay: ins.into_iter().collect(),
+            tied: vec![outs],
+        }
+    } else {
+        ShiftPins {
+            stay: HashSet::new(),
+            tied: Vec::new(),
+        }
+    }
+}
+
+/// The best set of cells to move one step for `spec`, as a minimum cut.
+///
+/// Every block is a 0/1 variable (stay/move). Two identical blocks adjacent
+/// along the axis (dust, solid, or repeaters in a chain along the axis) form a
+/// stretchable link: when the one behind moves and the one ahead stays they
+/// merge (one block fewer), in the opposite case the vacated cell gets a copy
+/// (one block more). That objective is linear in the labels. Everything else
+/// that touches is rigid (equal labels) unless the contact is one that slides
+/// without a signal relation; a moving block may not run into, or come to rest
+/// against, a staying one it could interact with. Pins follow `pins`.
+/// The answer is only a candidate: the simulator decides.
+fn shift_move(c: &Circuit, spec: &ShiftSpec, pins: &ShiftPins, kind: usize) -> Option<Move> {
+    let w = &c.world;
+    let (lo, hi) = box_lohi(w)?;
+    let a = spec.axis;
+    let b = 1 - a;
+    let s: i64 = if spec.forward { 1 } else { -1 };
+    let size = [w.size.0, w.size.1, w.size.2];
+    let idx = |p: Position| p.0 + size[0] * (p.1 + size[1] * p.2);
+    let off = |p: Position, d: [i64; 3]| -> Option<Position> {
+        let q = [p.0 as i64 + d[0], p.1 as i64 + d[1], p.2 as i64 + d[2]];
+        (0..3)
+            .all(|k| q[k] >= 0 && (q[k] as usize) < size[k])
+            .then(|| Position(q[0] as usize, q[1] as usize, q[2] as usize))
+    };
+    let unit = |axis: usize, v: i64| {
+        let mut d = [0i64; 3];
+        d[axis] = v;
+        d
+    };
+    let add = |x: [i64; 3], y: [i64; 3]| [x[0] + y[0], x[1] + y[1], x[2] + y[2]];
+    let ahead = unit(a, s);
+    let in_window = |p: Position| {
+        spec.window.is_none_or(|(l, h)| {
+            let q = [p.0, p.1, p.2];
+            (0..3).all(|k| l[k] <= q[k] && q[k] <= h[k])
+        })
+    };
+    let blocks = w
+        .iter_block()
+        .into_iter()
+        .filter(|(p, _)| {
+            // Variables: the window and one ring around it (the ring is
+            // anchored; it carries the constraints across the border).
+            spec.window.is_none_or(|(l, h)| {
+                let q = [p.0, p.1, p.2];
+                (0..3).all(|k| l[k] <= q[k] + 2 && q[k] <= h[k] + 2)
+            })
+        })
+        .collect::<Vec<_>>();
+    if blocks.is_empty() {
+        return None;
+    }
+    let mut node = vec![u32::MAX; size[0] * size[1] * size[2]];
+    for (i, (p, _)) in blocks.iter().enumerate() {
+        node[idx(*p)] = i as u32;
+    }
+    let n = blocks.len();
+    let (src, sink) = (n, n + 1);
+    let mut g = Flow::new(n + 2);
+    let mut weight = vec![0i64; n];
+    let get = |p: Option<Position>| -> Option<(usize, Block)> {
+        let p = p?;
+        let i = node[idx(p)];
+        (i != u32::MAX).then(|| (i as usize, blocks[i as usize].1))
+    };
+    let mergeable = |x: Block, y: Block| -> bool {
+        match (sk(x), sk(y)) {
+            (Sk::Solid, Sk::Solid) | (Sk::Dust, Sk::Dust) => true,
+            (Sk::Rep(u), Sk::Rep(v)) => u == a && v == a && x.direction == y.direction,
+            _ => false,
+        }
+    };
+    // A dust cell that continues along the axis (it does not point sideways).
+    let axis_line = |p: Position| -> bool {
+        [1i64, -1].into_iter().any(|v| {
+            off(p, unit(a, v)).is_some_and(|q| {
+                matches!(sk(at(w, q)), Sk::Dust) || matches!(sk(at(w, q)), Sk::Rep(u) if u == a)
+            })
+        })
+    };
+    // A lateral contact (across `b` when `horizontal`, else across z) that
+    // carries no signal relation, so the two cells may slide past each other.
+    let lateral_free = |p: Position, x: Block, q: Position, y: Block, horizontal: bool| -> bool {
+        let (kx, ky) = (sk(x), sk(y));
+        if kx == Sk::Solid && ky == Sk::Solid {
+            return true;
+        }
+        if horizontal {
+            if kx == Sk::Rep(a) && ky == Sk::Rep(a) {
+                return true;
+            }
+            if spec.liberal {
+                let slides = |k: Sk, pos: Position| {
+                    k == Sk::Rep(a) || (k == Sk::Dust && axis_line(pos))
+                };
+                if (slides(kx, p) && ky == Sk::Solid) || (slides(ky, q) && kx == Sk::Solid) {
+                    return true;
+                }
+                if slides(kx, p) && slides(ky, q) && (kx != Sk::Dust || ky != Sk::Dust) {
+                    return true;
+                }
+            }
+            false
+        } else {
+            // `p` is the lower cell: a wire under a solid only loses or gains
+            // a stair cut-off.
+            spec.liberal && matches!(kx, Sk::Dust | Sk::Rep(_)) && ky == Sk::Solid
+        }
+    };
+    let tie = |g: &mut Flow, i: usize, j: usize| {
+        g.edge(i, j, FLOW_INF);
+        g.edge(j, i, FLOW_INF);
+    };
+    let mut reward = 0i64;
+    for (i, (p, x)) in blocks.iter().enumerate() {
+        let (p, x) = (*p, *x);
+        let coord_a = [p.0, p.1, p.2][a];
+        // Anchors: the leading face of the occupied box, the window border.
+        let at_face = if spec.forward {
+            coord_a == hi[a]
+        } else {
+            coord_a == lo[a]
+        };
+        if at_face || !in_window(p) || pins.stay.contains(&p) {
+            g.edge(i, sink, FLOW_INF);
+        }
+        // Along the axis: the cell ahead.
+        match get(off(p, ahead)) {
+            Some((j, y)) => {
+                if mergeable(x, y) {
+                    weight[i] -= 1;
+                    weight[j] += 1;
+                } else {
+                    // No collision; a gap opens only between two repeaters
+                    // that run side by side across the axis (or, liberal, a
+                    // solid beside such a repeater).
+                    g.edge(i, j, FLOW_INF);
+                    let (kx, ky) = (sk(x), sk(y));
+                    let cross = |k: Sk| k == Sk::Rep(b);
+                    let gap_free = (cross(kx) && cross(ky))
+                        || (spec.liberal
+                            && ((cross(kx) && ky == Sk::Solid) || (kx == Sk::Solid && cross(ky))));
+                    if !gap_free {
+                        g.edge(j, i, FLOW_INF);
+                    }
+                }
+            }
+            None => {}
+        }
+        // The cell ahead is empty: `p` would move into free space.
+        let into_air = off(p, ahead).is_some_and(|t| at(w, t).kind.is_air());
+        if into_air {
+            // A one-cell gap must not close onto something that reacts.
+            if let Some((j, y)) = get(off(p, unit(a, 2 * s))) {
+                let inert = sk(x) == Sk::Solid && sk(y) == Sk::Solid;
+                if !inert {
+                    g.edge(i, j, FLOW_INF);
+                }
+            }
+        }
+        // Lateral contacts now (rigid unless sliding) ...
+        for (d, horizontal) in [(unit(b, 1), true), (unit(2, 1), false)] {
+            if let Some((j, y)) = get(off(p, d)) {
+                if !lateral_free(p, x, off(p, d).unwrap(), y, horizontal) {
+                    tie(&mut g, i, j);
+                }
+            }
+        }
+        // ... and after the step: `p` moving beside or under/over a staying
+        // cell ahead-diagonal of it.
+        for (d, horizontal, p_low) in [
+            (unit(b, 1), true, true),
+            (unit(b, -1), true, true),
+            (unit(2, 1), false, true),
+            (unit(2, -1), false, false),
+        ]
+        .into_iter()
+        .filter(|_| into_air)
+        {
+            let q = off(p, add(ahead, d));
+            if let Some((j, y)) = get(q) {
+                let q = q.unwrap();
+                let free = if p_low {
+                    lateral_free(p, x, q, y, horizontal)
+                } else {
+                    lateral_free(q, y, p, x, horizontal)
+                };
+                if !free {
+                    g.edge(i, j, FLOW_INF);
+                }
+            }
+        }
+        // Dust stairs (one step up, any horizontal direction) are rigid.
+        if sk(x) == Sk::Dust {
+            for d in [unit(a, 1), unit(a, -1), unit(b, 1), unit(b, -1)] {
+                if let Some((j, y)) = get(off(p, add(d, unit(2, 1)))) {
+                    if sk(y) == Sk::Dust {
+                        tie(&mut g, i, j);
+                    }
+                }
+            }
+            // A stair that the step would create.
+            for d in [unit(a, 2 * s), add(ahead, unit(b, 1)), add(ahead, unit(b, -1))]
+                .into_iter()
+                .filter(|_| into_air)
+            {
+                for up in [1i64, -1] {
+                    if let Some((j, y)) = get(off(p, add(d, unit(2, up)))) {
+                        if sk(y) == Sk::Dust {
+                            g.edge(i, j, FLOW_INF);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for group in &pins.tied {
+        let ids = group
+            .iter()
+            .filter_map(|p| get(Some(*p)).map(|(i, _)| i))
+            .collect::<Vec<_>>();
+        if ids.len() != group.len() {
+            // A tied pin outside the window: the whole group stays.
+            for &i in &ids {
+                g.edge(i, sink, FLOW_INF);
+            }
+        }
+        for pair in ids.windows(2) {
+            tie(&mut g, pair[0], pair[1]);
+        }
+    }
+    for (i, &wt) in weight.iter().enumerate() {
+        if wt < 0 {
+            g.edge(src, i, -wt);
+            reward -= wt;
+        } else if wt > 0 {
+            g.edge(i, sink, wt);
+        }
+    }
+    if let Some(seed) = spec.seed {
+        let (i, _) = get(Some(seed))?;
+        g.edge(src, i, FLOW_INF);
+    }
+    let flow = g.max_flow(src, sink);
+    if flow >= FLOW_INF {
+        return None;
+    }
+    let gain = reward - flow;
+    if gain < 0 || (gain == 0 && spec.seed.is_none()) {
+        return None;
+    }
+    let moved = g.source_side(src);
+    if !moved[..n].iter().any(|m| *m) {
+        return None;
+    }
+    // The edited cells.
+    let mut after: HashMap<Position, Block> = HashMap::new();
+    for (i, (p, x)) in blocks.iter().enumerate() {
+        if !moved[i] {
+            continue;
+        }
+        let t = off(*p, ahead)?;
+        after.entry(*p).or_insert_with(Block::default);
+        after.insert(t, *x);
+    }
+    // Stretch: the vacated cell of a mover whose identical neighbour behind
+    // stays keeps a copy.
+    for (i, (p, x)) in blocks.iter().enumerate() {
+        if !moved[i] {
+            continue;
+        }
+        if let Some((j, y)) = get(off(*p, unit(a, -s))) {
+            if !moved[j] && mergeable(y, *x) {
+                after.insert(*p, *x);
+            }
+        }
+    }
+    let edits = after
+        .into_iter()
+        .filter(|(q, blk)| !same_block(at(w, *q), *blk))
+        .collect::<BTreeMap<_, _>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    if edits.is_empty() {
+        return None;
+    }
+    let mut m = Move::new(kind, w, edits);
+    m.note = format!(
+        "{}{}{}{}{}",
+        ["x", "y"][a],
+        if spec.forward { "+" } else { "-" },
+        if spec.liberal { " liberal" } else { " rigid" },
+        if spec.window.is_some() { " window" } else { " whole" },
+        if spec.seed.is_some() { " seed" } else { "" },
+    );
+    for p in c
+        .inputs
+        .iter()
+        .flatten()
+        .chain(c.outputs.iter().map(|(_, p)| p))
+    {
+        if let Some((i, _)) = get(Some(*p)) {
+            if moved[i] {
+                m.pins.push((*p, off(*p, ahead)?));
+            }
+        }
+    }
+    // The cut value is the block change; trust the edit list if a window
+    // border ever makes them differ.
+    (m.gain() >= 0 && (m.gain() > 0 || spec.seed.is_some())).then_some(m)
+}
+
+/// The circuit after a move (world and interface).
+fn next_circuit(cur: &Circuit, m: &Move) -> Option<Circuit> {
+    if let Some((cut, _)) = m.slice {
+        return slice_circuit(cur, &cut);
+    }
+    let mut next = cur.clone();
+    next.world = m.apply(&cur.world);
+    if !m.pins.is_empty() {
+        let map = m.pins.iter().copied().collect::<HashMap<_, _>>();
+        for p in next.inputs.iter_mut().flatten() {
+            if let Some(q) = map.get(p) {
+                *p = *q;
+            }
+        }
+        for (_, p) in next.outputs.iter_mut() {
+            if let Some(q) = map.get(p) {
+                *p = *q;
+            }
+        }
+    }
+    Some(next)
+}
+
+// ---------------------------------------------------------------------------
 // The anytime loop
 // ---------------------------------------------------------------------------
 
@@ -2178,11 +2759,12 @@ impl Hints {
     }
 }
 
-/// Filter: static cases in most-recently-failed order (early exit), then the
-/// known killer transitions as isolated pairs. Never accepts anything.
-fn filter(c: &Circuit, world: &World, hints: &Hints) -> Result<(), Fail> {
+/// Filter: the first `limit` static cases in most-recently-failed order
+/// (early exit), then the known killer transitions as isolated pairs. Never
+/// accepts anything.
+fn filter(c: &Circuit, world: &World, hints: &Hints, limit: usize) -> Result<(), Fail> {
     let torches = torch_positions(world);
-    for &k in &hints.order {
+    for &k in hints.order.iter().take(limit) {
         if !c.static_case(world, k, &torches) {
             return Err(Fail::Static(k));
         }
@@ -2206,6 +2788,18 @@ pub(crate) struct RunOptions {
     pub pins_fixed: bool,
     /// `RL_PINS=strict`: as `fixed`, and all pins move together (one group).
     pub pins_strict: bool,
+    /// Start from this saved layout (with its `.interface.json`) instead of
+    /// the stored one; the contract is still against the stored layout.
+    pub from: Option<PathBuf>,
+    /// `RL_PLATEAU=n`: up to `n` consecutive equal-count (`sideways`)
+    /// acceptances of `shift`/`fold` moves since the last improvement; a
+    /// layout already visited is never accepted again.
+    pub plateau: usize,
+    /// `RL_FILTER_CASES=n`: static cases the filter runs (the full check
+    /// always runs all of them).
+    pub filter_cases: usize,
+    /// `RL_MOVES=a,b`: restrict the search to these kinds (empty: all).
+    pub moves: Vec<String>,
 }
 
 struct Outcome {
@@ -2293,6 +2887,7 @@ fn sweep_for(kind: usize, w: &World3D, rng: &mut StdRng) -> Vec<Position> {
                 BlockKind::Redstone { .. } | BlockKind::Repeater { .. }
             ),
             6 => matches!(b.kind, BlockKind::Redstone { .. }),
+            FOLD => matches!(b.kind, BlockKind::Repeater { .. }),
             _ => true,
         })
         .map(|(p, _)| p)
@@ -2348,6 +2943,9 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                     "box": bbox(&cur.world), "move": "resume", "gain": 0}),
         )?;
     } else {
+        if let Some(from) = &o.from {
+            load_into(&mut cur, from)?;
+        }
         // Start state: the stored layout must pass the full protocol after an
         // NBT roundtrip, or there is nothing to preserve.
         let (_, back) = roundtrip(&cur.world)?;
@@ -2357,9 +2955,20 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         std::fs::write(&curve_path, "")?;
         append(
             &curve_path,
-            &json!({"t": 0.0, "blocks": start_blocks, "box": bbox(&cur.world), "move": "start",
-                    "gain": 0, "verify_ms": 0}),
+            &json!({"t": 0.0, "blocks": cur.world.iter_block().len(), "box": bbox(&cur.world),
+                    "move": "start", "gain": 0, "verify_ms": 0,
+                    "from": o.from.as_ref().map(|p| p.strip_prefix(root()).unwrap_or(p).display().to_string())}),
         )?;
+    }
+    if o.pins_fixed || o.pins_strict {
+        // A resumed or loaded start must itself keep the contract in force.
+        let r = check_contract(&Iface::of_circuit(c0), &Iface::of_circuit(&cur));
+        eyre::ensure!(
+            r.fixed_ok() && (!o.pins_strict || r.strict),
+            "{}: the start layout breaks the interface contract: {:?}",
+            cur.name,
+            r.violations
+        );
     }
     let mut rng = StdRng::seed_from_u64(o.seed ^ fxhash(&cur.name) ^ (t_offset as u64));
     let mut hints = Hints {
@@ -2393,6 +3002,29 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
     let ok = move |r: &ContractCheck| r.fixed_ok() && (!strict_mode || r.strict);
     let mut strict_accepted = 0usize;
     let mut no_shrink = 0usize;
+    // `RL_MOVES=a,b` keeps only those kinds; `RL_MOVES=-a,-b` drops them.
+    let enabled = |k: usize| {
+        let listed = |name: &str| o.moves.iter().any(|m| m == name);
+        let by_list = if o.moves.iter().all(|m| m.starts_with('-')) {
+            !listed(&format!("-{}", MOVE_KINDS[k]))
+        } else {
+            listed(MOVE_KINDS[k])
+        };
+        by_list && (k != FOLD || o.plateau > 0)
+    };
+    let filter_cases = o.filter_cases.max(1);
+    // Whole-layout shift problems, tried once per incumbent.
+    let mut shift_globals: Vec<ShiftSpec> = Vec::new();
+    let mut shift_fresh = true;
+    // Sideways acceptance: layouts already visited and the remaining budget.
+    let mut visited: HashSet<u64> = HashSet::from([world_hash(&cur.world)]);
+    // The sideways budget is granted when `shift` finds no improving move in
+    // a whole sweep (and again at exhaustion), and withdrawn by the next
+    // improvement.
+    let mut plateau_left = 0usize;
+    let mut plateau_granted = false;
+    let mut sideways_accepted = 0usize;
+    let (mut direct_tried, mut direct_accepted) = (0usize, 0usize);
     while started.elapsed().as_secs_f64() < o.secs {
         // Pick a kind: gain per CPU second with an exploration floor; kinds
         // whose whole neighbourhood produced nothing new are dry until the
@@ -2407,8 +3039,30 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             slices.shuffle(&mut rng);
             slices_fresh = false;
         }
+        if shift_fresh {
+            shift_globals.clear();
+            for axis in [0usize, 1] {
+                for forward in [false, true] {
+                    for liberal in [false, true] {
+                        shift_globals.push(ShiftSpec {
+                            axis,
+                            forward,
+                            liberal,
+                            window: None,
+                            seed: None,
+                        });
+                    }
+                }
+            }
+            shift_fresh = false;
+        }
         let avail = (0..kinds)
-            .filter(|&k| !dry[k] && (k != 7 || !slices.is_empty()))
+            .filter(|&k| {
+                enabled(k)
+                    && !dry[k]
+                    && (k != 7 || !slices.is_empty())
+                    && (k != FOLD || plateau_left > 0)
+            })
             .collect::<Vec<_>>();
         if avail.is_empty() {
             // Every neighbourhood is exhausted around the incumbent.
@@ -2422,11 +3076,16 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             }
             // Randomised kinds (window triples, reroute spans, steiner radii)
             // can still produce new candidates: reopen them.
-            for k in [3, 4, 6] {
+            for k in [3, 4, 6, SHIFT, FOLD] {
                 dry[k] = false;
                 sweeps[k].1 = sweeps[k].0.len();
             }
             tabu.retain(|_| rng.gen_bool(0.5));
+            plateau_left = o.plateau;
+            plateau_granted = true;
+            if !(0..kinds).any(|k| enabled(k) && !dry[k] && (k != FOLD || plateau_left > 0)) {
+                break;
+            }
             continue;
         }
         let weight = |k: usize| {
@@ -2448,10 +3107,23 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             protected: &protected,
             base_unsupported: &allowed_unsupported,
         };
+        let spins = shift_pins(&cur, fixed, strict_mode);
+        let (box_lo, box_hi) = box_lohi(&cur.world).unwrap_or(([0; 3], [0; 3]));
+        let sideways_ok = plateau_left > 0;
         let mut cands: Vec<Move> = std::mem::take(&mut retry)
             .into_iter()
-            .filter(|m| m.slice.is_none() && m.fresh_on(&cur.world))
+            .filter(|m| m.slice.is_none() && m.pins.is_empty() && m.fresh_on(&cur.world))
             .collect();
+        if kind == SHIFT {
+            while let Some(spec) = shift_globals.pop() {
+                if let Some(m) = shift_move(&cur, &spec, &spins, SHIFT) {
+                    if m.gain() > 0 && !tabu.contains(&m.key()) {
+                        produced_in_sweep[kind] += 1;
+                        cands.push(m);
+                    }
+                }
+            }
+        }
         let mut fresh_count = 0usize;
         if kind == 7 {
             while cands.len() < batch {
@@ -2464,6 +3136,8 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                     before: Vec::new(),
                     slice: Some((cut, version)),
                     slice_gain: count as isize,
+                    pins: Vec::new(),
+                    note: String::new(),
                 };
                 if !tabu.contains(&m.key()) {
                     cands.push(m);
@@ -2479,7 +3153,14 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                 let (list, cursor) = &mut sweeps[kind];
                 if *cursor >= list.len() {
                     if !list.is_empty() && produced_in_sweep[kind] == 0 {
-                        dry[kind] = true;
+                        if kind == SHIFT && o.plateau > 0 && !plateau_granted {
+                            // No improving shift left: allow sideways ones.
+                            plateau_granted = true;
+                            plateau_left = o.plateau;
+                            produced_in_sweep[kind] = 1;
+                        } else {
+                            dry[kind] = true;
+                        }
                     }
                     *list = sweep_for(kind, &cur.world, &mut rng);
                     *cursor = 0;
@@ -2523,9 +3204,49 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         v
                     }
                     6 => ctx.steiner(p, rng.gen_range(2..=4)).into_iter().collect(),
+                    SHIFT => {
+                        // A window around `p` (full height); with a sideways
+                        // budget, sometimes `p` itself is forced to move.
+                        const HALF: [usize; 10] = [2, 3, 4, 6, 8, 12, 16, 24, 32, 48];
+                        let axis = rng.gen_range(0..2);
+                        let (ha, hb) = (HALF[rng.gen_range(0..10)], HALF[rng.gen_range(0..10)]);
+                        let mut lo = [0usize; 3];
+                        let mut hi = [0usize; 3];
+                        let q = [p.0, p.1, p.2];
+                        for (k, h) in [(axis, ha), (1 - axis, hb)] {
+                            lo[k] = q[k].saturating_sub(h);
+                            hi[k] = q[k] + h;
+                        }
+                        lo[2] = box_lo[2];
+                        hi[2] = box_hi[2];
+                        let seed = (sideways_ok && rng.gen_bool(0.7)).then_some(p);
+                        let spec = ShiftSpec {
+                            axis,
+                            forward: rng.gen_bool(0.5),
+                            liberal: rng.gen_bool(0.5),
+                            window: Some((lo, hi)),
+                            seed,
+                        };
+                        shift_move(&cur, &spec, &spins, SHIFT).into_iter().collect()
+                    }
+                    FOLD => {
+                        let keep = [0usize, 0, 15, 8, 4][rng.gen_range(0..5)];
+                        ctx.fold(p, keep).into_iter().collect()
+                    }
                     _ => Vec::new(),
                 };
-                ms.retain(|m| m.gain() > 0 && !tabu.contains(&m.key()));
+                ms.retain(|m| {
+                    (m.gain() > 0 || (m.gain() == 0 && sideways_ok && m.kind >= SHIFT))
+                        && !tabu.contains(&m.key())
+                });
+                {
+                    // The same shift is found from many windows.
+                    let mut seen = HashSet::new();
+                    for c in &cands {
+                        seen.insert(c.key());
+                    }
+                    ms.retain(|m| seen.insert(m.key()));
+                }
                 produced_in_sweep[kind] += ms.len();
                 fresh_count += ms.len();
                 cands.extend(ms);
@@ -2567,21 +3288,16 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         if fixed && !ok(&check_contract(start_ref, &Iface::of_circuit(&next))) {
                             return None;
                         }
-                        Some(filter(&next, &World::from(&next.world), hints_ref))
+                        Some(filter(&next, &World::from(&next.world), hints_ref, filter_cases))
                     } else {
-                        let after = m.apply(&cur_ref.world);
-                        if !ctx.supported(m, &after) {
+                        let next = next_circuit(cur_ref, m)?;
+                        if !ctx.supported(m, &next.world) {
                             return None;
                         }
-                        if fixed
-                            && !ok(&check_contract(
-                                start_ref,
-                                &Iface::of(&cur_ref.inputs, &cur_ref.outputs, &after),
-                            ))
-                        {
+                        if fixed && !ok(&check_contract(start_ref, &Iface::of_circuit(&next))) {
                             return None;
                         }
-                        Some(filter(cur_ref, &World::from(&after), hints_ref))
+                        Some(filter(&next, &World::from(&next.world), hints_ref, filter_cases))
                     }
                 })();
                 (verdict, t0.elapsed().as_secs_f64())
@@ -2609,31 +3325,49 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         // Full checks, best gain first, one at a time on the live incumbent.
         passing.sort_by_key(|m| -m.gain());
         let mut accepted_any = false;
+        let mut improved_any = false;
+        let mut sideways_last = false;
         for m in passing {
             if accepted_any {
-                // The incumbent changed: refilter on it next round.
-                if m.slice.is_none() && retry.len() < 64 {
-                    retry.push(m);
+                // The incumbent changed. A plain edit whose cells are
+                // untouched goes straight to the full check on the new
+                // incumbent (it passed the filter one step earlier); the rest
+                // is refiltered next round.
+                let direct = !sideways_last
+                    && m.slice.is_none()
+                    && m.pins.is_empty()
+                    && m.gain() > 0
+                    && m.fresh_on(&cur.world)
+                    && Ctx {
+                        w: &cur.world,
+                        protected: &protected,
+                        base_unsupported: &allowed_unsupported,
+                    }
+                    .supported(&m, &m.apply(&cur.world));
+                if !direct {
+                    if m.slice.is_none() && m.pins.is_empty() && retry.len() < 64 {
+                        retry.push(m);
+                    }
+                    continue;
                 }
-                continue;
             }
+            let is_direct = accepted_any;
+            direct_tried += usize::from(is_direct);
             let t0 = Instant::now();
-            let next = match m.slice {
-                Some((cut, _)) => match slice_circuit(&cur, &cut) {
-                    Some(n) => n,
-                    None => continue,
-                },
-                None => {
-                    let mut n = cur.clone();
-                    n.world = m.apply(&cur.world);
-                    n
-                }
+            let Some(next) = next_circuit(&cur, &m) else {
+                continue;
             };
             let old_box = volume(bbox(&cur.world));
             let new_blocks = next.world.iter_block().len();
-            if !(new_blocks < blocks
-                || (new_blocks == blocks && volume(bbox(&next.world)) < old_box))
-            {
+            let improves = new_blocks < blocks
+                || (new_blocks == blocks && volume(bbox(&next.world)) < old_box);
+            let next_hash = world_hash(&next.world);
+            let sideways = !improves
+                && new_blocks == blocks
+                && m.kind >= SHIFT
+                && plateau_left > 0
+                && !visited.contains(&next_hash);
+            if !(improves || sideways) || (new_blocks == blocks && visited.contains(&next_hash)) {
                 // Passed the filter but shrinks nothing: never again.
                 no_shrink += 1;
                 tabu.insert(m.key());
@@ -2669,14 +3403,27 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                     version += 1;
                     protected = cur.protected();
                     allowed_unsupported = unsupported_set(&cur.world);
+                    visited.insert(next_hash);
                     let s = &mut stats[m.kind];
                     s.accepted += 1;
                     s.blocks_removed += gain;
                     accepted_any = true;
+                    direct_accepted += usize::from(is_direct);
+                    sideways_last = sideways;
+                    if sideways {
+                        plateau_left -= 1;
+                        sideways_accepted += 1;
+                    } else {
+                        improved_any = true;
+                        plateau_left = 0;
+                        plateau_granted = false;
+                    }
                     strict_accepted += usize::from(contract.strict);
                     let t = t_offset + started.elapsed().as_secs_f64();
                     curve.push((t, blocks));
-                    std::fs::write(dir.join(format!("step-{blocks:05}.nbt")), &bytes)?;
+                    if !sideways {
+                        std::fs::write(dir.join(format!("step-{blocks:05}.nbt")), &bytes)?;
+                    }
                     std::fs::write(dir.join("best.nbt"), &bytes)?;
                     std::fs::write(
                         dir.join("best.interface.json"),
@@ -2692,6 +3439,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                                 "move": MOVE_KINDS[m.kind], "gain": gain,
                                 "edits": m.edits.len(), "cut": m.slice.map(|(c, _)| format!("{c:?}")),
                                 "verify_ms": t0.elapsed().as_millis() as u64,
+                                "sideways": sideways, "pins_moved": m.pins.len(), "note": m.note,
                                 "contract": contract.fixed_ok(), "strict": contract.strict}),
                     )?;
                 }
@@ -2712,9 +3460,20 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             }
         }
         if accepted_any {
-            stuck_since = None;
-            dry = vec![false; kinds];
+            if improved_any {
+                stuck_since = None;
+                dry = vec![false; kinds];
+            } else {
+                // A sideways step: the exhaustive window kinds are not
+                // re-swept for it.
+                for (k, d) in dry.iter_mut().enumerate() {
+                    if k != 4 && k != 5 {
+                        *d = false;
+                    }
+                }
+            }
             slices_fresh = true;
+            shift_fresh = true;
             // A slice shifts coordinates: restart every sweep.
             for s in sweeps.iter_mut() {
                 s.1 = s.0.len();
@@ -2765,6 +3524,10 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         "pins": if strict_mode { "strict" } else if fixed { "fixed" } else { "free" },
         "contract_best": check_contract(&start_iface, &Iface::of_circuit(&cur)),
         "strict_accepted": strict_accepted, "no_shrink_tabu": no_shrink,
+        "sideways_accepted": sideways_accepted, "plateau": o.plateau,
+        "direct_full_checks": direct_tried, "direct_accepted": direct_accepted,
+        "filter_cases": filter_cases, "moves_enabled": o.moves,
+        "from": o.from.as_ref().map(|p| p.display().to_string()),
         "moves": stats.iter().enumerate().map(|(k, s)| json!({
             "move": MOVE_KINDS[k], "tried": s.tried, "passed_filter": s.passed_filter,
             "full_fail": s.full_fail, "accepted": s.accepted, "blocks_removed": s.blocks_removed,
@@ -2803,10 +3566,43 @@ fn append(path: &Path, v: &serde_json::Value) -> eyre::Result<()> {
     Ok(())
 }
 
+/// Order-independent content hash of a layout (cells, kinds, facings).
+fn world_hash(w: &World3D) -> u64 {
+    let mut h = 0u64;
+    for (p, b) in w.iter_block() {
+        h = h.wrapping_add(fxhash(&format!(
+            "{},{},{},{},{:?}",
+            p.0,
+            p.1,
+            p.2,
+            b.kind.name(),
+            b.direction
+        )));
+    }
+    h
+}
+
 fn fxhash(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ b as u64).wrapping_mul(0x100_0000_01b3)
     })
+}
+
+/// Replace a circuit's layout by a saved one (same canonical size) and its
+/// `.interface.json` when present.
+fn load_into(c: &mut Circuit, path: &Path) -> eyre::Result<()> {
+    let back = load_nbt(path)?;
+    let mut w = World3D::new(c.world.size);
+    for (p, b) in back.iter_block() {
+        eyre::ensure!(in_bounds(&w, p), "{}: block outside the source box", path.display());
+        w[p] = b;
+    }
+    c.world = w;
+    let iface = path.with_extension("interface.json");
+    if iface.is_file() {
+        read_interface(c, &iface)?;
+    }
+    Ok(())
 }
 
 /// Independent re-verification of a saved NBT with the circuit's protocol.
@@ -2997,18 +3793,26 @@ mod tests {
             resume: std::env::var("RL_RESUME").is_ok_and(|v| v == "1"),
             pins_fixed: std::env::var("RL_PINS").is_ok_and(|v| v == "fixed"),
             pins_strict: std::env::var("RL_PINS").is_ok_and(|v| v == "strict"),
+            from: None,
+            plateau: env_num("RL_PLATEAU", 0usize),
+            filter_cases: env_num("RL_FILTER_CASES", 64usize),
+            moves: env_list("RL_MOVES", ""),
         };
-        // `name` or `name:threads`.
+        // `name`, `name:threads` or `name:threads:start.nbt` (a saved layout
+        // with its `.interface.json`, relative to the repository).
         let results = std::thread::scope(|s| {
             let handles = names
                 .iter()
                 .map(|item| {
                     let opts = &opts;
                     s.spawn(move || -> eyre::Result<(String, Outcome)> {
-                        let (n, threads) = match item.split_once(':') {
-                            Some((n, t)) => (n.to_owned(), t.parse()?),
-                            None => (item.clone(), opts.threads),
+                        let mut parts = item.splitn(3, ':');
+                        let n = parts.next().unwrap().to_owned();
+                        let threads = match parts.next() {
+                            Some(t) if !t.is_empty() => t.parse()?,
+                            _ => opts.threads,
                         };
+                        let from = parts.next().map(|p| root().join(p));
                         let c = circuit(&n)?;
                         let o = RunOptions {
                             secs: opts.secs,
@@ -3018,6 +3822,10 @@ mod tests {
                             resume: opts.resume,
                             pins_fixed: opts.pins_fixed,
                             pins_strict: opts.pins_strict,
+                            from,
+                            plateau: opts.plateau,
+                            filter_cases: opts.filter_cases,
+                            moves: opts.moves.clone(),
                         };
                         Ok((n, run(&c, &o)?))
                     })
@@ -3171,6 +3979,72 @@ mod tests {
                         "blocks": w.iter_block().len(), "box": bbox(&w),
                         "contract": r, "fixed_ok": r.fixed_ok()}),
             )?;
+        }
+        Ok(())
+    }
+
+    /// `RL_DUMP=circuit[:path],... RL_DUMP_DIR=dir`: ASCII layers of a layout
+    /// (one file per circuit; rows are y, columns x) with its pins, for
+    /// reading a layout by eye.
+    #[test]
+    #[ignore = "ASCII dump of layouts; RL_DUMP"]
+    fn real_lns_dump() -> eyre::Result<()> {
+        let dir = PathBuf::from(std::env::var("RL_DUMP_DIR").unwrap_or_else(|_| ".".into()));
+        std::fs::create_dir_all(&dir)?;
+        for item in env_list("RL_DUMP", "") {
+            let (name, path) = match item.split_once(':') {
+                Some((n, p)) => (n.to_owned(), Some(root().join(p))),
+                None => (item.clone(), None),
+            };
+            let mut c = circuit(&name)?;
+            if let Some(path) = &path {
+                load_into(&mut c, path)?;
+            }
+            let w = &c.world;
+            let Some((lo, hi)) = box_lohi(w) else { continue };
+            let mut text = String::new();
+            let _ = writeln!(text, "{name} blocks {} lo {lo:?} hi {hi:?}", w.iter_block().len());
+            for (n, ps) in c.input_names.iter().zip(&c.inputs) {
+                let _ = writeln!(text, "in {n} {ps:?}");
+            }
+            for (n, p) in &c.outputs {
+                let _ = writeln!(text, "out {n} {p:?}");
+            }
+            for z in lo[2]..=hi[2] {
+                let _ = writeln!(text, "z={z}");
+                let _ = write!(text, "     ");
+                for x in lo[0]..=hi[0] {
+                    let _ = write!(text, "{}", x % 10);
+                }
+                let _ = writeln!(text);
+                for y in lo[1]..=hi[1] {
+                    let _ = write!(text, "{y:4} ");
+                    for x in lo[0]..=hi[0] {
+                        let b = at(w, Position(x, y, z));
+                        let ch = match (b.kind, b.direction) {
+                            (BlockKind::Air, _) => '.',
+                            (BlockKind::Cobble { .. }, _) => '#',
+                            (BlockKind::Redstone { .. }, _) => '+',
+                            (BlockKind::Switch { .. }, _) => 'L',
+                            (BlockKind::Repeater { .. }, Direction::East) => '<',
+                            (BlockKind::Repeater { .. }, Direction::West) => '>',
+                            (BlockKind::Repeater { .. }, Direction::North) => '^',
+                            (BlockKind::Repeater { .. }, Direction::South) => 'v',
+                            (BlockKind::Torch { .. }, Direction::Bottom) => 'i',
+                            (BlockKind::Torch { .. }, Direction::East) => 'e',
+                            (BlockKind::Torch { .. }, Direction::West) => 'w',
+                            (BlockKind::Torch { .. }, Direction::North) => 'n',
+                            (BlockKind::Torch { .. }, Direction::South) => 's',
+                            _ => '?',
+                        };
+                        text.push(ch);
+                    }
+                    let _ = writeln!(text);
+                }
+            }
+            let out = dir.join(format!("{}.txt", name.replace('@', "_")));
+            std::fs::write(&out, text)?;
+            println!("wrote {}", out.display());
         }
         Ok(())
     }
