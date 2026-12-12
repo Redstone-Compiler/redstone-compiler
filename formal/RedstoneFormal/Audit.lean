@@ -4350,3 +4350,9 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.Pinned.checkStream_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.checkStream_sound
+
+/-- info: 'RedstoneFormal.Spec.Pinned.checkParallel_eq_checkStream' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.checkParallel_eq_checkStream
+
+/-- info: 'RedstoneFormal.Spec.Pinned.checkParallel_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.Pinned.checkParallel_sound

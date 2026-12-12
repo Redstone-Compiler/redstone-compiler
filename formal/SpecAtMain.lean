@@ -124,8 +124,7 @@ def diagnoseSupport (w : World) (nz : List Pos) : String :=
     | _ => "unknown").eraseDups
   s!"support-{String.intercalate "+" kinds} count={bad.length}"
 
-/-- Sample timing is descriptive only. Acceptance uses checkStream or its individual
-checkPart obligations, independently of profiling. -/
+/-- Sample timing is descriptive only. Acceptance is independent of profiling. -/
 def profile (t : Target) (w : World) (nz : List Pos) (plan : Hints.Plan) : IO Unit := do
   let sample := min 64 (2 ^ t.I.n)
   let mut measured := 0
@@ -144,7 +143,7 @@ def profile (t : Target) (w : World) (nz : List Pos) (plan : Hints.Plan) : IO Un
     if !ok then break
   IO.println s!"sample={measured} hint_ns={gen/measured} row_ns={verifyNs/measured}"
 
-def stream (l : Layout) (workers part : Nat) : IO UInt32 := do
+def stream (l : Layout) (workers part : Nat) (allParts : Bool := false) : IO UInt32 := do
   let start ← IO.monoNanosNow
   let .ok (t, ks) := decode l | do
     let .error e := decode l | return 2
@@ -173,18 +172,20 @@ def stream (l : Layout) (workers part : Nat) : IO UInt32 := do
   if t.I.n > 4 && part == 0 then profile t w nz plan
   let cert : Cert := ⟨ks, l.count, stages, #[]⟩
   let before ← IO.monoNanosNow
-  let ok := if workers == 1 then checkStream t cert 1 get
+  let ok := if allParts then checkParallel t cert workers plan.eval
+    else if workers == 1 then checkStream t cert 1 get
     else checkPart t cert workers part get
   let stop ← IO.monoNanosNow
   IO.println s!"workers={workers} check_us={(stop-before)/1000} total_us={(stop-start)/1000}"
   if ok then
-    if workers == 1 then IO.println s!"PASS cases={2 ^ t.I.n}"
+    if allParts || workers == 1 then IO.println s!"PASS cases={2 ^ t.I.n}"
     else IO.println s!"PART {part}/{workers} domain={2 ^ t.I.n}"
     return 0
   let mut bad := 0
   let mut why := "structure"
+  -- Diagnose in input order, independently of which task finished first.
   for x in [:2 ^ t.I.n] do
-    if x % workers != part then continue
+    if !allParts && x % workers != part then continue
     let st := get x
     if !(rowOK t w nz x st) then
       if bad == 0 then
@@ -197,6 +198,11 @@ def stream (l : Layout) (workers part : Nat) : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--parallel", workers] =>
+    let some n := workers.toNat? | return 2
+    unless 0 < n && n ≤ 64 do return 2
+    let l : Layout ← IO.ofExcept <| (Json.parse (← (← IO.getStdin).readToEnd)) >>= fromJson?
+    stream l n 0 true
   | ["--part", workers, part] =>
     let some n := workers.toNat? | return 2
     let some i := part.toNat? | return 2
@@ -220,5 +226,5 @@ def main (args : List String) : IO UInt32 := do
     | .ok msg => IO.println s!"{msg} check_us={ns / 1000}"; return 0
     | .error e => IO.eprintln s!"{c.layout.name} REJECT {e}"; return 1
   | _ =>
-    IO.eprintln "usage: spec-at-check [--generate layout.json] cert.json | --stream layout.json | --part workers index < layout.json"
+    IO.eprintln "usage: spec-at-check [--generate layout.json] cert.json | --stream layout.json | --parallel workers < layout.json | --part workers index < layout.json"
     return 2

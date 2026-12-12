@@ -140,6 +140,33 @@ def checkPart (t : Target) (c : Cert) (workers i : Nat) (hint : Nat → State) :
 def checkStream (t : Target) (c : Cert) (workers : Nat) (hint : Nat → State) : Bool :=
   decide (0 < workers) && (List.range workers).all fun i => checkPart t c workers i hint
 
+/-- Keep the box and the layout array local to a worker. Both are captured by
+the functions queried at every neighbor of every active cell, and sharing
+them across tasks would turn their reference counts into contended atomics. -/
+@[noinline] private def freshBox (sx sy sz : Nat) : Box := ⟨sx, sy, sz⟩
+
+@[noinline] private def worker (t : Target) (c : Cert) (workers i : Nat)
+    (hint : Nat → Array Nat) : Bool :=
+  let b := t.I.box
+  let box := freshBox b.sx b.sy b.sz
+  let layout := c.layout.map fun k => kindOf (kindIdx k)
+  checkPart { t with I := { t.I with box } } { c with layout }
+    workers i fun x => rowState box (hint x)
+
+/-- Spawn every residue class with the same immutable certificate, then join all
+tasks before testing the conjunction, even when one part rejects. -/
+def checkParallel (t : Target) (c : Cert) (workers : Nat) (hint : Nat → Array Nat) : Bool :=
+  let jobs := (List.range workers).map fun i =>
+    Task.spawn fun _ => worker t c workers i hint
+  decide (0 < workers) && (jobs.map Task.get).all id
+
+theorem checkParallel_eq_checkStream (t : Target) (c : Cert) (workers : Nat)
+    (hint : Nat → Array Nat) :
+    checkParallel t c workers hint =
+      checkStream t c workers (fun x => rowState t.I.box (hint x)) := by
+  simp [checkParallel, checkStream, List.all_map, Function.comp_def, Task.spawn,
+    worker, freshBox, kindOf_kindIdx]
+
 private theorem checked {t : Target} {c : Cert} {hint : Nat → State}
     (h : structureOK t c = true)
     (rows : ∀ x ∈ List.range (2 ^ t.I.n),
@@ -219,6 +246,14 @@ theorem checkStream_sound {t : Target} {c : Cert} {workers : Nat} {hint : Nat �
   refine checked (hint := hint) (h.2 0 h.1).1.2 ?_
   intro x hx
   exact ((h.2 _ (Nat.mod_lt x h.1)).2 x (List.mem_range.mp hx)).resolve_left (fun hne => hne rfl)
+
+theorem checkParallel_sound {t : Target} {c : Cert} {workers : Nat} {hint : Nat → Array Nat}
+    (h : checkParallel t c workers hint = true) :
+    let w := arrWorld t.I.box c.layout
+    SpecAtK t.I t.lev t.out t.ld t.od w ∧
+      t.lower ≤ blocks w t.I.box.cells ∧ blocks w t.I.box.cells = c.count := by
+  rw [checkParallel_eq_checkStream] at h
+  exact checkStream_sound h
 
 open WireInst
 

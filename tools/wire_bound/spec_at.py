@@ -154,6 +154,18 @@ def stream_tests():
     """Exercise coverage and rejection on the real streaming entry point."""
     layout = export(ROOT / "test/real_lns/fa-ex13x7-109")
 
+    def parallel_cases(last, rc):
+        for workers in (1, 3, 8, 64):
+            run = subprocess.run([EXE, "--parallel", str(workers)],
+                                 input=json.dumps(layout, indent=2), text=True, capture_output=True)
+            if run.returncode != rc or run.stdout.splitlines()[-1] != last:
+                raise RuntimeError((workers, run.stdout, run.stderr))
+
+    parallel_cases("PASS cases=8", 0)
+    for n in ("0", "65", "no"):
+        if subprocess.run([EXE, "--parallel", n], input=b"").returncode != 2:
+            raise RuntimeError(f"invalid worker count accepted: {n}")
+
     def expect(tag, reason):
         path = OUT / f"stream-{tag}.json"
         path.write_text(json.dumps(layout))
@@ -161,6 +173,7 @@ def stream_tests():
         if r.returncode != 1 or "REJECT " + reason not in r.stdout:
             raise RuntimeError((tag, r.stdout, r.stderr))
         print(tag, r.stdout.splitlines()[-1])
+        parallel_cases(r.stdout.splitlines()[-1], 1)
 
     layout["outputs"].reverse()
     expect("swap", "pin mismatch")
