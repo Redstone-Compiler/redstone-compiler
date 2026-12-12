@@ -3159,7 +3159,7 @@ async function startProgressFrames(
   // One camera for every frame, framing the largest layout (frame sizes are
   // the compiler's x, y, z; the viewer's axes are y, z, x).
   const largest = [0, 1, 2].map(axis => Math.max(...progressFrames.map(frame => frame.size[axis])));
-  viewer.fitView([largest[1], largest[2], largest[0]]);
+  fitMainView([largest[1], largest[2], largest[0]]);
 }
 
 function renderProgressFrameList(): void {
@@ -3436,6 +3436,26 @@ async function loadExampleMetadata(path: string): Promise<string | undefined> {
   return response.text();
 }
 
+/** Measure the panels after rendering the current file's controls. */
+function fitMainView(size: StructureModel['size']): void {
+  const canvasRect = canvas.getBoundingClientRect();
+  const switches = switchesPanel.getBoundingClientRect();
+  const inspector = inspectorPanel.getBoundingClientRect();
+  const stacked = switches.width > canvasRect.width / 2;
+  const top = Math.max(filesPanel.getBoundingClientRect().bottom,
+    stacked ? Math.max(switches.bottom, openGraphsButton.getBoundingClientRect().bottom) : 0);
+  const bottom = Math.min(tracePanel.getBoundingClientRect().top,
+    framesBar.offsetHeight ? framesBar.getBoundingClientRect().top : canvasRect.bottom);
+  const right = stacked ? canvasRect.right : Math.min(switches.left,
+    inspector.width ? inspector.left : canvasRect.right);
+  // Leave space around the outermost I/O labels, which sit above their blocks.
+  viewer.fitView(size, {
+    width: canvasRect.width, height: canvasRect.height,
+    left: 32, right: right - canvasRect.left - 32,
+    top: top - canvasRect.top + 30, bottom: bottom - canvasRect.top - 18,
+  });
+}
+
 async function openFile(
   file: File,
   selectedEntry?: Element | null,
@@ -3483,6 +3503,7 @@ async function openFile(
     }
     updateSnapshotBoxes();
     updateSnapshotRoutes();
+    if (structure && !preserveView) fitMainView(structure.size);
   } catch (error) {
     simulation = undefined;
     currentNbtBytes = undefined;
@@ -3554,6 +3575,7 @@ function renderSwitches(structure?: StructureModel): void {
   switchesPanel.open = true;
   switchesList.className = 'switches-list';
   const inputs = structure ? metadataBlocks(structure, 'inputs') : [];
+  renderAdderControls(inputs, outputs, switches.length);
   switches.forEach((block, index) => {
     const row = document.createElement('button');
     row.className = 'switch-entry';
@@ -3627,6 +3649,63 @@ function structurePins(structure: StructureModel): ViewerPin[] {
     });
   }
   return pins;
+}
+
+/** Offer a decimal drive only for complete, disjoint a/b/sum buses.
+ * Read the displayed value from the actual probes, including carry. */
+function renderAdderControls(
+  inputs: ReturnType<typeof metadataBlocks>,
+  outputs: ReturnType<typeof metadataBlocks>,
+  switchCount: number,
+): void {
+  const bits = inputs.length / 2;
+  if (![2, 4, 8].includes(bits) || switchCount !== inputs.length || outputs.length !== bits + 1) return;
+  const pins = new Map([...inputs, ...outputs].map(pin => [pin.name, pin.block]));
+  if (new Set(pins.values()).size !== inputs.length + outputs.length) return;
+  const bus = (name: string, width: number) => Array.from({ length: width }, (_, bit) => pins.get(`${name}_${bit}`));
+  const a = bus('a', bits);
+  const b = bus('b', bits);
+  const sum = bus('sum', bits + 1);
+  const levers = (blocks: typeof a): blocks is StructureBlock[] =>
+    blocks.every(block => block?.palette.name === 'minecraft:lever');
+  if (!levers(a) || !levers(b) || sum.some(block => blockPowered(block) === undefined)) return;
+  const read = (blocks: typeof sum) => blocks.reduce((n, block, i) => n + (blockPowered(block) ? 2 ** i : 0), 0);
+  const form = document.createElement('form');
+  form.className = 'adder-controls';
+  const operand = (name: string, value: number) => {
+    const field = document.createElement('input');
+    field.type = 'number';
+    field.min = '0';
+    field.max = String(2 ** bits - 1);
+    field.required = true;
+    field.value = String(value);
+    field.setAttribute('aria-label', `Operand ${name}`);
+    field.title = `${name} (0–${field.max})`;
+    return field;
+  };
+  const left = operand('A', read(a));
+  const right = operand('B', read(b));
+  const result = document.createElement('output');
+  result.setAttribute('aria-label', 'Measured sum');
+  result.value = String(read(sum));
+  const apply = document.createElement('button');
+  apply.type = 'submit';
+  apply.textContent = 'Apply';
+  form.append(left, '+', right, '=', result, apply);
+  form.addEventListener('input', () => { result.value = '…'; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const drive = (pins: StructureBlock[], value: number) =>
+      pins.map((pin, bit): [StructureBlock, boolean] => [pin, Boolean(value & (1 << bit))]);
+    const states = [...drive(a, left.valueAsNumber), ...drive(b, right.valueAsNumber)];
+    apply.disabled = true;
+    void ensureSimulation().then(active => {
+      if (!form.isConnected) return;
+      const root = active.setBus(states);
+      return applySimulatedRoot(active, root, currentRoot, selectedBlock?.pos);
+    }).catch(renderSimulationError).finally(() => { apply.disabled = false; });
+  });
+  switchesList.append(form);
 }
 
 /** Lists the outputs below the switches; a row selects its block. */

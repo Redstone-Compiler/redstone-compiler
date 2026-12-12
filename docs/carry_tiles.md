@@ -187,3 +187,61 @@ from a kept tile instead: with `TILE_COMPACT_SECONDS=0` it rewrites the
 fixtures above byte for byte in about a second. The doc comment of
 `synthesize_carry_adder` lists every knob.
 
+
+## Unsigned Verilog adders with a specialized low bit
+
+Use `adder_nbt --exact-chain` for a full-width unsigned sum of two equal
+2-, 4- or 8-bit buses. Pass a width for the built-in Verilog design or
+a `.v` file with inputs `a`, `b` and output `sum`. The flattened bit DAG must
+match every sum bit and the final carry of the reference ripple adder.
+Other implementations of addition can fail this conservative match.
+The default global PnR path is unchanged.
+
+```sh
+cargo build --release --example adder_nbt --example adder_replay
+for n in 2 4 8; do
+  out="target/chain-$n"
+  target/release/examples/adder_nbt --exact-chain "$n" "$out" --walk-steps 5000
+  target/release/examples/adder_replay "$out"
+done
+target/release/examples/adder_nbt --exact-chain target/chain-8/adder.v target/from-rtl
+```
+
+`AdderTiles::solve` runs two local Exact SAT deletion searches in parallel
+from the monotone RCELL above. The low bit has no incoming carry. Removing
+its two ghost slices and the off carry-in torch allows the solver to
+specialize the tile to XOR and NAND. It chose 122 blocks. The full tile
+retains 168 blocks including two ghost blocks, so each physical copy adds
+166 blocks. The terminal torch adds one. Both searches reported optimality
+within the respective fixed-site deletion models. The formulas had
+43,361 and 49,639 variables respectively. Further bits reuse the full tile.
+
+This is a compositional construction. It does not perform a monolithic
+free-placement SAT solve, prove a global minimum, or preserve the pin
+coordinates of the earlier global PnR or LNS fixtures. The seed's original
+construction cost is excluded. Timing below is a single local release run
+per width, including both SAT searches per invocation. Static path delay
+is the maximum over outputs in redstone ticks.
+
+| Bits | Non-air blocks | NBT size | Max ticks | Compile | Verify | Static inputs | NBT FNV-1a 64 |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | --- |
+| 2 | 289 | 16×10×5 | 26 | 1.624 s | 1.699 s | 16 | `75b9b68a7b64d2aa` |
+| 4 | 621 | 16×10×9 | 48 | 1.610 s | 3.862 s | 256 | `67b42acbcbb051de` |
+| 8 | 1,285 | 16×10×17 | 92 | 1.620 s | 12.217 s | 65,536 | `d4e4bf6d4a85e128` |
+
+The compiler rereads the exported NBT and checks the sum and torch burnout
+against integer arithmetic. Each static input starts from an independent
+clone of the same settled all-off state. The chain mode always checks all
+static inputs. Two bits also checks all 256 ordered transitions. Four and
+eight bits retain the original continuous walks, with four additional
+isolated regression pairs at eight bits. The table includes 20 seeded
+walks of 5,000 drives per width, with 61 idle cycles between drives.
+These are sampled transitions in the simulator. To rerun the expanded
+checks on an existing output directory, pass
+`--verify-only 8 DIR --exhaustive --walk-steps 5000`. The separate
+`adder_replay` command retains its original sampled 8-bit protocol.
+
+The viewer lists `alu-display-adder{2,4,8}-exact-chain.nbt`. Enter decimal
+operands and press **Apply** to drive the switches together. The displayed
+sum comes from the physical output probes. With WASM and examples built,
+run `node --test scripts/test-exact-chain.mjs` from `tools/nbt-viewer`.

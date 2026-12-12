@@ -22,6 +22,7 @@ type WasmSimulator = {
   set_trace_enabled(enabled: boolean): void;
   structure(): unknown;
   trace(): TraceEntry[];
+  set_switches(states: Array<[[number, number, number], boolean]>): unknown;
   toggle_switch(x: number, y: number, z: number, isOn: boolean): unknown;
   waveform(): Waveform;
 };
@@ -117,7 +118,7 @@ export const emptyWaveform: Waveform = {
 
 const wasmModulePath = 'wasm/nbt-sim/nbt_sim_wasm.js';
 const wasmBinaryPath = 'wasm/nbt-sim/nbt_sim_wasm_bg.wasm';
-const wasmAssetVersion = import.meta.env.DEV ? String(Date.now()) : '';
+const wasmAssetVersion = import.meta.env.DEV ? String(Date.now()) : 'bus-1';
 
 let wasmModulePromise: Promise<WasmModule> | undefined;
 
@@ -236,8 +237,18 @@ export class NbtSimulation {
     if (!current || current.is_on === isOn) return undefined;
 
     const [x, y, z] = current.pos;
+    return this.drive(() => this.sim.toggle_switch(x, y, z, isOn));
+  }
+
+  setBus(states: Array<[StructureBlock, boolean]>): unknown {
+    return this.drive(() => this.sim.set_switches(
+      states.map(([block, on]) => [renderPosToRustPos(block.pos), on]),
+    ));
+  }
+
+  private drive(apply: () => unknown): unknown {
     try {
-      return this.sim.toggle_switch(x, y, z, isOn);
+      return apply();
     } catch (error) {
       throw new NbtSimulationError(
         getErrorMessage(error),

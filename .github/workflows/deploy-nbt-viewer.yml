@@ -12,6 +12,7 @@ on:
       - 'formal/**'
       - 'src/**'
       - 'tests/**'
+      - 'test/alu_display/nbt/*-exact-chain.*'
       - 'tools/nbt-viewer/**'
   push:
     branches:
@@ -25,6 +26,7 @@ on:
       - 'formal/**'
       - 'src/**'
       - 'tests/**'
+      - 'test/alu_display/nbt/*-exact-chain.*'
       - 'tools/nbt-viewer/**'
 
 permissions:
@@ -138,6 +140,9 @@ jobs:
         run: npm run build
         env:
           VITE_BASE_PATH: /redstone-compiler/
+
+      - name: Exercise adder examples in the WASM simulator
+        run: node --test scripts/test-exact-chain.mjs
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'
