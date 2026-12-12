@@ -1,0 +1,207 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "position": [
+        0,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_0",
+      "position": [
+        1,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_1",
+      "position": [
+        2,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_1",
+      "position": [
+        3,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_2",
+      "position": [
+        4,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_2",
+      "position": [
+        5,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_3",
+      "position": [
+        6,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_3",
+      "position": [
+        7,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_4",
+      "position": [
+        8,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_4",
+      "position": [
+        9,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_5",
+      "position": [
+        10,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_5",
+      "position": [
+        11,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_6",
+      "position": [
+        12,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_6",
+      "position": [
+        13,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_7",
+      "position": [
+        14,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_7",
+      "position": [
+        15,
+        0,
+        2
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum_0",
+      "position": [
+        0,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_1",
+      "position": [
+        2,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_2",
+      "position": [
+        4,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_3",
+      "position": [
+        6,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_4",
+      "position": [
+        8,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_5",
+      "position": [
+        10,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_6",
+      "position": [
+        12,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_7",
+      "position": [
+        14,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_8",
+      "position": [
+        16,
+        2,
+        7
+      ]
+    }
+  ]
+}
