@@ -1,0 +1,71 @@
+{
+  "format": "redstone-compiler.real-lns-interface.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "positions": [
+        [
+          3,
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_1",
+      "positions": [
+        [
+          25,
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_0",
+      "positions": [
+        [
+          3,
+          6,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_1",
+      "positions": [
+        [
+          25,
+          6,
+          4
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum_0",
+      "position": [
+        5,
+        6,
+        2
+      ]
+    },
+    {
+      "name": "sum_1",
+      "position": [
+        36,
+        6,
+        2
+      ]
+    },
+    {
+      "name": "sum_2",
+      "position": [
+        75,
+        9,
+        1
+      ]
+    }
+  ]
+}

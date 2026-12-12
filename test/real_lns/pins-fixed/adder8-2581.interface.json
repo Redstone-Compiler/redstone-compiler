@@ -1,0 +1,239 @@
+{
+  "format": "redstone-compiler.real-lns-interface.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "positions": [
+        [
+          3,
+          7,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_1",
+      "positions": [
+        [
+          3,
+          17,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_2",
+      "positions": [
+        [
+          16,
+          35,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_3",
+      "positions": [
+        [
+          3,
+          65,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_4",
+      "positions": [
+        [
+          16,
+          83,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_5",
+      "positions": [
+        [
+          3,
+          113,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_6",
+      "positions": [
+        [
+          16,
+          131,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "a_7",
+      "positions": [
+        [
+          3,
+          161,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_0",
+      "positions": [
+        [
+          3,
+          5,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_1",
+      "positions": [
+        [
+          3,
+          15,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_2",
+      "positions": [
+        [
+          16,
+          33,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_3",
+      "positions": [
+        [
+          3,
+          63,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_4",
+      "positions": [
+        [
+          16,
+          81,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_5",
+      "positions": [
+        [
+          3,
+          111,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_6",
+      "positions": [
+        [
+          16,
+          129,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "b_7",
+      "positions": [
+        [
+          3,
+          159,
+          4
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum_0",
+      "position": [
+        8,
+        4,
+        2
+      ]
+    },
+    {
+      "name": "sum_1",
+      "position": [
+        21,
+        14,
+        2
+      ]
+    },
+    {
+      "name": "sum_2",
+      "position": [
+        8,
+        42,
+        2
+      ]
+    },
+    {
+      "name": "sum_3",
+      "position": [
+        21,
+        62,
+        2
+      ]
+    },
+    {
+      "name": "sum_4",
+      "position": [
+        8,
+        90,
+        2
+      ]
+    },
+    {
+      "name": "sum_5",
+      "position": [
+        21,
+        110,
+        2
+      ]
+    },
+    {
+      "name": "sum_6",
+      "position": [
+        8,
+        138,
+        2
+      ]
+    },
+    {
+      "name": "sum_7",
+      "position": [
+        21,
+        158,
+        2
+      ]
+    },
+    {
+      "name": "sum_8",
+      "position": [
+        9,
+        181,
+        1
+      ]
+    }
+  ]
+}

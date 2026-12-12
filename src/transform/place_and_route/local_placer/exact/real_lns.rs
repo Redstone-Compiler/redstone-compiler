@@ -4,7 +4,9 @@
 //!
 //! The search never calls a SAT solver. Every move is an edit of the stored
 //! world (remove blocks, replace repeaters by dust, reroute a dust segment,
-//! multi-block removals inside a small window). A move is accepted only when
+//! multi-block removals inside a small window, compaction slices, one-step
+//! rigid translations chosen by a minimum cut (`shift`), repeater-run folding).
+//! A move is accepted only when
 //! the edited world, written to NBT bytes and read back, passes the circuit's
 //! own original verification protocol (every static case, every transition the
 //! original checked, torch burnout after every drive) and the edit makes no
@@ -17,10 +19,14 @@
 //!   full protocol and prints block counts and timings.
 //! * `real_lns_run`: the anytime loop; `RL_CIRCUITS`, `RL_SECS`, `RL_TAG`,
 //!   `RL_THREADS`, `RL_RESUME`, `RL_SEED`, `RL_PINS=fixed|strict` (keep the
-//!   start's interface contract, `check_contract`). Output under
+//!   start's interface contract, `check_contract`), `RL_PLATEAU` (sideways
+//!   steps), `RL_LOOKAHEAD`, `RL_MOVES`, `RL_FILTER_CASES`; a circuit entry
+//!   `key:threads:start.nbt` starts from a saved layout. Output under
 //!   `target/real-lns/`.
 //! * `real_lns_verify` / `real_lns_contract`: re-verify a saved NBT (with the
-//!   contract clauses) / check only the contract.
+//!   contract clauses; `RL_EXHAUSTIVE=1` adds every input pair of the adders)
+//!   / check only the contract.
+//! * `real_lns_dump`: ASCII layers of a layout (`RL_DUMP`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
@@ -2515,9 +2521,8 @@ fn shift_move(c: &Circuit, spec: &ShiftSpec, pins: &ShiftPins, kind: usize) -> O
                 return true;
             }
             if spec.liberal {
-                let slides = |k: Sk, pos: Position| {
-                    k == Sk::Rep(a) || (k == Sk::Dust && axis_line(pos))
-                };
+                let slides =
+                    |k: Sk, pos: Position| k == Sk::Rep(a) || (k == Sk::Dust && axis_line(pos));
                 if (slides(kx, p) && ky == Sk::Solid) || (slides(ky, q) && kx == Sk::Solid) {
                     return true;
                 }
@@ -2625,9 +2630,13 @@ fn shift_move(c: &Circuit, spec: &ShiftSpec, pins: &ShiftPins, kind: usize) -> O
                 }
             }
             // A stair that the step would create.
-            for d in [unit(a, 2 * s), add(ahead, unit(b, 1)), add(ahead, unit(b, -1))]
-                .into_iter()
-                .filter(|_| into_air)
+            for d in [
+                unit(a, 2 * s),
+                add(ahead, unit(b, 1)),
+                add(ahead, unit(b, -1)),
+            ]
+            .into_iter()
+            .filter(|_| into_air)
             {
                 for up in [1i64, -1] {
                     if let Some((j, y)) = get(off(p, add(d, unit(2, up)))) {
@@ -2715,7 +2724,11 @@ fn shift_move(c: &Circuit, spec: &ShiftSpec, pins: &ShiftPins, kind: usize) -> O
         ["x", "y"][a],
         if spec.forward { "+" } else { "-" },
         if spec.liberal { " liberal" } else { " rigid" },
-        if spec.window.is_some() { " window" } else { " whole" },
+        if spec.window.is_some() {
+            " window"
+        } else {
+            " whole"
+        },
         if spec.seed.is_some() { " seed" } else { "" },
     );
     for p in c
@@ -3446,7 +3459,12 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         if fixed && !ok(&check_contract(start_ref, &Iface::of_circuit(&next))) {
                             return None;
                         }
-                        Some(filter(&next, &World::from(&next.world), hints_ref, filter_cases))
+                        Some(filter(
+                            &next,
+                            &World::from(&next.world),
+                            hints_ref,
+                            filter_cases,
+                        ))
                     } else {
                         let next = next_circuit(cur_ref, m)?;
                         if !ctx.supported(m, &next.world) {
@@ -3455,7 +3473,12 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         if fixed && !ok(&check_contract(start_ref, &Iface::of_circuit(&next))) {
                             return None;
                         }
-                        Some(filter(&next, &World::from(&next.world), hints_ref, filter_cases))
+                        Some(filter(
+                            &next,
+                            &World::from(&next.world),
+                            hints_ref,
+                            filter_cases,
+                        ))
                     }
                 })();
                 (verdict, t0.elapsed().as_secs_f64())
@@ -3752,7 +3775,11 @@ fn load_into(c: &mut Circuit, path: &Path) -> eyre::Result<()> {
     let back = load_nbt(path)?;
     let mut w = World3D::new(c.world.size);
     for (p, b) in back.iter_block() {
-        eyre::ensure!(in_bounds(&w, p), "{}: block outside the source box", path.display());
+        eyre::ensure!(
+            in_bounds(&w, p),
+            "{}: block outside the source box",
+            path.display()
+        );
         w[p] = b;
     }
     c.world = w;
@@ -3800,7 +3827,9 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     } else {
         None
     };
-    let exhaustive_ok = exhaustive.as_ref().is_none_or(|v| v["passed"] == json!(true));
+    let exhaustive_ok = exhaustive
+        .as_ref()
+        .is_none_or(|v| v["passed"] == json!(true));
     Ok(json!({
         "format": "redstone-compiler.real-lns-verification.v1",
         "exhaustive_static": exhaustive,
@@ -4227,9 +4256,15 @@ mod tests {
                 load_into(&mut c, path)?;
             }
             let w = &c.world;
-            let Some((lo, hi)) = box_lohi(w) else { continue };
+            let Some((lo, hi)) = box_lohi(w) else {
+                continue;
+            };
             let mut text = String::new();
-            let _ = writeln!(text, "{name} blocks {} lo {lo:?} hi {hi:?}", w.iter_block().len());
+            let _ = writeln!(
+                text,
+                "{name} blocks {} lo {lo:?} hi {hi:?}",
+                w.iter_block().len()
+            );
             for (n, ps) in c.input_names.iter().zip(&c.inputs) {
                 let _ = writeln!(text, "in {n} {ps:?}");
             }
