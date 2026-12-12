@@ -3524,46 +3524,8 @@ fn carry_tile_chains_its_carry() {
     );
 }
 
-/// The full adder as a carry tile. The carry in arrives inverted (`ncin`,
-/// read by the carry-in torch) and the carry out leaves inverted on a block
-/// (`ncout`), whose torch is the next tile's carry-in torch.
-///
-/// The sum is `nor9`'s. The carry is not: `nor9`'s `cout = NOR(n1, n5)`
-/// goes through the XNOR `n4`, which is not monotone, so when the operands
-/// change the block glitches, the next tile's sum and carry turn the glitch
-/// into several, and a 4-bit chain burned a torch out. `ncout = NOR(a, b) |
-/// NOR(a, cin) | NOR(b, cin)` (every prime implicant) only falls while the
-/// inputs only rise, and passes a glitch on as one glitch at most.
-/// `xor_carry` restores `nor9`'s carry for comparison.
 pub(super) fn carry_adder_graph(xor_carry: bool) -> LogicGraph {
-    let mut assignments = vec![
-        ("cin", "~ncin"),
-        ("n1", "~(a|b)"),
-        ("n2", "~(a|n1)"),
-        ("n3", "~(b|n1)"),
-        ("n4", "~(n2|n3)"),
-        ("n5", "~(n4|cin)"),
-        ("n6", "~(n4|n5)"),
-        ("n7", "~(cin|n5)"),
-        ("s", "~(n6|n7)"),
-    ];
-    if xor_carry {
-        assignments.push(("ncout", "n1|n5"));
-    } else {
-        assignments.push(("m1", "~(a|cin)"));
-        assignments.push(("m2", "~(b|cin)"));
-        // `m1 | m2` as a net of its own (an OR is a NOT over a NOR), so
-        // construction ORs two terms at a time onto a block.
-        assignments.push(("mm", "~(~(m1|m2))"));
-        assignments.push(("ncout", "n1|mm"));
-    }
-    let mut logic = graph(&assignments);
-    for name in [
-        "cin", "n1", "n2", "n3", "n4", "n5", "n6", "n7", "m1", "m2", "mm",
-    ] {
-        logic.graph.remove_output(name);
-    }
-    logic
+    super::adder::carry_graph(xor_carry).unwrap()
 }
 
 #[test]

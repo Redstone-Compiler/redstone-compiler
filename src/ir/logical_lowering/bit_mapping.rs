@@ -244,6 +244,13 @@ impl Builder {
         bits.truncate(width);
         bits
     }
+    fn add_bit(&mut self, a: usize, b: usize, carry: usize) -> (usize, usize) {
+        let p = self.binary("xor", a, b);
+        let sum = self.binary("xor", p, carry);
+        let generate = self.binary("and", a, b);
+        let propagate = self.binary("and", p, carry);
+        (sum, self.binary("or", generate, propagate))
+    }
     fn cell(
         &mut self,
         cell: &LogicalCell,
@@ -307,11 +314,8 @@ impl Builder {
                         LogicalCellKind::Or => self.binary("or", a, b),
                         LogicalCellKind::Xor => self.binary("xor", a, b),
                         _ => {
-                            let p = self.binary("xor", a, b);
-                            let sum = self.binary("xor", p, carry);
-                            let generate = self.binary("and", a, b);
-                            let propagate = self.binary("and", p, carry);
-                            carry = self.binary("or", generate, propagate);
+                            let (sum, next) = self.add_bit(a, b, carry);
+                            carry = next;
                             sum
                         }
                     })
@@ -604,6 +608,45 @@ fn build_flat_bits(
         }
     }
     Ok((builder, outputs, ports))
+}
+
+impl LogicalDesign {
+    /// Recognize the full unsigned ripple sum of two 2-, 4-, or 8-bit buses.
+    /// Matching the interned output bits is conservative: other equivalent
+    /// adder topologies may fall back to general lowering.
+    pub fn unsigned_adder_width(&self) -> eyre::Result<usize> {
+        self.validate()?;
+        let top = self.module(&self.top).unwrap();
+        eyre::ensure!(top.ports.len() == 3, "expected only a, b and sum ports");
+        let width_of = |name: &str, direction| {
+            top.ports
+                .iter()
+                .find(|p| p.name == name && p.direction == direction)
+                .and_then(|p| top.nets.iter().find(|net| net.name == p.net))
+                .map(|net| net.width)
+                .with_context(|| format!("expected {direction:?} port `{name}`"))
+        };
+        let width = width_of("a", LogicalPortDirection::Input)?;
+        eyre::ensure!(
+            matches!(width, 2 | 4 | 8)
+                && width_of("b", LogicalPortDirection::Input)? == width
+                && width_of("sum", LogicalPortDirection::Output)? == width + 1,
+            "expected equal 2-, 4- or 8-bit operands and a full-width sum"
+        );
+        let (mut builder, outputs, _) = build_flat_bits(self)?;
+        let mut carry = builder.constant(false);
+        let mut expected = Vec::with_capacity(width + 1);
+        for i in 0..width {
+            let a = builder.bit(Bit::Input(bit_signal_name("a", i)));
+            let b = builder.bit(Bit::Input(bit_signal_name("b", i)));
+            let (sum, next) = builder.add_bit(a, b, carry);
+            expected.push((bit_signal_name("sum", i), sum));
+            carry = next;
+        }
+        expected.push((bit_signal_name("sum", width), carry));
+        eyre::ensure!(outputs == expected, "sum does not match unsigned a + b");
+        Ok(width)
+    }
 }
 
 pub(super) fn lower_flat_logic_graph(design: &LogicalDesign) -> eyre::Result<LogicGraph> {
@@ -1011,6 +1054,35 @@ fn lower_options(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsigned_adder_width_recognizes_full_ripple_sum() -> eyre::Result<()> {
+        for width in [2, 4, 8] {
+            let source = format!(
+                "module adder(a,b,sum); input [{}:0] a,b; output [{width}:0] sum; \
+                 assign sum={{1'b0,a}}+{{1'b0,b}}; endmodule",
+                width - 1
+            );
+            let design = LogicalDesign::from_verilog_source(&source)?;
+            assert_eq!(design.unsigned_adder_width()?, width);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unsigned_adder_width_rejects_other_logic_and_truncation() -> eyre::Result<()> {
+        for body in [
+            "output [2:0] sum; assign sum={1'b0,a}-{1'b0,b};",
+            "output [2:0] sum; wire [2:0] t; assign t={1'b0,a}+{1'b0,b}; assign sum={t[2],t[0],t[1]};",
+            "output [2:0] sum; wire [1:0] t; assign t=a+b; assign sum={1'b0,t};",
+            "output [1:0] sum; assign sum=a+b;",
+        ] {
+            let source = format!("module adder(a,b,sum); input [1:0] a,b; {body} endmodule");
+            let design = LogicalDesign::from_verilog_source(&source)?;
+            assert!(design.unsigned_adder_width().is_err(), "{source}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn whole_decoder_flat_graph_preserves_all_seven_outputs() -> eyre::Result<()> {
