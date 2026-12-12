@@ -1029,12 +1029,12 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 4, adderOuts 2⟩ : In
 
 end pfAdder2_599
 
-/-! ### `pins-fixed/adder8-2581`
+/-! ### `pins-fixed/adder8-2767`
 
-Pins: `test/real_lns/pins-fixed/adder8-2581.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/adder8-2581.nbt`
-(stored layout inside a 27×182×10 box, 2581 blocks). -/
+Pins: `test/real_lns/pins-fixed/adder8-2767.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/adder8-2767.nbt`
+(stored layout inside a 27×182×10 box, 2767 blocks). -/
 
-namespace pfAdder8_2581
+namespace pfAdder8_2767
 
 /-- Lever of input bit `k`. -/
 def lev : Nat → Pos := fun k =>
@@ -1071,7 +1071,7 @@ def pins : List Pos := pinTerms 16 9 lev out (fun _ => none) (fun _ => none)
 /-- The pins and their fixed mount cells. -/
 def terms : List Pos := pinTerms 16 9 lev out ld od
 
-/-- `hpwl` of `pins-fixed/adder8-2581` over `SpecAt`: 18 + 177 + 3 + 1 = 199. -/
+/-- `hpwl` of `pins-fixed/adder8-2767` over `SpecAt`: 18 + 177 + 3 + 1 = 199. -/
 theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out w) :
     199 ≤ blocks w bx.cells :=
   h.toK.wire_span_hub adder8_hub
@@ -1079,7 +1079,7 @@ theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 16, adderOuts 8⟩ : In
     (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ pins)
     (by decide : (⟨3, 7, 4⟩ : Pos) ∈ pins) (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins)
 
-/-- `hpwl+` of `pins-fixed/adder8-2581` over `SpecAtK`: 18 + 177 + 4 + 1 = 200. -/
+/-- `hpwl+` of `pins-fixed/adder8-2767` over `SpecAtK`: 18 + 177 + 4 + 1 = 200. -/
 theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out ld od w) :
     200 ≤ blocks w bx.cells :=
   h.wire_span_hub adder8_hub
@@ -1087,7 +1087,7 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 16, adderOuts 8⟩ : I
     (by decide : (⟨9, 181, 1⟩ : Pos) ∈ terms) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ terms)
     (by decide : (⟨3, 7, 4⟩ : Pos) ∈ terms) (by decide : (⟨9, 181, 0⟩ : Pos) ∈ terms)
 
-end pfAdder8_2581
+end pfAdder8_2767
 
 /-! ### `pins-fixed/dec-matrix-2467`
 
@@ -1529,12 +1529,12 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 4, adderOuts 2⟩ : In
 
 end psAdder2_599
 
-/-! ### `pins-strict/adder8-2581`
+/-! ### `pins-strict/adder8-2767`
 
-Pins: `test/real_lns/pins-strict/adder8-2581.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/adder8-2581.nbt`
-(stored layout inside a 27×182×10 box, 2581 blocks). -/
+Pins: `test/real_lns/pins-strict/adder8-2767.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/adder8-2767.nbt`
+(stored layout inside a 27×182×10 box, 2767 blocks). -/
 
-namespace psAdder8_2581
+namespace psAdder8_2767
 
 /-- Lever of input bit `k`. -/
 def lev : Nat → Pos := fun k =>
@@ -1571,7 +1571,7 @@ def pins : List Pos := pinTerms 16 9 lev out (fun _ => none) (fun _ => none)
 /-- The pins and their fixed mount cells. -/
 def terms : List Pos := pinTerms 16 9 lev out ld od
 
-/-- `hpwl` of `pins-strict/adder8-2581` over `SpecAt`: 18 + 177 + 3 + 1 = 199. -/
+/-- `hpwl` of `pins-strict/adder8-2767` over `SpecAt`: 18 + 177 + 3 + 1 = 199. -/
 theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out w) :
     199 ≤ blocks w bx.cells :=
   h.toK.wire_span_hub adder8_hub
@@ -1579,7 +1579,7 @@ theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 16, adderOuts 8⟩ : In
     (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ pins)
     (by decide : (⟨3, 7, 4⟩ : Pos) ∈ pins) (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins)
 
-/-- `hpwl+` of `pins-strict/adder8-2581` over `SpecAtK`: 18 + 177 + 4 + 1 = 200. -/
+/-- `hpwl+` of `pins-strict/adder8-2767` over `SpecAtK`: 18 + 177 + 4 + 1 = 200. -/
 theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out ld od w) :
     200 ≤ blocks w bx.cells :=
   h.wire_span_hub adder8_hub
@@ -1587,7 +1587,7 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 16, adderOuts 8⟩ : I
     (by decide : (⟨9, 181, 1⟩ : Pos) ∈ terms) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ terms)
     (by decide : (⟨3, 7, 4⟩ : Pos) ∈ terms) (by decide : (⟨9, 181, 0⟩ : Pos) ∈ terms)
 
-end psAdder8_2581
+end psAdder8_2767
 
 /-! ### `pins-strict/dec-matrix-2739`
 

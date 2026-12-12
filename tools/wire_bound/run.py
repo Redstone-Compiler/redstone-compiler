@@ -315,7 +315,7 @@ STRICT = [
     dict(key="adder2", func="adder2", nbt=T + "pins-fixed/adder2-643.nbt", iface=T + "pins-fixed/adder2-643.interface.json",
          u=599, strict_key="adder2", original=711),
     dict(key="adder8", func="adder8", nbt=T + "pins-fixed/adder8-2909.nbt", iface=T + "pins-fixed/adder8-2909.interface.json",
-         u=2581, strict_key="adder8", original=3433),
+         u=2767, strict_key="adder8", original=3433),
     dict(key="dec-native", func="decoder", nbt=T + "dec-native-350.nbt", iface=T + "dec-native-350.interface.json",
          u=None, u_src="fixture test/real_lns/dec-native-350 (strict contract holds)"),
     dict(key="dec-matrix", func="decoder", nbt=A + "alu-display-decoder-matrix.nbt",

@@ -1,10 +1,14 @@
 # 실제 회로의 핀별 배선 하한과 검증된 상한
 
-`bfea03f`의 원본 27개 중 전가산기와 디코더 19개가 통과했다. 가산기 8개는
+현재 저장된 원본 27개 중 전가산기와 디코더 19개가 통과했다. 가산기 8개는
 레버가 가루에 붙어 원본 그대로는 거부됐고 받침을 추가한 8개가 모두 통과했다.
 [전체 결과](real_circuit_intervals.json)는 원본과 수리본을 별도 행으로 기록한다.
 거부한 원본의 U는 null이다. 같은 NBT가 서로 다른 핀 계약 경로에 있을 수 있어
 파일 단위로 센다. 통과한 파일에서 검사한 입력은 경로별 중복을 포함해 262,464행이다.
+
+정적 판정은 입력 전환 시의 동작까지 보장하지 않는다. [연속 구동 감사](real_circuit_lns.md)에서
+이전 2,581블록 배치와 두 수리본이 같은 반례에서 실패했다. 이 보고서는 두 핀 계약 모두
+2,767블록 배치로 교체한 뒤 다시 측정한 결과다.
 
 ## 재현
 
@@ -38,7 +42,7 @@ python3 tools/wire_bound/test_intervals.py
 * [targets.py](../tools/wire_bound/targets.py)는 기존 원본 핀 인스턴스와 같은 파일이면 그
   이름을 재사용한다. 나머지는 `pins-fixed/`를 pf, `pins-strict/`를 ps로 줄이고 하이픈을
   기준으로 lowerCamelCase를 만들며 숫자 항목 앞에는 밑줄을 붙인다.
-  예를 들어 `pfAdder8_2581`과 `psAdder8_2581`은 별개다. 기존 19개 이름을 유지해
+  예를 들어 `pfAdder8_2767`과 `psAdder8_2767`은 별개다. 기존 19개 이름을 유지해
   이름공간 31개와 배선 정리 62개가 됐다. 함수, 순서가 있는 입력과 출력 좌표, 지정된
   부착 면이 모두 같은 경우를 합치면 고유한 핀 배치는 22개다. 같은 호스트의 `lake env lean RedstoneFormal/SpecWireInst.lean`은
   의존성 빌드 후 0.56초에서 0.76초로 늘었다. 생성 대상은 이 파일과 `SpecAtCheck.lean` 및
@@ -51,46 +55,46 @@ python3 tools/wire_bound/test_intervals.py
 ## 판정 표
 
 벽시계 시간은 프로세스 시작, JSON 해석, 후보 계산과 검사를 포함한다.
-8비트에는 `--workers 12`를 사용했고 입력 조합이 16개 이하인 회로는 작업 하나로
+8비트에는 `--workers 10`를 사용했고 입력 조합이 16개 이하인 회로는 작업 하나로
 검사했다. 원본 가산기의 거부 사유는 모두 레버 받침 위반이다.
 
 | 입력 | 구분 | L | 블록 | U | 판정 | ms |
 |---|---|---:|---:|---:|---|---:|
-| fa-exopt-62 | 원본 | 14 | 62 | 62 | PASS | 27.3 |
-| fa-ex13x7-109 | 원본 | 20 | 109 | 109 | PASS | 35.2 |
-| fa-baseline-264 | 원본 | 40 | 264 | 264 | PASS | 35.1 |
-| adder2-583 | 원본 | 68 | 583 | — | REJECT | 23.6 |
-| adder2-583 | 수리 | 68 | 587 | 587 | PASS | 42.7 |
-| adder8-2791 | 원본 | 174 | 2791 | — | REJECT | 28.5 |
-| adder8-2791 | 수리 | 174 | 2807 | 2807 | PASS | 7619.3 |
-| dec-native-350 | 원본 | 21 | 350 | 350 | PASS | 31.9 |
-| dec-matrix-2413 | 원본 | 109 | 2413 | 2413 | PASS | 103.8 |
+| fa-exopt-62 | 원본 | 14 | 62 | 62 | PASS | 883.3 |
+| fa-ex13x7-109 | 원본 | 20 | 109 | 109 | PASS | 23.9 |
+| fa-baseline-264 | 원본 | 40 | 264 | 264 | PASS | 28.4 |
+| adder2-583 | 원본 | 68 | 583 | — | REJECT | 21.5 |
+| adder2-583 | 수리 | 68 | 587 | 587 | PASS | 42.0 |
+| adder8-2791 | 원본 | 174 | 2791 | — | REJECT | 27.3 |
+| adder8-2791 | 수리 | 174 | 2807 | 2807 | PASS | 9535.3 |
+| dec-native-350 | 원본 | 21 | 350 | 350 | PASS | 30.5 |
+| dec-matrix-2413 | 원본 | 109 | 2413 | 2413 | PASS | 104.0 |
 | dec-whole-exact-3090 | 원본 | 178 | 3090 | 3090 | PASS | 128.7 |
-| dec-voxel-2003 | 원본 | 103 | 2003 | 2003 | PASS | 90.2 |
-| pins-fixed/fa-baseline-322 | 원본 | 55 | 322 | 322 | PASS | 31.9 |
-| pins-fixed/fa-baseline-412 | 원본 | 60 | 412 | 412 | PASS | 33.7 |
-| pins-fixed/adder2-599 | 원본 | 82 | 599 | — | REJECT | 21.9 |
-| pins-fixed/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 43.2 |
-| pins-fixed/adder2-643 | 원본 | 82 | 643 | — | REJECT | 22.3 |
-| pins-fixed/adder2-643 | 수리 | 82 | 647 | 647 | PASS | 45.3 |
-| pins-fixed/adder8-2581 | 원본 | 200 | 2581 | — | REJECT | 28.0 |
-| pins-fixed/adder8-2581 | 수리 | 200 | 2597 | 2597 | PASS | 7572.5 |
-| pins-fixed/adder8-2909 | 원본 | 200 | 2909 | — | REJECT | 28.3 |
-| pins-fixed/adder8-2909 | 수리 | 200 | 2925 | 2925 | PASS | 7951.4 |
-| pins-fixed/dec-matrix-2467 | 원본 | 112 | 2467 | 2467 | PASS | 107.1 |
-| pins-fixed/dec-matrix-2627 | 원본 | 119 | 2627 | 2627 | PASS | 113.9 |
-| pins-fixed/dec-whole-exact-3830 | 원본 | 242 | 3830 | 3830 | PASS | 159.1 |
-| pins-fixed/dec-whole-exact-4060 | 원본 | 242 | 4060 | 4060 | PASS | 179.6 |
-| pins-fixed/dec-voxel-2174 | 원본 | 112 | 2174 | 2174 | PASS | 101.1 |
-| pins-fixed/dec-voxel-2254 | 원본 | 116 | 2254 | 2254 | PASS | 99.8 |
-| pins-strict/fa-baseline-384 | 원본 | 65 | 384 | 384 | PASS | 32.9 |
-| pins-strict/adder2-599 | 원본 | 82 | 599 | — | REJECT | 22.1 |
-| pins-strict/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 45.1 |
-| pins-strict/adder8-2581 | 원본 | 200 | 2581 | — | REJECT | 30.6 |
-| pins-strict/adder8-2581 | 수리 | 200 | 2597 | 2597 | PASS | 7680.7 |
-| pins-strict/dec-matrix-2739 | 원본 | 125 | 2739 | 2739 | PASS | 120.4 |
-| pins-strict/dec-whole-exact-3862 | 원본 | 244 | 3862 | 3862 | PASS | 172.1 |
-| pins-strict/dec-voxel-2570 | 원본 | 135 | 2570 | 2570 | PASS | 120.3 |
+| dec-voxel-2003 | 원본 | 103 | 2003 | 2003 | PASS | 90.1 |
+| pins-fixed/fa-baseline-322 | 원본 | 55 | 322 | 322 | PASS | 31.0 |
+| pins-fixed/fa-baseline-412 | 원본 | 60 | 412 | 412 | PASS | 33.0 |
+| pins-fixed/adder2-599 | 원본 | 82 | 599 | — | REJECT | 21.8 |
+| pins-fixed/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 42.8 |
+| pins-fixed/adder2-643 | 원본 | 82 | 643 | — | REJECT | 21.3 |
+| pins-fixed/adder2-643 | 수리 | 82 | 647 | 647 | PASS | 45.0 |
+| pins-fixed/adder8-2767 | 원본 | 200 | 2767 | — | REJECT | 27.2 |
+| pins-fixed/adder8-2767 | 수리 | 200 | 2783 | 2783 | PASS | 8659.3 |
+| pins-fixed/adder8-2909 | 원본 | 200 | 2909 | — | REJECT | 27.6 |
+| pins-fixed/adder8-2909 | 수리 | 200 | 2925 | 2925 | PASS | 9381.3 |
+| pins-fixed/dec-matrix-2467 | 원본 | 112 | 2467 | 2467 | PASS | 107.6 |
+| pins-fixed/dec-matrix-2627 | 원본 | 119 | 2627 | 2627 | PASS | 115.1 |
+| pins-fixed/dec-whole-exact-3830 | 원본 | 242 | 3830 | 3830 | PASS | 164.3 |
+| pins-fixed/dec-whole-exact-4060 | 원본 | 242 | 4060 | 4060 | PASS | 185.4 |
+| pins-fixed/dec-voxel-2174 | 원본 | 112 | 2174 | 2174 | PASS | 104.4 |
+| pins-fixed/dec-voxel-2254 | 원본 | 116 | 2254 | 2254 | PASS | 101.8 |
+| pins-strict/fa-baseline-384 | 원본 | 65 | 384 | 384 | PASS | 35.2 |
+| pins-strict/adder2-599 | 원본 | 82 | 599 | — | REJECT | 22.7 |
+| pins-strict/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 44.0 |
+| pins-strict/adder8-2767 | 원본 | 200 | 2767 | — | REJECT | 27.6 |
+| pins-strict/adder8-2767 | 수리 | 200 | 2783 | 2783 | PASS | 8693.5 |
+| pins-strict/dec-matrix-2739 | 원본 | 125 | 2739 | 2739 | PASS | 119.2 |
+| pins-strict/dec-whole-exact-3862 | 원본 | 244 | 3862 | 3862 | PASS | 170.0 |
+| pins-strict/dec-voxel-2570 | 원본 | 135 | 2570 | 2570 | PASS | 116.1 |
 
 힌트 생성과 행 검사 시간은 병렬 검사 전에 전체 범위에 고르게 놓인 64개 입력에서
 따로 측정한 평균이다. RSS는 작업자 전체가 포함된 단일 Lean 프로세스의 최고치다.
@@ -99,10 +103,10 @@ python3 tools/wire_bound/test_intervals.py
 
 | 수리본 | 입력 수 | 힌트 µs/행 | 검사 µs/행 | RSS MiB |
 |---|---:|---:|---:|---:|
-| adder8-2791 | 65536 | 21.1 | 1198.7 | 108.1 |
-| pins-fixed/adder8-2581 | 65536 | 19.5 | 1129.3 | 108.2 |
-| pins-fixed/adder8-2909 | 65536 | 20.3 | 1214.6 | 108.3 |
-| pins-strict/adder8-2581 | 65536 | 21.4 | 1157.2 | 105.6 |
+| adder8-2791 | 65536 | 20.6 | 1179.3 | 102.4 |
+| pins-fixed/adder8-2767 | 65536 | 19.9 | 1196.5 | 109.8 |
+| pins-fixed/adder8-2909 | 65536 | 20.6 | 1234.1 | 105.3 |
+| pins-strict/adder8-2767 | 65536 | 19.2 | 1173.7 | 105.5 |
 
 ## 판정의 의미와 한계
 

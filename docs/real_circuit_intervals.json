@@ -49,9 +49,9 @@
       "blocks": 62,
       "domain": 8,
       "measurement": {
-        "wall_ms": 27.319,
+        "wall_ms": 883.263,
         "workers": 1,
-        "process_rss_bytes": 39960576
+        "process_rss_bytes": 39878656
       }
     },
     {
@@ -93,9 +93,9 @@
       "blocks": 109,
       "domain": 8,
       "measurement": {
-        "wall_ms": 35.195,
+        "wall_ms": 23.875,
         "workers": 1,
-        "process_rss_bytes": 39944192
+        "process_rss_bytes": 39878656
       }
     },
     {
@@ -137,7 +137,7 @@
       "blocks": 264,
       "domain": 8,
       "measurement": {
-        "wall_ms": 35.14,
+        "wall_ms": 28.372,
         "workers": 1,
         "process_rss_bytes": 41107456
       }
@@ -181,9 +181,9 @@
       "blocks": 583,
       "domain": 16,
       "measurement": {
-        "wall_ms": 23.628,
+        "wall_ms": 21.48,
         "workers": 1,
-        "process_rss_bytes": 40648704
+        "process_rss_bytes": 40550400
       }
     },
     {
@@ -309,9 +309,9 @@
       "blocks": 587,
       "domain": 16,
       "measurement": {
-        "wall_ms": 42.746,
+        "wall_ms": 42.049,
         "workers": 1,
-        "process_rss_bytes": 41910272
+        "process_rss_bytes": 41713664
       }
     },
     {
@@ -353,9 +353,9 @@
       "blocks": 2791,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 28.454,
-        "workers": 12,
-        "process_rss_bytes": 46596096
+        "wall_ms": 27.34,
+        "workers": 10,
+        "process_rss_bytes": 46497792
       }
     },
     {
@@ -727,11 +727,11 @@
       "blocks": 2807,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 7619.333,
-        "workers": 12,
-        "process_rss_bytes": 113393664,
-        "hint_ns": 21057,
-        "row_ns": 1198669,
+        "wall_ms": 9535.31,
+        "workers": 10,
+        "process_rss_bytes": 107380736,
+        "hint_ns": 20554,
+        "row_ns": 1179264,
         "sample": 64
       }
     },
@@ -774,9 +774,9 @@
       "blocks": 350,
       "domain": 16,
       "measurement": {
-        "wall_ms": 31.948,
+        "wall_ms": 30.523,
         "workers": 1,
-        "process_rss_bytes": 40599552
+        "process_rss_bytes": 40583168
       }
     },
     {
@@ -818,9 +818,9 @@
       "blocks": 2413,
       "domain": 16,
       "measurement": {
-        "wall_ms": 103.772,
+        "wall_ms": 103.976,
         "workers": 1,
-        "process_rss_bytes": 45957120
+        "process_rss_bytes": 45940736
       }
     },
     {
@@ -862,9 +862,9 @@
       "blocks": 3090,
       "domain": 16,
       "measurement": {
-        "wall_ms": 128.657,
+        "wall_ms": 128.739,
         "workers": 1,
-        "process_rss_bytes": 51871744
+        "process_rss_bytes": 51920896
       }
     },
     {
@@ -906,9 +906,9 @@
       "blocks": 2003,
       "domain": 16,
       "measurement": {
-        "wall_ms": 90.243,
+        "wall_ms": 90.106,
         "workers": 1,
-        "process_rss_bytes": 46661632
+        "process_rss_bytes": 46596096
       }
     },
     {
@@ -950,9 +950,9 @@
       "blocks": 322,
       "domain": 8,
       "measurement": {
-        "wall_ms": 31.922,
+        "wall_ms": 31.022,
         "workers": 1,
-        "process_rss_bytes": 41107456
+        "process_rss_bytes": 41091072
       }
     },
     {
@@ -994,9 +994,9 @@
       "blocks": 412,
       "domain": 8,
       "measurement": {
-        "wall_ms": 33.697,
+        "wall_ms": 33.05,
         "workers": 1,
-        "process_rss_bytes": 41041920
+        "process_rss_bytes": 41107456
       }
     },
     {
@@ -1038,9 +1038,9 @@
       "blocks": 599,
       "domain": 16,
       "measurement": {
-        "wall_ms": 21.922,
+        "wall_ms": 21.811,
         "workers": 1,
-        "process_rss_bytes": 40566784
+        "process_rss_bytes": 40583168
       }
     },
     {
@@ -1166,9 +1166,9 @@
       "blocks": 603,
       "domain": 16,
       "measurement": {
-        "wall_ms": 43.243,
+        "wall_ms": 42.826,
         "workers": 1,
-        "process_rss_bytes": 41779200
+        "process_rss_bytes": 41811968
       }
     },
     {
@@ -1210,9 +1210,9 @@
       "blocks": 643,
       "domain": 16,
       "measurement": {
-        "wall_ms": 22.311,
+        "wall_ms": 21.263,
         "workers": 1,
-        "process_rss_bytes": 40615936
+        "process_rss_bytes": 40583168
       }
     },
     {
@@ -1338,20 +1338,20 @@
       "blocks": 647,
       "domain": 16,
       "measurement": {
-        "wall_ms": 45.254,
+        "wall_ms": 44.954,
         "workers": 1,
-        "process_rss_bytes": 41975808
+        "process_rss_bytes": 41893888
       }
     },
     {
-      "key": "pins-fixed/adder8-2581",
+      "key": "pins-fixed/adder8-2767",
       "circuit": "adder8",
       "source_contract": "pins-fixed",
-      "instance": "pfAdder8_2581",
+      "instance": "pfAdder8_2767",
       "L": 200,
       "variant": "original",
-      "nbt": "test/real_lns/pins-fixed/adder8-2581.nbt",
-      "sha256": "bdaf4ff059b09d33459cfaba0085651fc8cae8103cfa213415f12fe736ea230a",
+      "nbt": "test/real_lns/pins-fixed/adder8-2767.nbt",
+      "sha256": "05c270b291c157fe35dce6f2ae47577bd7cdb00ce1ecf5952562d5df9fd4c996",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "phiPins_nbt_box": false,
       "switch_gap": [],
@@ -1361,41 +1361,41 @@
       "reason": "support-lever count=16",
       "U": null,
       "kinds": [
-        60449,
-        1276,
-        1049,
+        60263,
+        1369,
+        1093,
         0,
         15,
         60,
-        44,
+        45,
         0,
-        5,
-        62,
-        49,
-        5,
+        7,
+        79,
+        69,
+        14,
         0,
         16,
         0,
         0,
         0
       ],
-      "blocks": 2581,
+      "blocks": 2767,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 28.019,
-        "workers": 12,
-        "process_rss_bytes": 46579712
+        "wall_ms": 27.202,
+        "workers": 10,
+        "process_rss_bytes": 46497792
       }
     },
     {
-      "key": "pins-fixed/adder8-2581",
+      "key": "pins-fixed/adder8-2767",
       "circuit": "adder8",
       "source_contract": "pins-fixed",
-      "instance": "pfAdder8_2581",
+      "instance": "pfAdder8_2767",
       "L": 200,
       "variant": "mounted",
-      "nbt": "target/spec-at/mounted/pins-fixed/adder8-2581.nbt",
-      "sha256": "7a790fd9794cf072de7ce767a5e18ffbff874b5535d6199c91af2b26f26c3ce2",
+      "nbt": "target/spec-at/mounted/pins-fixed/adder8-2767.nbt",
+      "sha256": "4ddb17b3b886aeaed519eba9791e1e7e159a404c5f3b2d73743667ad412349d7",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "changes": [
         {
@@ -1733,34 +1733,34 @@
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
-      "U": 2597,
+      "U": 2783,
       "kinds": [
-        60433,
-        1292,
-        1049,
+        60247,
+        1385,
+        1093,
         0,
         15,
         60,
-        44,
+        45,
         0,
-        5,
-        62,
-        49,
-        5,
+        7,
+        79,
+        69,
+        14,
         0,
         0,
         16,
         0,
         0
       ],
-      "blocks": 2597,
+      "blocks": 2783,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 7572.453,
-        "workers": 12,
-        "process_rss_bytes": 113426432,
-        "hint_ns": 19513,
-        "row_ns": 1129299,
+        "wall_ms": 8659.284,
+        "workers": 10,
+        "process_rss_bytes": 115113984,
+        "hint_ns": 19853,
+        "row_ns": 1196510,
         "sample": 64
       }
     },
@@ -1803,9 +1803,9 @@
       "blocks": 2909,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 28.26,
-        "workers": 12,
-        "process_rss_bytes": 46579712
+        "wall_ms": 27.628,
+        "workers": 10,
+        "process_rss_bytes": 46514176
       }
     },
     {
@@ -2177,11 +2177,11 @@
       "blocks": 2925,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 7951.429,
-        "workers": 12,
-        "process_rss_bytes": 113606656,
-        "hint_ns": 20266,
-        "row_ns": 1214636,
+        "wall_ms": 9381.298,
+        "workers": 10,
+        "process_rss_bytes": 110460928,
+        "hint_ns": 20642,
+        "row_ns": 1234084,
         "sample": 64
       }
     },
@@ -2224,9 +2224,9 @@
       "blocks": 2467,
       "domain": 16,
       "measurement": {
-        "wall_ms": 107.133,
+        "wall_ms": 107.592,
         "workers": 1,
-        "process_rss_bytes": 46088192
+        "process_rss_bytes": 46039040
       }
     },
     {
@@ -2268,9 +2268,9 @@
       "blocks": 2627,
       "domain": 16,
       "measurement": {
-        "wall_ms": 113.869,
+        "wall_ms": 115.146,
         "workers": 1,
-        "process_rss_bytes": 45989888
+        "process_rss_bytes": 46006272
       }
     },
     {
@@ -2312,9 +2312,9 @@
       "blocks": 3830,
       "domain": 16,
       "measurement": {
-        "wall_ms": 159.107,
+        "wall_ms": 164.305,
         "workers": 1,
-        "process_rss_bytes": 51970048
+        "process_rss_bytes": 51937280
       }
     },
     {
@@ -2356,9 +2356,9 @@
       "blocks": 4060,
       "domain": 16,
       "measurement": {
-        "wall_ms": 179.557,
+        "wall_ms": 185.399,
         "workers": 1,
-        "process_rss_bytes": 51888128
+        "process_rss_bytes": 52002816
       }
     },
     {
@@ -2400,9 +2400,9 @@
       "blocks": 2174,
       "domain": 16,
       "measurement": {
-        "wall_ms": 101.073,
+        "wall_ms": 104.364,
         "workers": 1,
-        "process_rss_bytes": 46350336
+        "process_rss_bytes": 46415872
       }
     },
     {
@@ -2444,9 +2444,9 @@
       "blocks": 2254,
       "domain": 16,
       "measurement": {
-        "wall_ms": 99.753,
+        "wall_ms": 101.776,
         "workers": 1,
-        "process_rss_bytes": 46841856
+        "process_rss_bytes": 46907392
       }
     },
     {
@@ -2488,7 +2488,7 @@
       "blocks": 384,
       "domain": 8,
       "measurement": {
-        "wall_ms": 32.942,
+        "wall_ms": 35.233,
         "workers": 1,
         "process_rss_bytes": 41025536
       }
@@ -2532,9 +2532,9 @@
       "blocks": 599,
       "domain": 16,
       "measurement": {
-        "wall_ms": 22.124,
+        "wall_ms": 22.711,
         "workers": 1,
-        "process_rss_bytes": 40615936
+        "process_rss_bytes": 40632320
       }
     },
     {
@@ -2660,20 +2660,20 @@
       "blocks": 603,
       "domain": 16,
       "measurement": {
-        "wall_ms": 45.061,
+        "wall_ms": 44.025,
         "workers": 1,
-        "process_rss_bytes": 41877504
+        "process_rss_bytes": 41795584
       }
     },
     {
-      "key": "pins-strict/adder8-2581",
+      "key": "pins-strict/adder8-2767",
       "circuit": "adder8",
       "source_contract": "pins-strict",
-      "instance": "psAdder8_2581",
+      "instance": "psAdder8_2767",
       "L": 200,
       "variant": "original",
-      "nbt": "test/real_lns/pins-strict/adder8-2581.nbt",
-      "sha256": "bdaf4ff059b09d33459cfaba0085651fc8cae8103cfa213415f12fe736ea230a",
+      "nbt": "test/real_lns/pins-strict/adder8-2767.nbt",
+      "sha256": "05c270b291c157fe35dce6f2ae47577bd7cdb00ce1ecf5952562d5df9fd4c996",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "phiPins_nbt_box": false,
       "switch_gap": [],
@@ -2683,41 +2683,41 @@
       "reason": "support-lever count=16",
       "U": null,
       "kinds": [
-        60449,
-        1276,
-        1049,
+        60263,
+        1369,
+        1093,
         0,
         15,
         60,
-        44,
+        45,
         0,
-        5,
-        62,
-        49,
-        5,
+        7,
+        79,
+        69,
+        14,
         0,
         16,
         0,
         0,
         0
       ],
-      "blocks": 2581,
+      "blocks": 2767,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 30.58,
-        "workers": 12,
-        "process_rss_bytes": 46612480
+        "wall_ms": 27.628,
+        "workers": 10,
+        "process_rss_bytes": 46497792
       }
     },
     {
-      "key": "pins-strict/adder8-2581",
+      "key": "pins-strict/adder8-2767",
       "circuit": "adder8",
       "source_contract": "pins-strict",
-      "instance": "psAdder8_2581",
+      "instance": "psAdder8_2767",
       "L": 200,
       "variant": "mounted",
-      "nbt": "target/spec-at/mounted/pins-strict/adder8-2581.nbt",
-      "sha256": "7a790fd9794cf072de7ce767a5e18ffbff874b5535d6199c91af2b26f26c3ce2",
+      "nbt": "target/spec-at/mounted/pins-strict/adder8-2767.nbt",
+      "sha256": "4ddb17b3b886aeaed519eba9791e1e7e159a404c5f3b2d73743667ad412349d7",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "changes": [
         {
@@ -3055,34 +3055,34 @@
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
-      "U": 2597,
+      "U": 2783,
       "kinds": [
-        60433,
-        1292,
-        1049,
+        60247,
+        1385,
+        1093,
         0,
         15,
         60,
-        44,
+        45,
         0,
-        5,
-        62,
-        49,
-        5,
+        7,
+        79,
+        69,
+        14,
         0,
         0,
         16,
         0,
         0
       ],
-      "blocks": 2597,
+      "blocks": 2783,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 7680.712,
-        "workers": 12,
-        "process_rss_bytes": 110706688,
-        "hint_ns": 21435,
-        "row_ns": 1157156,
+        "wall_ms": 8693.548,
+        "workers": 10,
+        "process_rss_bytes": 110673920,
+        "hint_ns": 19171,
+        "row_ns": 1173746,
         "sample": 64
       }
     },
@@ -3125,9 +3125,9 @@
       "blocks": 2739,
       "domain": 16,
       "measurement": {
-        "wall_ms": 120.369,
+        "wall_ms": 119.184,
         "workers": 1,
-        "process_rss_bytes": 45973504
+        "process_rss_bytes": 45924352
       }
     },
     {
@@ -3169,9 +3169,9 @@
       "blocks": 3862,
       "domain": 16,
       "measurement": {
-        "wall_ms": 172.07,
+        "wall_ms": 169.98,
         "workers": 1,
-        "process_rss_bytes": 51920896
+        "process_rss_bytes": 52035584
       }
     },
     {
@@ -3213,9 +3213,9 @@
       "blocks": 2570,
       "domain": 16,
       "measurement": {
-        "wall_ms": 120.298,
+        "wall_ms": 116.067,
         "workers": 1,
-        "process_rss_bytes": 46743552
+        "process_rss_bytes": 46727168
       }
     }
   ]

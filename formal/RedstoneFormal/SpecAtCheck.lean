@@ -320,10 +320,10 @@ def target? (name : String) (b : Box) : Option Target :=
   | "pins-fixed/adder2-643" => some ⟨(⟨b, 4, adderOuts 2⟩ : Instance),
       adder2.lev, adder2.out, adder2.ld, adder2.od,
       82, adder2_periodic b, adder2.wire⟩
-  | "adder8-2581"
-  | "pins-fixed/adder8-2581" => some ⟨(⟨b, 16, adderOuts 8⟩ : Instance),
-      pfAdder8_2581.lev, pfAdder8_2581.out, pfAdder8_2581.ld, pfAdder8_2581.od,
-      200, adder8_periodic b, pfAdder8_2581.wire⟩
+  | "adder8-2767"
+  | "pins-fixed/adder8-2767" => some ⟨(⟨b, 16, adderOuts 8⟩ : Instance),
+      pfAdder8_2767.lev, pfAdder8_2767.out, pfAdder8_2767.ld, pfAdder8_2767.od,
+      200, adder8_periodic b, pfAdder8_2767.wire⟩
   | "adder8-2909"
   | "pins-fixed/adder8-2909" => some ⟨(⟨b, 16, adderOuts 8⟩ : Instance),
       adder8.lev, adder8.out, adder8.ld, adder8.od,
@@ -358,9 +358,9 @@ def target? (name : String) (b : Box) : Option Target :=
   | "pins-strict/adder2-599" => some ⟨(⟨b, 4, adderOuts 2⟩ : Instance),
       psAdder2_599.lev, psAdder2_599.out, psAdder2_599.ld, psAdder2_599.od,
       82, adder2_periodic b, psAdder2_599.wire⟩
-  | "pins-strict/adder8-2581" => some ⟨(⟨b, 16, adderOuts 8⟩ : Instance),
-      psAdder8_2581.lev, psAdder8_2581.out, psAdder8_2581.ld, psAdder8_2581.od,
-      200, adder8_periodic b, psAdder8_2581.wire⟩
+  | "pins-strict/adder8-2767" => some ⟨(⟨b, 16, adderOuts 8⟩ : Instance),
+      psAdder8_2767.lev, psAdder8_2767.out, psAdder8_2767.ld, psAdder8_2767.od,
+      200, adder8_periodic b, psAdder8_2767.wire⟩
   | "pins-strict/dec-matrix-2739" => some ⟨ttInst b 4 [1005, 927, 1019, 877, 325, 881, 892],
       psDecMatrix_2739.lev, psDecMatrix_2739.out, psDecMatrix_2739.ld, psDecMatrix_2739.od,
       125, ttInst_periodic _ _ _, psDecMatrix_2739.wire⟩
