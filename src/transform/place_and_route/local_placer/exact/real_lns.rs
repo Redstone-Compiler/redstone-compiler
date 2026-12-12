@@ -318,6 +318,35 @@ fn adder(width: usize) -> eyre::Result<Circuit> {
     })
 }
 
+/// The adder with every input pair as a static case (a check beyond the
+/// original protocol, for `RL_EXHAUSTIVE`).
+fn adder_all_cases(c: &Circuit) -> Option<Circuit> {
+    let width = c.input_names.len() / 2;
+    if !c.name.starts_with("adder") || width == 0 || width > 8 {
+        return None;
+    }
+    let mut all = c.clone();
+    all.cases.clear();
+    all.expected.clear();
+    for a in 0..1usize << width {
+        for b in 0..1usize << width {
+            let case = c.input_names.iter().enumerate().fold(0u64, |acc, (i, n)| {
+                let bit = match suffix(n, "a") {
+                    Some(k) => a >> k & 1,
+                    None => b >> suffix(n, "b").unwrap() & 1,
+                };
+                acc | ((bit as u64) << i)
+            });
+            let want = c.outputs.iter().enumerate().fold(0u64, |acc, (j, (n, _))| {
+                acc | ((((a + b) >> suffix(n, "sum").unwrap()) & 1) as u64) << j
+            });
+            all.cases.push(case);
+            all.expected.push(want);
+        }
+    }
+    Some(all)
+}
+
 /// An RCELL full adder: the stored NBT, the cell's input contacts and outputs,
 /// every input row fresh, and every ordered transition from a fresh settle
 /// (`PhysicalCellDocument::{verify, settled_transition_failure}`). Probes are
@@ -2706,6 +2735,116 @@ fn shift_move(c: &Circuit, spec: &ShiftSpec, pins: &ShiftPins, kind: usize) -> O
     (m.gain() >= 0 && (m.gain() > 0 || spec.seed.is_some())).then_some(m)
 }
 
+/// The eight whole-layout (or one-window) shift problems.
+fn shift_specs(window: Option<([usize; 3], [usize; 3])>) -> Vec<ShiftSpec> {
+    let mut v = Vec::new();
+    for axis in [0usize, 1] {
+        for forward in [false, true] {
+            for liberal in [false, true] {
+                v.push(ShiftSpec {
+                    axis,
+                    forward,
+                    liberal,
+                    window,
+                    seed: None,
+                });
+            }
+        }
+    }
+    v
+}
+
+/// Candidates of one shift problem. An improving answer is returned as is.
+/// A zero-gain answer of a seeded problem (a gate slid along its wires) is
+/// looked one step ahead: if, in a window around it, some shift now improves
+/// that did not before, the two steps are returned as one improving move
+/// (`2-step`); otherwise the zero-gain move itself (a sideways candidate).
+fn shift_candidates(
+    cur: &Circuit,
+    spec: &ShiftSpec,
+    pins: &ShiftPins,
+    fixed: bool,
+    strict: bool,
+    lookahead: bool,
+) -> Vec<Move> {
+    let Some(m0) = shift_move(cur, spec, pins, SHIFT) else {
+        return Vec::new();
+    };
+    if m0.gain() > 0 || !lookahead {
+        return vec![m0];
+    }
+    let Some(next0) = next_circuit(cur, &m0) else {
+        return vec![m0];
+    };
+    // A window around the edit, full height.
+    let (mut lo, mut hi) = ([usize::MAX; 3], [0usize; 3]);
+    for (p, _) in &m0.edits {
+        let q = [p.0, p.1, p.2];
+        for k in 0..3 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    for k in 0..2 {
+        lo[k] = lo[k].saturating_sub(12);
+        hi[k] += 12;
+    }
+    lo[2] = 0;
+    hi[2] = usize::MAX / 2;
+    let pins0 = shift_pins(&next0, fixed, strict);
+    let mut best: Option<Move> = None;
+    for spec1 in shift_specs(Some((lo, hi))) {
+        // Only what the first step enabled.
+        if shift_move(cur, &spec1, pins, SHIFT).is_some() {
+            continue;
+        }
+        if let Some(m1) = shift_move(&next0, &spec1, &pins0, SHIFT) {
+            if best.as_ref().is_none_or(|b| m1.gain() > b.gain()) {
+                best = Some(m1);
+            }
+        }
+    }
+    let Some(m1) = best else {
+        return vec![m0];
+    };
+    let Some(next1) = next_circuit(&next0, &m1) else {
+        return vec![m0];
+    };
+    let cells = m0
+        .edits
+        .iter()
+        .chain(&m1.edits)
+        .map(|(p, _)| *p)
+        .collect::<BTreeSet<_>>();
+    let edits = cells
+        .into_iter()
+        .filter(|q| !same_block(at(&cur.world, *q), at(&next1.world, *q)))
+        .map(|q| (q, at(&next1.world, q)))
+        .collect::<Vec<_>>();
+    let mut m = Move::new(SHIFT, &cur.world, edits);
+    m.note = format!("2-step: {} then {}", m0.note, m1.note);
+    let old = cur
+        .inputs
+        .iter()
+        .flatten()
+        .chain(cur.outputs.iter().map(|(_, p)| p));
+    let new = next1
+        .inputs
+        .iter()
+        .flatten()
+        .chain(next1.outputs.iter().map(|(_, p)| p));
+    for (a, b) in old.zip(new) {
+        if a != b {
+            m.pins.push((*a, *b));
+        }
+    }
+    if m.gain() > 0 {
+        vec![m]
+    } else {
+        vec![m0]
+    }
+}
+
 /// The circuit after a move (world and interface).
 fn next_circuit(cur: &Circuit, m: &Move) -> Option<Circuit> {
     if let Some((cut, _)) = m.slice {
@@ -2800,6 +2939,9 @@ pub(crate) struct RunOptions {
     pub filter_cases: usize,
     /// `RL_MOVES=a,b`: restrict the search to these kinds (empty: all).
     pub moves: Vec<String>,
+    /// `RL_LOOKAHEAD=0` turns the 2-step shift off (default on; it only
+    /// runs while a sideways budget is granted).
+    pub lookahead: bool,
 }
 
 struct Outcome {
@@ -3040,20 +3182,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             slices_fresh = false;
         }
         if shift_fresh {
-            shift_globals.clear();
-            for axis in [0usize, 1] {
-                for forward in [false, true] {
-                    for liberal in [false, true] {
-                        shift_globals.push(ShiftSpec {
-                            axis,
-                            forward,
-                            liberal,
-                            window: None,
-                            seed: None,
-                        });
-                    }
-                }
-            }
+            shift_globals = shift_specs(None);
             shift_fresh = false;
         }
         let avail = (0..kinds)
@@ -3110,6 +3239,9 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         let spins = shift_pins(&cur, fixed, strict_mode);
         let (box_lo, box_hi) = box_lohi(&cur.world).unwrap_or(([0; 3], [0; 3]));
         let sideways_ok = plateau_left > 0;
+        // Seeded shift problems: while a sideways budget is left, or (for
+        // the 2-step lookahead alone) once `shift` has no direct improvement.
+        let seed_ok = sideways_ok || (o.lookahead && o.plateau > 0 && plateau_granted);
         let mut cands: Vec<Move> = std::mem::take(&mut retry)
             .into_iter()
             .filter(|m| m.slice.is_none() && m.pins.is_empty() && m.fresh_on(&cur.world))
@@ -3149,8 +3281,13 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             }
         } else {
             let mut scanned = 0usize;
+            // Shift problems of this round, solved in parallel afterwards.
+            let mut pending: Vec<ShiftSpec> = Vec::new();
             while cands.len() < batch && scanned < batch * 8 {
                 let (list, cursor) = &mut sweeps[kind];
+                if *cursor >= list.len() && !pending.is_empty() {
+                    break;
+                }
                 if *cursor >= list.len() {
                     if !list.is_empty() && produced_in_sweep[kind] == 0 {
                         if kind == SHIFT && o.plateau > 0 && !plateau_granted {
@@ -3219,15 +3356,15 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         }
                         lo[2] = box_lo[2];
                         hi[2] = box_hi[2];
-                        let seed = (sideways_ok && rng.gen_bool(0.7)).then_some(p);
-                        let spec = ShiftSpec {
+                        let seed = (seed_ok && rng.gen_bool(0.7)).then_some(p);
+                        pending.push(ShiftSpec {
                             axis,
                             forward: rng.gen_bool(0.5),
                             liberal: rng.gen_bool(0.5),
                             window: Some((lo, hi)),
                             seed,
-                        };
-                        shift_move(&cur, &spec, &spins, SHIFT).into_iter().collect()
+                        });
+                        Vec::new()
                     }
                     FOLD => {
                         let keep = [0usize, 0, 15, 8, 4][rng.gen_range(0..5)];
@@ -3250,6 +3387,27 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                 produced_in_sweep[kind] += ms.len();
                 fresh_count += ms.len();
                 cands.extend(ms);
+            }
+            if !pending.is_empty() {
+                let cur_ref = &cur;
+                let spins_ref = &spins;
+                let lookahead = o.lookahead;
+                let found = pending
+                    .par_iter()
+                    .map(|spec| {
+                        shift_candidates(cur_ref, spec, spins_ref, fixed, strict_mode, lookahead)
+                    })
+                    .collect::<Vec<_>>();
+                let mut seen = cands.iter().map(|c| c.key()).collect::<HashSet<_>>();
+                for m in found.into_iter().flatten() {
+                    if (m.gain() > 0 || (m.gain() == 0 && sideways_ok))
+                        && !tabu.contains(&m.key())
+                        && seen.insert(m.key())
+                    {
+                        produced_in_sweep[kind] += 1;
+                        cands.push(m);
+                    }
+                }
             }
         }
         if cands.is_empty() {
@@ -3526,7 +3684,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         "strict_accepted": strict_accepted, "no_shrink_tabu": no_shrink,
         "sideways_accepted": sideways_accepted, "plateau": o.plateau,
         "direct_full_checks": direct_tried, "direct_accepted": direct_accepted,
-        "filter_cases": filter_cases, "moves_enabled": o.moves,
+        "filter_cases": filter_cases, "moves_enabled": o.moves, "lookahead": o.lookahead,
         "from": o.from.as_ref().map(|p| p.display().to_string()),
         "moves": stats.iter().enumerate().map(|(k, s)| json!({
             "move": MOVE_KINDS[k], "tried": s.tried, "passed_filter": s.passed_filter,
@@ -3629,8 +3787,23 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     let unsupported_now = unsupported_set(&w3).len();
     let new_unsupported = unsupported_now.saturating_sub(base.len());
     let verdict = c.full(&world);
+    // `RL_EXHAUSTIVE=1`: for the adders, every input pair as a fresh static
+    // case (65,536 for 8 bits), beyond the original 289-case protocol.
+    let exhaustive = if std::env::var("RL_EXHAUSTIVE").is_ok_and(|v| v == "1") {
+        adder_all_cases(c).map(|all| {
+            let torches = torch_positions(&world);
+            let bad = (0..all.cases.len())
+                .into_par_iter()
+                .find_first(|&k| !all.static_case(&world, k, &torches));
+            json!({"static_cases": all.cases.len(), "passed": bad.is_none(), "first_failure": bad})
+        })
+    } else {
+        None
+    };
+    let exhaustive_ok = exhaustive.as_ref().is_none_or(|v| v["passed"] == json!(true));
     Ok(json!({
         "format": "redstone-compiler.real-lns-verification.v1",
+        "exhaustive_static": exhaustive,
         "circuit": c.name,
         "source": c.source,
         "nbt": path.strip_prefix(root()).unwrap_or(path).display().to_string(),
@@ -3653,7 +3826,7 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
         "contract_start": c.source,
         "contract": contract,
         "contract_fixed": contract.fixed_ok(),
-        "passed": verdict.is_ok() && new_unsupported == 0,
+        "passed": verdict.is_ok() && new_unsupported == 0 && exhaustive_ok,
         "failure": verdict.err().map(|f| format!("{f:?}")),
         "verification_ms": t0.elapsed().as_millis() as u64,
     }))
@@ -3736,6 +3909,57 @@ mod tests {
                 assert!(!at(&next.world, *p).kind.is_air());
             }
         }
+        // The minimum-cut shift: under the strict contract no pin moves, the
+        // edit list removes exactly the blocks it claims, and at least one
+        // whole-layout shift of the baseline adder passes the full protocol.
+        let pins = shift_pins(&base, true, true);
+        let mut passed = 0;
+        for axis in [0usize, 1] {
+            for forward in [false, true] {
+                for liberal in [false, true] {
+                    let spec = ShiftSpec {
+                        axis,
+                        forward,
+                        liberal,
+                        window: None,
+                        seed: None,
+                    };
+                    let Some(m) = shift_move(&base, &spec, &pins, SHIFT) else {
+                        continue;
+                    };
+                    assert!(m.gain() > 0 && m.pins.is_empty(), "{spec:?}");
+                    let next = next_circuit(&base, &m).unwrap();
+                    assert_eq!(
+                        next.world.iter_block().len() as isize + m.gain(),
+                        base.world.iter_block().len() as isize
+                    );
+                    let r = check_contract(&start, &Iface::of_circuit(&next));
+                    assert!(r.fixed_ok() && r.strict, "{spec:?} {r:?}");
+                    let (_, back) = roundtrip(&next.world)?;
+                    passed += usize::from(next.full(&back).is_ok());
+                }
+            }
+        }
+        assert!(passed > 0, "no whole-layout shift of fa-baseline verifies");
+        // With the output group free to move as one (fixed contract), a
+        // shift that relocates pins relocates all outputs together.
+        let pins = shift_pins(&base, true, false);
+        for forward in [false, true] {
+            let spec = ShiftSpec {
+                axis: 0,
+                forward,
+                liberal: true,
+                window: None,
+                seed: None,
+            };
+            if let Some(m) = shift_move(&base, &spec, &pins, SHIFT) {
+                let next = next_circuit(&base, &m).unwrap();
+                assert!(
+                    check_contract(&start, &Iface::of_circuit(&next)).groups,
+                    "{spec:?}"
+                );
+            }
+        }
         Ok(())
     }
 
@@ -3797,6 +4021,7 @@ mod tests {
             plateau: env_num("RL_PLATEAU", 0usize),
             filter_cases: env_num("RL_FILTER_CASES", 64usize),
             moves: env_list("RL_MOVES", ""),
+            lookahead: env_num("RL_LOOKAHEAD", 1usize) != 0,
         };
         // `name`, `name:threads` or `name:threads:start.nbt` (a saved layout
         // with its `.interface.json`, relative to the repository).
@@ -3826,6 +4051,7 @@ mod tests {
                             plateau: opts.plateau,
                             filter_cases: opts.filter_cases,
                             moves: opts.moves.clone(),
+                            lookahead: opts.lookahead,
                         };
                         Ok((n, run(&c, &o)?))
                     })
