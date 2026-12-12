@@ -15,6 +15,8 @@ import nbt
 import targets
 from spec_at import ROOT, OUT
 
+REPORT = ROOT / "docs/real_circuit_shared.json"
+
 
 def check_pairs(src, dst, changes, count):
     by_mount = defaultdict(list)
@@ -38,6 +40,24 @@ def check_pairs(src, dst, changes, count):
     return sum(x in box[0] or y in box[1] for x, y, _ in pins)
 
 
+def repair(src, dst, check):
+    if not check:
+        return mount.repair(src, dst, shared=True)
+    # A clean checkout has no witnesses. Re-create missing ones but still
+    # catch damage to any existing NBT or interface before using it.
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / src.name
+        changes = mount.repair(src, copy, shared=True)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        for suffix in (".nbt", ".interface.json"):
+            fresh, saved = copy.with_suffix(suffix), dst.with_suffix(suffix)
+            if not saved.exists():
+                shutil.copyfile(fresh, saved)
+            elif fresh.read_bytes() != saved.read_bytes():
+                raise SystemExit(f"DRIFT: {saved}")
+    return changes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -45,37 +65,41 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.workers <= 64:
         parser.error("--workers must be 1..64")
-    rows = targets.sync(True)
+    rows = [r for r in targets.sync(True)
+            if r["func"].startswith("adder") and r["levers_off_solid"]]
+    if args.check:
+        previous = json.loads(REPORT.read_text())
+        if [r["key"] for r in rows] != [r["key"] for r in previous["rows"]]:
+            raise SystemExit(f"DRIFT: {REPORT} fixture list")
+        for row, old in zip(rows, previous["rows"]):
+            src = ROOT / row["lean"]["nbt"]
+            if (intervals.digest(src) != old["source_sha256"]
+                    or intervals.digest(src.with_suffix(".interface.json")) != old["interface_sha256"]):
+                raise SystemExit(f"DRIFT: {row['key']} source or interface")
     lake = shutil.which("lake") or Path.home() / ".elan/bin/lake"
     subprocess.run([lake, "build", "spec-at-check"], cwd=ROOT / "formal", check=True)
-    path = OUT / "shared.json"
-    previous = json.loads(path.read_text()) if args.check else None
     result = []
     for row in rows:
-        if not row["func"].startswith("adder") or not row["levers_off_solid"]:
-            continue
         src = ROOT / row["lean"]["nbt"]
         dst = OUT / "shared" / src.relative_to(intervals.FIXTURES)
-        if args.check:
-            with tempfile.TemporaryDirectory() as tmp:
-                copy = Path(tmp) / src.name
-                changes = mount.repair(src, copy, shared=True)
-                for suffix in (".nbt", ".interface.json"):
-                    if copy.with_suffix(suffix).read_bytes() != dst.with_suffix(suffix).read_bytes():
-                        raise SystemExit(f"{dst.with_suffix(suffix)} differs")
-        else:
-            changes = mount.repair(src, dst, shared=True)
+        changes = repair(src, dst, args.check)
         edge = check_pairs(src, dst, changes, row["levers_off_solid"])
         res = intervals.assess(row, dst, args.workers, changes, "shared")
-        res["boundary_levers"] = edge
+        res.update(source_nbt=row["lean"]["nbt"], source_sha256=intervals.digest(src),
+                   boundary_levers=edge)
         result.append(res)
     if not result or any(r["status"] != "PASS" for r in result):
         raise SystemExit("shared repair failed")
+    data = intervals.report(result)
+    data["format"] = "redstone-compiler.spec-at-shared.v1"
+    text = json.dumps(data, indent=2) + "\n"
     if args.check:
-        if intervals.stable(previous) != intervals.stable(dict(rows=result)):
-            raise SystemExit("shared replay differs")
+        if intervals.stable(previous) != intervals.stable(data):
+            raise SystemExit(f"DRIFT: {REPORT}")
     else:
-        path.write_text(json.dumps(dict(rows=result), indent=2) + "\n")
+        REPORT.write_text(text)
+    (OUT / "shared.json").write_text(text)
+    print(len(result), "rows", REPORT)
 
 
 if __name__ == "__main__":

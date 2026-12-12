@@ -12,17 +12,23 @@
 `wait4`를 이용한다. Python 패키지 설치나 SAT 실행은 필요 없다.
 
 ```sh
-python3 tools/wire_bound/intervals.py
 python3 tools/wire_bound/intervals.py --check
+python3 tools/wire_bound/shared.py --check
 python3 tools/wire_bound/spec_at.py
+python3 tools/wire_bound/test_intervals.py
 (cd formal && lake build && lake exe site-export)
 ```
 
-첫 명령은 대상과 감사 가드를 생성하고 검사기를 빌드한 다음 모든 원본과 수리본을
-검사해 JSON을 쓴다. 두 번째는 생성물 변경 없이 다시 검증해 시각·자원 측정값을 제외한
-결과가 달라지면 실패한다. 빠른 생성물 비교만 하려면 `python3 tools/wire_bound/targets.py --check`를
-쓴다. 세 번째는 소규모 저장형 인증서와 두 경로의 변조 시험이다. 빌드와 감사 결과는
-`sorry 0, native 0, audited 1310/1310`이었다.
+두 `--check` 명령은 검사기를 빌드하고 전수 검사를 재실행한다. 측정값을 제외한
+결과가 커밋된 JSON과 달라지면 실패한다. 첫 번째는 기본 보고서 35행, 두 번째는
+[공유 받침 보고서](real_circuit_shared.json) 8행을 검사한다. `spec_at.py`는 저장형과
+스트리밍 검사기의 변조 시험을, `test_intervals.py`는 응답 해석과 방향 및 전원 차이
+검사를 실행한다. Lean 빌드와 감사 결과는 `sorry 0, native 0, audited 1312/1312`였다.
+
+새 고정 파일을 추가할 때는 `python3 tools/wire_bound/intervals.py`로 검사 대상과
+감사 가드, 기본 보고서를 갱신한다. 이어서 `python3 tools/wire_bound/shared.py`로
+공유 받침 보고서를 갱신한다. 생성된 Lean 파일만 대조하려면
+`python3 tools/wire_bound/targets.py --check`를 쓴다.
 
 * [run.py](../tools/wire_bound/run.py)는 `test/real_lns/`와 그 아래 `pins-fixed/`,
   `pins-strict/`에서 알려진 회로의 `<회로>-<블록 수>.nbt`와 동명 `.interface.json`을 읽는다.
@@ -33,7 +39,8 @@ python3 tools/wire_bound/spec_at.py
   이름을 재사용한다. 나머지는 `pins-fixed/`를 pf, `pins-strict/`를 ps로 줄이고 하이픈을
   기준으로 lowerCamelCase를 만들며 숫자 항목 앞에는 밑줄을 붙인다.
   예를 들어 `pfAdder8_2581`과 `psAdder8_2581`은 별개다. 기존 19개 이름을 유지해
-  31개 기하, 62개 배선 정리가 됐다. 같은 호스트의 `lake env lean RedstoneFormal/SpecWireInst.lean`은
+  이름공간 31개와 배선 정리 62개가 됐다. 함수, 순서가 있는 입력과 출력 좌표, 지정된
+  부착 면이 모두 같은 경우를 합치면 고유한 핀 배치는 22개다. 같은 호스트의 `lake env lean RedstoneFormal/SpecWireInst.lean`은
   의존성 빌드 후 0.56초에서 0.76초로 늘었다. 생성 대상은 이 파일과 `SpecAtCheck.lean` 및
   `Audit.lean`의 표시된 구간이다.
 * `source_contract`는 파일 출처다. `phiPins_occupied_box`는 점유 상자, `phiPins_nbt_box`는
@@ -43,63 +50,68 @@ python3 tools/wire_bound/spec_at.py
 
 ## 판정 표
 
-프로세스 시작, JSON 해석, 후보 계산과 검사를 포함한 벽시계 시간이다. Rust 검증과 동시에 측정했으며 첫 실행에는 실행 파일을 처음 여는 비용도 들어간다. 원본 가산기의 거부 사유는 모두 레버 받침 위반이다.
+벽시계 시간은 프로세스 시작, JSON 해석, 후보 계산과 검사를 포함한다.
+8비트에는 `--workers 12`를 사용했고 입력 조합이 16개 이하인 회로는 작업 하나로
+검사했다. 원본 가산기의 거부 사유는 모두 레버 받침 위반이다.
 
 | 입력 | 구분 | L | 블록 | U | 판정 | ms |
 |---|---|---:|---:|---:|---|---:|
-| fa-exopt-62 | 원본 | 14 | 62 | 62 | PASS | 942.9 |
-| fa-ex13x7-109 | 원본 | 20 | 109 | 109 | PASS | 52.0 |
-| fa-baseline-264 | 원본 | 40 | 264 | 264 | PASS | 60.0 |
-| adder2-583 | 원본 | 68 | 583 | — | REJECT | 37.7 |
-| adder2-583 | 수리 | 68 | 587 | 587 | PASS | 63.0 |
-| adder8-2791 | 원본 | 174 | 2791 | — | REJECT | 70.6 |
-| adder8-2791 | 수리 | 174 | 2807 | 2807 | PASS | 21075.7 |
-| dec-native-350 | 원본 | 21 | 350 | 350 | PASS | 39.9 |
-| dec-matrix-2413 | 원본 | 109 | 2413 | 2413 | PASS | 128.5 |
-| dec-whole-exact-3090 | 원본 | 178 | 3090 | 3090 | PASS | 153.3 |
-| dec-voxel-2003 | 원본 | 103 | 2003 | 2003 | PASS | 109.9 |
-| pins-fixed/fa-baseline-322 | 원본 | 55 | 322 | 322 | PASS | 74.5 |
-| pins-fixed/fa-baseline-412 | 원본 | 60 | 412 | 412 | PASS | 81.6 |
-| pins-fixed/adder2-599 | 원본 | 82 | 599 | — | REJECT | 41.9 |
-| pins-fixed/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 64.0 |
-| pins-fixed/adder2-643 | 원본 | 82 | 643 | — | REJECT | 39.8 |
-| pins-fixed/adder2-643 | 수리 | 82 | 647 | 647 | PASS | 67.4 |
-| pins-fixed/adder8-2581 | 원본 | 200 | 2581 | — | REJECT | 69.0 |
-| pins-fixed/adder8-2581 | 수리 | 200 | 2597 | 2597 | PASS | 19771.4 |
-| pins-fixed/adder8-2909 | 원본 | 200 | 2909 | — | REJECT | 56.6 |
-| pins-fixed/adder8-2909 | 수리 | 200 | 2925 | 2925 | PASS | 18871.7 |
-| pins-fixed/dec-matrix-2467 | 원본 | 112 | 2467 | 2467 | PASS | 186.8 |
-| pins-fixed/dec-matrix-2627 | 원본 | 119 | 2627 | 2627 | PASS | 161.6 |
-| pins-fixed/dec-whole-exact-3830 | 원본 | 242 | 3830 | 3830 | PASS | 230.5 |
-| pins-fixed/dec-whole-exact-4060 | 원본 | 242 | 4060 | 4060 | PASS | 178.8 |
-| pins-fixed/dec-voxel-2174 | 원본 | 112 | 2174 | 2174 | PASS | 140.9 |
-| pins-fixed/dec-voxel-2254 | 원본 | 116 | 2254 | 2254 | PASS | 128.2 |
-| pins-strict/fa-baseline-384 | 원본 | 65 | 384 | 384 | PASS | 35.0 |
-| pins-strict/adder2-599 | 원본 | 82 | 599 | — | REJECT | 23.4 |
-| pins-strict/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 45.2 |
-| pins-strict/adder8-2581 | 원본 | 200 | 2581 | — | REJECT | 36.8 |
-| pins-strict/adder8-2581 | 수리 | 200 | 2597 | 2597 | PASS | 17545.1 |
-| pins-strict/dec-matrix-2739 | 원본 | 125 | 2739 | 2739 | PASS | 188.6 |
-| pins-strict/dec-whole-exact-3862 | 원본 | 244 | 3862 | 3862 | PASS | 308.1 |
-| pins-strict/dec-voxel-2570 | 원본 | 135 | 2570 | 2570 | PASS | 160.4 |
+| fa-exopt-62 | 원본 | 14 | 62 | 62 | PASS | 27.3 |
+| fa-ex13x7-109 | 원본 | 20 | 109 | 109 | PASS | 35.2 |
+| fa-baseline-264 | 원본 | 40 | 264 | 264 | PASS | 35.1 |
+| adder2-583 | 원본 | 68 | 583 | — | REJECT | 23.6 |
+| adder2-583 | 수리 | 68 | 587 | 587 | PASS | 42.7 |
+| adder8-2791 | 원본 | 174 | 2791 | — | REJECT | 28.5 |
+| adder8-2791 | 수리 | 174 | 2807 | 2807 | PASS | 7619.3 |
+| dec-native-350 | 원본 | 21 | 350 | 350 | PASS | 31.9 |
+| dec-matrix-2413 | 원본 | 109 | 2413 | 2413 | PASS | 103.8 |
+| dec-whole-exact-3090 | 원본 | 178 | 3090 | 3090 | PASS | 128.7 |
+| dec-voxel-2003 | 원본 | 103 | 2003 | 2003 | PASS | 90.2 |
+| pins-fixed/fa-baseline-322 | 원본 | 55 | 322 | 322 | PASS | 31.9 |
+| pins-fixed/fa-baseline-412 | 원본 | 60 | 412 | 412 | PASS | 33.7 |
+| pins-fixed/adder2-599 | 원본 | 82 | 599 | — | REJECT | 21.9 |
+| pins-fixed/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 43.2 |
+| pins-fixed/adder2-643 | 원본 | 82 | 643 | — | REJECT | 22.3 |
+| pins-fixed/adder2-643 | 수리 | 82 | 647 | 647 | PASS | 45.3 |
+| pins-fixed/adder8-2581 | 원본 | 200 | 2581 | — | REJECT | 28.0 |
+| pins-fixed/adder8-2581 | 수리 | 200 | 2597 | 2597 | PASS | 7572.5 |
+| pins-fixed/adder8-2909 | 원본 | 200 | 2909 | — | REJECT | 28.3 |
+| pins-fixed/adder8-2909 | 수리 | 200 | 2925 | 2925 | PASS | 7951.4 |
+| pins-fixed/dec-matrix-2467 | 원본 | 112 | 2467 | 2467 | PASS | 107.1 |
+| pins-fixed/dec-matrix-2627 | 원본 | 119 | 2627 | 2627 | PASS | 113.9 |
+| pins-fixed/dec-whole-exact-3830 | 원본 | 242 | 3830 | 3830 | PASS | 159.1 |
+| pins-fixed/dec-whole-exact-4060 | 원본 | 242 | 4060 | 4060 | PASS | 179.6 |
+| pins-fixed/dec-voxel-2174 | 원본 | 112 | 2174 | 2174 | PASS | 101.1 |
+| pins-fixed/dec-voxel-2254 | 원본 | 116 | 2254 | 2254 | PASS | 99.8 |
+| pins-strict/fa-baseline-384 | 원본 | 65 | 384 | 384 | PASS | 32.9 |
+| pins-strict/adder2-599 | 원본 | 82 | 599 | — | REJECT | 22.1 |
+| pins-strict/adder2-599 | 수리 | 82 | 603 | 603 | PASS | 45.1 |
+| pins-strict/adder8-2581 | 원본 | 200 | 2581 | — | REJECT | 30.6 |
+| pins-strict/adder8-2581 | 수리 | 200 | 2597 | 2597 | PASS | 7680.7 |
+| pins-strict/dec-matrix-2739 | 원본 | 125 | 2739 | 2739 | PASS | 120.4 |
+| pins-strict/dec-whole-exact-3862 | 원본 | 244 | 3862 | 3862 | PASS | 172.1 |
+| pins-strict/dec-voxel-2570 | 원본 | 135 | 2570 | 2570 | PASS | 120.3 |
 
-아래는 8비트 수리본의 프로세스 8개 병렬 측정이다. 힌트 생성과 행 검사는 첫 프로세스에서 전체 범위에 고르게 놓인 64개 입력을 따로 측정한 평균이다. RSS는 단일 프로세스 최고치 중 최댓값이다.
+힌트 생성과 행 검사 시간은 병렬 검사 전에 전체 범위에 고르게 놓인 64개 입력에서
+따로 측정한 평균이다. RSS는 작업자 전체가 포함된 단일 Lean 프로세스의 최고치다.
+기본 보고서 v2의 `measurement.process_rss_bytes`는 이전 버전의 개별 작업자 메모리와
+측정 범위가 다르다.
 
 | 수리본 | 입력 수 | 힌트 µs/행 | 검사 µs/행 | RSS MiB |
 |---|---:|---:|---:|---:|
-| adder8-2791 | 65536 | 26.8 | 1857.1 | 47.2 |
-| pins-fixed/adder8-2581 | 65536 | 20.6 | 1192.0 | 47.3 |
-| pins-fixed/adder8-2909 | 65536 | 154.4 | 3081.1 | 47.1 |
-| pins-strict/adder8-2581 | 65536 | 21.9 | 1465.8 | 47.2 |
+| adder8-2791 | 65536 | 21.1 | 1198.7 | 108.1 |
+| pins-fixed/adder8-2581 | 65536 | 19.5 | 1129.3 | 108.2 |
+| pins-fixed/adder8-2909 | 65536 | 20.3 | 1214.6 | 108.3 |
+| pins-strict/adder8-2581 | 65536 | 21.4 | 1157.2 | 105.6 |
 
 ## 판정의 의미와 한계
 
 [SpecAtCheck.lean](../formal/RedstoneFormal/SpecAtCheck.lean)의
-`RedstoneFormal.Spec.Pinned.checkStream_sound`는 다음과 같다.
+`RedstoneFormal.Spec.Pinned.checkParallel_sound`는 다음과 같다.
 
 ```lean
-theorem checkStream_sound {t : Target} {c : Cert} {workers : Nat} {hint : Nat → State}
-    (h : checkStream t c workers hint = true) :
+theorem checkParallel_sound {t : Target} {c : Cert} {workers : Nat} {hint : Nat → Array Nat}
+    (h : checkParallel t c workers hint = true) :
     let w := arrWorld t.I.box c.layout
     SpecAtK t.I t.lev t.out t.ld t.od w ∧
       t.lower ≤ blocks w t.I.box.cells ∧ blocks w t.I.box.cells = c.count
@@ -114,24 +126,27 @@ theorem checkStream_sound {t : Target} {c : Cert} {workers : Nat} {hint : Nat �
   구동원을 미리 찾고 단계 순으로 게이트와 가루의 후보 값을 계산한다. 한 행씩 생성해
   `settledOn`과 모든 출력을 독립적으로 다시 판정한다. 생성기의 정확성을 가정하지 않는다.
   `List.range`는 입력 번호만 담는다. 전체 입력의 상태 배열을 보관하지 않는다.
-* 작업자 수가 양수이면 입력 x는 반드시 `x % workers` 조각에 있다. 이 사실을 위 정리가
-  사용한다. 프로세스마다 같은 JSON 바이트와 작업자 수를 넘기고 지정된 조각 번호와
-  입력 수, 17개 종류별 블록 수, 하한 및 종료 코드를 모두 비교한다. 조각 하나는
-  `PART`만 출력한다. 단일 프로세스 실행은 `formal/.lake/build/bin/spec-at-check --stream 파일.layout.json`,
-  병렬도 조절은 `intervals.py --workers 4`처럼 한다. 조각 수는 1부터 64까지다.
+* 작업자 수가 양수이면 입력 x는 반드시 `x % workers` 조각에 있다.
+  `checkParallel_eq_checkStream`은 작업마다 별도로 만든 상자와 블록 배열이 같은
+  배치를 나타내며, 모든 작업의 논리곱이 순차적인 `checkStream` 결과와 같음을 보인다.
+  하나의 Lean 프로세스가 전체 배치를 한 번 읽고 모든 결과를 모은다.
+  `formal/.lake/build/bin/spec-at-check --parallel 12 < 파일.layout.json`으로 직접
+  실행할 수 있다. 작업 수는 1부터 64까지다. 진단용 `--part`의 부분 통과는 보고서에서
+  전체 통과로 인정하지 않는다. Python은 종료 코드, 17종 블록 수, 하한, 작업 수와
+  전체 입력 수를 대조한다.
 * 기존 `Pinned.check_sound`도 같은 결론이다. 작은 회로에서 `--generate`로 저장하는
   JSON은 `layout`, 단계 배열 `stages`와 행별 `rows`를 담는다. 두 경로의 레이아웃은
   이름, NBT 상자 크기, 비트 순서의 inputs, 함수 순서의 outputs, 블록 수 count와
   `Search.kindIdx` 배열 kinds를 담는다. 인덱스는 `(x * sy + y) * sz + z`다.
   상태는 가루 0–15, 레버·토치·리피터 0/1, 저장형의 나머지 칸은 0이다.
-* 신뢰 범위에는 NBT 및 인터페이스 변환, JSON 해석, 컴파일된 Lean 실행, 동일 입력에 대한
-  조각 수합이 들어간다. 각 파일의 SHA-256을 기록한다. 커널은 일반 건전성 정리를 검사했다.
+* 신뢰 범위에는 NBT 및 인터페이스 변환, JSON 해석, 컴파일된 Lean 실행과
+  보고서 작성이 들어간다. 병렬 판정 수합은 Lean 정리로 검증했다. 각 파일의 SHA-256을 기록한다. 커널은 일반 건전성 정리를 검사했다.
   개별 NBT의 바이트부터 시작하는 커널 증명, 최소성, 실제 게임의 틱·잠금·소손 판정은
   범위 밖이다. 미지원 블록은 outside-fragment, 받침은 부품별 support, 핀은 pins 또는
   pin mismatch, 단계는 stage, 안정 상태는 state, 오출력은 output으로 구별한다.
   거부는 다른 실현 가능한 배치가 없다는 뜻이 아니다.
 
-## 받침 수리와 음성 대조
+## 받침 수리와 변조 시험
 
 [mount.py](../tools/wire_bound/mount.py)는 기존 옆 고체를 우선하고 없으면 빈 옆 칸에
 고체를 추가한다. 같은 비용이면 −x를 우선한다. 이번 파일은 모두 −x로 붙일 수 있었다.
@@ -147,3 +162,19 @@ theorem checkStream_sound {t : Target} {c : Cert} {workers : Nat} {hint : Nat �
 스트리밍 경로에서도 이 사례, 받침 삭제, 핀 교환을 거부했다. 109블록 전가산기에서
 (0, 7, 1)의 가루만 지우면 **입력 5 한 행만** 틀린다. 단일 실행과 세 조각 실행에서
 모두 잡았다. 세 조각 중 둘은 부분 통과했고 나머지 한 조각이 입력 5를 보고했다.
+
+병렬 검사는 작업 1, 3, 8, 64개에서 정상 입력을 통과시켰고 같은 변조를 거부했다.
+한 행만 틀리는 입력에서는 언제나 5를, 두 행이 틀리는 입력에서는 처음 틀리는 3을 보고했다.
+
+## Rust 시뮬레이터와의 대조
+
+[SwitchGap 조건](lean_differential_p1.md)에 따라 레버의 받침이 아닌 이웃 고체에
+토치가 붙거나 그 고체를 리피터가 읽으면 Rust의 약전원 처리로 두 모델의 결과가
+갈릴 수 있다. `switch_gap`에 해당 좌표를, `rust_lean_divergence_risk`에 위험 여부를
+기록한다. 이 표시는 Lean 판정을 바꾸지 않는다. 현재 원본과 두 수리 방식의 43개 행에서
+이 패턴은 발견되지 않았다. 다른 원인까지 포함한 두 모델의 동등성을 보장하지는 않는다.
+
+수리 전후의 레버 좌표와 인터페이스 파일을 대조한다. 각 새 받침에는 이웃 가루와
+그 받침을 읽는 토치·리피터 좌표를 기록한다. `test_intervals.py`는 합성 NBT에서
+네 방향의 레버·벽 토치·리피터를 읽어 고정한 방향 표와 대조한다. 이 시험은 Python
+변환기만 실행한다. 실제 수리본의 Rust 실험은 [공유 받침 문서](shared_mounts.md)에 있다.

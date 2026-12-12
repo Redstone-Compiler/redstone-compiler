@@ -1,13 +1,12 @@
 {
-  "format": "redstone-compiler.spec-at-intervals.v1",
-  "theorem": "RedstoneFormal.Spec.Pinned.checkStream_sound",
+  "format": "redstone-compiler.spec-at-intervals.v2",
+  "theorem": "RedstoneFormal.Spec.Pinned.checkParallel_sound",
   "lower": "SpecWireInst.wire (hpwl+), per fixture",
   "upper": "checked block count, null on rejection",
   "kinds": "histogram indexed by Search.kindIdx, including air",
   "trust": [
     "structure NBT and interface conversion",
     "Lean JSON decoding and compiled execution",
-    "driver checks all parts of identical input",
     "S0 semantics, no game timing claim"
   ],
   "rows": [
@@ -22,6 +21,8 @@
       "sha256": "d10b0eaf3657d2f55c08ea64218d2b89da08b9903c3eabb96ed66b4bcbf5f1d3",
       "interface_sha256": "e71516529097b654f803e99b18266c1c63b8874eed9b974988fe76c3eeba1c95",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -48,9 +49,9 @@
       "blocks": 62,
       "domain": 8,
       "measurement": {
-        "wall_ms": 942.888,
+        "wall_ms": 27.319,
         "workers": 1,
-        "max_worker_rss_bytes": 39616512
+        "process_rss_bytes": 39960576
       }
     },
     {
@@ -64,6 +65,8 @@
       "sha256": "8928b8b95f085d8f5a1e031b6bde63bfbe570d31659b15bb921bc3d365d01e86",
       "interface_sha256": "2b90a971ec1855634b5bfea038d10def309ef307296ce9a2ea3d5852f1086cae",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -90,9 +93,9 @@
       "blocks": 109,
       "domain": 8,
       "measurement": {
-        "wall_ms": 51.976,
+        "wall_ms": 35.195,
         "workers": 1,
-        "max_worker_rss_bytes": 39550976
+        "process_rss_bytes": 39944192
       }
     },
     {
@@ -106,6 +109,8 @@
       "sha256": "cecc0ef08a9b851d14335eb00d24dfeb51eb1e31c59acc0e07a1360332468dbe",
       "interface_sha256": "c9244d899c171775b98127177b515b64663abc1287141726eccfbdde760ebc11",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -132,9 +137,9 @@
       "blocks": 264,
       "domain": 8,
       "measurement": {
-        "wall_ms": 59.969,
+        "wall_ms": 35.14,
         "workers": 1,
-        "max_worker_rss_bytes": 40271872
+        "process_rss_bytes": 41107456
       }
     },
     {
@@ -148,6 +153,8 @@
       "sha256": "1538ac86f109895555318e6c3695849d5ed4f421a27f48dc16b3247122739510",
       "interface_sha256": "4f9ea8edaa2cf1193782c7678d04b792327cf75841138e04fc2f90a58de02563",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=4",
@@ -174,9 +181,9 @@
       "blocks": 583,
       "domain": 16,
       "measurement": {
-        "wall_ms": 37.706,
+        "wall_ms": 23.628,
         "workers": 1,
-        "max_worker_rss_bytes": 40714240
+        "process_rss_bytes": 40648704
       }
     },
     {
@@ -206,7 +213,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -224,7 +233,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -242,7 +253,9 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -260,12 +273,16 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 4,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -292,9 +309,9 @@
       "blocks": 587,
       "domain": 16,
       "measurement": {
-        "wall_ms": 62.982,
+        "wall_ms": 42.746,
         "workers": 1,
-        "max_worker_rss_bytes": 40763392
+        "process_rss_bytes": 41910272
       }
     },
     {
@@ -308,6 +325,8 @@
       "sha256": "cd3faace017620860ccd51f37e5c18bd7b71a0a961e75233e22e8dad9fa9f6f2",
       "interface_sha256": "f76b3aa45e2a7552d585d42a137c0052be3b063c69be5145a89632b43023acd9",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=16",
@@ -334,9 +353,9 @@
       "blocks": 2791,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 70.613,
-        "workers": 8,
-        "max_worker_rss_bytes": 47300608
+        "wall_ms": 28.454,
+        "workers": 12,
+        "process_rss_bytes": 46596096
       }
     },
     {
@@ -366,7 +385,9 @@
             5,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -384,7 +405,15 @@
             7,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
         },
         {
           "lever": [
@@ -402,7 +431,9 @@
             15,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -420,7 +451,9 @@
             17,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -438,7 +471,9 @@
             33,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -456,7 +491,9 @@
             35,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -474,7 +511,9 @@
             58,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -492,7 +531,9 @@
             60,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -510,7 +551,9 @@
             76,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -528,7 +571,9 @@
             78,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -546,7 +591,9 @@
             98,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -564,7 +611,9 @@
             100,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -582,7 +631,9 @@
             116,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -600,7 +651,9 @@
             118,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -618,7 +671,9 @@
             141,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -636,12 +691,16 @@
             143,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 16,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -668,11 +727,11 @@
       "blocks": 2807,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 21075.691,
-        "workers": 8,
-        "max_worker_rss_bytes": 49512448,
-        "hint_ns": 26839,
-        "row_ns": 1857145,
+        "wall_ms": 7619.333,
+        "workers": 12,
+        "process_rss_bytes": 113393664,
+        "hint_ns": 21057,
+        "row_ns": 1198669,
         "sample": 64
       }
     },
@@ -687,6 +746,8 @@
       "sha256": "7327a6f9b667873f96e4a62f6182c06d484a59718cde184bf2ea7f2fc651e17b",
       "interface_sha256": "ce0df7677b29c285efa878ac3e82c4e0756a174927a6fc7cadb8d33fc9460f61",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -713,9 +774,9 @@
       "blocks": 350,
       "domain": 16,
       "measurement": {
-        "wall_ms": 39.923,
+        "wall_ms": 31.948,
         "workers": 1,
-        "max_worker_rss_bytes": 40075264
+        "process_rss_bytes": 40599552
       }
     },
     {
@@ -729,6 +790,8 @@
       "sha256": "fb164a73f5adc7edde024215c51f07bb7b0bf274900456dd0bdfd82a1462cec7",
       "interface_sha256": "cf2842acfc73a0292c1b98b6e213b6a6b8799e16ca08d4f7597dd0e49edc423b",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -755,9 +818,9 @@
       "blocks": 2413,
       "domain": 16,
       "measurement": {
-        "wall_ms": 128.549,
+        "wall_ms": 103.772,
         "workers": 1,
-        "max_worker_rss_bytes": 43581440
+        "process_rss_bytes": 45957120
       }
     },
     {
@@ -771,6 +834,8 @@
       "sha256": "721806b40828791d90075a7b4ef238bc759b9fbf1aa6f4c8e89c3948025934b1",
       "interface_sha256": "2229efcd5317ec300d08d6669cf2c760c2372fcd9562e93658cc472092a8f373",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -797,9 +862,9 @@
       "blocks": 3090,
       "domain": 16,
       "measurement": {
-        "wall_ms": 153.338,
+        "wall_ms": 128.657,
         "workers": 1,
-        "max_worker_rss_bytes": 49790976
+        "process_rss_bytes": 51871744
       }
     },
     {
@@ -813,6 +878,8 @@
       "sha256": "97080578ef1fd029d10b0f933dfb10219831207390dbd2c5ddf12cef0985bb59",
       "interface_sha256": "6e8032b9f0aa52efb9f97890b3a27a41a566934fd39414a6c55d9722ab38cb09",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -839,9 +906,9 @@
       "blocks": 2003,
       "domain": 16,
       "measurement": {
-        "wall_ms": 109.901,
+        "wall_ms": 90.243,
         "workers": 1,
-        "max_worker_rss_bytes": 44531712
+        "process_rss_bytes": 46661632
       }
     },
     {
@@ -855,6 +922,8 @@
       "sha256": "b0b224f138b3e3a451476016904bf5bda55209282314f79da79147d258951eb5",
       "interface_sha256": "823fdaa4e4a8ec2e9b457492fe12da89de0af51c810b429693e120c4dd35b845",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -881,9 +950,9 @@
       "blocks": 322,
       "domain": 8,
       "measurement": {
-        "wall_ms": 74.492,
+        "wall_ms": 31.922,
         "workers": 1,
-        "max_worker_rss_bytes": 40468480
+        "process_rss_bytes": 41107456
       }
     },
     {
@@ -897,6 +966,8 @@
       "sha256": "b60a1a1e2a4f4ef0dd5eee188f78d10d045db9df28e1637360d585b6bd0878d7",
       "interface_sha256": "b6c4c841be3d2d4bef5c94adc4b4c3676c9d205c5d00e7b47bfa134e2d0657e4",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -923,9 +994,9 @@
       "blocks": 412,
       "domain": 8,
       "measurement": {
-        "wall_ms": 81.615,
+        "wall_ms": 33.697,
         "workers": 1,
-        "max_worker_rss_bytes": 40189952
+        "process_rss_bytes": 41041920
       }
     },
     {
@@ -939,6 +1010,8 @@
       "sha256": "c6f83870a9409e56894382ad60ad1617b730c305358d33e62d119e03dc3f040d",
       "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=4",
@@ -965,9 +1038,9 @@
       "blocks": 599,
       "domain": 16,
       "measurement": {
-        "wall_ms": 41.879,
+        "wall_ms": 21.922,
         "workers": 1,
-        "max_worker_rss_bytes": 40632320
+        "process_rss_bytes": 40566784
       }
     },
     {
@@ -997,7 +1070,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1015,7 +1090,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1033,7 +1110,9 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1051,12 +1130,16 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 4,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -1083,9 +1166,9 @@
       "blocks": 603,
       "domain": 16,
       "measurement": {
-        "wall_ms": 64.048,
+        "wall_ms": 43.243,
         "workers": 1,
-        "max_worker_rss_bytes": 40812544
+        "process_rss_bytes": 41779200
       }
     },
     {
@@ -1099,6 +1182,8 @@
       "sha256": "049d8b7945a791378fca1556036ecf9cd7ee7f8bee4e7fa4b179736ba94ecdf2",
       "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=4",
@@ -1125,9 +1210,9 @@
       "blocks": 643,
       "domain": 16,
       "measurement": {
-        "wall_ms": 39.831,
+        "wall_ms": 22.311,
         "workers": 1,
-        "max_worker_rss_bytes": 40583168
+        "process_rss_bytes": 40615936
       }
     },
     {
@@ -1157,7 +1242,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1175,7 +1262,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1193,7 +1282,9 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1211,12 +1302,16 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 4,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -1243,9 +1338,9 @@
       "blocks": 647,
       "domain": 16,
       "measurement": {
-        "wall_ms": 67.373,
+        "wall_ms": 45.254,
         "workers": 1,
-        "max_worker_rss_bytes": 40910848
+        "process_rss_bytes": 41975808
       }
     },
     {
@@ -1259,6 +1354,8 @@
       "sha256": "bdaf4ff059b09d33459cfaba0085651fc8cae8103cfa213415f12fe736ea230a",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=16",
@@ -1285,9 +1382,9 @@
       "blocks": 2581,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 68.986,
-        "workers": 8,
-        "max_worker_rss_bytes": 47300608
+        "wall_ms": 28.019,
+        "workers": 12,
+        "process_rss_bytes": 46579712
       }
     },
     {
@@ -1317,7 +1414,9 @@
             5,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1335,7 +1434,15 @@
             7,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
         },
         {
           "lever": [
@@ -1353,7 +1460,9 @@
             15,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1371,7 +1480,9 @@
             17,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1389,7 +1500,9 @@
             33,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1407,7 +1520,9 @@
             35,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1425,7 +1540,9 @@
             63,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1443,7 +1560,9 @@
             65,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1461,7 +1580,9 @@
             81,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1479,7 +1600,9 @@
             83,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1497,7 +1620,9 @@
             111,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1515,7 +1640,9 @@
             113,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1533,7 +1660,9 @@
             129,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1551,7 +1680,9 @@
             131,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1569,7 +1700,9 @@
             159,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1587,12 +1720,16 @@
             161,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 16,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -1619,11 +1756,11 @@
       "blocks": 2597,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 19771.4,
-        "workers": 8,
-        "max_worker_rss_bytes": 49627136,
-        "hint_ns": 20559,
-        "row_ns": 1191951,
+        "wall_ms": 7572.453,
+        "workers": 12,
+        "process_rss_bytes": 113426432,
+        "hint_ns": 19513,
+        "row_ns": 1129299,
         "sample": 64
       }
     },
@@ -1638,6 +1775,8 @@
       "sha256": "b6f15831057390a4a25ee328126c84d45613df91c4d2bef26843debed3414ee0",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=16",
@@ -1664,9 +1803,9 @@
       "blocks": 2909,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 56.577,
-        "workers": 8,
-        "max_worker_rss_bytes": 47284224
+        "wall_ms": 28.26,
+        "workers": 12,
+        "process_rss_bytes": 46579712
       }
     },
     {
@@ -1696,7 +1835,9 @@
             5,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1714,7 +1855,15 @@
             7,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
         },
         {
           "lever": [
@@ -1732,7 +1881,9 @@
             15,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1750,7 +1901,9 @@
             17,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1768,7 +1921,9 @@
             33,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1786,7 +1941,9 @@
             35,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1804,7 +1961,9 @@
             63,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1822,7 +1981,9 @@
             65,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1840,7 +2001,9 @@
             81,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1858,7 +2021,9 @@
             83,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1876,7 +2041,9 @@
             111,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1894,7 +2061,9 @@
             113,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1912,7 +2081,9 @@
             129,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1930,7 +2101,9 @@
             131,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1948,7 +2121,9 @@
             159,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -1966,12 +2141,16 @@
             161,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 16,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -1998,11 +2177,11 @@
       "blocks": 2925,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 18871.669,
-        "workers": 8,
-        "max_worker_rss_bytes": 49364992,
-        "hint_ns": 154412,
-        "row_ns": 3081093,
+        "wall_ms": 7951.429,
+        "workers": 12,
+        "process_rss_bytes": 113606656,
+        "hint_ns": 20266,
+        "row_ns": 1214636,
         "sample": 64
       }
     },
@@ -2017,6 +2196,8 @@
       "sha256": "6ac9ce56de8149b0d6ca969afd28b95cd4cab4a4486c6357b95a1e174514e3f6",
       "interface_sha256": "831a45619ba3a4727b3c5df63bd115c5512e152553f5c11a74ec6dbda0fa483b",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -2043,9 +2224,9 @@
       "blocks": 2467,
       "domain": 16,
       "measurement": {
-        "wall_ms": 186.84,
+        "wall_ms": 107.133,
         "workers": 1,
-        "max_worker_rss_bytes": 43597824
+        "process_rss_bytes": 46088192
       }
     },
     {
@@ -2059,6 +2240,8 @@
       "sha256": "696fdc68307731f0914e087ad73555c38f31063731f8c15c7b7980ef2782cce5",
       "interface_sha256": "5cd9d6a555c3f00fef4e2d705a8bf3c03d856ee70c873d47e13446fc571cd789",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -2085,9 +2268,9 @@
       "blocks": 2627,
       "domain": 16,
       "measurement": {
-        "wall_ms": 161.601,
+        "wall_ms": 113.869,
         "workers": 1,
-        "max_worker_rss_bytes": 43712512
+        "process_rss_bytes": 45989888
       }
     },
     {
@@ -2101,6 +2284,8 @@
       "sha256": "825314d8a54bb639a01505500c52c6726a439adc1893da77b06cef60dfcfcfd5",
       "interface_sha256": "246ddb42075afe62baff92ed27161db5cdfbd0752b38f8fd75971ebcce867a94",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -2127,9 +2312,9 @@
       "blocks": 3830,
       "domain": 16,
       "measurement": {
-        "wall_ms": 230.459,
+        "wall_ms": 159.107,
         "workers": 1,
-        "max_worker_rss_bytes": 49938432
+        "process_rss_bytes": 51970048
       }
     },
     {
@@ -2143,6 +2328,8 @@
       "sha256": "21c9879ce0f4c610c6523d02754552d561cdee4198c304bb376c8d4f9a992508",
       "interface_sha256": "246ddb42075afe62baff92ed27161db5cdfbd0752b38f8fd75971ebcce867a94",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -2169,9 +2356,9 @@
       "blocks": 4060,
       "domain": 16,
       "measurement": {
-        "wall_ms": 178.777,
+        "wall_ms": 179.557,
         "workers": 1,
-        "max_worker_rss_bytes": 50102272
+        "process_rss_bytes": 51888128
       }
     },
     {
@@ -2185,6 +2372,8 @@
       "sha256": "d56a3ad3a9af239b522177ba009a360f64809affc2233daf06fbe3e5baef2cc3",
       "interface_sha256": "1c19b479971959ac996240d70eae7f648cdaae0d59079330ef6f814b6d313517",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -2211,9 +2400,9 @@
       "blocks": 2174,
       "domain": 16,
       "measurement": {
-        "wall_ms": 140.927,
+        "wall_ms": 101.073,
         "workers": 1,
-        "max_worker_rss_bytes": 43794432
+        "process_rss_bytes": 46350336
       }
     },
     {
@@ -2227,6 +2416,8 @@
       "sha256": "7724c3da87d35079733a9493db1886e510c38468115e0340c256a31648a1997a",
       "interface_sha256": "d5db07bce5ea0486386b55b8bcdac9ccdabb151b0e804bf5fc630e6519ea68b2",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -2253,9 +2444,9 @@
       "blocks": 2254,
       "domain": 16,
       "measurement": {
-        "wall_ms": 128.216,
+        "wall_ms": 99.753,
         "workers": 1,
-        "max_worker_rss_bytes": 44105728
+        "process_rss_bytes": 46841856
       }
     },
     {
@@ -2269,6 +2460,8 @@
       "sha256": "70246f2a4ef2bc80842cae2f53e873b3ad5d8a06e7fe9c9f85343335c1272744",
       "interface_sha256": "c08ff3acb6f3a7d3195989c16276f314af9789dc866c1c2ccbf3db2dbe64f28e",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -2295,9 +2488,9 @@
       "blocks": 384,
       "domain": 8,
       "measurement": {
-        "wall_ms": 35.037,
+        "wall_ms": 32.942,
         "workers": 1,
-        "max_worker_rss_bytes": 40321024
+        "process_rss_bytes": 41025536
       }
     },
     {
@@ -2311,6 +2504,8 @@
       "sha256": "c6f83870a9409e56894382ad60ad1617b730c305358d33e62d119e03dc3f040d",
       "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=4",
@@ -2337,9 +2532,9 @@
       "blocks": 599,
       "domain": 16,
       "measurement": {
-        "wall_ms": 23.367,
+        "wall_ms": 22.124,
         "workers": 1,
-        "max_worker_rss_bytes": 40402944
+        "process_rss_bytes": 40615936
       }
     },
     {
@@ -2369,7 +2564,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2387,7 +2584,9 @@
             4,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2405,7 +2604,9 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2423,12 +2624,16 @@
             6,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 4,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -2455,9 +2660,9 @@
       "blocks": 603,
       "domain": 16,
       "measurement": {
-        "wall_ms": 45.188,
+        "wall_ms": 45.061,
         "workers": 1,
-        "max_worker_rss_bytes": 40648704
+        "process_rss_bytes": 41877504
       }
     },
     {
@@ -2471,6 +2676,8 @@
       "sha256": "bdaf4ff059b09d33459cfaba0085651fc8cae8103cfa213415f12fe736ea230a",
       "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "REJECT",
       "reason": "support-lever count=16",
@@ -2497,9 +2704,9 @@
       "blocks": 2581,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 36.799,
-        "workers": 8,
-        "max_worker_rss_bytes": 47267840
+        "wall_ms": 30.58,
+        "workers": 12,
+        "process_rss_bytes": 46612480
       }
     },
     {
@@ -2529,7 +2736,9 @@
             5,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2547,7 +2756,15 @@
             7,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
         },
         {
           "lever": [
@@ -2565,7 +2782,9 @@
             15,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2583,7 +2802,9 @@
             17,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2601,7 +2822,9 @@
             33,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2619,7 +2842,9 @@
             35,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2637,7 +2862,9 @@
             63,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2655,7 +2882,9 @@
             65,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2673,7 +2902,9 @@
             81,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2691,7 +2922,9 @@
             83,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2709,7 +2942,9 @@
             111,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2727,7 +2962,9 @@
             113,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2745,7 +2982,9 @@
             129,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2763,7 +3002,9 @@
             131,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2781,7 +3022,9 @@
             159,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         },
         {
           "lever": [
@@ -2799,12 +3042,16 @@
             161,
             4
           ],
-          "added": true
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
         }
       ],
       "added": 16,
-      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS strict contract.",
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -2831,11 +3078,11 @@
       "blocks": 2597,
       "domain": 65536,
       "measurement": {
-        "wall_ms": 17545.143,
-        "workers": 8,
-        "max_worker_rss_bytes": 49446912,
-        "hint_ns": 21919,
-        "row_ns": 1465780,
+        "wall_ms": 7680.712,
+        "workers": 12,
+        "process_rss_bytes": 110706688,
+        "hint_ns": 21435,
+        "row_ns": 1157156,
         "sample": 64
       }
     },
@@ -2850,6 +3097,8 @@
       "sha256": "317110fee5b8b240ec05980763c66a58a5a200ef137382104f152ead6154c4ee",
       "interface_sha256": "045b4c1b33b5d057220d8130baa4ee54a1b6860e8cf927835d085aa9516fabf1",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -2876,9 +3125,9 @@
       "blocks": 2739,
       "domain": 16,
       "measurement": {
-        "wall_ms": 188.608,
+        "wall_ms": 120.369,
         "workers": 1,
-        "max_worker_rss_bytes": 43565056
+        "process_rss_bytes": 45973504
       }
     },
     {
@@ -2892,6 +3141,8 @@
       "sha256": "5836f053ccd81a062daf364c9240f10292fba944a2149d5bd70b840d698eeede",
       "interface_sha256": "969cce5a89b4cae105ca0f39a2d2760cfdc5a7abd0762fe431a885c323a36dc6",
       "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": false,
       "status": "PASS",
       "reason": null,
@@ -2918,9 +3169,9 @@
       "blocks": 3862,
       "domain": 16,
       "measurement": {
-        "wall_ms": 308.125,
+        "wall_ms": 172.07,
         "workers": 1,
-        "max_worker_rss_bytes": 50118656
+        "process_rss_bytes": 51920896
       }
     },
     {
@@ -2934,6 +3185,8 @@
       "sha256": "5ca57059869c0a0b5760593e26eb5e3cb014fdf9691547c05adf9ecad2cf8ae7",
       "interface_sha256": "5095c64508b2d0f393b118a9fde9bc645fdc23b5a48236ca6d61691079f45251",
       "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
       "phiPins_occupied_box": true,
       "status": "PASS",
       "reason": null,
@@ -2960,9 +3213,9 @@
       "blocks": 2570,
       "domain": 16,
       "measurement": {
-        "wall_ms": 160.405,
+        "wall_ms": 120.298,
         "workers": 1,
-        "max_worker_rss_bytes": 44515328
+        "process_rss_bytes": 46743552
       }
     }
   ]

@@ -1,6 +1,5 @@
 """Regenerate and verify pinned intervals, or replay them with --check."""
 import argparse
-import concurrent.futures
 import hashlib
 import json
 import os
@@ -16,7 +15,7 @@ sys.dont_write_bytecode = True
 import mount
 import nbt
 import targets
-from spec_at import ROOT, EXE, OUT, export
+from spec_at import ROOT, EXE, OUT, export, index
 
 REPORT = ROOT / "docs/real_circuit_intervals.json"
 FIXTURES = ROOT / "test/real_lns"
@@ -26,21 +25,39 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def part(blob, n, i):
-    # Every worker sees the same immutable byte string. Capture per-child
-    # peak RSS with wait4 so a compiler or previous test cannot inflate it.
+def parallel(blob, n):
+    # wait4 isolates this checker's peak RSS from the build and previous files.
     with tempfile.TemporaryFile() as src, tempfile.TemporaryFile() as out:
         src.write(blob)
         src.seek(0)
-        with subprocess.Popen([EXE, "--part", str(n), str(i)], stdin=src, stdout=out) as proc:
+        with subprocess.Popen([EXE, "--parallel", str(n)], stdin=src, stdout=out) as proc:
             _, status, usage = os.wait4(proc.pid, 0)
             proc.returncode = os.waitstatus_to_exitcode(status)
         out.seek(0)
         text = out.read().decode()
     if proc.returncode not in (0, 1):
-        raise RuntimeError(f"part {i} failed ({proc.returncode}): {text}")
+        raise RuntimeError(f"checker failed ({proc.returncode}): {text}")
     rss = usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
     return text, proc.returncode, rss
+
+
+def verdict(text, rc, histogram, lower, domain, n):
+    """A fragment or contradictory checker reply must never certify a layout."""
+    lines = text.splitlines()
+    if rc == 1 and lines == ["REJECT pin mismatch"]:
+        return "pin mismatch"
+    hist = json.dumps(histogram, separators=(",", ":"))
+    header = f"hist={hist} wire={lower} blocks={sum(histogram[1:])}"
+    if not lines or lines[0] != header:
+        raise RuntimeError(f"Lean/Python disagreement: {text}")
+    if rc == 1 and lines[-1].startswith("REJECT "):
+        return lines[-1][7:]
+    sample = domain > 16
+    if (rc or len(lines) != 3 + int(sample) or lines[-1] != f"PASS cases={domain}"
+            or (sample and not re.fullmatch(r"sample=\d+ hint_ns=\d+ row_ns=\d+", lines[1]))
+            or not re.fullmatch(rf"workers={n} check_us=\d+ total_us=\d+", lines[-2])):
+        raise RuntimeError(f"invalid checker reply: {text}")
+    return None
 
 
 def validate(layout, workers, lower):
@@ -50,35 +67,55 @@ def validate(layout, workers, lower):
     histogram = [layout["kinds"].count(k) for k in range(17)]
     expected = sum(histogram[1:])
     start = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
-        parts = list(pool.map(lambda i: part(blob, n, i), range(n)))
+    text, rc, rss = parallel(blob, n)
     metrics = dict(wall_ms=round((time.monotonic() - start) * 1000, 3),
-                   workers=n, max_worker_rss_bytes=max(p[2] for p in parts))
-    failures = []
-    for i, (text, rc, _) in enumerate(parts):
-        lines = text.splitlines()
-        if not lines:
-            raise RuntimeError("empty checker reply")
-        if lines[0] != "REJECT pin mismatch":
-            hist = json.dumps(histogram, separators=(",", ":"))
-            if lines[0] != f"hist={hist} wire={lower} blocks={expected}":
-                raise RuntimeError(f"Lean/Python disagreement: {lines[0]}")
-        if rc == 1 and lines[-1].startswith("REJECT "):
-            failures.append(lines[-1][7:])
-        elif rc or lines[-1] != (f"PART {i}/{n} domain={domain}" if n > 1 else f"PASS cases={domain}"):
-            raise RuntimeError(f"bad part {i}: {text}")
+                   workers=n, process_rss_bytes=rss)
+    reason = verdict(text, rc, histogram, lower, domain, n)
     for field in ("hint_ns", "row_ns", "sample"):
-        match = re.search(rf"\b{field}=(\d+)", parts[0][0])
+        match = re.search(rf"\b{field}=(\d+)", text)
         if match:
             metrics[field] = int(match[1])
-    if failures:
-        reason = min(failures, key=lambda msg: int(re.search(r"first=(\d+)", msg)[1])
-                     if "first=" in msg else -1)
-    else:
-        reason = None
-    return dict(status="REJECT" if failures else "PASS", reason=reason,
-                U=None if failures else expected, kinds=histogram, blocks=expected,
+    return dict(status="REJECT" if reason is not None else "PASS", reason=reason,
+                U=None if reason is not None else expected, kinds=histogram, blocks=expected,
                 domain=domain, measurement=metrics)
+
+
+def mount_diagnostics(world, layout, changes):
+    """Detect SwitchGap patterns from lean_differential_p1, independently of PASS."""
+    # Search.kindIdx 8..11 encode the input side, not the supporting cell below.
+    inputs = ((1, 0, 0), (-1, 0, 0), (0, -1, 0), (0, 1, 0))
+    neighbors = inputs + ((0, 0, 1), (0, 0, -1))
+
+    def step(p, d):
+        return tuple(a + b for a, b in zip(p, d))
+
+    readers = {}
+    for p, (kind, direction) in world.items():
+        if kind == "repeater":
+            k = layout["kinds"][index(layout["size"], p)]
+            if not 8 <= k <= 11:
+                raise ValueError(f"repeater encoding mismatch at {p}")
+            direction = inputs[k - 8]
+        elif kind != "torch":
+            continue
+        readers.setdefault(step(p, direction), []).append(p)
+    hits = []
+    for p, (kind, direction) in world.items():
+        if kind != "switch":
+            continue
+        for d in neighbors:
+            q = step(p, d)
+            if d == direction or world.get(q, (None,))[0] != "solid":
+                continue
+            for r in readers.get(q, ()):
+                hits.append(dict(lever=p, solid=q, reader=r, kind=world[r][0]))
+    for change in changes or ():
+        if change["added"]:
+            q = tuple(change["new"])
+            around = (step(q, d) for d in neighbors)
+            change["adjacent_dust"] = [p for p in around if world.get(p, (None,))[0] == "dust"]
+            change["readers"] = readers.get(q, [])
+    return dict(switch_gap=hits, rust_lean_divergence_risk=bool(hits))
 
 
 def assess(r, path, workers, changes=None, variant=None):
@@ -92,7 +129,7 @@ def assess(r, path, workers, changes=None, variant=None):
     if changes:
         result.update(changes=changes, added=sum(c["added"] for c in changes),
                       contract_note="SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. "
-                                    "Mount changes do not preserve the original LNS strict contract.")
+                                    "Mount changes do not preserve the original LNS fixed or strict contracts.")
     try:
         layout = export(path.with_suffix(""))
     except ValueError as e:
@@ -105,6 +142,13 @@ def assess(r, path, workers, changes=None, variant=None):
     sx, sy, _ = layout["size"]
     result["phiPins_nbt_box"] = all(x in (0, sx-1) or y in (0, sy-1) for x, y, _ in layout["inputs"])
     world = nbt.load(path)
+    result.update(mount_diagnostics(world, layout, changes))
+    if changes:
+        src = ROOT / r["lean"]["nbt"]
+        before = {p for p, (kind, _) in nbt.load(src).items() if kind == "switch"}
+        after = {p for p, (kind, _) in world.items() if kind == "switch"}
+        if before != after or digest(src.with_suffix(".interface.json")) != result["interface_sha256"]:
+            raise ValueError(f"{key}: pin coordinates or interface changed during repair")
     faces = [set((min(v), max(v))) for v in zip(*world)]
     result["phiPins_occupied_box"] = all(x in faces[0] or y in faces[1] for x, y, _ in layout["inputs"])
     dest = OUT / variant / (key + ".layout.json")
@@ -141,13 +185,17 @@ def run(rows, workers):
             if pending:
                 mounted["source_status"] = original["source_status"]
             results.append(mounted)
-    return dict(format="redstone-compiler.spec-at-intervals.v1",
-                theorem="RedstoneFormal.Spec.Pinned.checkStream_sound",
+    return report(results)
+
+
+def report(results):
+    return dict(format="redstone-compiler.spec-at-intervals.v2",
+                theorem="RedstoneFormal.Spec.Pinned.checkParallel_sound",
                 lower="SpecWireInst.wire (hpwl+), per fixture",
                 upper="checked block count, null on rejection",
                 kinds="histogram indexed by Search.kindIdx, including air",
                 trust=["structure NBT and interface conversion", "Lean JSON decoding and compiled execution",
-                       "driver checks all parts of identical input", "S0 semantics, no game timing claim"],
+                       "S0 semantics, no game timing claim"],
                 rows=results)
 
 
