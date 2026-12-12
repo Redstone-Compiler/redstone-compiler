@@ -18,6 +18,7 @@
 //! rules on the state read off the classes), gets a `GateAcyclic` stage, and is then
 //! run through the Rust simulator (`verify::verify`: every case, every transition,
 //! torch burnout). No SAT is used.
+#[cfg(test)]
 use std::time::Instant;
 
 use super::encode::CellKind;
@@ -25,6 +26,7 @@ use super::geo_bound::{Kind, Nd};
 use super::netlist::NorNetlist;
 use super::verify::{build_world, verify, Decoded};
 use super::ExactTuning;
+#[cfg(test)]
 use crate::graph::logic::LogicGraph;
 use crate::world::block::Direction;
 use crate::world::position::{DimSize, Position};
@@ -498,12 +500,17 @@ pub(super) struct Instance {
 }
 
 impl Instance {
+    #[cfg(test)]
     pub(super) fn new(assignments: &[(&str, &str)]) -> Self {
         let graph = LogicGraph::from_assignments(assignments.iter().map(|(n, e)| (n.to_string(), e.to_string())))
             .unwrap()
             .prepare_place()
             .unwrap();
-        let netlist = NorNetlist::from_logic_graph(&graph).unwrap();
+        Self::from_netlist(NorNetlist::from_logic_graph(&graph).unwrap())
+    }
+
+    /// The caller validates that every case fits in one bit of a u64.
+    pub(super) fn from_netlist(netlist: NorNetlist) -> Self {
         let bits = netlist.case_bits();
         let cases = 1usize << bits;
         let full = if cases >= 64 { u64::MAX } else { (1u64 << cases) - 1 };

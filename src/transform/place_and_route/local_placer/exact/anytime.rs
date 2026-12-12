@@ -35,7 +35,9 @@
 use std::cmp::Ordering as COrd;
 use std::collections::{BTreeSet, BinaryHeap, HashMap};
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -53,7 +55,7 @@ use super::s3_sem;
 use super::s4_comp::{self, CompLeaf, Geo};
 use super::survivor_embed::{self, Cell, Embedder, Grid, Ty};
 use super::verify::{build_world, verify, Decoded};
-use super::ExactTuning;
+use super::{ExactLayout, ExactTuning, NorNetlist};
 use crate::world::block::Direction;
 use crate::world::position::{DimSize, Position};
 
@@ -184,6 +186,7 @@ pub(super) struct Opts {
     /// Large-neighbourhood search around the incumbent (randomized dives before).
     pub lns: bool,
     /// Warm start from the repository's witness library (`survivor_embed` tests).
+    #[cfg(test)]
     pub seed_lib: bool,
     pub seed: u64,
     /// Keep at most this many frontier assignments in memory (others are replayed).
@@ -212,6 +215,7 @@ impl Default for Opts {
             log_every: Duration::from_millis(100),
             embed: true,
             lns: true,
+            #[cfg(test)]
             seed_lib: false,
             seed: 1,
             max_cached: 2_000_000,
@@ -223,6 +227,7 @@ impl Default for Opts {
 
 /// The instance.
 pub(super) struct Prob {
+    #[cfg(test)]
     pub name: String,
     pub size: (usize, usize, usize),
     pub n: usize,
@@ -244,8 +249,36 @@ pub(super) struct Prob {
 }
 
 impl Prob {
+    #[cfg(test)]
     pub(super) fn new(name: &str, size: (usize, usize, usize), assigns: &[(&str, &str)]) -> Prob {
-        let sw = survivor_embed::Instance::new(assigns);
+        let mut p = Self::from_instance(size, survivor_embed::Instance::new(assigns));
+        p.name = name.to_owned();
+        p
+    }
+
+    /// Build the search problem directly from the caller's combinational netlist.
+    /// Case bits follow `NorNetlist::input_names`, including unused inputs.
+    pub(super) fn from_netlist(netlist: &NorNetlist, dim: DimSize) -> eyre::Result<Self> {
+        let cells = dim.0.checked_mul(dim.1).and_then(|xy| xy.checked_mul(dim.2));
+        eyre::ensure!(matches!(cells, Some(1..=128)), "expected a box of 1..=128 cells for u128 state hints");
+        eyre::ensure!(netlist.state.is_empty(), "anytime search requires a combinational netlist");
+        let names = netlist.input_names();
+        eyre::ensure!((1..=6).contains(&names.len()), "expected 1..=6 inputs for u64 truth tables");
+        eyre::ensure!(names.windows(2).all(|w| w[0] != w[1]), "duplicate input name");
+        eyre::ensure!(!netlist.outputs.is_empty(), "expected at least one output");
+        let mut outputs = BTreeSet::new();
+        for (name, id) in &netlist.outputs {
+            eyre::ensure!(*id < netlist.nets.len(), "invalid output net for {name}");
+            eyre::ensure!(outputs.insert(name), "duplicate output {name}");
+        }
+        for net in &netlist.nets {
+            eyre::ensure!(net.gate_inputs.iter().all(|&id| id < netlist.nets.len()), "invalid fan-in for {}", net.name);
+        }
+        netlist.check_acyclic()?;
+        Ok(Self::from_instance((dim.0, dim.1, dim.2), survivor_embed::Instance::from_netlist(netlist.clone())))
+    }
+
+    fn from_instance(size: (usize, usize, usize), sw: survivor_embed::Instance) -> Self {
         let n = sw.inputs.len();
         let outs: Vec<u64> = sw.outputs.iter().map(|o| o.1).collect();
         let (static_lb, static_lean, quota, supp) = if n <= 2 {
@@ -260,7 +293,8 @@ impl Prob {
         };
         let need = outs.iter().map(|&f| s4_comp::dep(n, f)).max().unwrap_or(0);
         let mut p = Prob {
-            name: name.into(),
+            #[cfg(test)]
+            name: String::new(),
             size,
             n,
             outs,
@@ -568,6 +602,9 @@ fn permutations(n: usize) -> Vec<Vec<usize>> {
 /// every output is shown, and a `GateAcyclic` stage. Returns the bit map and the
 /// per-lever-vector power rows.
 pub(super) fn spec_check(p: &Prob, kinds: &[u8]) -> Option<(Vec<usize>, Vec<Vec<bool>>)> {
+    if kinds.len() != p.cells() || kinds.iter().any(|&k| k > 16) {
+        return None;
+    }
     let n = p.n;
     let mut m: Vec<u32> = kinds.iter().map(|&k| 1u32 << k).collect();
     let before = m.clone();
@@ -594,6 +631,12 @@ pub(super) fn validate(p: &Prob, kinds: &[u8]) -> Option<Layout> {
 }
 
 fn simulate(p: &Prob, kinds: &[u8], sigma: Vec<usize>, rows: &[Vec<bool>]) -> Option<Layout> {
+    let (_, phi_pins) = verified_decode(p, kinds, &sigma, rows)?;
+    Some(Layout { kinds: kinds.to_vec(), blocks: kinds.iter().filter(|&&k| k != 0).count(), sigma, phi_pins })
+}
+
+/// Verify the very same physical pin assignment used by the exported layout.
+fn verified_decode(p: &Prob, kinds: &[u8], sigma: &[usize], rows: &[Vec<bool>]) -> Option<(Decoded, bool)> {
     let n = p.n;
     let cases = 1usize << n;
     let sw: Vec<usize> = (0..kinds.len()).filter(|&i| (12..=16).contains(&kinds[i])).collect();
@@ -633,7 +676,50 @@ fn simulate(p: &Prob, kinds: &[u8], sigma: Vec<usize>, rows: &[Vec<bool>]) -> Op
         let (x, y) = (i / (sy * sz), i / sz % sy);
         x == 0 || y == 0 || x + 1 == sx || y + 1 == sy
     });
-    Some(Layout { kinds: kinds.to_vec(), blocks: kinds.iter().filter(|&&k| k != 0).count(), sigma, phi_pins })
+    Some((decoded, phi_pins))
+}
+
+impl Layout {
+    pub(super) fn to_exact_layout(&self, p: &Prob) -> eyre::Result<ExactLayout> {
+        let (_, rows) = spec_check(p, &self.kinds).ok_or_else(|| eyre::eyre!("invalid S0 layout"))?;
+        eyre::ensure!(
+            self.sigma.len() == p.n && (0..p.n).all(|bit| self.sigma.contains(&bit)),
+            "invalid lever-to-input permutation"
+        );
+        let (decoded, phi_pins) = verified_decode(p, &self.kinds, &self.sigma, &rows)
+            .ok_or_else(|| eyre::eyre!("layout does not simulate with its declared input mapping"))?;
+        eyre::ensure!(phi_pins == self.phi_pins, "incorrect lever boundary flag");
+        let (sx, sy, sz) = p.size;
+        let mut cells = std::collections::BTreeMap::new();
+        let mut signals = std::collections::BTreeMap::new();
+        for (i, &function) in decoded.functions.iter().enumerate() {
+            if let Some(mask) = function {
+                // Decoded uses x-fastest storage. Layout kinds use z-fastest.
+                let pos = Position(i % sx, i / sx % sy, i / (sx * sy));
+                cells.insert(pos, decoded.kinds[i]);
+                signals.insert(pos, mask);
+            }
+        }
+        eyre::ensure!(cells.len() == self.blocks, "incorrect block count");
+        let mut inputs = Vec::with_capacity(p.n);
+        for (name, pos) in decoded.inputs {
+            let Some(CellKind::Switch(attach)) = cells.get(&pos) else {
+                eyre::bail!("input {name} has no switch");
+            };
+            inputs.push((name, pos, *attach));
+        }
+        inputs.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut layout = ExactLayout {
+            dim: DimSize(sx, sy, sz),
+            cells,
+            inputs,
+            outputs: decoded.outputs,
+            signals,
+            delays: Default::default(),
+        };
+        layout.delays = layout.timing()?.outputs.into_iter().collect();
+        Ok(layout)
+    }
 }
 
 /// A picture of a layout (rows from the top `z`; one block of `y` columns per `x`).
@@ -808,7 +894,21 @@ struct Mins {
 }
 
 /// Run the anytime optimizer. `log` receives one JSON line per interval.
+#[cfg(test)]
 pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
+    run_bounded(p, o, log, None, usize::MAX)
+}
+
+/// Start from a verified layout, if supplied. The node cap counts the root
+/// (always allocated). Leave the entire split open if its children do not fit.
+pub(super) fn run_bounded(
+    p: &Prob,
+    o: &Opts,
+    log: &mut dyn std::io::Write,
+    initial: Option<Layout>,
+    max_nodes: usize,
+) -> Report {
+    let max_nodes = max_nodes.clamp(1, u32::MAX as usize);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(o.threads.max(1)).build().unwrap();
     let inc = Inc {
         u: AtomicU32::new(INF),
@@ -820,6 +920,10 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
         embed_budget: AtomicU64::new(0),
         lns_rounds: AtomicU64::new(0),
     };
+    if let Some(layout) = initial {
+        inc.offer(layout, "synthesis");
+    }
+    #[cfg(test)]
     if o.seed_lib {
         for kinds in library_seeds(p) {
             if let Some(l) = validate(p, &kinds) {
@@ -903,6 +1007,7 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
                 scope.spawn(move || lns_thread(p, &o, inc));
             }
         }
+        let mut capped = false;
         loop {
             let u = inc.u.load(Ordering::SeqCst);
             // Prune the top while its bound reaches U.
@@ -919,7 +1024,8 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
             }
             let now = inc.t0.elapsed();
             let done = heap.is_empty();
-            if done || now >= o.limit || last_log.is_none_or(|t| t.elapsed() >= o.log_every) {
+            capped |= tree.len() >= max_nodes;
+            if done || capped || now >= o.limit || last_log.is_none_or(|t| t.elapsed() >= o.log_every) {
                 log_line(&tree, &heap, &pruned, u, expanded, &mut curve);
                 last_log = Some(Instant::now());
             }
@@ -927,7 +1033,7 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
                 finished = true;
                 break;
             }
-            if now >= o.limit {
+            if capped || now >= o.limit {
                 break;
             }
             if !o.tree {
@@ -936,7 +1042,7 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
             }
             // A batch of the best entries.
             let mut batch = Vec::new();
-            while batch.len() < o.batch {
+            while batch.len() < o.batch.max(1).min(max_nodes - tree.len()) {
                 match heap.pop() {
                     Some(e) if e.lb < u => {
                         if e.masks.is_some() {
@@ -982,7 +1088,13 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
                     .collect()
             });
             let u = inc.u.load(Ordering::SeqCst);
-            for (x, e) in exps.into_iter().zip(batch.iter()) {
+            for (x, e) in exps.into_iter().zip(batch) {
+                if capped || x.kids.len() > max_nodes - tree.len() {
+                    capped = true;
+                    cached += usize::from(e.masks.is_some());
+                    heap.push(e);
+                    continue;
+                }
                 expanded += 1;
                 let first = tree.len() as u32;
                 if x.kids.is_empty() {
@@ -1094,6 +1206,11 @@ fn fmt_b(x: u32) -> String {
 
 // ---------------------------------------------------------------- upper bounds
 
+#[cfg(test)]
+fn env_or<T: std::str::FromStr>(k: &str, d: T) -> T {
+    std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
+}
+
 /// The survivor embedder on a streaming merged class-network enumeration. Without
 /// an incumbent, node sets with value `<= B` are embedded within `B + slack` blocks
 /// as they are found, for `B = static + ANY_EMBED_UP` (default 0), then `B + 1`, ...
@@ -1105,9 +1222,14 @@ fn embed_thread(p: &Prob, inc: &Inc) {
     let gp = geo_bound::of_class_problem(&cp);
     // `ANY_EMBED_OPT=plain`: the plain merged network (more sets); default: the
     // support and interference counts of the lower-bound runs (fewer sets).
-    let full = !std::env::var("ANY_EMBED_OPT").is_ok_and(|v| v == "plain");
-    let slack: usize = std::env::var("ANY_EMBED_SLACK").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
-    let mut up: usize = std::env::var("ANY_EMBED_UP").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    #[cfg(test)]
+    let (full, slack, mut up) = (
+        !std::env::var("ANY_EMBED_OPT").is_ok_and(|v| v == "plain"),
+        env_or("ANY_EMBED_SLACK", 2usize),
+        env_or("ANY_EMBED_UP", 0usize),
+    );
+    #[cfg(not(test))]
+    let (full, slack, mut up) = (true, 2usize, 0usize);
     let opt = geo_bound::Options {
         support: full,
         interference: full,
@@ -1174,8 +1296,10 @@ fn lns_thread(p: &Prob, o: &Opts, inc: &Inc) {
     let (_, sy, sz) = p.size;
     let mut dive_budget = p.static_lb as usize + 4;
     // `ANY_LNS_R2`: share of radius-2 windows (default 0.3); `ANY_LNS_CAP`: nodes per window.
-    let lns_r2: f64 = std::env::var("ANY_LNS_R2").ok().and_then(|v| v.parse().ok()).unwrap_or(0.3);
-    let lns_cap: usize = std::env::var("ANY_LNS_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000);
+    #[cfg(test)]
+    let (lns_r2, lns_cap) = (env_or("ANY_LNS_R2", 0.3), env_or("ANY_LNS_CAP", 20_000usize));
+    #[cfg(not(test))]
+    let (lns_r2, lns_cap) = (0.3, 20_000usize);
     while !inc.stop.load(Ordering::Relaxed) {
         let best = inc.best.lock().unwrap().clone();
         inc.lns_rounds.fetch_add(1, Ordering::Relaxed);
@@ -1249,6 +1373,7 @@ fn dfs(p: &Prob, o: &Opts, mut masks: Vec<u32>, budget: usize, cap: usize, rng: 
 
 /// The repository's verified witnesses for a warm start (`survivor_embed` tests,
 /// `merged_xor14`), when the instance and box match.
+#[cfg(test)]
 fn library_seeds(p: &Prob) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     for (name, dim, _, rows) in survivor_embed::tests::witnesses() {
@@ -1296,6 +1421,7 @@ fn library_seeds(p: &Prob) -> Vec<Vec<u8>> {
 }
 
 /// The benchmark instances.
+#[cfg(test)]
 pub(super) fn instance(name: &str) -> Prob {
     match name {
         "nand2" => Prob::new(name, (2, 4, 3), &[("out", "~(a&b)")]),
@@ -1308,11 +1434,17 @@ pub(super) fn instance(name: &str) -> Prob {
     }
 }
 
+#[cfg(test)]
 pub(super) fn out_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/anytime")
 }
 
 // ---------------------------------------------------------------- certificate
+
+#[cfg(test)]
+pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Option<u32> {
+    try_emit(p, r, path, max_depth).unwrap()
+}
 
 /// Write the tree as `anytime-search-tree/1` (Track A, `SearchAnytime.checkMin`):
 /// expanded nodes become split chains with `fix` wherever propagation changes the
@@ -1331,7 +1463,7 @@ pub(super) fn out_dir() -> PathBuf {
 /// Lean `lb` (fuel 2) exact-core cannot reproduce (its `block_bound_supp` covers `n <= 2`).
 /// `max_depth`: expanded nodes at this depth are written as leaves (a truncation; the
 /// checker's `L` is then at most the full tree's, and still a valid lower bound).
-pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Option<u32> {
+pub(super) fn try_emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> std::io::Result<Option<u32>> {
     let (sx, sy, sz) = p.size;
     let mut nodes: Vec<String> = Vec::new();
     let mut root_masks = vec![ALL; p.cells()];
@@ -1369,8 +1501,8 @@ pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Optio
         .unwrap();
     }
     s.push('}');
-    std::fs::write(path, s).unwrap();
-    (p.n <= 2).then_some(value)
+    std::fs::write(path, s)?;
+    Ok((p.n <= 2).then_some(value))
 }
 
 /// The checker's `minGatesUpTo` fuel: 6 (S3's) for `n <= 2`. For 3 inputs the checker
@@ -1381,10 +1513,13 @@ pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Optio
 /// `ANY_EMIT_FUEL=3` buys the Rust value at three minutes per check.
 fn emit_fuel(p: &Prob) -> u32 {
     if p.n <= 2 {
-        FUEL
-    } else {
-        std::env::var("ANY_EMIT_FUEL").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+        return FUEL;
     }
+    #[cfg(test)]
+    let fuel = env_or("ANY_EMIT_FUEL", 2);
+    #[cfg(not(test))]
+    let fuel = 2;
+    fuel
 }
 
 /// Lean's `lbA` at a propagated assignment, for `n <= 2` (there `static_lb` and `quota`
@@ -1519,6 +1654,7 @@ fn emit_leaf(p: &Prob, a: &ANode, m: &[u32], out: &mut Vec<String>) -> (usize, u
 }
 
 /// Run `lake exe anytime-check` on a certificate: `(accepted, L line, U line, output)`.
+#[cfg(test)]
 pub(super) fn check(path: &Path) -> Option<(bool, String, String, String)> {
     let lean = std::env::var("ANYTIME_CHECK").map(PathBuf::from).unwrap_or_else(|_| {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/anytime-check")
@@ -1535,10 +1671,6 @@ pub(super) fn check(path: &Path) -> Option<(bool, String, String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn env_or<T: std::str::FromStr>(k: &str, d: T) -> T {
-        std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
-    }
 
     /// The kind conversions round-trip and the library witnesses validate.
     #[test]

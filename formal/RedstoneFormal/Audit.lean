@@ -3468,6 +3468,18 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 /-- info: 'RedstoneFormal.Spec.mux_spec_any_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.mux_spec_any_interval
 
+/-- info: 'RedstoneFormal.Spec.ha15_specWit' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.ha15_specWit
+
+/-- info: 'RedstoneFormal.Spec.ha15_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.ha15_spec
+
+/-- info: 'RedstoneFormal.Spec.ha_spec_interval15' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.ha_spec_interval15
+
+/-- info: 'RedstoneFormal.Spec.ha_spec_any_interval15' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.ha_spec_any_interval15
+
 /-- info: 'RedstoneFormal.Spec.ha_spec_any_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.ha_spec_any_interval
 

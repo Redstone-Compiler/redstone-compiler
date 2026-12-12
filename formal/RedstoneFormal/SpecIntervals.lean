@@ -16,7 +16,7 @@ bound holds for every pin rule (it is proved through `Spec.realizes`).
 | XOR2 | 2x6x4 | [9, 14] | [9, 14] | 14 (`xor14_phiAdm_merged`) |
 | XNOR2 | 2x6x4 | [11, 15] | [11, 15] | — (`xnor15` breaks a Φ ban) |
 | MUX | 3x6x4 | [10, 14] | [10, 14] | 14 (`mux14_phiAdm_merged`) |
-| half adder | 3x6x4 | [11, —] | [11, 18] | — |
+| half adder | 3x6x4 | [11, 15] | [11, 15] | — |
 | AND3 | 3x6x4 | [—, 12] | [—, 12] | — (`and3_12` breaks a Φ ban) |
 
 **MUX and the netlist vocabulary.** The 14-block MUX (`mux14_spec`, `mux14_phiAdm_merged`)
@@ -92,12 +92,41 @@ theorem mux_spec_any_interval :
       ∃ w, Spec anyPins (ttInst box364 3 [202]) w ∧ blocks w box364.cells = 17 :=
   ⟨fun _ h => mux_spec_lower h, _, mux17_spec_any⟩
 
-/-- **Half adder 3x6x4: `Spec anyPins` ∈ [11, 18]**; for `phiPins` only the lower bound 11
-has a Lean proof (the 18-block witness has an interior lever, `haM18_not_spec`). -/
+/-- Earlier 18-block half adder with an interior lever (`haM18_not_spec`).
+The boundary-pin witness below improves the upper bound to 15. -/
 theorem ha_spec_any_interval :
     (∀ w, Spec anyPins (ttInst box364 2 [6, 8]) w → 11 ≤ blocks w box364.cells) ∧
       ∃ w, Spec anyPins (ttInst box364 2 [6, 8]) w ∧ blocks w box364.cells = 18 :=
   ⟨fun _ h => ha_spec_lower h, _, haM18_spec_any⟩
+
+/-- Native search witness for the half adder in 3x6x4, encoded by `kindIdx`.
+The search reported carry then sum. We check the benchmark order (sum then carry)
+directly, keeping the original lever bit map. -/
+def ha15Cells : List (Pos × Nat) :=
+  [(⟨0, 0, 0⟩, 4), (⟨0, 0, 1⟩, 7), (⟨0, 1, 1⟩, 1), (⟨0, 1, 2⟩, 2), (⟨0, 1, 3⟩, 4),
+    (⟨0, 2, 2⟩, 4), (⟨1, 0, 0⟩, 1), (⟨1, 0, 1⟩, 2), (⟨1, 1, 3⟩, 1), (⟨1, 2, 2⟩, 1),
+    (⟨2, 0, 1⟩, 7), (⟨2, 1, 1⟩, 1), (⟨2, 1, 2⟩, 2), (⟨2, 1, 3⟩, 14), (⟨2, 2, 2⟩, 14)]
+
+theorem ha15_specWit :
+    specWitOk phiPins (ttInst box364 2 [6, 8]) 15 ha15Cells [1, 0] = true := by
+  decide +kernel
+
+theorem ha15_spec :
+    Spec phiPins (ttInst box364 2 [6, 8]) (witWorld box364 ha15Cells) ∧
+      blocks (witWorld box364 ha15Cells) box364.cells = 15 :=
+  specWitOk_sound (ttInst_periodic _ _ _) ha15_specWit
+
+/-- **Half adder 3x6x4, `Spec phiPins` ∈ [11, 15].** -/
+theorem ha_spec_interval15 :
+    (∀ w, Spec phiPins (ttInst box364 2 [6, 8]) w → 11 ≤ blocks w box364.cells) ∧
+      ∃ w, Spec phiPins (ttInst box364 2 [6, 8]) w ∧ blocks w box364.cells = 15 :=
+  ⟨fun _ h => ha_spec_lower h, _, ha15_spec⟩
+
+/-- **Half adder 3x6x4, `Spec anyPins` ∈ [11, 15].** -/
+theorem ha_spec_any_interval15 :
+    (∀ w, Spec anyPins (ttInst box364 2 [6, 8]) w → 11 ≤ blocks w box364.cells) ∧
+      ∃ w, Spec anyPins (ttInst box364 2 [6, 8]) w ∧ blocks w box364.cells = 15 :=
+  ⟨fun _ h => ha_spec_lower h, _, Spec.mono (le_anyPins _) ha15_spec.1, ha15_spec.2⟩
 
 /-- AND3 3x6x4: a 12-block `Spec` member. -/
 theorem and3_spec_upper : ∃ w, Spec phiPins (ttInst box364 3 [128]) w ∧ blocks w box364.cells = 12 :=

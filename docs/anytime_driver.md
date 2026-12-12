@@ -4,7 +4,7 @@
 SAT은 어디에도 쓰지 않았다(CaDiCaL도, Exact 배치기의 SAT 경로도 없음). 목적은 좋은 배치를 빨리 찾고 최적까지의 틈을
 아무 때나 줄이는 것이다. 하한은 그 수단이다.
 
-- 코드: `src/transform/place_and_route/local_placer/exact/anytime.rs` (시험 전용 모듈, `#[cfg(test)]`).
+- 코드: `src/transform/place_and_route/local_placer/exact/anytime.rs` (벤치마크와 저장 배치 시드는 시험 전용).
 - 보조 변경: `geo_bound.rs`에 스트리밍 열거 `node_sets_stream`(새 노드 집합마다 콜백, 정지 깃발),
   `s3_sem.rs`에 `World::powered_rows`(레버 벡터별 시뮬레이션 상태), `survivor_embed.rs`의 시험 모듈 공개 범위.
 - 인증서 형식과 Lean 검사기는 트랙 A다: `anytime-search-tree/1`, `formal/RedstoneFormal/SearchAnytime.lean`
@@ -12,6 +12,12 @@ SAT은 어디에도 쓰지 않았다(CaDiCaL도, Exact 배치기의 SAT 경로�
 
 표기: **증명**(Lean 정리), **측정**(실행 결과, 컴파일된 검사기 포함), **논증**, **측정 전용**(Lean 정리 없음: 탐색 순서에만 쓰고
 인증된 L에는 쓰지 않음).
+
+## 2026-12-13 업데이트
+
+[직접 합성 CLI](native_exact.md)는 진리표에서 논리식을 만들고 빈 상자에서 배치를 찾는다.
+아래 실험 이후 추가한 경로로, 3×6×4 반가산기에서 두 핀 규칙의 구간을 모두 [11, 15]로 줄였다.
+이전 실험 표는 당시 설정 그대로 남겨 둔다.
 
 ## 1. 설계
 

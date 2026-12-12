@@ -71,7 +71,7 @@
   {
    "id": "witnesses",
    "name": "Lean witnesses",
-   "desc": "nand8, inverter132, xorAuto14, xor14 (mx_merged_phi), xnor15, and3_12, muxD18b, mux17, haM18."
+   "desc": "nand8, inverter132, xorAuto14, xor14 (mx_merged_phi), xnor15, and3_12, muxD18b, mux17, haM18, ha15."
   }
  ],
  "relations": [
@@ -192,7 +192,8 @@
     "RedstoneFormal.Spec.xnor15_spec",
     "RedstoneFormal.Spec.and3_12_spec",
     "RedstoneFormal.Spec.muxD18b_spec",
-    "RedstoneFormal.Spec.inverter132_specOpt"
+    "RedstoneFormal.Spec.inverter132_specOpt",
+    "RedstoneFormal.Spec.ha15_spec"
    ],
    "hyps": [],
    "note": "Lean S0 facts (kernel). mux17 and haM18 are members of spec-any only. xorAuto14, xnor15 and and3_12 are outside the SwitchGap fragment that the simulator differential tests cover, so their physical meaning rests on Lean S0 ≡ Minecraft alone."
@@ -821,23 +822,21 @@
     "value": 11,
     "status": "proved",
     "evidence": [
-     "RedstoneFormal.Spec.ha_spec_lower"
+     "RedstoneFormal.Spec.ha_spec_lower",
+     "RedstoneFormal.Spec.ha_spec_interval15"
     ],
     "hyps": [],
     "title": "정적 11 (커널)"
    },
    "upper": {
-    "value": 37,
-    "status": "measured",
+    "value": 15,
+    "status": "proved",
     "evidence": [
-     "RedstoneFormal.Spec.spec_of_phiAdm"
+     "RedstoneFormal.Spec.ha15_spec",
+     "RedstoneFormal.Spec.ha_spec_interval15"
     ],
-    "hyps": [
-     "A-reach15",
-     "A-gate-acyclic"
-    ],
-    "title": "기본 Φ 37칸 배치 → Spec",
-    "note": "N2의 37칸 배치(측정, 시뮬레이터 검증)가 Φ 해이므로 `spec_of_phiAdm`으로 Spec 원소다. 15칸을 넘으므로 `Reach15`는 가정이고 `PhiAcyclic`은 배치기 설정이다. Lean 증인 없음."
+    "hyps": [],
+    "title": "ha15 ∈ Spec phiPins (경계 레버)"
    }
   },
   {
@@ -849,19 +848,20 @@
     "status": "proved",
     "evidence": [
      "RedstoneFormal.Spec.ha_spec_lower",
-     "RedstoneFormal.Spec.ha_spec_any_interval"
+     "RedstoneFormal.Spec.ha_spec_any_interval15"
     ],
     "hyps": [],
     "title": "정적 11 (커널)"
    },
    "upper": {
-    "value": 18,
+    "value": 15,
     "status": "proved",
     "evidence": [
-     "RedstoneFormal.Spec.haM18_spec_any"
+     "RedstoneFormal.Spec.ha15_spec",
+     "RedstoneFormal.Spec.ha_spec_any_interval15"
     ],
     "hyps": [],
-    "title": "haM18 ∈ Spec anyPins (안쪽 레버)"
+    "title": "ha15 ∈ Spec anyPins (경계 레버)"
    }
   },
   {

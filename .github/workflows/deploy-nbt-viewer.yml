@@ -13,6 +13,9 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'test/alu_display/nbt/*-exact-chain.*'
+      - 'test/native-*'
+      - 'examples/native_exact.rs'
+      - 'examples/support/native_verify.rs'
       - 'tools/nbt-viewer/**'
   push:
     branches:
@@ -27,6 +30,9 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'test/alu_display/nbt/*-exact-chain.*'
+      - 'test/native-*'
+      - 'examples/native_exact.rs'
+      - 'examples/support/native_verify.rs'
       - 'tools/nbt-viewer/**'
 
 permissions:
@@ -104,6 +110,10 @@ jobs:
           workspaces: |
             . -> target
 
+      - name: Test native synthesis and exported NBT
+        run: cargo test --locked --release --example native_exact
+        working-directory: .
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -141,8 +151,8 @@ jobs:
         env:
           VITE_BASE_PATH: /redstone-compiler/
 
-      - name: Exercise adder examples in the WASM simulator
-        run: node --test scripts/test-exact-chain.mjs
+      - name: Exercise adder and native examples in the WASM simulator
+        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'

@@ -1,4 +1,6 @@
-//! Exact local placement with a SAT solver (CaDiCaL).
+//! Exact local placement. See [`native`] for direct block search without SAT.
+//!
+//! The original CaDiCaL backend works as follows.
 //!
 //! The beam-search placer commits one route at a time, so early routes can
 //! seal off later fan-out branches. This placer instead encodes every block,
@@ -88,7 +90,6 @@ mod fast_opt_library;
 mod fast_opt_l0;
 #[cfg(test)]
 mod fast_opt_s0;
-#[cfg(test)]
 mod geo_bound;
 #[cfg(test)]
 mod geo_cert;
@@ -96,17 +97,14 @@ mod geo_cert;
 mod mirror_closure;
 #[cfg(test)]
 mod merged_xor14;
-#[cfg(test)]
 mod survivor_embed;
-#[cfg(test)]
 mod anytime;
+pub mod native;
 #[cfg(test)]
 mod fast_opt_s1;
 #[cfg(test)]
 mod fast_opt_s2;
-#[cfg(test)]
 mod s3_sem;
-#[cfg(test)]
 mod s4_comp;
 #[cfg(test)]
 mod s5_exact;
