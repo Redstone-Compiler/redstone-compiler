@@ -65,7 +65,7 @@ structure Inst where
   outputs : List Nat
   merged : Bool
   vocab : List Nat
-  deriving Repr
+  deriving Repr, DecidableEq
 
 /-- `I` describes `P`: same cases, levers, outputs, mode; `P`'s vocabulary inside `I.vocab`. -/
 structure Matches (I : Inst) (P : Problem) : Prop where

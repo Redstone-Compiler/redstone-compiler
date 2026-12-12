@@ -1271,7 +1271,7 @@ pub(super) fn lean_phi_cells(g: &Grid, inputs: &[u64]) -> (String, String) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::transform::place_and_route::local_placer::exact::{class_bound, geo_bound};
     use rayon::prelude::*;
@@ -1323,7 +1323,7 @@ mod tests {
     }
 
     /// A grid from `(x, y, z, kind, class)` rows; blocks get the strong mask they show.
-    pub(super) fn grid_of(dim: [i32; 3], rows: &[(usize, usize, usize, CellKind, u64)]) -> Grid {
+    pub(in crate::transform::place_and_route::local_placer::exact) fn grid_of(dim: [i32; 3], rows: &[(usize, usize, usize, CellKind, u64)]) -> Grid {
         let mut g = Grid::new(dim);
         let dir = |d: Direction| match d {
             Direction::East => EAST,
@@ -1360,7 +1360,7 @@ mod tests {
     /// stated block count and passes the simulator (every case, every transition, torch
     /// burnout). The Lean twins are `SurvivorWitness.{xnor15, and3_12, mux17, muxD18,
     /// haM18}` and `SurvivorWitnessPhi.muxD18b` (the second 18-block MUX, Φ box rules on).
-    pub(super) fn witnesses() -> Vec<(&'static str, [i32; 3], usize, Vec<(usize, usize, usize, CellKind, u64)>)> {
+    pub(in crate::transform::place_and_route::local_placer::exact) fn witnesses() -> Vec<(&'static str, [i32; 3], usize, Vec<(usize, usize, usize, CellKind, u64)>)> {
         use CellKind::*;
         use Direction::*;
         vec![

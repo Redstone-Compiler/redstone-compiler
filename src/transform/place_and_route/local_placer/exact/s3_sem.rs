@@ -329,6 +329,28 @@ impl World<'_> {
         if self.kinds[o] == DUST { st.level[o] > 0 } else { st.lit[o] }
     }
 
+    /// Per lever vector `j` (switch `k`, in cell-index order, reads bit `k` of `j`),
+    /// the simulated state's power per cell (gates lit, dust level > 0). `None` for a
+    /// wrong switch count or when some simulated state is not settled (the anytime
+    /// driver's layout check; with `GateAcyclic` the settled state is unique).
+    pub(super) fn powered_rows(&self, n: usize) -> Option<Vec<Vec<bool>>> {
+        let sw: Vec<usize> = (0..self.kinds.len()).filter(|&i| is_switch(self.kinds[i])).collect();
+        if sw.len() != n {
+            return None;
+        }
+        (0..1usize << n)
+            .map(|j| {
+                let inp = |i: usize| sw.iter().position(|&s| s == i).is_some_and(|k| j >> k & 1 == 1);
+                let (st, ok) = self.simulate(&inp);
+                ok.then(|| {
+                    (0..self.kinds.len())
+                        .map(|i| if self.kinds[i] == DUST { st.level[i] > 0 } else { st.lit[i] })
+                        .collect()
+                })
+            })
+            .collect()
+    }
+
     /// `worldRefuted`: wrong lever count, or under every bit map some output
     /// function is shown on no output-kind cell.
     pub fn refuted(&self, n: usize, outs: &[u64]) -> bool {

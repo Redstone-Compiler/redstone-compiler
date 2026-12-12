@@ -8,6 +8,7 @@ import {
   type CatalogItem, type Decl, type Edge, type FormalData, type Graph, type KindGroup,
 } from './data';
 import { highlightLean } from './lean';
+import { navTabs, statusHref } from './nav';
 import { egoLayout, globalLayout, loadViz, type EgoLayout, type GlobalLayout } from './layout';
 
 // ---------------------------------------------------------------- helpers
@@ -156,7 +157,7 @@ function skeleton() {
     h('kbd', {}, navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K'));
   els.searchBtn.onclick = () => openPalette();
   const top = h('header', { class: 'topbar' },
-    h('div', { class: 'top-left' }, railBtn, h('span', { class: 'brand' }, 'λ'), els.crumbs),
+    h('div', { class: 'top-left' }, railBtn, h('span', { class: 'brand' }, 'λ'), navTabs('graph'), els.crumbs),
     els.searchBtn,
     h('div', { class: 'top-right' }, els.chips, themeBtn));
   els.stage.append(els.canvas, h('div', { class: 'stage-top' }, els.segments, els.stageTools), els.legend, els.tooltip);
@@ -763,9 +764,30 @@ function writeHash() {
   if (location.hash.slice(1) !== s) history.replaceState(null, '', url);
 }
 
+/** A declaration whose full name ends with `.<s>`, if exactly one does (the same rule as the
+ *  claims check of `site-export`, so `/status/` links may use short names). */
+function bySuffix(s: string): number | undefined {
+  const hits = G.data.decls.filter(d => d.name.endsWith(`.${s}`));
+  return hits.length === 1 ? hits[0].id : undefined;
+}
+
+/** Chips for the /status claims that cite this declaration (catalog `formal/site/claims.json`). */
+function claimSection(d: Decl): HTMLElement | null {
+  const refs = G.data.claims?.byDecl?.[d.name];
+  if (!refs?.length) return null;
+  const box = h('div', { class: 'claim-chips' });
+  for (const r of refs) {
+    // endpoint ids are `<instance>.<mode>.<lo|up>[.<tag>]`, relation ids `<from>~<to>`
+    const ep = /^([^.~]+)\.(spec|phi-default|phi-merged)\.(lo|up)/.exec(r.id);
+    const text = ep ? `${ep[1]} · ${ep[2]} · ${ep[3] === 'lo' ? 'lower' : 'upper'}: ${r.title}` : r.title;
+    box.append(h('a', { class: 'claim-chip', href: statusHref(r.id), title: `${r.id}: ${r.title}` }, text));
+  }
+  return h('section', {}, h('div', { class: 'section-label' }, `STATUS CLAIMS (${refs.length})`), box);
+}
+
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  const byName = (name: string | null) => name ? (G.byName.get(name) ?? G.byName.get(`RedstoneFormal.${name}`)) : undefined;
+  const byName = (name: string | null) => name ? (G.byName.get(name) ?? G.byName.get(`RedstoneFormal.${name}`) ?? bySuffix(name)) : undefined;
   const i = byName(p.get('decl'));
   const egoP = p.get('ego');
   if (egoP) {
@@ -1173,7 +1195,7 @@ function renderDetail() {
   const stmtDeps = d.typeDeps;
   const proofDeps = d.proofDeps;
   els.detail.replaceChildren(
-    head, badges, axioms,
+    head, badges, axioms, claimSection(d) ?? '',
     h('div', { class: 'section-label' }, d.kind === 'theorem' ? 'STATEMENT' : 'SIGNATURE'), stmt,
     h('div', { class: 'section-label' }, 'DOCSTRING'), doc,
     sourceSection(d),

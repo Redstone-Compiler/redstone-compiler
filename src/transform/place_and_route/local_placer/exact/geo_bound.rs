@@ -169,6 +169,11 @@ pub(super) struct Search<'a> {
     /// When set, leaves within the budget are collected (distinct node sets with their
     /// least value) instead of tightening the budget.
     collect: Option<Vec<(Vec<Nd>, usize)>>,
+    /// Called once per new collected node set (`node_sets_stream`, the anytime driver);
+    /// `false` stops the search.
+    on_new: Option<Box<dyn FnMut(&[Nd], usize) -> bool + 'a>>,
+    /// Abort the search when set (`node_sets_stream`).
+    stop: Option<&'a std::sync::atomic::AtomicBool>,
     pub(super) stats: Stats,
 }
 
@@ -358,6 +363,8 @@ impl<'a> Search<'a> {
             hs,
             min_torches,
             collect: None,
+            on_new: None,
+            stop: None,
             stats: Stats::default(),
         }
     }
@@ -509,6 +516,9 @@ impl<'a> Search<'a> {
         if self.opt.max_visits > 0 && self.stats.visits > self.opt.max_visits {
             self.stats.aborted = true;
         }
+        if self.stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            self.stats.aborted = true;
+        }
         if self.stats.aborted {
             return;
         }
@@ -622,7 +632,14 @@ impl<'a> Search<'a> {
                 key.sort();
                 match sets.iter_mut().find(|(k, _)| *k == key) {
                     Some(e) => e.1 = e.1.min(value),
-                    None => sets.push((key, value)),
+                    None => {
+                        if let Some(f) = self.on_new.as_mut() {
+                            if !f(&key, value) {
+                                self.stats.aborted = true;
+                            }
+                        }
+                        sets.push((key, value));
+                    }
                 }
                 return;
             }
@@ -1227,6 +1244,33 @@ pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (
     (s.collect.take().unwrap_or_default(), s.stats)
 }
 
+/// `node_sets_within`, calling `f` on each new node set as soon as it is found (the
+/// anytime driver embeds survivors while the enumeration runs); stops when `stop` is set
+/// or `f` returns `false`.
+pub(super) fn node_sets_stream<'a>(
+    p: &'a GeoProblem,
+    opt: Options,
+    budget: usize,
+    stop: &'a std::sync::atomic::AtomicBool,
+    f: impl FnMut(&[Nd], usize) -> bool + 'a,
+) -> Stats {
+    let mut s = Search::new(p, opt, budget + 1);
+    s.collect = Some(Vec::new());
+    s.on_new = Some(Box::new(f));
+    s.stop = Some(stop);
+    let st = State {
+        nodes: Vec::new(),
+        prec: Vec::new(),
+        under: Vec::new(),
+        rep_targets: Vec::new(),
+        attach: vec![None; p.inputs.len()],
+        queue: p.outputs.iter().map(|&o| Ob::Output(o)).collect(),
+        head: 0,
+    };
+    s.dfs(st);
+    s.stats
+}
+
 /// The least value below `limit`, or `None`.
 pub(super) fn geo_bound(p: &GeoProblem, opt: Options, limit: usize) -> Outcome {
     Search::new(p, opt, limit).run()
@@ -1372,6 +1416,41 @@ mod tests {
         println!("GEOSETS {name} merged={merged} budget={budget} sets={} visits={} time={:.3}s", sets.len(), stats.visits, t.elapsed().as_secs_f64());
         for (set, value) in &sets {
             println!("GEOSET value={value} nodes={} {}", set.len(), fmt(set));
+        }
+    }
+
+    /// Merged bound with the **full vocabulary** (every mask `0 ..= full`), the problem shape
+    /// of `Spec.spec_merged_interference_bound` (`docs/spec_relations.md`): a physical layout
+    /// may use classes outside the netlist vocabulary. Measurement:
+    /// `GEO_ONLY=xor2 GEO_MAX_VISITS=... cargo test --release geo_bound_full_vocab -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn geo_bound_full_vocab() {
+        let only = std::env::var("GEO_ONLY").unwrap_or_else(|_| "xor2".into());
+        let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        for (name, a) in instances() {
+            if !only.split(',').any(|x| x == name) {
+                continue;
+            }
+            let mut p = of_class_problem(&problem(&a, true));
+            let full: u64 = if p.cases >= 64 { u64::MAX } else { (1u64 << p.cases) - 1 };
+            let netlist_vocab = p.vocab.len();
+            p.vocab = (0..=full).collect();
+            for (support, interference, torch_support) in [(false, false, false), (true, true, true)] {
+                let t = std::time::Instant::now();
+                let opt = Options { support, interference, torch_support, merged_rep_src: true, max_visits: cap, ..Options::default() };
+                let r = geo_bound(&p, opt, 41);
+                println!(
+                    "GEOFULL {name} vocab={} (netlist {netlist_vocab}) support={support} contrib={interference} torch={torch_support} exact={:?} lower={} aborted={} visits={} time={:.3}s [{}]",
+                    p.vocab.len(),
+                    r.exact,
+                    r.lower,
+                    r.stats.aborted,
+                    r.stats.visits,
+                    t.elapsed().as_secs_f64(),
+                    fmt(&r.witness)
+                );
+            }
         }
     }
 

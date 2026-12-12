@@ -1,0 +1,955 @@
+{
+ "schema": "spec-relations/2",
+ "doc": "docs/spec_relations.md",
+ "_comment": "Read by tools/nbt-viewer/scripts/prepare-status.mjs and checked by `lake exe site-export --spec`. Every relation has an explicit unique `id` (a catalog id replaces that catalog placeholder). `hyps` are catalog relation or assumption ids only. One interval per (instance, mode); its endpoints (lower, upper, alts) are added to the catalog's, the best per side is the headline.",
+ "sets": [
+  {
+   "id": "spec",
+   "name": "Spec (phiPins)",
+   "desc": "Spec phiPins I: combinational (GateAcyclic) S0 layouts in the box, n levers on the horizontal boundary reading distinct input bits, outputs on dust/repeater/torch anywhere, every settled state of every case shows the truth table (formal/RedstoneFormal/Spec.lean). Semantics: Lean S0, not the Rust simulator."
+  },
+  {
+   "id": "spec-any",
+   "name": "Spec (anyPins)",
+   "desc": "Spec with no pin condition (interior levers allowed)."
+  },
+  {
+   "id": "spec-face",
+   "name": "Spec (facePins)",
+   "desc": "Spec with levers and outputs on one of the six box faces."
+  },
+  {
+   "id": "realizes",
+   "name": "Search.Realizes",
+   "desc": "S0 search specification of the proof trees: staged S0 layout, n levers reading bits (not necessarily distinct), outputs shown in every settled state."
+  },
+  {
+   "id": "phi-default",
+   "name": "Φ 기본 (자유 핀)",
+   "desc": "PhiAdm Mode.formula: free-pin Φ solutions with Observe, no given cells, Reach15, PhiAcyclic."
+  },
+  {
+   "id": "phi-merged",
+   "name": "Φ 병합 (자유 핀)",
+   "desc": "PhiAdm Mode.mergedDust (lazy_dust_merge)."
+  },
+  {
+   "id": "static-bound",
+   "name": "정적 하한",
+   "desc": "blockBoundSupp (Domain/SupportBound.lean) and blockBound (Domain/BlockBound.lean): every staged S0 layout, hence every Spec member, has at least this many blocks."
+  },
+  {
+   "id": "torch-bound",
+   "name": "Torch bound",
+   "desc": "Domain/TorchBound.lean torch-count lower bound."
+  },
+  {
+   "id": "trees-s0s4",
+   "name": "Search trees S0–S4, checkFast",
+   "desc": "NoLayoutWithin refutations over Search.Realizes."
+  },
+  {
+   "id": "trees-s5",
+   "name": "Search trees S5, checkFastS5",
+   "desc": "NoExactLayoutWithin refutations (Realizes ∧ DustExact)."
+  },
+  {
+   "id": "lrat",
+   "name": "LRAT certificates",
+   "desc": "CNF refutations checked by lrat-check; Φ-level under BudgetFaithful."
+  },
+  {
+   "id": "classnet-default",
+   "name": "Class network, default mode",
+   "desc": "ClassNet with WireRanked exact drivers (geo_bound default, GeoTight*/GeoCert*)."
+  },
+  {
+   "id": "classnetm-netlist",
+   "name": "Class network, merged, netlist vocabulary",
+   "desc": "geo_bound merged values with the NOR-netlist vocabulary (encode::vocabulary)."
+  },
+  {
+   "id": "witnesses",
+   "name": "Lean witnesses",
+   "desc": "nand8, inverter132, xorAuto14, xor14 (mx_merged_phi), xnor15, and3_12, muxD18b, mux17, haM18."
+  }
+ ],
+ "relations": [
+  {
+   "id": "spec~realizes",
+   "from": "spec",
+   "to": "realizes",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.Spec.realizes"
+   ],
+   "hyps": [],
+   "note": "Every Spec member (any pin rule) realizes the S0 search instance."
+  },
+  {
+   "id": "spec~spec-any",
+   "from": "spec",
+   "to": "spec-any",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.Spec.mono",
+    "RedstoneFormal.Spec.le_anyPins"
+   ],
+   "hyps": [],
+   "note": "Pin rules are monotone."
+  },
+  {
+   "id": "spec~spec-any.strict",
+   "from": "spec",
+   "to": "spec-any",
+   "kind": "strict-subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.mux17_spec_any",
+    "RedstoneFormal.Spec.mux17_not_spec",
+    "RedstoneFormal.Spec.haM18_spec_any",
+    "RedstoneFormal.Spec.haM18_not_spec"
+   ],
+   "hyps": [
+    "spec~spec-any"
+   ],
+   "note": "Strict: mux17 and haM18 have interior levers (members of Spec anyPins, not of Spec phiPins)."
+  },
+  {
+   "id": "spec-face~spec-any",
+   "from": "spec-face",
+   "to": "spec-any",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.Spec.mono",
+    "RedstoneFormal.Spec.le_anyPins"
+   ],
+   "hyps": [],
+   "note": "Every pin rule is below anyPins. phiPins and facePins are not comparable: facePins puts the outputs on a face and phiPins does not (only the lever condition is ordered, `phiPins_le_lever_facePins`)."
+  },
+  {
+   "id": "phi-default~spec",
+   "from": "phi-default",
+   "to": "spec",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.spec_of_phi",
+    "RedstoneFormal.Spec.spec_of_phiAdm",
+    "RedstoneFormal.Spec.spec_of_phiAdmL"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-reach15"
+   ],
+   "note": "Same block count (`blocks_eq_phiBlocks`). `spec_of_phiAdm` needs the G1 hypotheses inside `PhiAdm`: no given cells, `PhiAcyclic` (the placer's `gate_cycle_check` or timing, A-gate-acyclic) and `Reach15` (A-reach15). For at most 15 blocks with ranks on, `spec_of_phiAdmL` discharges `Reach15` (A-reach15-le15 instead of A-reach15)."
+  },
+  {
+   "id": "phi-default~spec.strict",
+   "from": "phi-default",
+   "to": "spec",
+   "kind": "strict-subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.nand_default_phi_strict",
+    "RedstoneFormal.Search.LibPhi.nand8_not_default_phi"
+   ],
+   "hyps": [
+    "phi-default~spec"
+   ],
+   "note": "Strict: the 8-block NAND is a Spec member and the decoding of no default-Φ solution (kernel). The inclusion part inherits the hypotheses of Φ 기본 ⊆ Spec."
+  },
+  {
+   "id": "phi-merged~spec",
+   "from": "phi-merged",
+   "to": "spec",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.spec_of_phiAdm",
+    "RedstoneFormal.Spec.spec_of_phiAdmL"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-reach15"
+   ],
+   "note": "Same hypotheses as the default mode; at most 15 blocks the lazy loop clauses give `Reach15` (`spec_of_phiAdmL`, A-reach15-le15). Strictness is measured only (representation_loss.md: out-of-vocabulary, constant-1 and dead-wire losses), no Lean counterexample."
+  },
+  {
+   "id": "witnesses~spec",
+   "from": "witnesses",
+   "to": "spec",
+   "kind": "subset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.specWitOk_sound",
+    "RedstoneFormal.Spec.nand8_spec",
+    "RedstoneFormal.Spec.xorAuto14_spec",
+    "RedstoneFormal.Spec.xor14_spec",
+    "RedstoneFormal.Spec.xnor15_spec",
+    "RedstoneFormal.Spec.and3_12_spec",
+    "RedstoneFormal.Spec.muxD18b_spec",
+    "RedstoneFormal.Spec.inverter132_specOpt"
+   ],
+   "hyps": [],
+   "note": "Lean S0 facts (kernel). mux17 and haM18 are members of spec-any only. xorAuto14, xnor15 and and3_12 are outside the SwitchGap fragment that the simulator differential tests cover, so their physical meaning rests on Lean S0 ≡ Minecraft alone."
+  },
+  {
+   "id": "spec~static-bound",
+   "from": "spec",
+   "to": "static-bound",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Spec → 정적 하한",
+   "evidence": [
+    "RedstoneFormal.Spec.spec_static_bound",
+    "RedstoneFormal.Search.bound_sound"
+   ],
+   "hyps": [],
+   "note": "Lower bound for every pin rule and every instance with `1 ≤ n` (`spec_static_bound` = `bound_sound ∘ Spec.realizes`). Values by kernel decide for 2 inputs; 3-input values only at fuel 2 (the Rust value is A-static-3input)."
+  },
+  {
+   "id": "torch-bound~spec",
+   "from": "torch-bound",
+   "to": "spec",
+   "kind": "superset",
+   "status": "argued",
+   "evidence": [
+    "RedstoneFormal.Domain.torch_lower_bound_staged"
+   ],
+   "hyps": [],
+   "note": "Torch-count bound, not restated as a Spec theorem: its hypotheses Staged, TorchList and ImplementsAll follow from the Realizes fields (argued)."
+  },
+  {
+   "id": "trees-s0s4~spec",
+   "from": "trees-s0s4",
+   "to": "spec",
+   "kind": "superset",
+   "status": "proved",
+   "evidence": [
+    "RedstoneFormal.Spec.spec_none_of_noLayout",
+    "RedstoneFormal.Spec.spec_lower_of_noLayout"
+   ],
+   "hyps": [],
+   "note": "Refutations transfer; a tree's own run is proved (kernel decide) or measured (compiled checker, A-compiled-checker on the endpoint)."
+  },
+  {
+   "id": "trees-s5~spec",
+   "from": "trees-s5",
+   "to": "spec",
+   "kind": "none",
+   "status": "false",
+   "evidence": [
+    "RedstoneFormal.Search.LibPhi.nand8_not_exact",
+    "RedstoneFormal.Spec.nand8_spec"
+   ],
+   "hyps": [],
+   "note": "DustExact is a genuine restriction: S5 refutes NAND 2x4x3 budget 8 but Spec has an 8-block member. Φ-default level."
+  },
+  {
+   "id": "lrat~phi-default",
+   "from": "lrat",
+   "to": "phi-default",
+   "kind": "superset",
+   "status": "assumed",
+   "evidence": [],
+   "hyps": [
+    "A-budget-faithful"
+   ],
+   "note": "Φ-level only; not a Spec bound."
+  },
+  {
+   "id": "classnet-default~spec",
+   "from": "classnet-default",
+   "to": "spec",
+   "kind": "none",
+   "status": "false",
+   "evidence": [
+    "RedstoneFormal.Spec.nand8_spec",
+    "RedstoneFormal.Domain.GeoCert.Examples.nand2_default_b9_bound"
+   ],
+   "hyps": [],
+   "note": "The 8-block NAND (`nand8_spec`) is below the default class bound 9 (`nand2_default_b9_bound`, which carries a `Matches` hypothesis tying it to the default-Φ instance): WireRanked exact drivers fail on merged-dust OR. The same holds for GeoTight*/GeoCert*, which rest on the default ClassNet: Φ-default bounds, not Spec bounds."
+  },
+  {
+   "id": "spec~classnet",
+   "from": "spec",
+   "to": "classnet",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Spec → 클래스 네트워크 (ClassNetM, 전체 어휘)",
+   "evidence": [
+    "RedstoneFormal.Spec.spec_merged_interference_bound",
+    "RedstoneFormal.Spec.dustUniform_of_small"
+   ],
+   "hyps": [],
+   "note": "Merged ClassNetM with the full vocabulary (`SpecProblem`): every Spec member has at least min(L, 30) blocks; `DustUniform` holds below 30 blocks, non-zero outputs. No WireRanked, no Reach15. The default ClassNet is not a Spec relaxation (relation classnet-default~spec). Values L come from the Rust full-vocabulary enumeration (A-enum-complete, A-evaluator-classnet on the endpoints)."
+  },
+  {
+   "id": "classnetm-netlist~spec",
+   "from": "classnetm-netlist",
+   "to": "spec",
+   "kind": "none",
+   "status": "argued",
+   "evidence": [
+    "RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged"
+   ],
+   "hyps": [],
+   "note": "Φ-merged bound only: Φ classes are restricted to the netlist vocabulary. Full vocabulary lowers the value (XOR2 14 → 12, XNOR2 15 → 13, measured)."
+  },
+  {
+   "id": "classnetm-netlist~phi-merged",
+   "from": "classnetm-netlist",
+   "to": "phi-merged",
+   "kind": "superset",
+   "status": "argued",
+   "evidence": [
+    "RedstoneFormal.Domain.MergedNet.phi_interference_bound_merged"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-reach15",
+    "A-enum-complete",
+    "A-evaluator-classnet"
+   ],
+   "note": "Under the global transcription premise (A-transcription)."
+  },
+  {
+   "id": "classnet-default~phi-default",
+   "from": "classnet-default",
+   "to": "phi-default",
+   "kind": "superset",
+   "status": "argued",
+   "evidence": [
+    "RedstoneFormal.Domain.PhiNet.phi_class_network_bound_default"
+   ],
+   "hyps": [
+    "A-enum-complete",
+    "A-evaluator-classnet"
+   ],
+   "note": "Under the global transcription premise (A-transcription)."
+  }
+ ],
+ "intervals": [
+  {
+   "instance": "not",
+   "box": "1x3x2",
+   "mode": "spec",
+   "lower": {
+    "value": 3,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.inverter132_specOpt"
+    ],
+    "hyps": [],
+    "title": "정적 3 + 증인 (커널)"
+   },
+   "upper": {
+    "value": 3,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.inverter132_specOpt"
+    ],
+    "hyps": [],
+    "title": "inverter132 ∈ Spec (커널)"
+   }
+  },
+  {
+   "instance": "nor2-1x4x2",
+   "box": "1x4x2",
+   "mode": "spec",
+   "lower": {
+    "value": 4,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_none_of_noLayout",
+     "RedstoneFormal.Search.Lib.treeEntry3_sound"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 S3 트리 → Spec (opt-check)",
+    "note": "트리가 예산 3의 `NoLayoutWithin`을 반박하고(`checkS3_sound`, 컴파일된 opt-check VERIFIED) `spec_none_of_noLayout`이 그것을 Spec으로 옮긴다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "upper": {
+    "value": 4,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_of_phiAdm",
+     "RedstoneFormal.Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 Φ 증인 → Spec (opt-check)",
+    "note": "opt-check의 Φ 증인 검사(`phiWitOk`)가 `PhiAdm`을 주고 `spec_of_phiAdm`이 그것을 `Spec phiPins` 원소로 바꾼다. Spec 원소이기만 하면 되므로 전사 안 된 rsdsl 제한은 상관없다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   }
+  },
+  {
+   "instance": "nor2-2x5x3",
+   "box": "2x5x3",
+   "mode": "spec",
+   "lower": {
+    "value": 4,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_none_of_noLayout",
+     "RedstoneFormal.Search.Lib.treeEntry3_sound"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 S3 트리 → Spec (opt-check)",
+    "note": "트리가 예산 3의 `NoLayoutWithin`을 반박하고(`checkS3_sound`, 컴파일된 opt-check VERIFIED) `spec_none_of_noLayout`이 그것을 Spec으로 옮긴다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "upper": {
+    "value": 4,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_of_phiAdm",
+     "RedstoneFormal.Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 Φ 증인 → Spec (opt-check)",
+    "note": "opt-check의 Φ 증인 검사(`phiWitOk`)가 `PhiAdm`을 주고 `spec_of_phiAdm`이 그것을 `Spec phiPins` 원소로 바꾼다. Spec 원소이기만 하면 되므로 전사 안 된 rsdsl 제한은 상관없다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   }
+  },
+  {
+   "instance": "or2",
+   "box": "2x4x3",
+   "mode": "spec",
+   "lower": {
+    "value": 4,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_none_of_noLayout",
+     "RedstoneFormal.Search.Lib.treeEntry3_sound"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 S3 트리 → Spec (opt-check)",
+    "note": "트리가 예산 3의 `NoLayoutWithin`을 반박하고(`checkS3_sound`, 컴파일된 opt-check VERIFIED) `spec_none_of_noLayout`이 그것을 Spec으로 옮긴다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "upper": {
+    "value": 4,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_of_phiAdm",
+     "RedstoneFormal.Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 Φ 증인 → Spec (opt-check)",
+    "note": "opt-check의 Φ 증인 검사(`phiWitOk`)가 `PhiAdm`을 주고 `spec_of_phiAdm`이 그것을 `Spec phiPins` 원소로 바꾼다. Spec 원소이기만 하면 되므로 전사 안 된 rsdsl 제한은 상관없다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   }
+  },
+  {
+   "instance": "and2",
+   "box": "2x4x3",
+   "mode": "spec",
+   "lower": {
+    "value": 9,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_none_of_noLayout",
+     "RedstoneFormal.Search.Lib.treeEntry3_sound"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 S3 트리 → Spec (opt-check)",
+    "note": "트리가 예산 8의 `NoLayoutWithin`을 반박하고(`checkS3_sound`, 컴파일된 opt-check VERIFIED) `spec_none_of_noLayout`이 그것을 Spec으로 옮긴다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "upper": {
+    "value": 9,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_of_phiAdm",
+     "RedstoneFormal.Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "라이브러리 Φ 증인 → Spec (opt-check)",
+    "note": "opt-check의 Φ 증인 검사(`phiWitOk`)가 `PhiAdm`을 주고 `spec_of_phiAdm`이 그것을 `Spec phiPins` 원소로 바꾼다. Spec 원소이기만 하면 되므로 전사 안 된 rsdsl 제한은 상관없다.",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/certified_optimum_library.md §9.5"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   }
+  },
+  {
+   "instance": "nand2",
+   "box": "2x4x3",
+   "mode": "spec",
+   "lower": {
+    "value": 8,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.nand8_specOpt",
+     "RedstoneFormal.Search.LibPhi.nand8_entry"
+    ],
+    "hyps": [],
+    "title": "정적 8 (bound 잎, 커널)"
+   },
+   "upper": {
+    "value": 8,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.nand8_spec"
+    ],
+    "hyps": [],
+    "title": "nand8 ∈ Spec (커널)"
+   }
+  },
+  {
+   "instance": "xor2",
+   "box": "2x6x4",
+   "mode": "spec",
+   "lower": {
+    "value": 12,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.xor2_spec_certIvFast_bound",
+     "RedstoneFormal.Spec.spec_certIv_bound",
+     "RedstoneFormal.Domain.GeoCertIv.checkIv_sound_m",
+     "RedstoneFormal.Domain.GeoCertIv.checkCertIvFast_eq"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "title": "전체 어휘 병합 클래스 네트워크 증명서 12 (geo-cert2-check)",
+    "note": "`xor2-merged-full-b12.txt`(29,862,613 노드, 449 MB, SHA-256 ea8780c3…c11e)를 컴파일된 `geo-cert2-check`가 VERIFIED(검사 572 s)하고, 머리가 `xor2FullInst`, contrib, 규칙 없음, b ≤ 30과 맞는지 코드로 확인해 `SPEC xor2 2x6x4 ≥ 12`를 찍는다. 맞춤 절과 간섭 잎(overload + clash)으로 닫힌다. `spec_certIv_bound`의 가정: `Spec`, 0이 아닌 출력(커널 decide), `SpecInst`(`xor2FullInst_spec`, 커널), `b ≤ 30`(12), 검사기 수용(컴파일된 실행, A-compiled-checker). WireRanked, Reach15, Φ, 열거기 완전성 없음. 상자는 증명서에 들어가지 않는다. 변이 시험(감사): bound 12→13 REJECTED 177 ms, 출력 [6]→[9] REJECTED 552 s.",
+    "docs": [
+     "docs/spec_relations.md §8.4",
+     "docs/spec_relations.md §8.5"
+    ],
+    "rust": [
+     "geo_cert2_emit"
+    ]
+   },
+   "upper": {
+    "value": 14,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.xor14_spec"
+    ],
+    "hyps": [],
+    "title": "xor14 ∈ Spec (커널)"
+   },
+   "alts": [
+    {
+     "value": 9,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.xor2_spec_lower",
+      "RedstoneFormal.Spec.xor2_spec_interval"
+     ],
+     "hyps": [],
+     "title": "정적 9 (커널)",
+     "id": "xor2.spec.lo.static",
+     "side": "lower"
+    },
+    {
+     "value": 12,
+     "status": "measured",
+     "evidence": [
+      "RedstoneFormal.Spec.spec_merged_interference_bound"
+     ],
+     "hyps": [
+      "spec~classnet",
+      "A-enum-complete",
+      "A-evaluator-classnet"
+     ],
+     "title": "전체 어휘 병합 클래스 네트워크 12 (열거기)",
+     "note": "`geo_bound_full_vocab` = 12 (35,012,485 방문, 108 s, 끝까지 돎). 증명서 사슬(주 하한)과 독립인 측정.",
+     "id": "xor2.spec.lo.fullvocab",
+     "side": "lower",
+     "docs": [
+      "docs/spec_relations.md §5"
+     ],
+     "rust": [
+      "geo_bound_full_vocab"
+     ]
+    },
+    {
+     "value": 14,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.xorAuto14_spec"
+     ],
+     "hyps": [],
+     "title": "xorAuto14 ∈ Spec (커널)",
+     "note": "이 증인은 SwitchGap 밖이다(레버 옆 블록의 약전원). P1–P5 차분 시험은 SwitchGap 허용 세계만 덮으므로 물리적 의미는 Lean S0 ≡ 마인크래프트에만 기댄다(Rust 시뮬레이터 비교 없음, `lean_exact_placer_verification.md` 2.5절). 14는 `xor14`로도 선다.",
+     "id": "xor2.spec.up.auto",
+     "side": "upper"
+    }
+   ]
+  },
+  {
+   "instance": "xnor2",
+   "box": "2x6x4",
+   "mode": "spec",
+   "lower": {
+    "value": 11,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.xnor2_spec_lower",
+     "RedstoneFormal.Spec.xnor2_spec_interval"
+    ],
+    "hyps": [],
+    "title": "정적 11 (커널)"
+   },
+   "upper": {
+    "value": 15,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.xnor15_spec"
+    ],
+    "hyps": [],
+    "title": "xnor15 ∈ Spec (커널)",
+    "note": "이 증인은 SwitchGap 밖이다(레버 옆 블록의 약전원). P1–P5 차분 시험은 SwitchGap 허용 세계만 덮으므로 물리적 의미는 Lean S0 ≡ 마인크래프트에만 기댄다(Rust 시뮬레이터 비교 없음, `lean_exact_placer_verification.md` 2.5절)."
+   },
+   "alts": [
+    {
+     "value": 13,
+     "status": "measured",
+     "evidence": [
+      "RedstoneFormal.Spec.spec_merged_interference_bound"
+     ],
+     "hyps": [
+      "spec~classnet",
+      "A-enum-complete",
+      "A-evaluator-classnet"
+     ],
+     "title": "전체 어휘 병합 클래스 네트워크 13",
+     "note": "`geo_bound_full_vocab`: 예산 12까지 비었고 13에서 네트워크(방문 한도에서 멈췄지만 반복 심화).",
+     "id": "xnor2.spec.lo.fullvocab",
+     "side": "lower",
+     "docs": [
+      "docs/spec_relations.md §5"
+     ],
+     "rust": [
+      "geo_bound_full_vocab"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "mux",
+   "box": "3x6x4",
+   "mode": "spec",
+   "lower": {
+    "value": 10,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.mux_spec_lower",
+     "RedstoneFormal.Spec.mux_spec_interval"
+    ],
+    "hyps": [],
+    "title": "정적 10 (fuel 2, 커널)",
+    "note": "fuel 6(값 12)은 커널에서 시간 초과."
+   },
+   "upper": {
+    "value": 14,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.mux14_spec",
+     "RedstoneFormal.Spec.mux14_specWit",
+     "RedstoneFormal.Spec.mux_spec_interval14"
+    ],
+    "hyps": [],
+    "title": "mux14 ∈ Spec phiPins (커널)",
+    "note": "애니타임 드라이버 LNS가 찾은 14칸 MUX(`docs/anytime_driver.md` 3.2). 13칸 검사는 거짓(`mux14_specWit_13`).",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/anytime_driver.md §3.2"
+    ]
+   },
+   "alts": [
+    {
+     "value": 18,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.muxD18b_spec"
+     ],
+     "hyps": [],
+     "title": "muxD18b ∈ Spec (커널)",
+     "side": "upper",
+     "id": "mux.spec.up.muxD18b"
+    },
+    {
+     "value": 12,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.spec_static_bound"
+     ],
+     "hyps": [
+      "A-static-3input"
+     ],
+     "title": "정적 12 (Rust 3입력 값)",
+     "id": "mux.spec.lo.static3",
+     "side": "lower",
+     "docs": [
+      "docs/block_lower_bound.md §2"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "mux",
+   "box": "3x6x4",
+   "mode": "spec-any",
+   "lower": {
+    "value": 10,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.mux_spec_lower",
+     "RedstoneFormal.Spec.mux_spec_any_interval"
+    ],
+    "hyps": [],
+    "title": "정적 10 (fuel 2, 커널)",
+    "note": "fuel 6(값 12)은 커널에서 시간 초과."
+   },
+   "upper": {
+    "value": 14,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.mux_spec_any_interval14",
+     "RedstoneFormal.Spec.mux14_spec"
+    ],
+    "hyps": [],
+    "title": "mux14 ∈ Spec anyPins (phiPins 원소, Spec.mono)",
+    "docs": [
+     "docs/spec_relations.md §4"
+    ]
+   },
+   "alts": [
+    {
+     "value": 17,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.mux17_spec_any"
+     ],
+     "hyps": [],
+     "title": "mux17 ∈ Spec anyPins (안쪽 레버)",
+     "side": "upper",
+     "id": "mux.spec-any.up.mux17"
+    },
+    {
+     "value": 12,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.spec_static_bound"
+     ],
+     "hyps": [
+      "A-static-3input"
+     ],
+     "title": "정적 12 (Rust 3입력 값)",
+     "id": "mux.spec-any.lo.static3",
+     "side": "lower",
+     "docs": [
+      "docs/block_lower_bound.md §2"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "half_adder",
+   "box": "3x6x4",
+   "mode": "spec",
+   "lower": {
+    "value": 11,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.ha_spec_lower"
+    ],
+    "hyps": [],
+    "title": "정적 11 (커널)"
+   },
+   "upper": {
+    "value": 37,
+    "status": "measured",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_of_phiAdm"
+    ],
+    "hyps": [
+     "A-reach15",
+     "A-gate-acyclic"
+    ],
+    "title": "기본 Φ 37칸 배치 → Spec",
+    "note": "N2의 37칸 배치(측정, 시뮬레이터 검증)가 Φ 해이므로 `spec_of_phiAdm`으로 Spec 원소다. 15칸을 넘으므로 `Reach15`는 가정이고 `PhiAcyclic`은 배치기 설정이다. Lean 증인 없음."
+   }
+  },
+  {
+   "instance": "half_adder",
+   "box": "3x6x4",
+   "mode": "spec-any",
+   "lower": {
+    "value": 11,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.ha_spec_lower",
+     "RedstoneFormal.Spec.ha_spec_any_interval"
+    ],
+    "hyps": [],
+    "title": "정적 11 (커널)"
+   },
+   "upper": {
+    "value": 18,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.haM18_spec_any"
+    ],
+    "hyps": [],
+    "title": "haM18 ∈ Spec anyPins (안쪽 레버)"
+   }
+  },
+  {
+   "instance": "and3",
+   "box": "3x6x4",
+   "mode": "spec",
+   "lower": {
+    "value": 12,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.spec_static_bound"
+    ],
+    "hyps": [
+     "A-static-3input"
+    ],
+    "title": "정적 12 (Rust 3입력 값)",
+    "note": "3입력 정적 값은 커널에서 계산하지 않았다.",
+    "docs": [
+     "docs/block_lower_bound.md §2"
+    ]
+   },
+   "upper": {
+    "value": 12,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.and3_12_spec",
+     "RedstoneFormal.Spec.and3_spec_upper"
+    ],
+    "hyps": [],
+    "title": "and3_12 ∈ Spec (커널)",
+    "note": "이 증인은 SwitchGap 밖이다(레버 옆 블록의 약전원). P1–P5 차분 시험은 SwitchGap 허용 세계만 덮으므로 물리적 의미는 Lean S0 ≡ 마인크래프트에만 기댄다(Rust 시뮬레이터 비교 없음, `lean_exact_placer_verification.md` 2.5절)."
+   }
+  },
+  {
+   "instance": "maj3",
+   "box": "—",
+   "mode": "spec",
+   "note": "모자란 것: 상자가 없다(Φ 실행에도 상자 기록이 없다). 그래서 S0–S4 라이브러리 항목(`spec_none_of_noLayout`), 정적 하한 값, 증인이 모두 없다.",
+   "lower": {
+    "value": null,
+    "status": "unknown",
+    "evidence": [],
+    "hyps": [],
+    "title": "모름: 상자·라이브러리 항목 없음"
+   },
+   "upper": {
+    "value": null,
+    "status": "unknown",
+    "evidence": [],
+    "hyps": [],
+    "title": "모름: 증인 없음"
+   }
+  },
+  {
+   "instance": "xor2",
+   "box": "2x6x4",
+   "mode": "phi-default",
+   "lower": {
+    "value": 9,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.xor2_phi_lower",
+     "RedstoneFormal.Spec.phi_lower_of_spec"
+    ],
+    "hyps": [
+     "A-gate-acyclic",
+     "A-reach15-le15"
+    ],
+    "title": "Spec 하한 9 → Φ (Φ ⊆ Spec)"
+   }
+  },
+  {
+   "instance": "xor2",
+   "box": "2x6x4",
+   "mode": "phi-merged",
+   "lower": {
+    "value": 9,
+    "status": "proved",
+    "evidence": [
+     "RedstoneFormal.Spec.xor2_phi_lower",
+     "RedstoneFormal.Spec.phi_lower_of_spec"
+    ],
+    "hyps": [
+     "A-gate-acyclic",
+     "A-reach15-le15"
+    ],
+    "title": "Spec 하한 9 → Φ (Φ ⊆ Spec)"
+   }
+  }
+ ]
+}

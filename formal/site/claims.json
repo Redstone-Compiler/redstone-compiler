@@ -1,0 +1,2892 @@
+{
+ "_comment": "Claims catalog of the /status page (docs/formal_site_design.md §8). Sets, relations between sets, per-instance [lower, upper] intervals and assumptions. Every relation and endpoint carries the status of its own step (`status`) and its dependencies (`hyps`: relation ids `<from>~<to>` or assumption ids); prepare-status.mjs computes the weakest link. Lean names under evidence/evidenceExt are checked by `lake exe site-export`; rust/docs (and doc § anchors) by scripts/prepare-status.mjs, which also merges docs/spec_relations.json into this file when it exists (spec relations by explicit unique id, a catalog id is replaced; spec interval endpoints are added to the catalog's and the best per side is the headline).",
+ "schema": "formal-claims/2",
+ "statuses": [
+  {
+   "id": "proved",
+   "title": "증명",
+   "summary": "Lean 정리. `Audit.lean`이 공리를 고정한다(sorry·native_decide 없음)."
+  },
+  {
+   "id": "measured",
+   "title": "측정",
+   "summary": "실행해서 본 것: 컴파일된 검사기의 VERIFIED, 차분 시험, 설정, 시뮬레이터로 검증한 배치."
+  },
+  {
+   "id": "argued",
+   "title": "논증",
+   "summary": "문서의 손 논증. Lean 정리도 측정도 아니다."
+  },
+  {
+   "id": "assumed",
+   "title": "가정",
+   "summary": "믿고 쓰는 것(SAT 풀이기 답, 확인하지 않은 입력 등)."
+  },
+  {
+   "id": "unknown",
+   "title": "모름",
+   "summary": "아직 정해지지 않았거나 증거가 없다."
+  },
+  {
+   "id": "false",
+   "title": "거짓",
+   "summary": "성립하지 않는다(반례가 있다)."
+  }
+ ],
+ "sets": [
+  {
+   "id": "relaxations",
+   "role": "relaxation-group",
+   "name": "완화",
+   "desc": "기준 문제를 넓힌 집합들. 넓힌 집합의 최소는 하한이다."
+  },
+  {
+   "id": "classnet",
+   "role": "relaxation",
+   "name": "클래스 네트워크",
+   "desc": "ClassNet(기본)·ClassNetM(병합): 칸 대신 신호 클래스 노드로 본 네트워크. 비용 + 입력 수 ≤ 블록 수.",
+   "docs": [
+    "docs/class_network_projection.md §1"
+   ]
+  },
+  {
+   "id": "static-bound",
+   "role": "relaxation",
+   "name": "정적 하한",
+   "desc": "토치로 고정한 절단 의미의 OR-closure(T2). S0의 staged 배치는 모두 이 하한을 넘는다.",
+   "docs": [
+    "docs/block_lower_bound.md §1"
+   ]
+  },
+  {
+   "id": "cnf",
+   "role": "relaxation",
+   "name": "Rust CNF",
+   "desc": "배치기가 예산 b로 만든 CNF의 모델. UNSAT(+LRAT)이면 예산 b 이하 Φ 배치가 없다.",
+   "docs": [
+    "docs/certified_optimum_library.md §1",
+    "docs/cnf_grounding_check.md §8"
+   ]
+  },
+  {
+   "id": "class-cnf",
+   "role": "relaxation",
+   "name": "클래스 CNF 층",
+   "desc": "CNF + 클래스 네트워크 노드 변수(N3). 큐브 분할 반박에 쓴다.",
+   "docs": [
+    "docs/fast_optimal_class_cnf.md §1"
+   ]
+  },
+  {
+   "id": "spec",
+   "role": "spec",
+   "name": "Spec",
+   "desc": "정의하는 기준 문제: 상자 안에서 S0 의미론으로 진리표를 실현하는 배치. Lean 정의는 다른 작업이 만드는 중(pending docs/spec_relations.md).",
+   "docs": [
+    "docs/formal_layers_plan.md"
+   ]
+  },
+  {
+   "id": "phi-default",
+   "role": "subset",
+   "name": "Φ 기본",
+   "desc": "배치기의 기본 모드 모델(rsdsl Φ, Lean 전사 `PhiSol`, `GateAcyclic`). 증인 하나가 상한.",
+   "docs": [
+    "docs/exact_placer_constraint_formula.md"
+   ]
+  },
+  {
+   "id": "phi-merged",
+   "role": "subset",
+   "name": "Φ 병합",
+   "desc": "가루 병합 모드(`lazy_dust_merge`). 기본 모드에 없는 가루 OR를 허용한다.",
+   "docs": [
+    "docs/lean_merged_dust_mode.md"
+   ]
+  },
+  {
+   "id": "physics",
+   "role": "physics",
+   "name": "물리",
+   "desc": "Rust 시뮬레이터(마인크래프트와 같다고 가정, A-minecraft).",
+   "docs": [
+    "docs/lean_differential_p1.md"
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "id": "spec~physics",
+   "from": "spec",
+   "to": "physics",
+   "kind": "equal",
+   "status": "measured",
+   "title": "S0 의미론 ↔ 물리(Rust 시뮬레이터), SwitchGap 허용 세계에서",
+   "evidence": [
+    "Physics.settled_unique"
+   ],
+   "hyps": [],
+   "note": "SwitchGap 허용 세계에서 같다(측정). 차분 시험 P1–P5(작은 상자의 모든 허용 세계, 저장소 NBT, 시뮬레이터 변이)에서 Lean `settledOn`/tick과 Rust가 같다(분류된 차이는 고쳤다). 생성기는 허용 세계만 만들고, Rust 시뮬레이터는 레버 옆 블록의 약전원을 잘못 다룬다(`lean_exact_placer_verification.md` 2.5절). Spec 증인 `xorAuto14`, `xnor15`, `and3_12`는 이 조각 밖이라 Lean S0 ≡ 마인크래프트에만 기댄다(XOR2 상한 14는 `xor14`로도 선다). Spec의 의미론은 Lean S0이지 시뮬레이터가 아니다. 시뮬레이터 ≡ 마인크래프트는 따로 가정(A-minecraft).",
+   "docs": [
+    "docs/lean_differential_p1.md",
+    "docs/lean_differential_p2_p4.md",
+    "docs/lean_g1_run_observation.md",
+    "docs/lean_exact_placer_verification.md §2.5"
+   ],
+   "rust": [
+    "tests/lean_differential.rs",
+    "tests/lean_tick_differential.rs",
+    "tests/lean_seq_differential.rs"
+   ]
+  },
+  {
+   "id": "phi-default~spec",
+   "from": "phi-default",
+   "to": "spec",
+   "kind": "subset",
+   "status": "unknown",
+   "title": "Φ 기본 ⊆ Spec",
+   "evidence": [
+    "Geo.g1_default",
+    "Search.LibPhi.realizes_of_phiAdm",
+    "Geo.timing_iff_gateAcyclic"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-reach15"
+   ],
+   "note": "pending docs/spec_relations.md. 지금 있는 Lean 사실: Φ 해(`PhiAdm`, GateAcyclic)는 S0에서 정착하고 진리표를 실현한다(G1, `realizes_of_phiAdm`).",
+   "docs": [
+    "docs/lean_g1_default_mode.md",
+    "docs/certified_optimum_library.md §9.2"
+   ]
+  },
+  {
+   "id": "phi-merged~spec",
+   "from": "phi-merged",
+   "to": "spec",
+   "kind": "subset",
+   "status": "unknown",
+   "title": "Φ 병합 ⊆ Spec",
+   "evidence": [
+    "Geo.g1_merged",
+    "Geo.physical_merged",
+    "Geo.reach_of_founded"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-reach15"
+   ],
+   "note": "pending docs/spec_relations.md. 지금 있는 Lean 사실: 병합 Φ 해도 G1을 만족한다(`g1_merged`).",
+   "docs": [
+    "docs/lean_merged_dust_mode.md"
+   ]
+  },
+  {
+   "id": "spec~phi-default",
+   "from": "spec",
+   "to": "phi-default",
+   "kind": "subset",
+   "status": "false",
+   "title": "Spec ⊆ Φ 기본",
+   "evidence": [
+    "Search.LibPhi.nand8_not_default_phi"
+   ],
+   "hyps": [],
+   "note": "Φ는 배치를 잃는다. 8블록 NAND는 물리 배치지만 기본 Φ 해가 아니다(증명). 작은 상자 전수에서 핀 고정 2입력 쌍의 90%가 S=∅(측정). 그래서 'Φ 최적'은 Φ에 상대적이고 Spec 최적과 다를 수 있다.",
+   "docs": [
+    "docs/representation_loss.md §4.2",
+    "docs/representation_loss.md §6"
+   ]
+  },
+  {
+   "id": "spec~phi-merged",
+   "from": "spec",
+   "to": "phi-merged",
+   "kind": "subset",
+   "status": "false",
+   "title": "Spec ⊆ Φ 병합",
+   "evidence": [],
+   "hyps": [],
+   "note": "병합 모드도 배치를 잃는다(측정): 측정한 상자의 최솟값은 모두 회복했지만 어휘 밖 중간 함수가 있는 irredundant 배치(1×4×3 AND·NAND)는 남지 않는다.",
+   "docs": [
+    "docs/representation_loss.md §4.4",
+    "docs/representation_loss.md §6"
+   ]
+  },
+  {
+   "id": "phi-merged~phi-default",
+   "from": "phi-merged",
+   "to": "phi-default",
+   "kind": "subset",
+   "status": "false",
+   "title": "Φ 병합 ⊆ Φ 기본",
+   "evidence": [
+    "Search.LibPhi.nand8_phiOpt_merged",
+    "Search.LibPhi.nand8_not_default_phi"
+   ],
+   "hyps": [],
+   "note": "같은 2x4x3 상자의 8블록 NAND가 병합 Φ 해이고 기본 Φ 해가 아니다(둘 다 증명).",
+   "docs": [
+    "docs/certified_optimum_library.md §9.4"
+   ]
+  },
+  {
+   "id": "phi-default~phi-merged",
+   "from": "phi-default",
+   "to": "phi-merged",
+   "kind": "subset",
+   "status": "unknown",
+   "title": "Φ 기본 ⊆ Φ 병합",
+   "evidence": [],
+   "hyps": [],
+   "note": "주장하지 않는다. 두 모드는 겹치는 영역으로 그린다.",
+   "docs": [
+    "docs/lean_merged_dust_mode.md"
+   ]
+  },
+  {
+   "id": "spec~static-bound",
+   "from": "spec",
+   "to": "static-bound",
+   "kind": "subset",
+   "status": "unknown",
+   "title": "Spec → 정적 하한",
+   "evidence": [
+    "Domain.block_bound_support",
+    "Domain.block_bound_sound"
+   ],
+   "hyps": [],
+   "note": "pending docs/spec_relations.md. Lean: staged S0 배치(입력마다 레버, `OutCell` 관측)는 `blockBound` 이상의 블록을 쓴다(증명). Spec 정의와 맞추는 일이 남았다.",
+   "docs": [
+    "docs/block_lower_bound.md §1.4"
+   ]
+  },
+  {
+   "id": "spec~classnet",
+   "from": "spec",
+   "to": "classnet",
+   "kind": "subset",
+   "status": "unknown",
+   "title": "Spec → 클래스 네트워크",
+   "evidence": [
+    "Domain.Proj.phys_projects_to_network"
+   ],
+   "hyps": [],
+   "note": "pending docs/spec_relations.md. 물리 사영은 `DustUniform`·`WireRanked` 아래에서만 증명됐다. 기본 모드 사영은 물리만으로는 거짓이다(8블록 NAND, §1.4).",
+   "docs": [
+    "docs/class_network_projection.md §1.4"
+   ]
+  },
+  {
+   "id": "phi-default~static-bound",
+   "from": "phi-default",
+   "to": "static-bound",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Φ 기본 → 정적 하한 (G1 + T2)",
+   "evidence": [
+    "Domain.block_bound_support",
+    "Geo.g1_default",
+    "Search.LibPhi.realizes_of_phiAdm"
+   ],
+   "hyps": [
+    "A-gate-acyclic"
+   ],
+   "note": "Φ 해는 staged S0 배치이고(G1), staged S0 배치는 정적 하한을 넘는다. `Reach15`는 하한마다 따로 붙는다(예산 ≤ 15면 증명).",
+   "docs": [
+    "docs/block_lower_bound.md §1.3",
+    "docs/fast_optimal_status.md §1"
+   ]
+  },
+  {
+   "id": "phi-merged~static-bound",
+   "from": "phi-merged",
+   "to": "static-bound",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Φ 병합 → 정적 하한 (G1 + T2)",
+   "evidence": [
+    "Domain.block_bound_support",
+    "Geo.g1_merged",
+    "Search.LibPhi.realizes_of_phiAdm"
+   ],
+   "hyps": [
+    "A-gate-acyclic"
+   ],
+   "note": "기본 모드와 같다. `Reach15`는 하한마다 따로 붙는다.",
+   "docs": [
+    "docs/block_lower_bound.md §1.3"
+   ]
+  },
+  {
+   "id": "phi-default~classnet",
+   "from": "phi-default",
+   "to": "classnet",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Φ 기본 → 클래스 네트워크 (사영)",
+   "evidence": [
+    "PhiNet.phi_projects_to_network_default",
+    "PhiNet.phi_class_network_bound_default",
+    "Interf.phi_interference_bound_default",
+    "PhiNet.dustUniform_of_phi",
+    "PhiNet.wireRanked_of_phi_default",
+    "Tight.phi_xor2_survivor_bound"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-netlist-vocab"
+   ],
+   "note": "정리의 가설: `hga : GateAcyclic`, `h15 : Reach15`. `Reach15`는 예산 ≤ 15에서만 Φ에서 나온다(`phiAdm_of_L`); 그래서 하한마다 따로 붙인다. 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
+   "docs": [
+    "docs/class_network_projection.md §8"
+   ]
+  },
+  {
+   "id": "phi-merged~classnet",
+   "from": "phi-merged",
+   "to": "classnet",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Φ 병합 → 클래스 네트워크 (ClassNetM 사영)",
+   "evidence": [
+    "MergedNet.phi_projects_to_merged_network",
+    "MergedNet.phi_class_network_bound_merged",
+    "MergedNet.phi_interference_bound_merged",
+    "PhiNet.cx_not_wireRanked"
+   ],
+   "hyps": [
+    "A-gate-acyclic",
+    "A-netlist-vocab"
+   ],
+   "note": "`WireRanked` 없이 닫았다(D10b). 가설 `GateAcyclic`, `Reach15`(하한마다). 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
+   "docs": [
+    "docs/class_network_projection.md §9"
+   ]
+  },
+  {
+   "id": "phi-default~cnf",
+   "from": "phi-default",
+   "to": "cnf",
+   "kind": "subset",
+   "status": "proved",
+   "title": "Φ 기본 ⊆ Rust CNF (V-CNF)",
+   "evidence": [
+    "CnfGround.no_phiInst_of_lrat",
+    "CnfGround.lateHold_of_phi",
+    "CnfGround.exists_mirrorLex",
+    "CnfGround.check_sound"
+   ],
+   "hyps": [
+    "A-cnfrules",
+    "A-dimacs",
+    "A-compiled-checker",
+    "A-netlist-vocab"
+   ],
+   "note": "덤프한 7개 인스턴스(NOT, NOR×2, OR, AND, NAND, XOR2)에서만. 그 밖은 BudgetFaithful 가정. XOR2 덤프에는 CNF 전체의 LRAT이 없다(큐브별 L0만). 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
+   "docs": [
+    "docs/cnf_grounding_check.md §8.3",
+    "docs/cnf_grounding_check.md §5.1"
+   ],
+   "rust": [
+    "cnf_grounding_dump_matches_certificate_cnf"
+   ]
+  },
+  {
+   "id": "phi-merged~cnf",
+   "from": "phi-merged",
+   "to": "cnf",
+   "kind": "subset",
+   "status": "assumed",
+   "title": "Φ 병합 ⊆ Rust CNF (BudgetFaithful)",
+   "evidence": [
+    "OptCert.BudgetFaithful",
+    "OptCert.optimal_of_certificate"
+   ],
+   "hyps": [
+    "A-budget-faithful",
+    "A-netlist-vocab"
+   ],
+   "note": "병합 모드는 V-CNF가 덮지 않는다(`configProblems`가 거부). 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
+   "docs": [
+    "docs/certified_optimum_library.md §1.2",
+    "docs/cnf_grounding_check.md §8.6"
+   ]
+  },
+  {
+   "id": "phi-default~class-cnf",
+   "from": "phi-default",
+   "to": "class-cnf",
+   "kind": "subset",
+   "status": "argued",
+   "title": "Φ 기본 ⊆ 클래스 CNF 층 (N3)",
+   "evidence": [
+    "ClassCnf.implied_optPreserving",
+    "ClassCnf.implied_budget",
+    "ClassCnf.nodeLink_implied",
+    "ClassCnf.cost_link_sound"
+   ],
+   "hyps": [
+    "A-budget-faithful",
+    "A-netlist-vocab"
+   ],
+   "note": "추상 부분(층이 함의된 절이면 예산 질문이 같다)은 증명. 네트워크 절이 Φ 해의 사영에서 성립한다는 것은 N2 4.2 논증. 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
+   "docs": [
+    "docs/fast_optimal_class_cnf.md §2",
+    "docs/fast_optimal_xor_closed.md §1"
+   ]
+  }
+ ],
+ "assumptions": [
+  {
+   "id": "A-transcription",
+   "status": "assumed",
+   "scope": "global",
+   "title": "배치기 rsdsl Φ ≡ Lean Φ (전사)",
+   "summary": "모든 Φ 숫자의 전제. Lean `PhiSol`은 rsdsl Φ의 손 전사이고, `lean_rule_drift`가 글자 바뀜만 감시한다(측정). 하한은 전사된 규칙이 맞으면 성립한다. 상한(증인)은 전사 안 된 제한도 따로 필요하다(A-untranscribed-*).",
+   "checkedBy": "tests/lean_rule_drift.rs (측정)",
+   "docs": [
+    "docs/exact_placer_constraint_formula.md",
+    "docs/certified_optimum_library.md §9.6"
+   ],
+   "rust": [
+    "transcribed_rsdsl_items_are_unchanged"
+   ]
+  },
+  {
+   "id": "A-gate-acyclic",
+   "status": "measured",
+   "title": "배치기가 gate_cycle_check(또는 timing)를 켠다",
+   "summary": "설정. 끄면 `PhiAcyclic`이 없고 리피터 고리가 반례다.",
+   "checkedBy": "설정 (측정)",
+   "docs": [
+    "docs/lean_g1_default_mode.md",
+    "docs/certified_optimum_library.md §9.6"
+   ]
+  },
+  {
+   "id": "A-reach15-le15",
+   "status": "proved",
+   "title": "Reach15, 예산 ≤ 15",
+   "summary": "예산 ≤ 15이고 lazy(병합 가루 포함) 또는 rank가 켜져 있으면 `Reach15`는 Φ에서 나온다. 증명이되, 병합 모드에서 lazy 루프 절이 켜진다(병합 모드 ⇒ lazy = true)는 것은 전사에 기댄다.",
+   "evidence": [
+    "Search.LibPhi.phiAdm_of_L"
+   ],
+   "checkedBy": "Lean 정리 (증명, 병합 모드 ⇒ lazy = true는 전사)",
+   "docs": [
+    "docs/certified_optimum_library.md §9.6"
+   ]
+  },
+  {
+   "id": "A-reach15",
+   "status": "assumed",
+   "title": "Reach15, 예산 > 15",
+   "summary": "켜진 가루가 15칸 안에 구동원에 닿는다. 예산 16 이상에서는 `phiAdm_of_L`이 주지 않으므로 가설로 남는다. 하한 L ≥ 17은 예산 L−1 ≥ 16을 반박하므로 이 가정에 기댄다.",
+   "checkedBy": "—",
+   "docs": [
+    "docs/certified_optimum_library.md §9.7"
+   ]
+  },
+  {
+   "id": "A-enum-complete",
+   "status": "argued",
+   "title": "geo_bound 열거가 완전하다",
+   "summary": "Rust 열거기가 예산 아래의 모든 클래스 네트워크를 본다(G6 잎 규칙 포함).",
+   "checkedBy": "SAT 클래스 하한과 둘 다 끝나는 곳에서 같다 (측정)",
+   "docs": [
+    "docs/geometric_network_bound.md §2",
+    "docs/geometric_network_bound.md §15.6"
+   ],
+   "rust": [
+    "enumeration_matches_sat_class_bound_small"
+   ]
+  },
+  {
+   "id": "A-evaluator-classnet",
+   "status": "argued",
+   "title": "Rust 평가기 ≡ Lean ClassNet/ClassNetM",
+   "summary": "절별 차이(D1–D9, D11)를 적어 두었다. 병합 모드는 `repDust` 지우기가 `overload`/`clash`를 늘리지 않는다는 것도.",
+   "checkedBy": "작은 인스턴스 차분 단위 시험 (측정)",
+   "docs": [
+    "docs/class_network_projection.md §4",
+    "docs/class_network_projection.md §9.5"
+   ],
+   "rust": [
+    "merged_rep_src_is_a_relaxation_small"
+   ]
+  },
+  {
+   "id": "A-instance-match",
+   "status": "assumed",
+   "title": "geo-cert 인스턴스 값이 회로와 맞다 (hin, hvoc, hout')",
+   "summary": "증명서를 검사하는 인스턴스는 Rust가 넷리스트에서 만들고, 손으로 확인하지 않는다.",
+   "checkedBy": "—",
+   "docs": [
+    "docs/geometric_network_bound.md §14.3"
+   ]
+  },
+  {
+   "id": "A-compiled-checker",
+   "status": "measured",
+   "title": "컴파일된 Lean 검사기 실행",
+   "summary": "lrat-check, cnf-check, opt-check, search-check, geo-cert-check, geo-cert2-check(fit/iv 증명서 포함)를 컴파일해 돌리고 VERIFIED를 봤다. 신뢰: Lean 컴파일러·런타임, JSON/텍스트 파서, `.s5b` 머리 읽기.",
+   "checkedBy": "변이 시험: 예산·출력 마스크·비트를 바꾸면 REJECTED (측정). geo-cert2-check fit/iv: bound 12→13 REJECTED 177 ms, 출력 [6]→[9] REJECTED 552 s (감사)",
+   "docs": [
+    "docs/search_driver.md §10.5",
+    "docs/geometric_network_bound.md §14.3",
+    "docs/spec_relations.md §8.5"
+   ]
+  },
+  {
+   "id": "A-budget-faithful",
+   "status": "assumed",
+   "title": "BudgetFaithful: 예산 안의 모든 Φ 배치에 Rust CNF 모델이 있다",
+   "summary": "기본 모드 7개 덤프는 V-CNF(`no_phiInst_of_lrat`)가 대신한다. 병합 모드와 덤프 없는 인스턴스에서는 가정.",
+   "checkedBy": "—",
+   "docs": [
+    "docs/certified_optimum_library.md §1.3"
+   ]
+  },
+  {
+   "id": "A-cnfrules",
+   "status": "measured",
+   "title": "CnfRules.lean 재접지가 rsdsl 규칙을 옮긴다",
+   "summary": "V-CNF의 Lean 재접지. 문서는 가정으로 적고, 인스턴스마다 cnf-check가 모든 Rust 절을 설명하는지 잰다(측정). 덤프한 인스턴스에만 쓴다.",
+   "checkedBy": "덤프마다 cnf-check (측정)",
+   "docs": [
+    "docs/cnf_grounding_check.md §8.6"
+   ]
+  },
+  {
+   "id": "A-dimacs",
+   "status": "argued",
+   "title": "dimacsCnf = parseDimacs",
+   "summary": "V-CNF가 다루는 CNF가 lrat-check가 읽는 CNF와 같다.",
+   "checkedBy": "—",
+   "docs": [
+    "docs/cnf_grounding_check.md §8.6"
+   ]
+  },
+  {
+   "id": "A-cadical",
+   "status": "assumed",
+   "title": "CaDiCaL의 UNSAT 답",
+   "summary": "인증서 없이 쓴 SAT 반박.",
+   "checkedBy": "L0: XOR2 잎 7,518개 중 7,401개 LRAT VERIFIED",
+   "docs": [
+    "docs/fast_optimal_xor_closed.md §1",
+    "docs/xor_split_certificate.md"
+   ]
+  },
+  {
+   "id": "A-classcnf-projection",
+   "status": "argued",
+   "title": "클래스 CNF 층의 사영 논증",
+   "summary": "네트워크 절(간선, 덮기, 순위, 용량)을 Φ 해의 사영이 만족한다(N2 4.2절). 추상 부분은 `ClassCnf.lean`이 증명.",
+   "checkedBy": "알려진 최적 배치가 층을 켜도 남는다 (측정)",
+   "docs": [
+    "docs/fast_optimal_class_cnf.md §2"
+   ]
+  },
+  {
+   "id": "A-mirror-closure",
+   "status": "proved",
+   "title": "Lean Φ는 상자 거울에 닫혀 있다",
+   "summary": "N4·L0의 (y, z) 위치 분할과 거울 규칙이 함께 건전하다. Lean Φ 기준 증명이고 전사 가정 위에 선다.",
+   "evidence": [
+    "Domain.PhiMirror.eagerPhi_map",
+    "Domain.PhiMirrorTrust.yz_split_refutes"
+   ],
+   "checkedBy": "Lean 정리",
+   "docs": [
+    "docs/mirror_yxy.md §6.1",
+    "docs/mirror_yxy.md §7.2"
+   ]
+  },
+  {
+   "id": "A-static-3input",
+   "status": "assumed",
+   "title": "3입력 정적 하한 값 = Lean blockBoundSupp",
+   "summary": "2입력은 Lean 커널 표가 있다. 3입력(12)은 커널 계산이 16 GB를 넘어 중단했고 Rust 값만 있다.",
+   "checkedBy": "—",
+   "docs": [
+    "docs/block_lower_bound.md §2",
+    "docs/block_lower_bound.md §5"
+   ]
+  },
+  {
+   "id": "A-witness-free-pins",
+   "status": "argued",
+   "title": "생존 증인이 자유 핀 Φ 인스턴스의 해",
+   "summary": "생존 증인은 S0 배치이자 eager 병합 Φ 해로 증명됐다. 입출력 위치가 자유 핀 규칙(레버는 수평 경계)을 지킨다는 것은 논증. 자유 핀 Φ 인스턴스(`PhiAdm`)는 rsdsl 금지 규칙도 요구한다: `xorAuto14`, `xnor15`, `and3_12`는 스위치 옆 금지를 어긴다(`survivor_switchSide_fails`, 증명). `mux17`, `haM18`은 안쪽 레버라 아니다(`interior_lever_not_phi`). `xor14`, `muxD18b`는 `PhiAdm`이 증명돼 이 가정이 필요 없다.",
+   "evidence": [
+    "Search.LibPhi.interior_lever_not_phi",
+    "Spec.survivor_switchSide_fails"
+   ],
+   "checkedBy": "survivor_witnesses_simulate (측정)",
+   "docs": [
+    "docs/survivor_witness.md §2"
+   ],
+   "rust": [
+    "survivor_witnesses_simulate"
+   ]
+  },
+  {
+   "id": "A-untranscribed-lib",
+   "status": "measured",
+   "title": "라이브러리 증인이 전사 안 된 rsdsl 제한을 지킨다",
+   "summary": "클래스 어휘, `require_useful`, `allow_unpowered_wires`, 대칭 규칙은 `PhiSol`에 없다. 라이브러리 증인은 조회 때 고정 재풀이로 확인한다.",
+   "checkedBy": "조회 때 고정 재풀이 (측정)",
+   "docs": [
+    "docs/certified_optimum_library.md §9.6"
+   ]
+  },
+  {
+   "id": "A-untranscribed-surv",
+   "status": "argued",
+   "title": "생존·손 증인이 전사 안 된 rsdsl 제한을 지킨다",
+   "summary": "칸 클래스는 geo_bound 어휘의 생존 노드 클래스이고, 클래스 0이나 전체인 칸이 없다(논증).",
+   "checkedBy": "—",
+   "docs": [
+    "docs/survivor_witness.md §2",
+    "docs/certified_optimum_library.md §9.6"
+   ]
+  },
+  {
+   "id": "A-minecraft",
+   "status": "assumed",
+   "scope": "global",
+   "title": "Rust 시뮬레이터 ≡ 마인크래프트",
+   "summary": "게임 안 비교 없음. Lean 물리 v0 ↔ 마인크래프트는 시작하지 않았다.",
+   "checkedBy": "—",
+   "docs": [
+    "docs/formal_layers_plan.md",
+    "docs/lean_differential_p1.md"
+   ]
+  },
+  {
+   "id": "A-netlist-vocab",
+   "status": "assumed",
+   "title": "배치의 신호가 넷리스트 어휘 안에 있다 (hvoc / VocabCore)",
+   "summary": "geo 하한(`hvoc`)과 Rust·클래스 CNF 하한(`VocabCore`)은 칸 신호가 넷리스트 어휘 안에 있는 배치에만 성립한다. Rust Exact 인스턴스는 이 제한을 걸지만 Lean 자유 핀 Φ(`PhiAdm`)는 걸지 않으므로 Φ의 성질이 아니라 추가 제한이다. 병합 MUX 3x6x4에서는 거짓이다: 14칸 `mux14`(`mux14_phiAdm_merged`, 커널)는 어휘 밖 병합 가루 신호(0xfa, 0xcf, 0x05, 0x30)를 쓰고 geo 17보다 작다.",
+   "checkedBy": "반례: Spec.mux14_phiAdm_merged (커널)",
+   "docs": [
+    "docs/anytime_driver.md §3.2",
+    "docs/spec_relations.md §4"
+   ]
+  }
+ ],
+ "observations": [
+  {
+   "id": "obs-phi-relative",
+   "title": "최적은 Φ에 상대적이다",
+   "summary": "Φ 숫자는 '배치기 모델 Φ 안의 최소'다. Φ는 물리 배치를 잃는다(Spec ⊆ Φ는 거짓): 8블록 NAND는 물리 배치지만 기본 Φ 해가 아니고(증명), 작은 상자 전수에서 손실을 쟀다(측정). 그래서 Φ 최적과 Spec 최적은 다를 수 있다(NAND2: 물리 8, 기본 Φ 9).",
+   "docs": [
+    "docs/representation_loss.md §6",
+    "docs/certified_optimum_library.md §9.4"
+   ]
+  },
+  {
+   "id": "obs-transcription",
+   "title": "모든 Φ 숫자의 전제: 전사",
+   "summary": "Φ 행은 배치기 rsdsl Φ를 Lean으로 옮긴 `PhiSol` 기준이다. 전사가 맞다는 것은 전역 가정(A-transcription)이라 고리마다 세지 않는다. 대신 상한 증인에는 전사 안 된 제한(어휘, require_useful 등)을 따로 붙인다.",
+   "docs": [
+    "docs/certified_optimum_library.md §9.6"
+   ]
+  }
+ ],
+ "intervals": [
+  {
+   "instance": "not",
+   "box": "1x3x2",
+   "mode": "spec",
+   "lower": {
+    "id": "not.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "not.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "not",
+   "box": "1x3x2",
+   "mode": "phi-default",
+   "lower": {
+    "id": "not.phi-default.lo.static",
+    "value": 3,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table1"
+    ],
+    "hyps": [
+     "phi-default~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "not.phi-default.up.lib",
+    "value": 3,
+    "status": "proved",
+    "title": "라이브러리 증인, 커널 (Φ 해)",
+    "evidence": [
+     "Search.LibPhi.inverter132_phiOpt"
+    ],
+    "hyps": [
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.3"
+    ]
+   },
+   "alts": [
+    {
+     "id": "not.phi-default.lo.geocert",
+     "value": 3,
+     "status": "proved",
+     "title": "geo-cert, 커널 decide",
+     "evidence": [
+      "GeoCert.Examples.not_default_b3_bound",
+      "GeoCert.phi_cert_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.4"
+     ],
+     "size": "286 B"
+    },
+    {
+     "id": "not.phi-default.lo.lrat",
+     "value": 3,
+     "status": "proved",
+     "title": "LRAT VERIFIED + V-CNF cnf-check",
+     "evidence": [
+      "CnfGround.no_phiInst_of_lrat"
+     ],
+     "hyps": [
+      "phi-default~cnf"
+     ],
+     "docs": [
+      "docs/cnf_grounding_check.md §8.3",
+      "docs/certified_optimum_library.md §1.4"
+     ],
+     "check": "cnf-check 15 ms"
+    },
+    {
+     "id": "not.phi-default.lo.lib",
+     "value": 3,
+     "status": "proved",
+     "title": "라이브러리 트리 + 증인, 커널",
+     "evidence": [
+      "Search.LibPhi.inverter132_phiOpt"
+     ],
+     "hyps": [],
+     "docs": [
+      "docs/certified_optimum_library.md §9.3"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "not",
+   "box": "1x3x2",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "not.phi-merged.lo.static",
+    "value": 3,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table1"
+    ],
+    "hyps": [
+     "phi-merged~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "not.phi-merged.up.lib",
+    "value": 3,
+    "status": "proved",
+    "title": "라이브러리 병합 증인, 커널",
+    "evidence": [
+     "Search.LibPhi.inverter132_phiOpt_merged"
+    ],
+    "hyps": [
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.3"
+    ]
+   },
+   "alts": [
+    {
+     "id": "not.phi-merged.lo.lib",
+     "value": 3,
+     "status": "proved",
+     "title": "라이브러리 트리 + 병합 증인, 커널",
+     "evidence": [
+      "Search.LibPhi.inverter132_phiOpt_merged"
+     ],
+     "hyps": [],
+     "docs": [
+      "docs/certified_optimum_library.md §9.3"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "nor2-1x4x2",
+   "box": "1x4x2",
+   "mode": "spec",
+   "lower": {
+    "id": "nor2-1x4x2.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "nor2-1x4x2.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "nor2-1x4x2",
+   "box": "1x4x2",
+   "mode": "phi-default",
+   "lower": {
+    "id": "nor2-1x4x2.phi-default.lo.static",
+    "value": 4,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table2"
+    ],
+    "hyps": [
+     "phi-default~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "nor2-1x4x2.phi-default.up.lib",
+    "value": 4,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "nor2-1x4x2.phi-default.lo.geocert",
+     "value": 4,
+     "status": "proved",
+     "title": "geo-cert, 커널 decide",
+     "evidence": [
+      "GeoCert.Examples.nor2_default_b4_bound",
+      "GeoCert.phi_cert_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.4"
+     ],
+     "size": "759 B"
+    },
+    {
+     "id": "nor2-1x4x2.phi-default.lo.lrat",
+     "value": 4,
+     "status": "proved",
+     "title": "LRAT VERIFIED + V-CNF cnf-check",
+     "evidence": [
+      "CnfGround.no_phiInst_of_lrat"
+     ],
+     "hyps": [
+      "phi-default~cnf"
+     ],
+     "docs": [
+      "docs/cnf_grounding_check.md §8.3",
+      "docs/certified_optimum_library.md §1.4"
+     ]
+    },
+    {
+     "id": "nor2-1x4x2.phi-default.lo.lib",
+     "value": 4,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "nor2-1x4x2",
+   "box": "1x4x2",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "nor2-1x4x2.phi-merged.lo.static",
+    "value": 4,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table2"
+    ],
+    "hyps": [
+     "phi-merged~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "nor2-1x4x2.phi-merged.up.lib",
+    "value": 4,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "nor2-1x4x2.phi-merged.lo.lib",
+     "value": 4,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "nor2-2x5x3",
+   "box": "2x5x3",
+   "mode": "spec",
+   "lower": {
+    "id": "nor2-2x5x3.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "nor2-2x5x3.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "nor2-2x5x3",
+   "box": "2x5x3",
+   "mode": "phi-default",
+   "lower": {
+    "id": "nor2-2x5x3.phi-default.lo.static",
+    "value": 4,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table2"
+    ],
+    "hyps": [
+     "phi-default~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "nor2-2x5x3.phi-default.up.lib",
+    "value": 4,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "nor2-2x5x3.phi-default.lo.lrat",
+     "value": 4,
+     "status": "proved",
+     "title": "LRAT VERIFIED + V-CNF cnf-check",
+     "evidence": [
+      "CnfGround.no_phiInst_of_lrat"
+     ],
+     "hyps": [
+      "phi-default~cnf"
+     ],
+     "docs": [
+      "docs/cnf_grounding_check.md §8.3",
+      "docs/certified_optimum_library.md §1.4"
+     ]
+    },
+    {
+     "id": "nor2-2x5x3.phi-default.lo.lib",
+     "value": 4,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "nor2-2x5x3",
+   "box": "2x5x3",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "nor2-2x5x3.phi-merged.lo.static",
+    "value": 4,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table2"
+    ],
+    "hyps": [
+     "phi-merged~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "nor2-2x5x3.phi-merged.up.lib",
+    "value": 4,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "nor2-2x5x3.phi-merged.lo.lib",
+     "value": 4,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "or2",
+   "box": "2x4x3",
+   "mode": "spec",
+   "lower": {
+    "id": "or2.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "or2.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "or2",
+   "box": "2x4x3",
+   "mode": "phi-default",
+   "lower": {
+    "id": "or2.phi-default.lo.static",
+    "value": 4,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table2"
+    ],
+    "hyps": [
+     "phi-default~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "or2.phi-default.up.lib",
+    "value": 4,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "or2.phi-default.lo.geocert",
+     "value": 4,
+     "status": "proved",
+     "title": "geo-cert, 커널 decide",
+     "evidence": [
+      "GeoCert.Examples.or2_default_b4_bound",
+      "GeoCert.phi_cert_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.4"
+     ],
+     "size": "759 B"
+    },
+    {
+     "id": "or2.phi-default.lo.lrat",
+     "value": 4,
+     "status": "proved",
+     "title": "LRAT VERIFIED + V-CNF cnf-check",
+     "evidence": [
+      "CnfGround.no_phiInst_of_lrat"
+     ],
+     "hyps": [
+      "phi-default~cnf"
+     ],
+     "docs": [
+      "docs/cnf_grounding_check.md §8.3",
+      "docs/certified_optimum_library.md §1.4"
+     ]
+    },
+    {
+     "id": "or2.phi-default.lo.lib",
+     "value": 4,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "or2",
+   "box": "2x4x3",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "or2.phi-merged.lo.static",
+    "value": 4,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.blockBound_table2"
+    ],
+    "hyps": [
+     "phi-merged~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "or2.phi-merged.up.lib",
+    "value": 4,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "or2.phi-merged.lo.lib",
+     "value": 4,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "and2",
+   "box": "2x4x3",
+   "mode": "spec",
+   "lower": {
+    "id": "and2.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "and2.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "and2",
+   "box": "2x4x3",
+   "mode": "phi-default",
+   "lower": {
+    "id": "and2.phi-default.lo.static",
+    "value": 9,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.and2_needs_nine_blocks"
+    ],
+    "hyps": [
+     "phi-default~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "and2.phi-default.up.lib",
+    "value": 9,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "and2.phi-default.lo.geocert",
+     "value": 9,
+     "status": "proved",
+     "title": "geo-cert, 커널 decide",
+     "evidence": [
+      "GeoCert.Examples.and2_default_b9_bound",
+      "GeoCert.phi_cert_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.4"
+     ],
+     "size": "3.2 KB"
+    },
+    {
+     "id": "and2.phi-default.lo.lrat",
+     "value": 9,
+     "status": "proved",
+     "title": "LRAT VERIFIED + V-CNF cnf-check",
+     "evidence": [
+      "CnfGround.no_phiInst_of_lrat"
+     ],
+     "hyps": [
+      "phi-default~cnf"
+     ],
+     "docs": [
+      "docs/cnf_grounding_check.md §8.3",
+      "docs/certified_optimum_library.md §1.4"
+     ]
+    },
+    {
+     "id": "and2.phi-default.lo.lib",
+     "value": 9,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "and2",
+   "box": "2x4x3",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "and2.phi-merged.lo.static",
+    "value": 9,
+    "status": "proved",
+    "title": "정적 물리 하한",
+    "evidence": [
+     "Domain.block_bound_support",
+     "Domain.and2_needs_nine_blocks"
+    ],
+    "hyps": [
+     "phi-merged~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "and2.phi-merged.up.lib",
+    "value": 9,
+    "status": "proved",
+    "title": "라이브러리 증인: opt-check Φ-optimal",
+    "evidence": [
+     "Search.LibPhi.phiOptL_of_treeEntry"
+    ],
+    "hyps": [
+     "A-compiled-checker",
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.5",
+     "docs/certified_optimum_library.md §9.6"
+    ],
+    "rust": [
+     "lean_opt_check"
+    ]
+   },
+   "alts": [
+    {
+     "id": "and2.phi-merged.lo.lib",
+     "value": 9,
+     "status": "proved",
+     "title": "라이브러리 탐색 트리: opt-check Φ-optimal",
+     "evidence": [
+      "Search.LibPhi.phiOptL_of_treeEntry"
+     ],
+     "hyps": [
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §9.5"
+     ],
+     "rust": [
+      "lean_opt_check"
+     ]
+    },
+    {
+     "id": "and2.phi-merged.lo.lrat",
+     "value": 9,
+     "status": "proved",
+     "title": "LRAT VERIFIED (병합 Φ, V-CNF 없음)",
+     "evidence": [
+      "OptCert.optimal_of_certificate"
+     ],
+     "hyps": [
+      "phi-merged~cnf",
+      "A-compiled-checker"
+     ],
+     "docs": [
+      "docs/certified_optimum_library.md §1.4"
+     ],
+     "evidenceExt": [
+      "Std.Tactic.BVDecide.LRAT.check_sound"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "nand2",
+   "box": "2x4x3",
+   "mode": "spec",
+   "lower": {
+    "id": "nand2.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "nand2.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "nand2",
+   "box": "2x4x3",
+   "mode": "phi-default",
+   "lower": {
+    "id": "nand2.phi-default.lo.s6",
+    "value": 9,
+    "status": "proved",
+    "title": "S6 탐색 트리, Lean 검사기 VERIFIED (SAT 없음)",
+    "evidence": [
+     "FastS5.nand9_phiOpt_default",
+     "FastS5.checkFastS5_sound"
+    ],
+    "hyps": [
+     "A-compiled-checker"
+    ],
+    "docs": [
+     "docs/search_driver.md §10.4",
+     "docs/search_driver.md §10.5"
+    ],
+    "rust": [
+     "fast_opt_s6_nand"
+    ],
+    "check": "31.6 s (12 스레드)",
+    "size": "404 MB .s5b"
+   },
+   "upper": {
+    "id": "nand2.phi-default.up.wit",
+    "value": 9,
+    "status": "proved",
+    "title": "9칸 기본 Φ 증인 (커널)",
+    "evidence": [
+     "FastS5.nand9_phiWit_default"
+    ],
+    "hyps": [
+     "A-untranscribed-surv"
+    ],
+    "docs": [
+     "docs/search_driver.md §10.4"
+    ]
+   },
+   "alts": [
+    {
+     "id": "nand2.phi-default.lo.geo",
+     "value": 9,
+     "status": "proved",
+     "title": "geo_bound 클래스 네트워크 하한",
+     "evidence": [
+      "Interf.phi_interference_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-enum-complete",
+      "A-evaluator-classnet",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/class_network_projection.md §8",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "geo"
+    },
+    {
+     "id": "nand2.phi-default.lo.geocert",
+     "value": 9,
+     "status": "proved",
+     "title": "geo-cert, 커널 decide",
+     "evidence": [
+      "GeoCert.Examples.nand2_default_b9_bound",
+      "GeoCert.phi_cert_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.4"
+     ],
+     "size": "4.3 KB"
+    },
+    {
+     "id": "nand2.phi-default.lo.lrat",
+     "value": 9,
+     "status": "proved",
+     "title": "LRAT VERIFIED + V-CNF cnf-check",
+     "evidence": [
+      "CnfGround.no_phiInst_of_lrat"
+     ],
+     "hyps": [
+      "phi-default~cnf"
+     ],
+     "docs": [
+      "docs/cnf_grounding_check.md §8.3",
+      "docs/certified_optimum_library.md §1.4"
+     ],
+     "check": "cnf-check 0.35 s"
+    },
+    {
+     "id": "nand2.phi-default.lo.static",
+     "value": 8,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support",
+      "Domain.nand2_needs_eight_blocks"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    },
+    {
+     "id": "nand2.phi-default.up.placer",
+     "value": 9,
+     "status": "measured",
+     "title": "배치기 9칸 배치 (시뮬레이터 검증)",
+     "evidence": [],
+     "hyps": [],
+     "docs": [
+      "docs/certified_optimum_library.md §1.4"
+     ]
+    }
+   ],
+   "note": "물리 최적은 8이다. 8블록 NAND는 기본 Φ 해가 아니다(`nand8_not_default_phi`). 9는 Φ에 상대적인 최적이다."
+  },
+  {
+   "instance": "nand2",
+   "box": "2x4x3",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "nand2.phi-merged.lo.static",
+    "value": 8,
+    "status": "proved",
+    "title": "물리 하한 8 (커널)",
+    "evidence": [
+     "Domain.nand2_needs_eight_blocks",
+     "Domain.block_bound_support"
+    ],
+    "hyps": [
+     "phi-merged~static-bound",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/block_lower_bound.md §2"
+    ],
+    "run": "static"
+   },
+   "upper": {
+    "id": "nand2.phi-merged.up.lib",
+    "value": 8,
+    "status": "proved",
+    "title": "8칸 병합 Φ 증인, 커널",
+    "evidence": [
+     "Search.LibPhi.nand8_phiOpt_merged"
+    ],
+    "hyps": [
+     "A-untranscribed-lib"
+    ],
+    "docs": [
+     "docs/certified_optimum_library.md §9.3"
+    ]
+   },
+   "alts": [
+    {
+     "id": "nand2.phi-merged.lo.lib",
+     "value": 8,
+     "status": "proved",
+     "title": "트리 + 병합 Φ 증인, 커널",
+     "evidence": [
+      "Search.LibPhi.nand8_phiOpt_merged",
+      "Search.LibPhi.nand8_phiOptL_merged"
+     ],
+     "hyps": [],
+     "docs": [
+      "docs/certified_optimum_library.md §9.3"
+     ]
+    }
+   ]
+  },
+  {
+   "instance": "xor2",
+   "box": "2x6x4",
+   "mode": "spec",
+   "lower": {
+    "id": "xor2.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "xor2.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "xor2",
+   "box": "2x6x4",
+   "mode": "phi-default",
+   "lower": {
+    "id": "xor2.phi-default.lo.sat",
+    "value": 20,
+    "status": "proved",
+    "title": "N3 큐브 + N4 위치 분할 UNSAT (CaDiCaL)",
+    "evidence": [
+     "XorSplit.optimal_of_split",
+     "XorSplit.budget_refuted_of_split"
+    ],
+    "hyps": [
+     "phi-default~class-cnf",
+     "A-classcnf-projection",
+     "A-cadical",
+     "A-mirror-closure"
+    ],
+    "docs": [
+     "docs/fast_optimal_xor_closed.md §1",
+     "docs/xor_split_certificate.md"
+    ],
+    "note": "L0: 잎 7,518개 중 7,401개 LRAT VERIFIED, 무거운 잎 117개는 인증 안 됨."
+   },
+   "upper": {
+    "id": "xor2.phi-default.up.placer",
+    "value": 20,
+    "status": "measured",
+    "title": "N2 20칸 배치 (배치기, 시뮬레이터 검증)",
+    "evidence": [],
+    "hyps": [],
+    "docs": [
+     "docs/fast_optimal_xor.md"
+    ]
+   },
+   "alts": [
+    {
+     "id": "xor2.phi-default.lo.geo",
+     "value": 17,
+     "status": "proved",
+     "title": "geo_bound 클래스 네트워크 하한 (방문 한도에서 멈춤)",
+     "evidence": [
+      "Interf.phi_interference_bound_default",
+      "Tight.phi_xor2_survivor_bound",
+      "Tight4.phi_xorC_bound",
+      "Tight5R.phi_xorC5_bound",
+      "Tight5.phi_xorB_set_bound",
+      "Tight6.phi_xorA_gen_bound"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-enum-complete",
+      "A-evaluator-classnet",
+      "A-reach15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §15.4",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "ge": true,
+     "run": "geo",
+     "check": "한도 없이 90.1 s (§15.4)"
+    },
+    {
+     "id": "xor2.phi-default.lo.cert2",
+     "value": 16,
+     "status": "proved",
+     "title": "Lean 사슬: geo-cert2 b16 + phi_cert_bound_default'",
+     "evidence": [
+      "phi_cert_bound_default'",
+      "GeoCert2.xorRules_hold",
+      "TightBB.phi_xorBB_bound"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-compiled-checker",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.7.2"
+     ],
+     "rust": [
+      "geo_cert2_emit"
+     ],
+     "check": "935.8 s, RSS 3.5 GB",
+     "size": "387 MB (2030만 가지)"
+    },
+    {
+     "id": "xor2.phi-default.lo.cert",
+     "value": 15,
+     "status": "proved",
+     "title": "geo-cert b15 + phi_cert_bound_default",
+     "evidence": [
+      "GeoCert.phi_cert_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-compiled-checker",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.4"
+     ],
+     "check": "390.1 s, RSS 12.1 GB",
+     "size": "702 MB"
+    },
+    {
+     "id": "xor2.phi-default.lo.static",
+     "value": 9,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support",
+      "Domain.blockBound_table2"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "XOR2 덤프에는 V-CNF가 있지만 CNF 전체의 LRAT은 없다(큐브별 L0만)."
+  },
+  {
+   "instance": "xor2",
+   "box": "2x6x4",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "xor2.phi-merged.lo.geo",
+    "value": 14,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "MergedNet.phi_interference_bound_merged"
+    ],
+    "hyps": [
+     "phi-merged~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §9.4",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "xor2.phi-merged.up.wit",
+    "value": 14,
+    "status": "proved",
+    "title": "xor14: 14칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
+    "evidence": [
+     "Spec.xor14_phiAdm_merged",
+     "Spec.xor2_phi_merged_upper",
+     "TightM.Witness.mx_merged_phi"
+    ],
+    "hyps": [
+     "A-untranscribed-surv"
+    ],
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/geometric_network_bound.md §10"
+    ],
+    "rust": [
+     "merged_xor2_14_blocks_simulates"
+    ],
+    "note": "`xorAuto14`(생존 증인)는 스위치 옆 금지를 어겨 Φ 해가 아니다(`survivor_switchSide_fails`). 손 증인 `xor14`(= `mx_merged_phi` 배치)가 자유 핀 병합 Φ 해다."
+   },
+   "alts": [
+    {
+     "id": "xor2.phi-merged.lo.cert2",
+     "value": 14,
+     "status": "proved",
+     "title": "Lean 사슬: geo-cert2 병합 b14 + phi_cert2_bound_merged",
+     "evidence": [
+      "GeoCert2.phi_cert2_bound_merged",
+      "GeoCert2.classNet_widen"
+     ],
+     "hyps": [
+      "phi-merged~classnet",
+      "A-compiled-checker",
+      "A-instance-match",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/geometric_network_bound.md §14.7.2"
+     ],
+     "rust": [
+      "geo_cert2_emit"
+     ],
+     "check": "193.7 s, RSS 1.1 GB",
+     "size": "122 MB (557만 가지)"
+    },
+    {
+     "id": "xor2.phi-merged.lo.static",
+     "value": 9,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support",
+      "Domain.blockBound_table2"
+     ],
+     "hyps": [
+      "phi-merged~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ]
+  },
+  {
+   "instance": "xnor2",
+   "box": "2x6x4",
+   "mode": "spec",
+   "lower": {
+    "id": "xnor2.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "xnor2.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "xnor2",
+   "box": "—",
+   "mode": "phi-default",
+   "lower": {
+    "id": "xnor2.phi-default.lo.geo",
+    "value": 16,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "Interf.phi_interference_bound_default",
+     "Tight6.phi_xorA_gen_bound"
+    ],
+    "hyps": [
+     "phi-default~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/geometric_network_bound.md §15.4",
+     "docs/geometric_network_bound.md §15.6"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "xnor2.phi-default.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "Φ 상한 기록 없음"
+   },
+   "alts": [
+    {
+     "id": "xnor2.phi-default.lo.static",
+     "value": 11,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support",
+      "Domain.blockBound_table2"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "상자와 Φ 상한 기록이 없다. 하한은 상자와 무관하다."
+  },
+  {
+   "instance": "xnor2",
+   "box": "2x6x4",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "xnor2.phi-merged.lo.geo",
+    "value": 15,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "MergedNet.phi_interference_bound_merged"
+    ],
+    "hyps": [
+     "phi-merged~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §9.4",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "xnor2.phi-merged.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름: Lean Φ 증인 없음",
+    "evidence": [
+     "Spec.survivor_switchSide_fails"
+    ],
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/survivor_witness.md §1"
+    ],
+    "hyps": [],
+    "note": "생존 증인 `xnor15`(15칸)는 S0 배치이고 `Spec` 원소지만 rsdsl 스위치 옆 금지를 어겨 자유 핀 Φ 해가 아니다(`survivor_switchSide_fails`, 증명). 병합 Φ 상한 기록이 없다."
+   },
+   "alts": [
+    {
+     "id": "xnor2.phi-merged.lo.static",
+     "value": 11,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support",
+      "Domain.blockBound_table2"
+     ],
+     "hyps": [
+      "phi-merged~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "`xnor15`(15칸)는 Spec 상한일 뿐이다(Φ 검사 실패)."
+  },
+  {
+   "instance": "half_adder",
+   "box": "3x6x4",
+   "mode": "spec",
+   "lower": {
+    "id": "half_adder.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "half_adder.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "half_adder",
+   "box": "3x6x4",
+   "mode": "phi-default",
+   "lower": {
+    "id": "half_adder.phi-default.lo.geo",
+    "value": 18,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "Interf.phi_interference_bound_default"
+    ],
+    "hyps": [
+     "phi-default~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15"
+    ],
+    "docs": [
+     "docs/geometric_network_bound.md §8",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "half_adder.phi-default.up.placer",
+    "value": 37,
+    "status": "measured",
+    "title": "N2 37칸 배치",
+    "evidence": [],
+    "hyps": [],
+    "docs": [
+     "docs/fast_optimal_xor.md"
+    ]
+   },
+   "alts": [
+    {
+     "id": "half_adder.phi-default.lo.sat",
+     "value": 18,
+     "status": "proved",
+     "title": "클래스 CNF 층 + 예산 17 UNSAT (5.1 s)",
+     "evidence": [],
+     "hyps": [
+      "phi-default~class-cnf",
+      "A-classcnf-projection",
+      "A-cadical"
+     ],
+     "docs": [
+      "docs/fast_optimal_class_cnf.md §3.3"
+     ]
+    },
+    {
+     "id": "half_adder.phi-default.lo.static",
+     "value": 11,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ]
+  },
+  {
+   "instance": "half_adder",
+   "box": "3x6x4",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "half_adder.phi-merged.lo.geo",
+    "value": 15,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한 (방문 한도에서 멈춤)",
+    "evidence": [
+     "MergedNet.phi_interference_bound_merged"
+    ],
+    "hyps": [
+     "phi-merged~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §9.4",
+     "docs/survivor_witness.md §6.4"
+    ],
+    "ge": true,
+    "run": "geo"
+   },
+   "upper": {
+    "id": "half_adder.phi-merged.up.placer",
+    "value": 40,
+    "status": "measured",
+    "title": "apply_fast_optimal 60 s 배치",
+    "evidence": [],
+    "hyps": [],
+    "docs": [
+     "docs/fast_optimal_a_tier.md §3.3"
+    ],
+    "note": "18칸 `haM18`은 S0 배치이자 eager 병합 Φ 해(증명)지만 레버 b가 상자 안쪽이라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`). Φ 상한이 아니다."
+   },
+   "alts": [
+    {
+     "id": "half_adder.phi-merged.lo.static",
+     "value": 11,
+     "status": "proved",
+     "title": "정적 물리 하한",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-merged~static-bound",
+      "A-reach15-le15"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "`haM18_certified`(18칸): S0 + eager 병합 Φ 배치, 안쪽 레버. Spec이 안쪽 레버를 허용하면 Spec 쪽 상한 후보."
+  },
+  {
+   "instance": "mux",
+   "box": "3x6x4",
+   "mode": "spec",
+   "lower": {
+    "id": "mux.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "mux.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "mux",
+   "box": "3x6x4",
+   "mode": "phi-default",
+   "lower": {
+    "id": "mux.phi-default.lo.geo",
+    "value": 18,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "Interf.phi_interference_bound_default",
+     "PhiNet.phi_class_network_bound_default"
+    ],
+    "hyps": [
+     "phi-default~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15"
+    ],
+    "docs": [
+     "docs/fast_optimal_status.md §1",
+     "docs/survivor_witness.md §6.3"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "mux.phi-default.up.wit",
+    "value": 18,
+    "status": "proved",
+    "title": "muxD18b: 기본 Φ 증인 (PhiAdm, 커널)",
+    "evidence": [
+     "SurvivorWitnessPhi.muxD18b_phiAdm",
+     "SurvivorWitnessPhi.muxD18_phiWit_fails"
+    ],
+    "hyps": [
+     "A-untranscribed-surv"
+    ],
+    "docs": [
+     "docs/survivor_witness.md §6.3"
+    ]
+   },
+   "alts": [
+    {
+     "id": "mux.phi-default.lo.static",
+     "value": 12,
+     "status": "proved",
+     "title": "정적 물리 하한 (3입력 값은 Rust뿐)",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15",
+      "A-static-3input"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    },
+    {
+     "id": "mux.phi-default.up.placer",
+     "value": 18,
+     "status": "measured",
+     "title": "층 + 예산 18 배치 18칸 (배치기, 시뮬레이터 검증)",
+     "evidence": [],
+     "hyps": [],
+     "docs": [
+      "docs/fast_optimal_class_cnf.md §3.3"
+     ]
+    }
+   ],
+   "note": "하한 18은 넷리스트 어휘 상대(`A-netlist-vocab`): 어휘 밖 신호를 쓰는 18칸 미만 기본 Φ 해가 없다는 증명은 없다."
+  },
+  {
+   "instance": "mux",
+   "box": "3x6x4",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "mux.phi-merged.lo.geo",
+    "value": 17,
+    "status": "false",
+    "title": "geo_bound 클래스 네트워크 하한 (넷리스트 어휘 상대, Φ 하한 아님)",
+    "evidence": [
+     "MergedNet.phi_interference_bound_merged",
+     "Spec.mux14_phiAdm_merged"
+    ],
+    "hyps": [
+     "phi-merged~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §9.4",
+     "docs/fast_optimal_status.md §1",
+     "docs/anytime_driver.md §3.2"
+    ],
+    "run": "geo",
+    "check": "한도 없이 약 2분 (1.38억 방문)",
+    "note": "17은 넷리스트 어휘(`hvoc`) 안의 배치에 대한 하한이다. 14칸 자유 핀 병합 Φ 해 `mux14`(`mux14_phiAdm_merged`, 커널)가 있어 병합 Φ 하한으로는 거짓이다."
+   },
+   "upper": {
+    "id": "mux.phi-merged.up.mux14",
+    "value": 14,
+    "status": "proved",
+    "title": "mux14: 14칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
+    "evidence": [
+     "Spec.mux14_phiAdm_merged",
+     "Spec.mux14_phiWit_merged"
+    ],
+    "hyps": [
+     "A-untranscribed-surv"
+    ],
+    "docs": [
+     "docs/anytime_driver.md §3.2",
+     "docs/spec_relations.md §4"
+    ]
+   },
+   "alts": [
+    {
+     "id": "mux.phi-merged.up.wit",
+     "value": 18,
+     "status": "proved",
+     "title": "muxD18b: 18칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
+     "evidence": [
+      "Spec.muxD18b_phiAdm_merged",
+      "Spec.muxD18b_phiWit_merged"
+     ],
+     "hyps": [
+      "A-untranscribed-surv"
+     ],
+     "docs": [
+      "docs/spec_relations.md §4",
+      "docs/survivor_witness.md §6.3"
+     ],
+     "side": "upper"
+    },
+    {
+     "id": "mux.phi-merged.lo.static",
+     "value": 12,
+     "status": "proved",
+     "title": "정적 물리 하한 (3입력 값은 Rust뿐)",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-merged~static-bound",
+      "A-reach15-le15",
+      "A-static-3input"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "병합 Φ 상한은 애니타임 드라이버가 찾은 `mux14`의 14다(`mux14_phiAdm_merged`). 이전 상한 18(`muxD18b_phiAdm_merged`)과 geo 17은 넷리스트 어휘 상대 값이다. `mux17`(17칸)은 안쪽 레버라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`)."
+  },
+  {
+   "instance": "and3",
+   "box": "3x6x4",
+   "mode": "spec",
+   "lower": {
+    "id": "and3.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "and3.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "and3",
+   "box": "—",
+   "mode": "phi-default",
+   "lower": {
+    "id": "and3.phi-default.lo.geo",
+    "value": 13,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "Interf.phi_interference_bound_default"
+    ],
+    "hyps": [
+     "phi-default~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §8",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "and3.phi-default.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "Φ 상한 기록 없음"
+   },
+   "alts": [
+    {
+     "id": "and3.phi-default.lo.static",
+     "value": 12,
+     "status": "proved",
+     "title": "정적 물리 하한 (3입력 값은 Rust뿐)",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15",
+      "A-static-3input"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "상자와 Φ 상한 기록이 없다."
+  },
+  {
+   "instance": "and3",
+   "box": "3x6x4",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "and3.phi-merged.lo.geo",
+    "value": 12,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한",
+    "evidence": [
+     "MergedNet.phi_interference_bound_merged"
+    ],
+    "hyps": [
+     "phi-merged~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15-le15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §9.4"
+    ],
+    "run": "geo"
+   },
+   "upper": {
+    "id": "and3.phi-merged.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름: Lean Φ 증인 없음",
+    "evidence": [
+     "Spec.survivor_switchSide_fails"
+    ],
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/survivor_witness.md §1"
+    ],
+    "hyps": [],
+    "note": "생존 증인 `and3_12`(12칸)는 S0 배치이고 `Spec` 원소지만 rsdsl 스위치 옆 금지를 어겨 자유 핀 Φ 해가 아니다(`survivor_switchSide_fails`, 증명). 병합 Φ 상한 기록이 없다."
+   },
+   "alts": [
+    {
+     "id": "and3.phi-merged.lo.static",
+     "value": 12,
+     "status": "proved",
+     "title": "정적 물리 하한 (3입력 값은 Rust뿐)",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-merged~static-bound",
+      "A-reach15-le15",
+      "A-static-3input"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "`and3_12`(12칸)는 Spec 상한일 뿐이다(Φ 검사 실패)."
+  },
+  {
+   "instance": "maj3",
+   "box": "—",
+   "mode": "spec",
+   "lower": {
+    "id": "maj3.spec.lo",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "upper": {
+    "id": "maj3.spec.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "pending docs/spec_relations.md"
+   },
+   "alts": [],
+   "note": "pending docs/spec_relations.md"
+  },
+  {
+   "instance": "maj3",
+   "box": "—",
+   "mode": "phi-default",
+   "lower": {
+    "id": "maj3.phi-default.lo.sat",
+    "value": 22,
+    "status": "proved",
+    "title": "SAT 클래스 하한 22 (N2)",
+    "evidence": [
+     "PhiNet.phi_class_network_bound_default"
+    ],
+    "hyps": [
+     "phi-default~classnet",
+     "A-evaluator-classnet",
+     "A-cadical",
+     "A-reach15"
+    ],
+    "docs": [
+     "docs/geometric_network_bound.md §3"
+    ]
+   },
+   "upper": {
+    "id": "maj3.phi-default.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "Φ 상한 기록 없음"
+   },
+   "alts": [
+    {
+     "id": "maj3.phi-default.lo.geo",
+     "value": 21,
+     "status": "proved",
+     "title": "geo_bound 클래스 네트워크 하한 (방문 한도에서 멈춤)",
+     "evidence": [
+      "Interf.phi_interference_bound_default"
+     ],
+     "hyps": [
+      "phi-default~classnet",
+      "A-enum-complete",
+      "A-evaluator-classnet",
+      "A-reach15"
+     ],
+     "docs": [
+      "docs/class_network_projection.md §8",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "ge": true,
+     "run": "geo"
+    },
+    {
+     "id": "maj3.phi-default.lo.static",
+     "value": 12,
+     "status": "proved",
+     "title": "정적 물리 하한 (3입력 값은 Rust뿐)",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-default~static-bound",
+      "A-reach15-le15",
+      "A-static-3input"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "상자와 Φ 상한 기록이 없다."
+  },
+  {
+   "instance": "maj3",
+   "box": "—",
+   "mode": "phi-merged",
+   "lower": {
+    "id": "maj3.phi-merged.lo.geo",
+    "value": 18,
+    "status": "proved",
+    "title": "geo_bound 클래스 네트워크 하한 (방문 한도에서 멈춤)",
+    "evidence": [
+     "MergedNet.phi_interference_bound_merged"
+    ],
+    "hyps": [
+     "phi-merged~classnet",
+     "A-enum-complete",
+     "A-evaluator-classnet",
+     "A-reach15"
+    ],
+    "docs": [
+     "docs/class_network_projection.md §9.4",
+     "docs/fast_optimal_status.md §1"
+    ],
+    "ge": true,
+    "run": "geo"
+   },
+   "upper": {
+    "id": "maj3.phi-merged.up",
+    "value": null,
+    "status": "unknown",
+    "title": "모름",
+    "evidence": [],
+    "hyps": [],
+    "docs": [],
+    "note": "Φ 상한 기록 없음"
+   },
+   "alts": [
+    {
+     "id": "maj3.phi-merged.lo.static",
+     "value": 12,
+     "status": "proved",
+     "title": "정적 물리 하한 (3입력 값은 Rust뿐)",
+     "evidence": [
+      "Domain.block_bound_support"
+     ],
+     "hyps": [
+      "phi-merged~static-bound",
+      "A-reach15-le15",
+      "A-static-3input"
+     ],
+     "docs": [
+      "docs/block_lower_bound.md §2",
+      "docs/fast_optimal_status.md §1"
+     ],
+     "run": "static"
+    }
+   ],
+   "note": "상자와 Φ 상한 기록이 없다."
+  }
+ ]
+}

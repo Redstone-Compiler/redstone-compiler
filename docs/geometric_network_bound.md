@@ -502,6 +502,8 @@ python3 tools/geo_bound/xor_slack.py
 2026-12-06 추가(트랙 G-merged). 목표는 병합 Φ XOR2의 틈 [14, 17](`class_network_projection.md` 9.4절)을 9절처럼
 빡빡한 배치 논증으로 좁히는 것이었다. 결과는 반대 방향으로 닫혔다. **블록 14개짜리 병합 XOR2 배치가 있다.**
 그래서 병합 XOR2 2x6x4의 최적은 14이고(9.4절의 하한 14와 같다), 어떤 건전한 하한도 14를 넘을 수 없다.
+(정정 2026-12-12: 하한 14는 넷리스트 어휘 상대다(`hvoc`). 어휘 없는 병합 Φ의 하한은 `Spec` 12(`spec_relations.md` 8절)이므로
+어휘 없는 병합 Φ XOR2는 [12, 14]다. 같은 종류의 geo 하한이 병합 MUX에서는 실제로 틀린다: geo 17 > `mux14_phiAdm_merged` 14.)
 SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). Lean `formal/RedstoneFormal/Domain/GeoTightMerged.lean`
 (네임스페이스 `RedstoneFormal.Domain.TightM`), 공리 가드 10개(`Audit.lean` 끝 절, 표준 공리만), `sorry`·`native_decide` 없음.
 
@@ -955,7 +957,7 @@ Lean `formal/RedstoneFormal/Domain/{GeoCert2,GeoCert2Tight}.lean`(네임스페�
   `case_src_ranked`로 순위가 더 낮다.
 - 기여 절 `csA`(`cs = true`일 때). 블록 `S s h`의 경우 `k`마다 원천이 셋 중 하나다: 토치·리피터 원천, `h ⊆ x ⊆ s`이고 비트 `k`인 더스트
   `D x`, 비트 `k`이고 `l ⊆ h`인 부착 레버. 건전성은 `ContribStrong`(`GeoInterfere`)에서 온다(`csA_ranked`).
-  기본 모드에서는 `proj_contribStrong`와 `wireRanked_of_phi_default`로 Φ 해에서 유도된다. 병합 모드에는 `ContribStrong`이 없으므로 `cs = false`로 둔다.
+  기본 모드에서는 `proj_contribStrong`와 `wireRanked_of_phi_default`로 Φ 해에서 유도된다. 병합 모드의 `phi_cert2_bound_merged`는 `cs = false`로 진술되어 있지만, 그것은 필요가 아니다: 병합 사영의 `ContribStrong`은 `WireRanked` 없이 `MergedNet.proj_contribStrong_m`로 증명되어 있고, `Spec.spec_certIv_bound`는 병합 모드에서 `cs = true`를 쓴다(`docs/spec_relations.md` 8.1절).
 - `rkX_sound`, `validX_sound` (**증명됨**). 빠른 검사기는 `checkCert2Fast_eq : checkCert2Fast … = checkCert2 …`(**증명됨**)이다.
 
 **`TightBB` (새 생존 정리, 증명됨).** `xorNodesBB = {S(6,6), S(10,0), S(11,11), S(12,0), S(13,13), T2–T5, R2, R4, R6, D6, D10, D12}` 안에서

@@ -11,3 +11,4 @@ tools/nbt-viewer/public/wasm/
 *.snapshot/
 tools/nbt-viewer/public/progress/
 tools/nbt-viewer/public/formal/
+tools/nbt-viewer/public/status/

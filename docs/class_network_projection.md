@@ -392,6 +392,9 @@ SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). 측정�
 - `xor_tight`(G3, `GeoTight.lean`)의 병합 모드 버전은 없다.
 - **갱신(트랙 G-merged):** 병합 XOR2는 14에서 닫혔다. 14블록 병합 Φ 해가 있다(`GeoTightMerged.lean`의 `mx_merged_phi`,
   `docs/geometric_network_bound.md` 10절). 위 표의 `[14, 17]`은 이제 14다.
+- **정정 (2026-12-12, 넷리스트 어휘):** 이 절의 하한은 모두 가설 `hvoc`(칸 신호가 어휘 안) 아래의 값이고, 열거는 넷리스트 어휘로
+  돈다. 그래서 넷리스트 어휘 상대 하한이다. 병합 MUX 17은 Lean 자유 핀 Φ에서 거짓이다: 14칸 `mux14`가 자유 핀 병합 Φ 해다
+  (`mux14_phiAdm_merged`, 커널, `docs/anytime_driver.md` 3.2). 병합 XOR2 "14에서 닫힘"도 어휘 상대이고, 어휘 없는 구간은 [12, 14]다.
 - D1–D9, D11: 변화 없음.
 
 ### 9.6 재현

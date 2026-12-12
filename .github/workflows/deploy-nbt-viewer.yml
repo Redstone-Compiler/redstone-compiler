@@ -8,8 +8,10 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'crates/nbt-sim-wasm/**'
+      - 'docs/**'
       - 'formal/**'
       - 'src/**'
+      - 'tests/**'
       - 'tools/nbt-viewer/**'
   push:
     branches:
@@ -19,8 +21,10 @@ on:
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'crates/nbt-sim-wasm/**'
+      - 'docs/**'
       - 'formal/**'
       - 'src/**'
+      - 'tests/**'
       - 'tools/nbt-viewer/**'
 
 permissions:
@@ -34,8 +38,9 @@ concurrency:
 
 jobs:
   # Lean build + `lake exe site-export`: the data of the /formal page
-  # (docs/formal_site_design.md). A failed Lean build, Audit drift or a catalog name that
-  # does not exist fails this job and blocks the deploy.
+  # (docs/formal_site_design.md). A failed Lean build, Audit drift, a catalog name that
+  # does not exist, or a Lean name in the /status claims catalog (formal/site/claims.json)
+  # that is missing or ambiguous fails this job and blocks the deploy.
   formal-data:
     runs-on: ubuntu-latest
     defaults:
@@ -125,6 +130,10 @@ jobs:
           name: formal-data
           path: tools/nbt-viewer/public/formal
 
+      # `npm run build` also runs scripts/prepare-status.mjs: it merges docs/spec_relations.json
+      # (if present) over formal/site/claims.json, computes weakest-link strengths, checks Rust
+      # test names, doc paths and § anchors, hand labels and the agreement with
+      # docs/fast_optimal_status.json, and writes public/status/ for the /status page.
       - name: Build viewer
         run: npm run build
         env:
