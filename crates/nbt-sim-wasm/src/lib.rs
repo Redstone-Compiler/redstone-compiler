@@ -20,7 +20,9 @@ use redstone_compiler::world::{World, World3D};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-const MAX_SIMULATION_CYCLES: usize = 96;
+// A full carry can take more simulator cycles than the static path
+// length (92 ticks on adder8). Keep a separate event cap for oscillators.
+const MAX_SIMULATION_CYCLES: usize = 256;
 const MAX_SIMULATION_EVENTS: usize = 10_000;
 const TRACE_LIMIT: usize = 12_000;
 
@@ -129,13 +131,24 @@ impl NbtSimulator {
         self.history_waveform = self.sim.waveform();
     }
 
-    fn change_switch_state(&mut self, position: Position, is_on: bool) -> Result<(), String> {
+    fn apply_switches(&mut self, states: Vec<(Position, bool)>) -> Result<JsValue, JsValue> {
+        let world = self.sim.world();
+        let mut seen = HashSet::new();
+        for &(pos, _) in &states {
+            if !world.size.bound_on(pos) || !world[pos].kind.is_switch() || !seen.insert(pos) {
+                return Err(to_js_error("invalid or duplicate switch"));
+            }
+        }
+        let start_cycle = self.sim.snapshots().last().map_or(1, |s| s.cycle + 1);
+        let result = self.change_switches(states);
+        self.refresh_trace_views_from_cycle(start_cycle);
+        result.map_err(to_js_error)?;
+        self.structure()
+    }
+
+    fn change_switches(&mut self, states: Vec<(Position, bool)>) -> Result<(), String> {
         self.sim
-            .change_state_with_limits(
-                vec![(position, is_on)],
-                MAX_SIMULATION_CYCLES,
-                MAX_SIMULATION_EVENTS,
-            )
+            .change_state_with_limits(states, MAX_SIMULATION_CYCLES, MAX_SIMULATION_EVENTS)
             .map_err(|error| error.to_string())?;
         self.sim
             .advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES)
@@ -297,17 +310,19 @@ impl NbtSimulator {
         z: usize,
         is_on: bool,
     ) -> Result<JsValue, JsValue> {
-        let start_cycle = self
-            .sim
-            .snapshots()
-            .last()
-            .map_or(1, |snapshot| snapshot.cycle + 1);
-        if let Err(error) = self.change_switch_state(Position(x, y, z), is_on) {
-            self.refresh_trace_views_from_cycle(start_cycle);
-            return Err(to_js_error(error));
-        }
-        self.refresh_trace_views_from_cycle(start_cycle);
-        self.structure()
+        self.apply_switches(vec![(Position(x, y, z), is_on)])
+    }
+
+    /// Apply a bus in one simulator drive, without visiting intermediate inputs.
+    pub fn set_switches(&mut self, states: JsValue) -> Result<JsValue, JsValue> {
+        let states: Vec<([usize; 3], bool)> =
+            serde_wasm_bindgen::from_value(states).map_err(to_js_error)?;
+        self.apply_switches(
+            states
+                .into_iter()
+                .map(|([x, y, z], on)| (Position(x, y, z), on))
+                .collect(),
+        )
     }
 
     pub fn set_trace_enabled(&mut self, enabled: bool) {
@@ -641,7 +656,7 @@ mod tests {
                 let previous = previous_mask & (1 << index) != 0;
                 let next = mask & (1 << index) != 0;
                 if previous != next {
-                    simulator.change_switch_state(position, next).unwrap();
+                    simulator.change_switches(vec![(position, next)]).unwrap();
                 }
             }
             previous_mask = mask;

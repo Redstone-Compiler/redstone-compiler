@@ -1,0 +1,63 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "position": [
+        0,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_0",
+      "position": [
+        1,
+        0,
+        2
+      ]
+    },
+    {
+      "name": "a_1",
+      "position": [
+        2,
+        0,
+        7
+      ]
+    },
+    {
+      "name": "b_1",
+      "position": [
+        3,
+        0,
+        2
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum_0",
+      "position": [
+        0,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_1",
+      "position": [
+        2,
+        15,
+        5
+      ]
+    },
+    {
+      "name": "sum_2",
+      "position": [
+        4,
+        2,
+        7
+      ]
+    }
+  ]
+}
