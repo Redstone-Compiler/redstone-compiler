@@ -5,6 +5,7 @@ import type { StructureBlock, StructureModel } from '../types';
 import { MinecraftResources } from './mcmeta';
 import { BoundingBoxRenderer, type ViewerBoundingBox } from './BoundingBoxRenderer';
 import { RouteRenderer, type ViewerRoute } from './RouteRenderer';
+import { fitBox, type ViewArea } from './fitBox';
 
 type SelectionHandler = (block: StructureBlock | undefined) => void;
 type BoundingBoxSelectionHandler = (box: ViewerBoundingBox | undefined) => void;
@@ -97,6 +98,7 @@ export class StructureViewer {
   private cPos = vec3.create();
   private cRot = vec2.fromValues(0.4, 0.6);
   private cDist = 10;
+  private userRotated = false;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl', {
@@ -157,9 +159,22 @@ export class StructureViewer {
   }
 
   /** Points the camera at a box of `size` from the origin, as a new structure would. */
-  fitView(size: [number, number, number]): void {
+  fitView(size: [number, number, number], area?: ViewArea): void {
     vec3.set(this.cPos, -size[0] / 2, -size[1] / 2, -size[2] / 2);
     this.cDist = Math.max(5, vec3.distance([0, 0, 0], this.cPos) * 1.7);
+    if (area) {
+      // Spread successive carry stages horizontally until the user chooses an angle.
+      if (!this.userRotated) {
+        const alongZ = size[2] > size[0];
+        vec2.set(this.cRot, alongZ ? -1.25 : 0.4, alongZ ? 0.72 : 0.6);
+      }
+      const fit = fitBox(size, this.cRot, area);
+      if (fit) {
+        this.cDist = fit.distance;
+        this.rotateCameraVector(fit.offset);
+        vec3.add(this.cPos, this.cPos, fit.offset);
+      }
+    }
     this.render();
   }
 
@@ -256,11 +271,7 @@ export class StructureViewer {
       this.renderer.setStructure(this.structure);
     }
 
-    if (!options.preserveView) {
-      vec3.copy(this.cPos, this.structure.getSize());
-      vec3.scale(this.cPos, this.cPos, -0.5);
-      this.cDist = Math.max(5, vec3.distance([0, 0, 0], this.cPos) * 1.7);
-    }
+    if (!options.preserveView) this.fitView(model.size);
 
     if (!options.preserveSelection) {
       this.selectedBlock = undefined;
@@ -386,6 +397,7 @@ export class StructureViewer {
     }
 
     const cameraPosition = this.getCameraPosition();
+    this.userRotated = true;
     this.cRot[0] = (this.cRot[0] + dx) % (Math.PI * 2);
     this.cRot[1] = clamp(this.cRot[1] + dy, -Math.PI / 2, Math.PI / 2);
     this.setCameraPosition(cameraPosition);

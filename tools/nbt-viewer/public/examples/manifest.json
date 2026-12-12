@@ -33,11 +33,35 @@
   },
   {
     "kind": "nbt",
+    "name": "alu-display-adder2-exact-chain.nbt",
+    "file": "alu-display-adder2-exact-chain.nbt",
+    "path": "examples/alu-display-adder2-exact-chain.nbt",
+    "size": 1353,
+    "outputsPath": "examples/alu-display-adder2-exact-chain.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "alu-display-adder2-verified-73x10x9.nbt",
     "file": "alu-display-adder2-verified-73x10x9.nbt",
     "path": "examples/alu-display-adder2-verified-73x10x9.nbt",
     "size": 2601,
     "outputsPath": "examples/alu-display-adder2-verified-73x10x9.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "alu-display-adder4-exact-chain.nbt",
+    "file": "alu-display-adder4-exact-chain.nbt",
+    "path": "examples/alu-display-adder4-exact-chain.nbt",
+    "size": 2222,
+    "outputsPath": "examples/alu-display-adder4-exact-chain.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "alu-display-adder8-exact-chain.nbt",
+    "file": "alu-display-adder8-exact-chain.nbt",
+    "path": "examples/alu-display-adder8-exact-chain.nbt",
+    "size": 3850,
+    "outputsPath": "examples/alu-display-adder8-exact-chain.outputs.json"
   },
   {
     "kind": "nbt",
