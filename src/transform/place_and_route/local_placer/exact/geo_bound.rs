@@ -117,6 +117,7 @@ impl Default for Options {
 
 /// Result of a search: the exact minimum when the search finished, otherwise the
 /// largest budget proved empty plus one.
+#[cfg(test)]
 #[derive(Clone, Debug)]
 pub(super) struct Outcome {
     pub(super) exact: Option<usize>,
@@ -446,6 +447,7 @@ impl<'a> Search<'a> {
         self.p.inputs.len() + self.cost(st)
     }
 
+    #[cfg(test)]
     pub(super) fn run(&mut self) -> Outcome {
         let st = State {
             nodes: Vec::new(),
@@ -1228,6 +1230,7 @@ fn min_torch_classes(p: &GeoProblem, full: u64) -> usize {
 
 /// Every distinct node set of a network (with a support plan when `opt.support`) whose
 /// value is at most `budget`.
+#[cfg(test)]
 pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (Vec<(Vec<Nd>, usize)>, Stats) {
     let mut s = Search::new(p, opt, budget + 1);
     s.collect = Some(Vec::new());
@@ -1272,11 +1275,11 @@ pub(super) fn node_sets_stream<'a>(
 }
 
 /// The least value below `limit`, or `None`.
+#[cfg(test)]
 pub(super) fn geo_bound(p: &GeoProblem, opt: Options, limit: usize) -> Outcome {
     Search::new(p, opt, limit).run()
 }
 
-#[cfg(test)]
 pub(super) fn of_class_problem(p: &super::class_bound::ClassProblem) -> GeoProblem {
     GeoProblem {
         cases: p.cases,

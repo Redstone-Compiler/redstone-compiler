@@ -439,6 +439,70 @@
   },
   {
     "kind": "nbt",
+    "name": "native-and2.nbt",
+    "file": "native-and2.nbt",
+    "path": "examples/native-and2.nbt",
+    "size": 290,
+    "outputsPath": "examples/native-and2.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-half-adder.nbt",
+    "file": "native-half-adder.nbt",
+    "path": "examples/native-half-adder.nbt",
+    "size": 332,
+    "outputsPath": "examples/native-half-adder.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-inverter.nbt",
+    "file": "native-inverter.nbt",
+    "path": "examples/native-inverter.nbt",
+    "size": 205,
+    "outputsPath": "examples/native-inverter.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-mux.nbt",
+    "file": "native-mux.nbt",
+    "path": "examples/native-mux.nbt",
+    "size": 334,
+    "outputsPath": "examples/native-mux.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-nand2.nbt",
+    "file": "native-nand2.nbt",
+    "path": "examples/native-nand2.nbt",
+    "size": 251,
+    "outputsPath": "examples/native-nand2.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-nor2.nbt",
+    "file": "native-nor2.nbt",
+    "path": "examples/native-nor2.nbt",
+    "size": 227,
+    "outputsPath": "examples/native-nor2.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-or2.nbt",
+    "file": "native-or2.nbt",
+    "path": "examples/native-or2.nbt",
+    "size": 231,
+    "outputsPath": "examples/native-or2.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-xor2.nbt",
+    "file": "native-xor2.nbt",
+    "path": "examples/native-xor2.nbt",
+    "size": 338,
+    "outputsPath": "examples/native-xor2.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "nor-cascade-primitive.nbt",
     "file": "nor-cascade-primitive.nbt",
     "path": "examples/nor-cascade-primitive.nbt",

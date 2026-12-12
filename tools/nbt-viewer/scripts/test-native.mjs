@@ -1,0 +1,50 @@
+// Probe the published NBT through the same switch API as the viewer.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { initSync, NbtSimulator } from '../public/wasm/nbt-sim/nbt_sim_wasm.js';
+
+const read = path => readFileSync(new URL(path, import.meta.url));
+const manifest = JSON.parse(read('../public/examples/manifest.json'));
+initSync({ module: read('../public/wasm/nbt-sim/nbt_sim_wasm_bg.wasm') });
+
+const cells = [
+  ['inverter', 3, ['a'], a => ({ y: 1 - a })],
+  ['nor2', 4, ['a', 'b'], (a, b) => ({ y: 1 - (a | b) })],
+  ['or2', 4, ['a', 'b'], (a, b) => ({ y: a | b })],
+  ['and2', 9, ['a', 'b'], (a, b) => ({ y: a & b })],
+  ['nand2', 8, ['a', 'b'], (a, b) => ({ y: 1 - (a & b) })],
+  ['xor2', 14, ['a', 'b'], (a, b) => ({ y: a ^ b })],
+  ['half-adder', 15, ['a', 'b'], (a, b) => ({ sum: (a + b) % 2, carry: (a + b) >> 1 })],
+  ['mux', 14, ['a', 'b', 's'], (a, b, s) => ({ y: s ? b : a })],
+];
+
+for (const [name, count, names, expected] of cells) {
+  test(`native ${name} uses ${count} blocks and matches its truth table`, () => {
+    const base = `native-${name}`;
+    const entry = manifest.find(e => e.name === `${base}.nbt`);
+    const bytes = read(`../public/${entry.path}`);
+    const pins = read(`../public/${entry.outputsPath}`);
+    assert.deepEqual(bytes, read(`../../../test/${base}.nbt`));
+    assert.deepEqual(pins, read(`../../../test/${base}.outputs.json`));
+    const { inputs, outputs } = JSON.parse(pins);
+    assert.deepEqual(inputs.map(p => p.name).sort(), names);
+    const sim = NbtSimulator.with_trace(bytes, false);
+    try {
+      for (let q = 0; q < (1 << names.length); q++) {
+        const bits = names.map((_, i) => (q >> i) & 1);
+        const state = sim.set_switches(inputs.map(p => [p.position, Boolean(bits[names.indexOf(p.name)])]));
+        assert.equal(state.blocks.length, count);
+        const actual = {};
+        for (const { name, position: [x, y, z] } of outputs) {
+          const block = state.blocks.find(b => b.pos.join() === [y, z, x].join());
+          const props = state.palette[block.state].Properties;
+          actual[name] = Number(props.lit === 'true' || Number(props.power) > 0);
+        }
+        assert.deepEqual(actual, expected(...bits), `inputs ${bits}`);
+      }
+    } finally {
+      sim.free();
+    }
+  });
+}

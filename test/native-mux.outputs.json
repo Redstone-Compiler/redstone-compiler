@@ -1,0 +1,39 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a",
+      "position": [
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "b",
+      "position": [
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "s",
+      "position": [
+        2,
+        2,
+        2
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

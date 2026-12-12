@@ -330,7 +330,8 @@ impl World<'_> {
     }
 
     /// Per lever vector `j` (switch `k`, in cell-index order, reads bit `k` of `j`),
-    /// the simulated state's power per cell (gates lit, dust level > 0). `None` for a
+    /// the simulated state's power per cell (gates lit, dust level > 0, solid
+    /// strongly or weakly powered). `None` for a
     /// wrong switch count or when some simulated state is not settled (the anytime
     /// driver's layout check; with `GateAcyclic` the settled state is unique).
     pub(super) fn powered_rows(&self, n: usize) -> Option<Vec<Vec<bool>>> {
@@ -344,7 +345,11 @@ impl World<'_> {
                 let (st, ok) = self.simulate(&inp);
                 ok.then(|| {
                     (0..self.kinds.len())
-                        .map(|i| if self.kinds[i] == DUST { st.level[i] > 0 } else { st.lit[i] })
+                        .map(|i| match self.kinds[i] {
+                            DUST => st.level[i] > 0,
+                            SOLID => self.block_powered(&st, self.pos(i)),
+                            _ => st.lit[i],
+                        })
                         .collect()
                 })
             })

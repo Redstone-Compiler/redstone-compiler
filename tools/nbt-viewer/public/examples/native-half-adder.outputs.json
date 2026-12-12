@@ -1,0 +1,39 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a",
+      "position": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "name": "b",
+      "position": [
+        2,
+        1,
+        3
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "carry",
+      "position": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "sum",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}
