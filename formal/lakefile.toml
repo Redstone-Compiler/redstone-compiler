@@ -65,3 +65,7 @@ root = "GeoCertCheck"
 [[lean_exe]]
 name = "geo-cert2-check"
 root = "GeoCert2Check"
+# Anytime lower bounds: budget-free search trees, L and witness U (see docs/anytime_bounds.md).
+[[lean_exe]]
+name = "anytime-check"
+root = "AnytimeCheck"

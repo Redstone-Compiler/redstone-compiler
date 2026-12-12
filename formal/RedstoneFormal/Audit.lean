@@ -69,6 +69,8 @@ import RedstoneFormal.Domain.GeoCert2
 import RedstoneFormal.SpecIntervals
 import RedstoneFormal.IR.Registry
 import RedstoneFormal.SpecCert
+import RedstoneFormal.SearchAnytime
+import RedstoneFormal.SpecAnytime
 
 /-!
 # Axiom audit
@@ -3650,3 +3652,152 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.xor2_spec_none_of_certIv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.xor2_spec_none_of_certIv
+
+/-! ## Anytime lower bounds: budget-free search trees (`SearchAnytime.lean`, `SpecAnytime.lean`, `docs/anytime_bounds.md`) -/
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.below_min_left' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.below_min_left
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.below_min_right' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.below_min_right
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.below_of_leq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.below_of_leq
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.leq_refl' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.leq_refl
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.min_mono' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.min_mono
+
+/-- info: 'RedstoneFormal.Search.Anytime.minO_some' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.minO_some
+
+/-- info: 'RedstoneFormal.Search.Anytime.mkCtx_ok' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.mkCtx_ok
+
+/-- info: 'RedstoneFormal.Search.Anytime.quotaValA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.quotaValA_eq
+
+/-- info: 'RedstoneFormal.Search.Anytime.allowCountA_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.allowCountA_eq
+
+/-- info: 'RedstoneFormal.Search.Anytime.lbA_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.lbA_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.semV_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.semV_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.parPair_eq' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.parPair_eq
+
+/-- info: 'RedstoneFormal.Search.Anytime.empty_toDom' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.empty_toDom
+
+/-- info: 'RedstoneFormal.Search.Anytime.mn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.mn_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.lemmas_bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.lemmas_bounded
+
+/-- info: 'RedstoneFormal.Search.Anytime.cpC_ok' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.cpC_ok
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMinPar_below' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMinPar_below
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMinPar_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMinPar_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMin_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMin_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMin_top_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMin_top_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMinPar_top_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMinPar_top_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.noLayout_of_checkMin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.noLayout_of_checkMin
+
+/-- info: 'RedstoneFormal.Search.Anytime.noLayout_of_checkMin_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.noLayout_of_checkMin_top
+
+/-- info: 'RedstoneFormal.Search.Anytime.mn_par' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.mn_par
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMinPar_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMinPar_eq
+
+/-- info: 'RedstoneFormal.Search.Anytime.expand_mono' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.expand_mono
+
+/-- info: 'RedstoneFormal.Search.Anytime.expand_leaf' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.expand_leaf
+
+/-- info: 'RedstoneFormal.Search.Anytime.checkMin_expand' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMin_expand
+
+/-- info: 'RedstoneFormal.Spec.spec_lower_of_checkMin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_lower_of_checkMin
+
+/-- info: 'RedstoneFormal.Spec.spec_lower_of_checkMinPar' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_lower_of_checkMinPar
+
+/-- info: 'RedstoneFormal.Spec.spec_none_of_checkMin_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.spec_none_of_checkMin_top
+
+/-- info: 'RedstoneFormal.Spec.specOpt_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.specOpt_exists
+
+/-- info: 'RedstoneFormal.Spec.anytime_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.anytime_interval
+
+/-- info: 'RedstoneFormal.Spec.anytime_interval_par' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.anytime_interval_par
+
+/-- info: 'RedstoneFormal.Spec.anytime_specOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.anytime_specOpt
+
+/-- info: 'RedstoneFormal.Spec.anytime_top_witness_absurd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.anytime_top_witness_absurd
+
+/-- info: 'RedstoneFormal.Spec.maskFn_eq_ttFn' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.maskFn_eq_ttFn
+
+/-- info: 'RedstoneFormal.Spec.maskInst_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.maskInst_eq
+
+/-- info: 'RedstoneFormal.Spec.anytime_check_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.anytime_check_interval
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_root' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_root
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_split' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_split
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_ref' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_ref
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_reject' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_reject
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_fuel0' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_fuel0
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_lower
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_interval
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_specOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_specOpt
+
+/-- info: 'RedstoneFormal.Spec.inverter_anytime_sem' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.inverter_anytime_sem
+
+/-- info: 'RedstoneFormal.IR.checkMin_spec_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.IR.checkMin_spec_lower
