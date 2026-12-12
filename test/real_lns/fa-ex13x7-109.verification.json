@@ -1,0 +1,39 @@
+{
+  "blocks": 109,
+  "box": [
+    2,
+    13,
+    7
+  ],
+  "circuit": "fa-ex13x7",
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "inputs": [
+    "a",
+    "b",
+    "cin"
+  ],
+  "nbt": "test/real_lns/fa-ex13x7-109.nbt",
+  "nbt_fnv1a64": "f5a412db55167838",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "cout",
+    "sum"
+  ],
+  "passed": true,
+  "protocol": "RCELL verify: every input row fresh + every ordered transition from a fresh settle (MANUAL_INPUT_IDLE_CYCLES idle), outputs and torch burnout after every drive; probes dropped",
+  "source": "test/full-adder-exact-2x13x7.nbt",
+  "spec_facts": {
+    "blocks": 109,
+    "gate_acyclic": true,
+    "unmounted_levers": 0,
+    "unsupported_signal": 0
+  },
+  "static_cases": 8,
+  "transition_checks": 64,
+  "transitions": "PairsFresh",
+  "unsupported_blocks": 0,
+  "unsupported_blocks_in_source": 0,
+  "verification_ms": 2
+}

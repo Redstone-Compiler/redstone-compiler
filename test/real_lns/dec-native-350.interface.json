@@ -1,0 +1,103 @@
+{
+  "format": "redstone-compiler.real-lns-interface.v1",
+  "inputs": [
+    {
+      "name": "digit_0",
+      "positions": [
+        [
+          2,
+          6,
+          5
+        ]
+      ]
+    },
+    {
+      "name": "digit_1",
+      "positions": [
+        [
+          5,
+          7,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "digit_2",
+      "positions": [
+        [
+          1,
+          7,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "digit_3",
+      "positions": [
+        [
+          6,
+          10,
+          4
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "seg_0",
+      "position": [
+        4,
+        5,
+        2
+      ]
+    },
+    {
+      "name": "seg_1",
+      "position": [
+        0,
+        10,
+        3
+      ]
+    },
+    {
+      "name": "seg_2",
+      "position": [
+        2,
+        9,
+        6
+      ]
+    },
+    {
+      "name": "seg_3",
+      "position": [
+        1,
+        6,
+        1
+      ]
+    },
+    {
+      "name": "seg_4",
+      "position": [
+        4,
+        7,
+        1
+      ]
+    },
+    {
+      "name": "seg_5",
+      "position": [
+        3,
+        11,
+        1
+      ]
+    },
+    {
+      "name": "seg_6",
+      "position": [
+        3,
+        13,
+        0
+      ]
+    }
+  ]
+}

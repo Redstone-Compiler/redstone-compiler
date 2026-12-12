@@ -1,0 +1,47 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a",
+      "position": [
+        4,
+        3,
+        1
+      ]
+    },
+    {
+      "name": "b",
+      "position": [
+        6,
+        12,
+        1
+      ]
+    },
+    {
+      "name": "cin",
+      "position": [
+        18,
+        12,
+        1
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "cout",
+      "position": [
+        24,
+        15,
+        3
+      ]
+    },
+    {
+      "name": "sum",
+      "position": [
+        28,
+        7,
+        1
+      ]
+    }
+  ]
+}

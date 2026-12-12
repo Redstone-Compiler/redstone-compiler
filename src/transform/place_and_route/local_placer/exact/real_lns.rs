@@ -1,0 +1,2835 @@
+//! SAT-free anytime large-neighbourhood search over whole, verified real
+//! layouts (adders, BCD decoders, full adders). Design, verification argument
+//! and measurements: `docs/real_circuit_lns.md`.
+//!
+//! The search never calls a SAT solver. Every move is an edit of the stored
+//! world (remove blocks, replace repeaters by dust, reroute a dust segment,
+//! multi-block removals inside a small window). A move is accepted only when
+//! the edited world, written to NBT bytes and read back, passes the circuit's
+//! own original verification protocol (every static case, every transition the
+//! original checked, torch burnout after every drive) and the edit makes no
+//! block newly unsupported. Cheap filters (static cases in most-recently-failed
+//! order, known killer transitions) only decide which candidates reach that
+//! full check; they never accept anything.
+//!
+//! Entry points (all `#[ignore]`, gated by env vars):
+//! * `real_lns_probe`: loads every circuit, verifies the stored layout with the
+//!   full protocol and prints block counts and timings.
+//! * `real_lns_run`: the anytime loop; `RL_CIRCUITS`, `RL_SECS`, `RL_TAG`,
+//!   `RL_THREADS`, `RL_RESUME`, `RL_SEED`. Output under `target/real-lns/`.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use rand::rngs::StdRng;
+use rand::seq::SliceRandom;
+use rand::{Rng, SeedableRng};
+use rayon::prelude::*;
+use serde_json::json;
+
+use crate::graph::logic::LogicGraph;
+use crate::nbt::{NBTRoot, ToNBT};
+use crate::physical_cell::PhysicalCellDocument;
+use crate::world::block::{Block, BlockKind, Direction};
+use crate::world::position::Position;
+use crate::world::simulator::{Simulator, MANUAL_INPUT_IDLE_CYCLES};
+use crate::world::{World, World3D};
+
+// ---------------------------------------------------------------------------
+// Circuits and their original verification protocols
+// ---------------------------------------------------------------------------
+
+/// How the original verifier checked transitions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Transitions {
+    /// One simulator settled once; for every ordered pair `(from, to)` of the
+    /// static cases: idle, drive `from`, check, idle, drive `to`, check
+    /// (`examples/support/decoder_verify.rs`, `adder_nbt` widths <= 2).
+    PairsContinuous,
+    /// For every ordered pair: fresh simulator, drive `from`, check, idle
+    /// `MANUAL_INPUT_IDLE_CYCLES`, drive `to`, check
+    /// (`PhysicalCellDocument::settled_transition_failure`).
+    PairsFresh,
+    /// One simulator; for every static case in order: idle, drive, check
+    /// (`adder_nbt` widths > 2, the "continuous walk").
+    Walk,
+}
+
+#[derive(Clone)]
+pub(crate) struct Circuit {
+    pub name: String,
+    pub source: String,
+    /// The stored layout as read from NBT (canonical size).
+    pub world: World3D,
+    pub input_names: Vec<String>,
+    /// Driven positions of every input (switches, or contacts for RCELL).
+    pub inputs: Vec<Vec<Position>>,
+    pub outputs: Vec<(String, Position)>,
+    /// Static cases: bit `i` is input `i`.
+    pub cases: Vec<u64>,
+    /// Expected outputs per case: bit `j` is output `j`.
+    pub expected: Vec<u64>,
+    pub transitions: Transitions,
+    /// Fresh simulators start settled (`from_settled_*`) rather than from the
+    /// all-torches-lit start.
+    pub fresh_settled: bool,
+    /// The original verifier idled before the first drive of a static case.
+    pub idle_before_static: bool,
+    pub idle: usize,
+    pub max_cycles: usize,
+    pub max_events: usize,
+    pub protocol: String,
+}
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn load_nbt(path: &Path) -> eyre::Result<World3D> {
+    let world = NBTRoot::from_nbt_bytes(&std::fs::read(path)?)?.to_world();
+    Ok(World3D::from(&world))
+}
+
+fn pins(path: &Path) -> eyre::Result<(Vec<(String, Position)>, Vec<(String, Position)>)> {
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    let list = |key: &str| -> Vec<(String, Position)> {
+        value[key]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| {
+                        let p = &item["position"];
+                        (
+                            item["name"].as_str().unwrap().to_owned(),
+                            Position(
+                                p[0].as_u64().unwrap() as usize,
+                                p[1].as_u64().unwrap() as usize,
+                                p[2].as_u64().unwrap() as usize,
+                            ),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    Ok((list("inputs"), list("outputs")))
+}
+
+fn suffix(name: &str, prefix: &str) -> Option<usize> {
+    name.strip_prefix(prefix)?.strip_prefix('_')?.parse().ok()
+}
+
+const SEG_MASKS: [u8; 16] = [
+    0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0, 0, 0, 0, 0, 0,
+];
+
+/// A BCD to 7-segment decoder with its interface file: 16 fresh static cases
+/// and all 256 ordered transitions (`examples/support/decoder_verify.rs`).
+fn decoder(stem: &str) -> eyre::Result<Circuit> {
+    let dir = root().join("test/alu_display/nbt");
+    let nbt = dir.join(format!("{stem}.nbt"));
+    let world = load_nbt(&nbt)?;
+    let (ins, outs) = pins(&dir.join(format!("{stem}.outputs.json")))?;
+    let mut ins = ins
+        .into_iter()
+        .map(|(n, p)| (suffix(&n, "digit").unwrap(), n, p))
+        .collect::<Vec<_>>();
+    ins.sort();
+    eyre::ensure!(
+        ins.len() == 4 && outs.len() == 7,
+        "{stem}: decoder interface"
+    );
+    let outputs = outs;
+    let cases = (0..16u64).collect::<Vec<_>>();
+    let expected = cases
+        .iter()
+        .map(|&v| {
+            outputs.iter().enumerate().fold(0u64, |acc, (j, (n, _))| {
+                let bit = suffix(n, "seg").unwrap();
+                acc | (u64::from(SEG_MASKS[v as usize] >> bit & 1) << j)
+            })
+        })
+        .collect();
+    Ok(Circuit {
+        name: stem.trim_start_matches("alu-display-").to_owned(),
+        source: format!("test/alu_display/nbt/{stem}.nbt"),
+        world,
+        input_names: ins.iter().map(|(_, n, _)| n.clone()).collect(),
+        inputs: ins.iter().map(|(_, _, p)| vec![*p]).collect(),
+        outputs,
+        cases,
+        expected,
+        transitions: Transitions::PairsContinuous,
+        fresh_settled: true,
+        idle_before_static: true,
+        idle: 61,
+        max_cycles: 4096,
+        max_events: 2_000_000,
+        protocol: "decoder_verify: 16 fresh static inputs + 256 ordered transitions (512 drives, \
+                   61 idle cycles), outputs and torch burnout after every drive"
+            .into(),
+    })
+}
+
+/// `examples/adder_nbt.rs::static_cases`, copied so the case list is the same.
+fn adder_cases(width: usize) -> Vec<(usize, usize)> {
+    const SEED: u64 = 0xadd8_2026_1108_0001;
+    if width <= 4 {
+        return (0..1 << width)
+            .flat_map(|a| (0..1 << width).map(move |b| (a, b)))
+            .collect();
+    }
+    let mask = (1 << width) - 1;
+    let mut cases = vec![
+        (0, 0),
+        (mask, 0),
+        (0, mask),
+        (mask, 1),
+        (1, mask),
+        (mask, mask),
+        (mask >> 1, 1),
+        (0x55 & mask, 0xaa & mask),
+        (0xaa & mask, 0x55 & mask),
+    ];
+    for bit in 1..=width {
+        let carry = (1 << bit) - 1;
+        cases.extend([(carry, 1), (1, carry), (carry, mask ^ carry)]);
+    }
+    let mut state = SEED;
+    for _ in 0..256 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        cases.push(((state & 255) as usize, ((state >> 8) & 255) as usize));
+    }
+    cases
+}
+
+/// The stored adders' input lever positions. The fixtures' interface files
+/// list only outputs; these come from the producing runs' `interface.json`
+/// (`target/alu-display/adder-2-large-smallbeam`, `target/alu-display/adder-8`,
+/// whose `adder.nbt` are byte-identical to the fixtures).
+fn adder_inputs(width: usize) -> Vec<(&'static str, [usize; 3])> {
+    if width == 2 {
+        vec![
+            ("a_0", [3, 4, 4]),
+            ("a_1", [25, 4, 4]),
+            ("b_0", [3, 6, 4]),
+            ("b_1", [25, 6, 4]),
+        ]
+    } else {
+        vec![
+            ("a_0", [3, 7, 4]),
+            ("a_1", [3, 17, 4]),
+            ("a_2", [16, 35, 4]),
+            ("a_3", [3, 65, 4]),
+            ("a_4", [16, 83, 4]),
+            ("a_5", [3, 113, 4]),
+            ("a_6", [16, 131, 4]),
+            ("a_7", [3, 161, 4]),
+            ("b_0", [3, 5, 4]),
+            ("b_1", [3, 15, 4]),
+            ("b_2", [16, 33, 4]),
+            ("b_3", [3, 63, 4]),
+            ("b_4", [16, 81, 4]),
+            ("b_5", [3, 111, 4]),
+            ("b_6", [16, 129, 4]),
+            ("b_7", [3, 159, 4]),
+        ]
+    }
+}
+
+fn adder(width: usize) -> eyre::Result<Circuit> {
+    let stem = if width == 2 {
+        "alu-display-adder2-verified-73x10x9"
+    } else {
+        "alu-display-adder8-verified"
+    };
+    let dir = root().join("test/alu_display/nbt");
+    let world = load_nbt(&dir.join(format!("{stem}.nbt")))?;
+    let (_, outputs) = pins(&dir.join(format!("{stem}.outputs.json")))?;
+    let ins = adder_inputs(width);
+    for (n, p) in &ins {
+        let b = world[Position(p[0], p[1], p[2])];
+        eyre::ensure!(b.kind.is_switch(), "{stem}: input {n} is not a lever");
+    }
+    let raw = adder_cases(width);
+    let cases = raw
+        .iter()
+        .map(|&(a, b)| {
+            ins.iter().enumerate().fold(0u64, |acc, (i, (n, _))| {
+                let bit = if let Some(k) = suffix(n, "a") {
+                    a >> k & 1
+                } else {
+                    b >> suffix(n, "b").unwrap() & 1
+                };
+                acc | ((bit as u64) << i)
+            })
+        })
+        .collect();
+    let expected = raw
+        .iter()
+        .map(|&(a, b)| {
+            outputs.iter().enumerate().fold(0u64, |acc, (j, (n, _))| {
+                acc | ((((a + b) >> suffix(n, "sum").unwrap()) & 1) as u64) << j
+            })
+        })
+        .collect();
+    let (transitions, protocol) = if width <= 2 {
+        (
+            Transitions::PairsContinuous,
+            "adder_nbt verify (2 bit): 16 fresh static cases + all 256 ordered transitions \
+             (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+        )
+    } else {
+        (
+            Transitions::Walk,
+            "adder_nbt verify (8 bit): 289 fresh static cases (33 directed + 256 seeded random) \
+             + the same 289 as one continuous walk (61 idle cycles), integer oracle a+b, torch \
+             burnout after every drive",
+        )
+    };
+    Ok(Circuit {
+        name: format!("adder{width}"),
+        source: format!("test/alu_display/nbt/{stem}.nbt"),
+        world,
+        input_names: ins.iter().map(|(n, _)| n.to_string()).collect(),
+        inputs: ins
+            .iter()
+            .map(|(_, p)| vec![Position(p[0], p[1], p[2])])
+            .collect(),
+        outputs,
+        cases,
+        expected,
+        transitions,
+        fresh_settled: true,
+        idle_before_static: false,
+        idle: 61,
+        max_cycles: 4096,
+        max_events: 2_000_000,
+        protocol: protocol.into(),
+    })
+}
+
+/// An RCELL full adder: the stored NBT, the cell's input contacts and outputs,
+/// every input row fresh, and every ordered transition from a fresh settle
+/// (`PhysicalCellDocument::{verify, settled_transition_failure}`). Probes are
+/// internal diagnostics and are not part of the interface (see the doc).
+fn rcell(stem: &str) -> eyre::Result<Circuit> {
+    let text = std::fs::read_to_string(root().join(format!("test/{stem}.rcell")))?;
+    let doc: PhysicalCellDocument = text.parse()?;
+    let build = doc.build()?;
+    let world = load_nbt(&root().join(format!("test/{stem}.nbt")))?;
+    let names = build.inputs.keys().cloned().collect::<Vec<_>>();
+    let outputs = build
+        .outputs
+        .iter()
+        .map(|(n, p)| (n.clone(), *p))
+        .collect::<Vec<_>>();
+    let out_names = outputs
+        .iter()
+        .map(|(n, _)| n.clone())
+        .collect::<BTreeSet<_>>();
+    let graph = LogicGraph::from_assignments(
+        doc.expectations
+            .iter()
+            .filter(|e| out_names.contains(&e.output))
+            .map(|e| (e.output.clone(), e.expression.clone())),
+    )?;
+    let truth = graph.truth_table()?;
+    let n = names.len();
+    let cases = (0..1u64 << n).collect::<Vec<_>>();
+    let expected = cases
+        .iter()
+        .map(|&case| {
+            // The truth table indexes by its own input order.
+            let mask = truth
+                .input_names
+                .iter()
+                .enumerate()
+                .fold(0usize, |m, (k, name)| {
+                    let i = names.iter().position(|x| x == name).unwrap();
+                    m | (((case >> i) & 1) as usize) << k
+                });
+            outputs
+                .iter()
+                .enumerate()
+                .fold(0u64, |acc, (j, (name, _))| {
+                    acc | (u64::from(truth.output_tables[name][mask]) << j)
+                })
+        })
+        .collect();
+    // The stored NBT must be the cell as built.
+    for (p, b) in build.world.iter_block() {
+        eyre::ensure!(
+            world[p].kind.name() == b.kind.name(),
+            "{stem}: NBT differs from the RCELL at {p:?}"
+        );
+    }
+    Ok(Circuit {
+        name: stem.to_owned(),
+        source: format!("test/{stem}.nbt"),
+        world,
+        input_names: names.clone(),
+        inputs: names
+            .iter()
+            .map(|k| build.input_contacts[k].clone())
+            .collect(),
+        outputs,
+        cases,
+        expected,
+        transitions: Transitions::PairsFresh,
+        fresh_settled: doc.settled_start,
+        idle_before_static: false,
+        idle: MANUAL_INPUT_IDLE_CYCLES,
+        max_cycles: 256,
+        max_events: 50_000,
+        protocol: "RCELL verify: every input row fresh + every ordered transition from a fresh \
+                   settle (MANUAL_INPUT_IDLE_CYCLES idle), outputs and torch burnout after every \
+                   drive; probes dropped"
+            .into(),
+    })
+}
+
+/// `name`, or `name@pruned`: the same circuit and protocol started from track
+/// 1's greedy single-block deletion (`target/census/pruned/<stem>-pruned.nbt`).
+pub(crate) fn circuit(name: &str) -> eyre::Result<Circuit> {
+    let (base, pruned) = match name.strip_suffix("@pruned") {
+        Some(b) => (b, true),
+        None => (name, false),
+    };
+    let mut c = circuit_inner(base)?;
+    c.name = name.to_owned();
+    if pruned {
+        let stem = Path::new(&c.source)
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let rel = format!("target/census/pruned/{stem}-pruned.nbt");
+        let back = load_nbt(&root().join(&rel))?;
+        let mut w = World3D::new(c.world.size);
+        for (p, b) in back.iter_block() {
+            eyre::ensure!(in_bounds(&w, p), "{rel}: block outside the source box");
+            w[p] = b;
+        }
+        c.world = w;
+        c.source = rel;
+    }
+    Ok(c)
+}
+
+fn circuit_inner(name: &str) -> eyre::Result<Circuit> {
+    match name {
+        "adder2" => adder(2),
+        "adder8" => adder(8),
+        "fa13x9" => rcell("full-adder-2x13x9"),
+        "fa-baseline" => rcell("full-adder-baseline"),
+        "fa-right" => rcell("full-adder-right-inputs-2x14x10"),
+        "fa-exopt" => rcell("full-adder-exact-optimized-2x8x8"),
+        "fa-ex13x7" => rcell("full-adder-exact-2x13x7"),
+        "dec-native" => decoder("alu-display-decoder-native-exact"),
+        "dec-matrix" => decoder("alu-display-decoder-matrix"),
+        "dec-whole-exact" => decoder("alu-display-decoder-whole-exact"),
+        "dec-digit" => decoder("alu-display-decoder-digit-verified"),
+        "dec-voxel" => decoder("alu-display-decoder-whole-voxel-sat"),
+        "dec-coord" => decoder("alu-display-decoder-coordinates-4537"),
+        _ => eyre::bail!("unknown circuit {name}"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Verification
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fail {
+    Settle,
+    Static(usize),
+    /// Ordered pair of case indices (or a walk position `(i, i)`).
+    Transition(usize, usize),
+}
+
+impl Circuit {
+    fn fresh(&self, world: &World) -> Option<Simulator> {
+        if self.fresh_settled {
+            Simulator::from_settled_with_limits_and_trace(
+                world,
+                self.max_cycles,
+                self.max_events,
+                0,
+            )
+            .ok()
+        } else {
+            Simulator::from_with_limits_and_trace(world, self.max_cycles, self.max_events, 0).ok()
+        }
+    }
+
+    fn drive(&self, sim: &mut Simulator, case: usize) -> bool {
+        let v = self.cases[case];
+        let states = self
+            .inputs
+            .iter()
+            .enumerate()
+            .flat_map(|(i, ps)| ps.iter().map(move |p| (*p, (v >> i) & 1 == 1)))
+            .collect();
+        sim.drive_inputs_with_limits(states, self.max_cycles, self.max_events)
+            .is_ok()
+    }
+
+    fn outputs_ok(&self, sim: &Simulator, case: usize, torches: &[Position]) -> bool {
+        let want = self.expected[case];
+        self.outputs
+            .iter()
+            .enumerate()
+            .all(|(j, (_, p))| sim.world()[*p].kind.is_powered() == ((want >> j) & 1 == 1))
+            && !torches.iter().any(|p| sim.is_torch_burned_out(*p))
+    }
+
+    fn step(&self, sim: &mut Simulator, case: usize, torches: &[Position]) -> bool {
+        sim.advance_idle_cycles(self.idle).is_ok()
+            && self.drive(sim, case)
+            && self.outputs_ok(sim, case, torches)
+    }
+
+    fn static_case(&self, world: &World, case: usize, torches: &[Position]) -> bool {
+        let Some(mut sim) = self.fresh(world) else {
+            return false;
+        };
+        if self.idle_before_static {
+            self.step(&mut sim, case, torches)
+        } else {
+            self.drive(&mut sim, case) && self.outputs_ok(&sim, case, torches)
+        }
+    }
+
+    /// One isolated transition (fresh simulator): a filter only.
+    fn pair(&self, world: &World, from: usize, to: usize, torches: &[Position]) -> bool {
+        let Some(mut sim) = self.fresh(world) else {
+            return false;
+        };
+        if self.idle_before_static {
+            self.step(&mut sim, from, torches) && self.step(&mut sim, to, torches)
+        } else {
+            self.drive(&mut sim, from)
+                && self.outputs_ok(&sim, from, torches)
+                && self.step(&mut sim, to, torches)
+        }
+    }
+
+    /// The transition part of the original protocol, in its order.
+    fn transitions(&self, world: &World, torches: &[Position]) -> Result<(), Fail> {
+        let n = self.cases.len();
+        match self.transitions {
+            Transitions::PairsContinuous => {
+                let mut sim = self.fresh(world).ok_or(Fail::Settle)?;
+                for from in 0..n {
+                    for to in 0..n {
+                        if !self.step(&mut sim, from, torches) || !self.step(&mut sim, to, torches)
+                        {
+                            return Err(Fail::Transition(from, to));
+                        }
+                    }
+                }
+            }
+            Transitions::Walk => {
+                let mut sim = self.fresh(world).ok_or(Fail::Settle)?;
+                for i in 0..n {
+                    if !self.step(&mut sim, i, torches) {
+                        return Err(Fail::Transition(i, i));
+                    }
+                }
+            }
+            Transitions::PairsFresh => {
+                let bad = (0..n * n)
+                    .into_par_iter()
+                    .find_first(|&k| !self.pair(world, k / n, k % n, torches));
+                if let Some(k) = bad {
+                    return Err(Fail::Transition(k / n, k % n));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The complete original protocol on `world`.
+    pub(crate) fn full(&self, world: &World) -> Result<(), Fail> {
+        let torches = torch_positions(world);
+        let bad = (0..self.cases.len())
+            .into_par_iter()
+            .find_first(|&c| !self.static_case(world, c, &torches));
+        if let Some(c) = bad {
+            return Err(Fail::Static(c));
+        }
+        self.transitions(world, &torches)
+    }
+
+    fn base_unsupported(&self) -> HashSet<Position> {
+        self.world
+            .iter_block()
+            .into_iter()
+            .filter(|(p, _)| unsupported(&self.world, *p))
+            .map(|(p, _)| p)
+            .collect()
+    }
+
+    fn protected(&self) -> HashSet<Position> {
+        let mut set = HashSet::new();
+        for ps in &self.inputs {
+            for p in ps {
+                set.insert(*p);
+                let b = self.world[*p];
+                if b.kind.is_switch() {
+                    if let Some(s) = p.walk(b.direction) {
+                        set.insert(s);
+                    }
+                }
+            }
+        }
+        for (_, p) in &self.outputs {
+            set.insert(*p);
+        }
+        set
+    }
+}
+
+fn torch_positions(world: &World) -> Vec<Position> {
+    world
+        .blocks
+        .iter()
+        .filter(|(_, b)| b.kind.is_torch())
+        .map(|(p, _)| *p)
+        .collect()
+}
+
+/// Bytes of the world as NBT, and the world read back from them.
+fn roundtrip(world: &World3D) -> eyre::Result<(Vec<u8>, World)> {
+    let bytes = world.to_nbt().to_gzip_bytes()?;
+    let back = NBTRoot::from_nbt_bytes(&bytes)?.to_world();
+    Ok((bytes, back))
+}
+
+// ---------------------------------------------------------------------------
+// Physical support
+// ---------------------------------------------------------------------------
+
+fn in_bounds(w: &World3D, p: Position) -> bool {
+    w.size.bound_on(p)
+}
+
+fn at(w: &World3D, p: Position) -> Block {
+    if in_bounds(w, p) {
+        w[p]
+    } else {
+        Block::default()
+    }
+}
+
+/// Dust and repeaters need a solid below; torches and levers need a solid on
+/// the side they attach to.
+fn unsupported(w: &World3D, p: Position) -> bool {
+    let b = at(w, p);
+    match b.kind {
+        BlockKind::Redstone { .. } | BlockKind::Repeater { .. } => {
+            p.down().is_none_or(|d| !at(w, d).kind.is_cobble())
+        }
+        BlockKind::Torch { .. } | BlockKind::Switch { .. } => p
+            .walk(b.direction)
+            .is_none_or(|s| s == p || !at(w, s).kind.is_cobble()),
+        _ => false,
+    }
+}
+
+fn neighbours6(p: Position) -> Vec<Position> {
+    let mut v = vec![
+        Position(p.0 + 1, p.1, p.2),
+        Position(p.0, p.1 + 1, p.2),
+        p.up(),
+    ];
+    if p.0 > 0 {
+        v.push(Position(p.0 - 1, p.1, p.2));
+    }
+    if p.1 > 0 {
+        v.push(Position(p.0, p.1 - 1, p.2));
+    }
+    if p.2 > 0 {
+        v.push(Position(p.0, p.1, p.2 - 1));
+    }
+    v
+}
+
+/// Blocks that rest on or hang from `p`.
+fn dependents(w: &World3D, p: Position) -> Vec<Position> {
+    if !at(w, p).kind.is_cobble() {
+        return Vec::new();
+    }
+    neighbours6(p)
+        .into_iter()
+        .filter(|&q| {
+            let b = at(w, q);
+            match b.kind {
+                BlockKind::Redstone { .. } | BlockKind::Repeater { .. } => q.down() == Some(p),
+                BlockKind::Torch { .. } | BlockKind::Switch { .. } => {
+                    q.walk(b.direction) == Some(p)
+                }
+                _ => false,
+            }
+        })
+        .collect()
+}
+
+fn dust_block() -> Block {
+    Block {
+        kind: BlockKind::Redstone {
+            on_count: 0,
+            state: 0,
+            strength: 0,
+        },
+        direction: Direction::None,
+    }
+}
+
+fn cobble_block() -> Block {
+    Block {
+        kind: BlockKind::Cobble {
+            on_count: 0,
+            on_base_count: 0,
+        },
+        direction: Direction::None,
+    }
+}
+
+fn bbox(w: &World3D) -> [usize; 3] {
+    let (mut lo, mut hi) = ([usize::MAX; 3], [0usize; 3]);
+    for (p, _) in w.iter_block() {
+        let q = [p.0, p.1, p.2];
+        for k in 0..3 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    if lo[0] == usize::MAX {
+        return [0; 3];
+    }
+    [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1]
+}
+
+// ---------------------------------------------------------------------------
+// `Spec` membership facts (docs/spec_relations.md): support, lever mounts,
+// `GateAcyclic`
+// ---------------------------------------------------------------------------
+
+fn dir_code(d: Direction) -> Option<u8> {
+    Some(match d {
+        Direction::East => 0,
+        Direction::West => 1,
+        Direction::North => 2,
+        Direction::South => 3,
+        Direction::Top => 4,
+        Direction::Bottom => 5,
+        Direction::None => return None,
+    })
+}
+
+/// The world as a `survivor_embed::Grid` (cell types and attachment/read
+/// directions; classes are not needed for the stage function).
+fn grid_of(w: &World3D) -> Option<super::survivor_embed::Grid> {
+    use super::survivor_embed::{Cell, Grid, Ty};
+    let s = w.size;
+    let mut g = Grid::new([s.0 as i32, s.1 as i32, s.2 as i32]);
+    for (p, b) in w.iter_block() {
+        let (ty, dir) = match b.kind {
+            BlockKind::Cobble { .. } => (Ty::Solid, 0),
+            BlockKind::Redstone { .. } => (Ty::Dust, 0),
+            BlockKind::Torch { .. } => (Ty::Torch, dir_code(b.direction)?),
+            BlockKind::Repeater { .. } => (Ty::Rep, dir_code(b.direction)?),
+            BlockKind::Switch { .. } => (Ty::Lever, dir_code(b.direction)?),
+            _ => return None,
+        };
+        let i = p.0 + s.0 * (p.1 + s.1 * p.2);
+        g.cells[i] = Some(Cell {
+            ty,
+            dir,
+            c: 0,
+            h: 0,
+        });
+    }
+    Some(g)
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub(crate) struct SpecFacts {
+    blocks: usize,
+    /// Dust/repeaters without a solid below, torches without a solid on
+    /// their attachment side (levers excluded).
+    unsupported_signal: usize,
+    /// Levers whose attachment side is not a solid block.
+    unmounted_levers: usize,
+    /// A `GateAcyclic` stage function exists (`survivor_embed::Grid::stages`,
+    /// Lean `FeedsStaged ∧ TorchStaged`).
+    gate_acyclic: Option<bool>,
+}
+
+pub(crate) fn spec_facts(w: &World3D) -> SpecFacts {
+    let mut unsupported_signal = 0;
+    let mut unmounted_levers = 0;
+    for (p, b) in w.iter_block() {
+        if unsupported(w, p) {
+            if b.kind.is_switch() {
+                unmounted_levers += 1;
+            } else {
+                unsupported_signal += 1;
+            }
+        }
+    }
+    SpecFacts {
+        blocks: w.iter_block().len(),
+        unsupported_signal,
+        unmounted_levers,
+        gate_acyclic: grid_of(w).map(|g| g.stages().is_some()),
+    }
+}
+
+/// Mount every unmounted lever on a solid block: re-attach it to an adjacent
+/// solid, or to a new solid in an adjacent air cell, keeping the first choice
+/// (existing solids first) under which the full protocol still passes.
+/// Returns the repaired circuit and the number of blocks added.
+pub(crate) fn mount_levers(c: &Circuit) -> eyre::Result<Option<(Circuit, usize)>> {
+    let mut cur = c.clone();
+    let mut added = 0;
+    let levers = cur
+        .inputs
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|p| at(&cur.world, *p).kind.is_switch() && unsupported(&cur.world, *p))
+        .collect::<Vec<_>>();
+    for p in levers {
+        let lever = at(&cur.world, p);
+        let mut options = Vec::new();
+        for d in [
+            Direction::Bottom,
+            Direction::East,
+            Direction::West,
+            Direction::North,
+            Direction::South,
+        ] {
+            let Some(s) = p.walk(d) else { continue };
+            if !in_bounds(&cur.world, s) {
+                continue;
+            }
+            let k = at(&cur.world, s).kind;
+            if k.is_cobble() {
+                options.push((0, d, s));
+            } else if k.is_air() {
+                options.push((1, d, s));
+            }
+        }
+        options.sort_by_key(|o| o.0);
+        let mut done = false;
+        for (cost, d, s) in options {
+            let mut next = cur.clone();
+            next.world[p] = Block {
+                kind: lever.kind,
+                direction: d,
+            };
+            if cost == 1 {
+                next.world[s] = cobble_block();
+            }
+            let (_, back) = roundtrip(&next.world)?;
+            if next.full(&back).is_ok() {
+                cur = next;
+                added += cost;
+                done = true;
+                break;
+            }
+        }
+        if !done {
+            return Ok(None);
+        }
+    }
+    Ok(Some((cur, added)))
+}
+
+// ---------------------------------------------------------------------------
+// Moves
+// ---------------------------------------------------------------------------
+
+pub(crate) const MOVE_KINDS: [&str; 8] = [
+    "remove",
+    "cascade",
+    "run",
+    "reroute",
+    "window",
+    "window_sub",
+    "steiner",
+    "slice",
+];
+
+#[derive(Clone, Debug)]
+pub(crate) struct Move {
+    kind: usize,
+    edits: Vec<(Position, Block)>,
+    before: Vec<(Position, Block)>,
+    /// Slice deletion `(axis, k, incumbent version)` instead of edits.
+    slice: Option<(Cut, u64)>,
+    /// Blocks in the deleted plane (slice moves only).
+    slice_gain: isize,
+}
+
+impl Move {
+    fn new(kind: usize, w: &World3D, edits: Vec<(Position, Block)>) -> Self {
+        let before = edits.iter().map(|(p, _)| (*p, at(w, *p))).collect();
+        Move {
+            kind,
+            edits,
+            before,
+            slice: None,
+            slice_gain: 0,
+        }
+    }
+
+    fn gain(&self) -> isize {
+        if self.slice.is_some() {
+            return self.slice_gain;
+        }
+        let removed = self.before.iter().filter(|(_, b)| !b.kind.is_air()).count() as isize;
+        let added = self.edits.iter().filter(|(_, b)| !b.kind.is_air()).count() as isize;
+        removed - added
+    }
+
+    fn fresh_on(&self, w: &World3D) -> bool {
+        self.before.iter().all(|(p, b)| at(w, *p) == *b)
+    }
+
+    fn apply(&self, w: &World3D) -> World3D {
+        let mut out = w.clone();
+        for (p, b) in &self.edits {
+            out[*p] = *b;
+        }
+        out
+    }
+
+    fn key(&self) -> Vec<(usize, usize, usize, String)> {
+        if let Some((cut, v)) = self.slice {
+            let band = cut.band.unwrap_or((9, 0, 0));
+            return vec![
+                (cut.axis, cut.k, v as usize, format!("slice{}", cut.low)),
+                (band.0, band.1, band.2, "band".into()),
+            ];
+        }
+        let mut k = self
+            .edits
+            .iter()
+            .map(|(p, b)| (p.0, p.1, p.2, b.kind.name()))
+            .collect::<Vec<_>>();
+        k.sort();
+        k
+    }
+}
+
+struct Ctx<'a> {
+    w: &'a World3D,
+    protected: &'a HashSet<Position>,
+    base_unsupported: &'a HashSet<Position>,
+}
+
+impl Ctx<'_> {
+    fn removable(&self, p: Position) -> bool {
+        !self.protected.contains(&p) && !at(self.w, p).kind.is_air()
+    }
+
+    /// The edited world adds no unsupported block (relative to the stored
+    /// layout's own exceptions).
+    fn supported(&self, m: &Move, after: &World3D) -> bool {
+        let mut seen = HashSet::new();
+        for (p, _) in &m.edits {
+            for q in std::iter::once(*p).chain(neighbours6(*p)) {
+                if seen.insert(q)
+                    && in_bounds(after, q)
+                    && unsupported(after, q)
+                    && !self.base_unsupported.contains(&q)
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn remove(&self, p: Position) -> Option<Move> {
+        (self.removable(p) && dependents(self.w, p).is_empty())
+            .then(|| Move::new(0, self.w, vec![(p, Block::default())]))
+    }
+
+    fn cascade_set(&self, p: Position, limit: usize) -> Option<BTreeSet<Position>> {
+        let mut set = BTreeSet::new();
+        let mut queue = VecDeque::from([p]);
+        while let Some(q) = queue.pop_front() {
+            if !self.removable(q) {
+                return None;
+            }
+            if set.insert(q) {
+                if set.len() > limit {
+                    return None;
+                }
+                queue.extend(dependents(self.w, q));
+            }
+        }
+        Some(set)
+    }
+
+    fn cascade(&self, p: Position) -> Option<Move> {
+        let set = self.cascade_set(p, 8)?;
+        (set.len() >= 2).then(|| {
+            Move::new(
+                1,
+                self.w,
+                set.into_iter().map(|q| (q, Block::default())).collect(),
+            )
+        })
+    }
+
+    fn is_wire(&self, p: Position) -> bool {
+        matches!(
+            at(self.w, p).kind,
+            BlockKind::Redstone { .. } | BlockKind::Repeater { .. }
+        )
+    }
+
+    /// A straight run of dust/repeaters and, optionally, the supports that
+    /// carry nothing else.
+    fn run(&self, p: Position, dir: Direction, len: usize, supports: bool) -> Option<Move> {
+        let mut cells = Vec::new();
+        let mut q = p;
+        while cells.len() < len && self.is_wire(q) && self.removable(q) {
+            cells.push(q);
+            q = q.walk(dir)?;
+        }
+        if cells.len() < 2 {
+            return None;
+        }
+        let mut edits = cells
+            .iter()
+            .map(|c| (*c, Block::default()))
+            .collect::<Vec<_>>();
+        if supports {
+            let removed = cells.iter().copied().collect::<HashSet<_>>();
+            for c in &cells {
+                if let Some(d) = c.down() {
+                    if self.removable(d)
+                        && dependents(self.w, d).iter().all(|x| removed.contains(x))
+                    {
+                        edits.push((d, Block::default()));
+                    }
+                }
+            }
+        }
+        Some(Move::new(2, self.w, edits))
+    }
+
+    fn is_dust(&self, p: Position) -> bool {
+        matches!(at(self.w, p).kind, BlockKind::Redstone { .. })
+    }
+
+    /// Wire neighbours of a wire cell: same-plane dust or repeaters (a
+    /// repeater only along its axis), and dust one step up or down a stair
+    /// that no solid cuts.
+    fn wire_nb(&self, q: Position) -> Vec<Position> {
+        let b = at(self.w, q);
+        if b.kind.is_repeater() {
+            return [q.walk(b.direction), q.walk(b.direction.inverse())]
+                .into_iter()
+                .flatten()
+                .filter(|r| in_bounds(self.w, *r) && self.is_wire(*r))
+                .collect();
+        }
+        if !self.is_dust(q) {
+            return Vec::new();
+        }
+        let mut v = Vec::new();
+        for r in q.cardinal() {
+            if !in_bounds(self.w, r) {
+                continue;
+            }
+            let rb = at(self.w, r);
+            if self.is_dust(r)
+                || (rb.kind.is_repeater()
+                    && (r.walk(rb.direction) == Some(q)
+                        || r.walk(rb.direction.inverse()) == Some(q)))
+            {
+                v.push(r);
+                continue;
+            }
+            let up = r.up();
+            if self.is_dust(up) && !at(self.w, q.up()).kind.is_cobble() {
+                v.push(up);
+            }
+            if let Some(dn) = r.down() {
+                if self.is_dust(dn) && !rb.kind.is_cobble() {
+                    v.push(dn);
+                }
+            }
+        }
+        v
+    }
+
+    /// The maximal wire path through `p`: dust and repeaters with at most two
+    /// wire neighbours, following stairs and repeater axes.
+    fn wire_path(&self, p: Position) -> Vec<Position> {
+        if !self.is_wire(p) || self.wire_nb(p).len() > 2 {
+            return vec![p];
+        }
+        let mut path = VecDeque::from([p]);
+        let mut seen = HashSet::from([p]);
+        for front in [true, false] {
+            let mut cur = p;
+            loop {
+                let next = self.wire_nb(cur).into_iter().find(|r| !seen.contains(r));
+                let Some(n) = next else { break };
+                seen.insert(n);
+                if front {
+                    path.push_front(n);
+                } else {
+                    path.push_back(n);
+                }
+                if self.wire_nb(n).len() > 2 || path.len() > 48 {
+                    break;
+                }
+                cur = n;
+            }
+        }
+        path.into_iter().collect()
+    }
+
+    /// Replace the interior of a wire segment by the cheapest dust path (same
+    /// plane or stairs) between its two kept ends. A dust cell costs one
+    /// block, a new support one more; freed supports can be reused.
+    fn reroute(&self, p: Position, rng: &mut StdRng) -> Option<Move> {
+        let path = self.wire_path(p);
+        if path.len() < 4 {
+            return None;
+        }
+        let span = rng.gen_range(3..=path.len().min(16));
+        let i = rng.gen_range(0..=path.len() - span);
+        let (a, b) = (path[i], path[i + span - 1]);
+        let interior = &path[i + 1..i + span - 1];
+        if interior.iter().any(|c| !self.removable(*c)) {
+            return None;
+        }
+        let removed = interior.iter().copied().collect::<HashSet<_>>();
+        let freed = interior
+            .iter()
+            .filter_map(|c| c.down())
+            .filter(|d| {
+                self.removable(*d) && dependents(self.w, *d).iter().all(|x| removed.contains(x))
+            })
+            .collect::<HashSet<_>>();
+        let old_cost = removed.len() + freed.len();
+        let ours = |r: Position| r == a || r == b || removed.contains(&r);
+        let lo = (
+            a.0.min(b.0).saturating_sub(3),
+            a.1.min(b.1).saturating_sub(3),
+            a.2.min(b.2).saturating_sub(2),
+        );
+        let hi = (a.0.max(b.0) + 3, a.1.max(b.1) + 3, a.2.max(b.2) + 2);
+        let air_after = |c: Position| at(self.w, c).kind.is_air() || removed.contains(&c);
+        // Cost of putting dust at `c`, or `None` when it would touch foreign
+        // wiring or lacks room for a support.
+        let free = |c: Position| -> Option<usize> {
+            if !in_bounds(self.w, c)
+                || c.0 < lo.0
+                || c.1 < lo.1
+                || c.2 < lo.2
+                || c.0 > hi.0
+                || c.1 > hi.1
+                || c.2 > hi.2
+                || self.protected.contains(&c)
+                || !air_after(c)
+            {
+                return None;
+            }
+            for r in c.cardinal() {
+                if ours(r) {
+                    continue;
+                }
+                let k = at(self.w, r).kind;
+                if !(k.is_air() || k.is_cobble()) {
+                    return None;
+                }
+                for s in [Some(r.up()), r.down()].into_iter().flatten() {
+                    if !ours(s) && self.is_dust(s) {
+                        return None;
+                    }
+                }
+            }
+            let above = at(self.w, c.up()).kind;
+            if !(above.is_air() || above.is_cobble() || removed.contains(&c.up())) {
+                return None;
+            }
+            let d = c.down()?;
+            let below = at(self.w, d);
+            if below.kind.is_cobble() && !removed.contains(&d) {
+                Some(1)
+            } else if air_after(d) && !self.protected.contains(&d) {
+                Some(2)
+            } else {
+                None
+            }
+        };
+        // Same-plane and stair steps from `c`.
+        let steps = |c: Position| -> Vec<Position> {
+            let mut v = Vec::new();
+            for r in c.cardinal() {
+                v.push(r);
+                if air_after(c.up()) {
+                    v.push(r.up());
+                }
+                if let Some(dn) = r.down() {
+                    if air_after(r) {
+                        v.push(dn);
+                    }
+                }
+            }
+            v
+        };
+        let mut dist: HashMap<Position, usize> = HashMap::new();
+        let mut prev: HashMap<Position, Position> = HashMap::new();
+        let mut heap = std::collections::BinaryHeap::new();
+        dist.insert(a, 0);
+        heap.push(std::cmp::Reverse((0usize, a.0, a.1, a.2)));
+        let mut found = false;
+        while let Some(std::cmp::Reverse((d0, x, y, z))) = heap.pop() {
+            let c = Position(x, y, z);
+            if d0 > *dist.get(&c).unwrap_or(&usize::MAX) {
+                continue;
+            }
+            if d0 >= old_cost {
+                break;
+            }
+            for r in steps(c) {
+                if r == b {
+                    if c != a {
+                        prev.insert(b, c);
+                        found = true;
+                    }
+                    continue;
+                }
+                if let Some(step) = free(r) {
+                    let nd = d0 + step;
+                    if nd < old_cost && nd < *dist.get(&r).unwrap_or(&usize::MAX) {
+                        dist.insert(r, nd);
+                        prev.insert(r, c);
+                        heap.push(std::cmp::Reverse((nd, r.0, r.1, r.2)));
+                    }
+                }
+            }
+            if found {
+                break;
+            }
+        }
+        if !found {
+            return None;
+        }
+        let mut new_path = Vec::new();
+        let mut c = prev[&b];
+        while c != a {
+            new_path.push(c);
+            c = prev[&c];
+        }
+        let new_set = new_path.iter().copied().collect::<HashSet<_>>();
+        if new_set == removed {
+            return None;
+        }
+        let mut edits: BTreeMap<Position, Block> = BTreeMap::new();
+        for c in &removed {
+            edits.insert(*c, Block::default());
+        }
+        let mut supports_kept = HashSet::new();
+        for d in &freed {
+            edits.insert(*d, Block::default());
+        }
+        for c in &new_path {
+            edits.insert(*c, dust_block());
+            let d = c.down().unwrap();
+            if !new_set.contains(&d) {
+                if !at(self.w, d).kind.is_cobble() || freed.contains(&d) {
+                    edits.insert(d, cobble_block());
+                }
+                supports_kept.insert(d);
+            }
+        }
+        for d in &supports_kept {
+            if at(self.w, *d).kind.is_cobble() {
+                edits.remove(d);
+            }
+        }
+        let edits = edits
+            .into_iter()
+            .filter(|(q, blk)| at(self.w, *q) != *blk)
+            .collect::<Vec<_>>();
+        let m = Move::new(3, self.w, edits);
+        (m.gain() > 0).then_some(m)
+    }
+
+    /// Rip-up and reroute of one dust net inside a window: the dust component
+    /// through `p` (cells within Chebyshev `radius`), its pins (cells touching
+    /// anything outside the component other than their own support) frozen,
+    /// every other cell removed with the supports only it used, and the pin
+    /// groups reconnected by a greedy Steiner tree of dust paths (same plane
+    /// or stairs). Accepted as a candidate only when strictly cheaper.
+    fn steiner(&self, p: Position, radius: usize) -> Option<Move> {
+        if !self.is_dust(p) {
+            return None;
+        }
+        let inside = |q: &Position| {
+            q.0.abs_diff(p.0) <= radius
+                && q.1.abs_diff(p.1) <= radius
+                && q.2.abs_diff(p.2) <= radius
+        };
+        // The dust component.
+        let mut comp = BTreeSet::from([p]);
+        let mut queue = VecDeque::from([p]);
+        while let Some(q) = queue.pop_front() {
+            for r in self.wire_nb(q) {
+                if self.is_dust(r) && inside(&r) && self.removable(r) && comp.insert(r) {
+                    if comp.len() > 80 {
+                        return None;
+                    }
+                    queue.push_back(r);
+                }
+            }
+        }
+        if comp.len() < 4 {
+            return None;
+        }
+        let supports = comp.iter().filter_map(|c| c.down()).collect::<HashSet<_>>();
+        // A neighbour "touches" the net unless it is air, net dust, or a
+        // plain support of net dust that carries nothing else.
+        let plain_support = |q: Position| {
+            supports.contains(&q)
+                && at(self.w, q).kind.is_cobble()
+                && dependents(self.w, q).iter().all(|x| comp.contains(x))
+                && neighbours6(q).into_iter().all(|r| {
+                    let k = at(self.w, r).kind;
+                    k.is_air() || k.is_cobble() || comp.contains(&r)
+                })
+        };
+        let touches = |c: Position| -> bool {
+            let mut around = neighbours6(c);
+            for r in c.cardinal() {
+                around.push(r.up());
+                around.extend(r.down());
+            }
+            around
+                .into_iter()
+                .any(|r| !comp.contains(&r) && !at(self.w, r).kind.is_air() && !plain_support(r))
+                || !self.wire_nb(c).iter().all(|r| comp.contains(r))
+        };
+        let pins = comp
+            .iter()
+            .copied()
+            .filter(|c| touches(*c))
+            .collect::<BTreeSet<_>>();
+        let interior = comp
+            .iter()
+            .copied()
+            .filter(|c| !pins.contains(c))
+            .collect::<HashSet<_>>();
+        if pins.len() < 2 || interior.len() < 2 {
+            return None;
+        }
+        let freed = interior
+            .iter()
+            .filter_map(|c| c.down())
+            .filter(|d| {
+                self.removable(*d)
+                    && !pins.iter().any(|x| x.down() == Some(*d))
+                    && dependents(self.w, *d).iter().all(|x| interior.contains(x))
+            })
+            .collect::<HashSet<_>>();
+        let old_cost = interior.len() + freed.len();
+        // Pin groups: pins adjacent through the original wiring.
+        let mut group: HashMap<Position, usize> = HashMap::new();
+        let mut groups = 0;
+        for &q in &pins {
+            if group.contains_key(&q) {
+                continue;
+            }
+            let mut stack = vec![q];
+            group.insert(q, groups);
+            while let Some(x) = stack.pop() {
+                for r in self.wire_nb(x) {
+                    if pins.contains(&r) && !group.contains_key(&r) {
+                        group.insert(r, groups);
+                        stack.push(r);
+                    }
+                }
+            }
+            groups += 1;
+        }
+        if groups < 2 {
+            return None;
+        }
+        let air_after = |c: Position| {
+            at(self.w, c).kind.is_air() || interior.contains(&c) || freed.contains(&c)
+        };
+        let lo = (
+            p.0.saturating_sub(radius + 1),
+            p.1.saturating_sub(radius + 1),
+            p.2.saturating_sub(radius),
+        );
+        let hi = (p.0 + radius + 1, p.1 + radius + 1, p.2 + radius);
+        let mut tree: HashSet<Position> = pins.iter().copied().filter(|q| group[q] == 0).collect();
+        let mut connected = HashSet::from([0usize]);
+        let mut new_cells: Vec<Position> = Vec::new();
+        let mut new_supports: HashSet<Position> = HashSet::new();
+        let mut spent = 0usize;
+        while connected.len() < groups {
+            let ours =
+                |r: Position, new_cells: &[Position]| pins.contains(&r) || new_cells.contains(&r);
+            let free = |c: Position,
+                        new_cells: &[Position],
+                        new_supports: &HashSet<Position>|
+             -> Option<usize> {
+                if !in_bounds(self.w, c)
+                    || c.0 < lo.0
+                    || c.1 < lo.1
+                    || c.2 < lo.2
+                    || c.0 > hi.0
+                    || c.1 > hi.1
+                    || c.2 > hi.2
+                    || self.protected.contains(&c)
+                    || !air_after(c)
+                    || new_cells.contains(&c)
+                    || new_supports.contains(&c)
+                {
+                    return None;
+                }
+                for r in c.cardinal() {
+                    if ours(r, new_cells) {
+                        continue;
+                    }
+                    let k = if interior.contains(&r) {
+                        BlockKind::Air
+                    } else {
+                        at(self.w, r).kind
+                    };
+                    if !(k.is_air() || k.is_cobble()) {
+                        return None;
+                    }
+                    for s in [Some(r.up()), r.down()].into_iter().flatten() {
+                        if !ours(s, new_cells) && !interior.contains(&s) && self.is_dust(s) {
+                            return None;
+                        }
+                    }
+                }
+                let up = c.up();
+                if !(air_after(up) || at(self.w, up).kind.is_cobble()) || new_cells.contains(&up) {
+                    return None;
+                }
+                let d = c.down()?;
+                if new_cells.contains(&d) {
+                    return None;
+                }
+                if (at(self.w, d).kind.is_cobble() && !freed.contains(&d))
+                    || new_supports.contains(&d)
+                {
+                    Some(1)
+                } else if air_after(d) && !self.protected.contains(&d) {
+                    Some(2)
+                } else {
+                    None
+                }
+            };
+            let steps = |c: Position| -> Vec<Position> {
+                let mut v = Vec::new();
+                for r in c.cardinal() {
+                    v.push(r);
+                    if air_after(c.up()) {
+                        v.push(r.up());
+                    }
+                    if let Some(dn) = r.down() {
+                        if air_after(r) {
+                            v.push(dn);
+                        }
+                    }
+                }
+                v
+            };
+            let budget = old_cost.saturating_sub(spent);
+            let mut dist: HashMap<Position, usize> = HashMap::new();
+            let mut prev: HashMap<Position, Position> = HashMap::new();
+            let mut heap = std::collections::BinaryHeap::new();
+            for &t in &tree {
+                dist.insert(t, 0);
+                heap.push(std::cmp::Reverse((0usize, t.0, t.1, t.2)));
+            }
+            let mut hit: Option<(Position, Position)> = None;
+            'search: while let Some(std::cmp::Reverse((d0, x, y, z))) = heap.pop() {
+                let c = Position(x, y, z);
+                if d0 > *dist.get(&c).unwrap_or(&usize::MAX) {
+                    continue;
+                }
+                for r in steps(c) {
+                    if let Some(g) = group.get(&r) {
+                        if !connected.contains(g) {
+                            hit = Some((c, r));
+                            break 'search;
+                        }
+                        continue;
+                    }
+                    if let Some(step) = free(r, &new_cells, &new_supports) {
+                        let nd = d0 + step;
+                        if nd < budget && nd < *dist.get(&r).unwrap_or(&usize::MAX) {
+                            dist.insert(r, nd);
+                            prev.insert(r, c);
+                            heap.push(std::cmp::Reverse((nd, r.0, r.1, r.2)));
+                        }
+                    }
+                }
+            }
+            let (mut c, target) = hit?;
+            let g = group[&target];
+            spent += dist[&c];
+            while !tree.contains(&c) {
+                new_cells.push(c);
+                let d = c.down().unwrap();
+                if !(at(self.w, d).kind.is_cobble() && !freed.contains(&d)) {
+                    new_supports.insert(d);
+                }
+                tree.insert(c);
+                c = prev[&c];
+            }
+            for (q, gq) in &group {
+                if *gq == g {
+                    tree.insert(*q);
+                }
+            }
+            connected.insert(g);
+            if spent >= old_cost {
+                return None;
+            }
+        }
+        let mut edits: BTreeMap<Position, Block> = BTreeMap::new();
+        for c in interior.iter().chain(freed.iter()) {
+            edits.insert(*c, Block::default());
+        }
+        for c in &new_cells {
+            edits.insert(*c, dust_block());
+        }
+        for d in &new_supports {
+            edits.insert(*d, cobble_block());
+        }
+        let edits = edits
+            .into_iter()
+            .filter(|(q, blk)| at(self.w, *q) != *blk)
+            .collect::<Vec<_>>();
+        let m = Move::new(6, self.w, edits);
+        (m.gain() > 0).then_some(m)
+    }
+
+    /// Removable blocks of the cube `[p - 1, p + side - 2]` (side 3 or 4).
+    fn window_blocks(&self, p: Position, side: usize) -> Vec<Position> {
+        let mut v = Vec::new();
+        for dz in 0..side {
+            for dy in 0..side {
+                for dx in 0..side {
+                    let (Some(x), Some(y), Some(z)) = (
+                        (p.0 + dx).checked_sub(1),
+                        (p.1 + dy).checked_sub(1),
+                        (p.2 + dz).checked_sub(1),
+                    ) else {
+                        continue;
+                    };
+                    let q = Position(x, y, z);
+                    if in_bounds(self.w, q) && self.removable(q) {
+                        v.push(q);
+                    }
+                }
+            }
+        }
+        v
+    }
+
+    /// Window move: an exhaustive (for pairs) and sampled (for triples) search
+    /// over the reduced vocabulary {keep, air, repeater -> dust} inside the
+    /// window, each removal closed under its dependents.
+    fn window(&self, p: Position, side: usize, rng: &mut StdRng) -> Vec<Move> {
+        let blocks = self.window_blocks(p, side);
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        let mut add = |picks: &[Position], sub: Option<Position>, out: &mut Vec<Move>| {
+            let mut set = BTreeSet::new();
+            for q in picks {
+                match self.cascade_set(*q, 8) {
+                    Some(s) => set.extend(s),
+                    None => return,
+                }
+            }
+            let mut edits = set
+                .iter()
+                .map(|q| (*q, Block::default()))
+                .collect::<Vec<_>>();
+            if let Some(r) = sub {
+                if set.contains(&r) || !at(self.w, r).kind.is_repeater() {
+                    return;
+                }
+                edits.push((r, dust_block()));
+            }
+            let m = Move::new(if sub.is_some() { 5 } else { 4 }, self.w, edits);
+            if m.gain() > 0 && seen.insert(m.key()) {
+                out.push(m);
+            }
+        };
+        let n = blocks.len();
+        let near = |x: &Position, y: &Position| x.manhattan_distance(y) <= 3;
+        for i in 0..n {
+            for j in i + 1..n {
+                if near(&blocks[i], &blocks[j]) {
+                    add(&[blocks[i], blocks[j]], None, &mut out);
+                }
+            }
+        }
+        for _ in 0..(2 * n).min(60) {
+            let Some(first) = blocks.choose(rng) else {
+                break;
+            };
+            let close = blocks
+                .iter()
+                .filter(|q| *q != first && near(first, q))
+                .copied()
+                .collect::<Vec<_>>();
+            if close.len() < 2 {
+                continue;
+            }
+            let mut picks = close.choose_multiple(rng, 2).copied().collect::<Vec<_>>();
+            picks.push(*first);
+            add(&picks, None, &mut out);
+        }
+        let reps = blocks
+            .iter()
+            .copied()
+            .filter(|q| at(self.w, *q).kind.is_repeater())
+            .collect::<Vec<_>>();
+        for r in &reps {
+            for q in &blocks {
+                add(&[*q], Some(*r), &mut out);
+            }
+        }
+        out
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Slice deletion (compaction): remove one axis-aligned plane, shift the rest
+// ---------------------------------------------------------------------------
+
+fn same_block(a: Block, b: Block) -> bool {
+    a.kind.name() == b.kind.name() && a.direction == b.direction
+}
+
+fn coord(p: Position, axis: usize) -> usize {
+    [p.0, p.1, p.2][axis]
+}
+
+/// A cut: delete the cells `axis = k` (inside `band` when given: cells whose
+/// `band.0` coordinate lies in `[band.1, band.2]`) and close the gap by moving
+/// the cells beyond it (the `axis > k` side, or `axis < k` when `low`) one
+/// step towards `k`, restricted to the band.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Cut {
+    axis: usize,
+    k: usize,
+    band: Option<(usize, usize, usize)>,
+    low: bool,
+}
+
+impl Cut {
+    fn in_band(&self, p: Position) -> bool {
+        self.band
+            .is_none_or(|(b, lo, hi)| (lo..=hi).contains(&coord(p, b)))
+    }
+}
+
+fn shifted(p: Position, cut: &Cut) -> Option<Position> {
+    if !cut.in_band(p) {
+        return Some(p);
+    }
+    let c = coord(p, cut.axis);
+    let mut q = [p.0, p.1, p.2];
+    if c == cut.k {
+        return None;
+    }
+    if !cut.low && c > cut.k {
+        q[cut.axis] -= 1;
+    } else if cut.low && c < cut.k {
+        q[cut.axis] += 1;
+    }
+    Some(Position(q[0], q[1], q[2]))
+}
+
+/// Cuts whose deleted cells each continue a straight run of identical blocks
+/// across the plane on at least one side and hold no interface cell: whole
+/// planes `axis = k` (any axis; empty planes shrink only the box), and bands of
+/// a horizontal plane (all heights, an interval of the other horizontal axis)
+/// whose seams on the moving side touch nothing across them.
+fn slice_candidates(cur: &Circuit, protected: &HashSet<Position>) -> Vec<(Cut, usize)> {
+    let w = &cur.world;
+    let blocks = w.iter_block();
+    let (mut lo, mut hi) = ([usize::MAX; 3], [0usize; 3]);
+    for (p, _) in &blocks {
+        for axis in 0..3 {
+            lo[axis] = lo[axis].min(coord(*p, axis));
+            hi[axis] = hi[axis].max(coord(*p, axis));
+        }
+    }
+    if lo[0] == usize::MAX {
+        return Vec::new();
+    }
+    let pos = |axis: usize, k: usize, b: usize, bv: usize, z: usize| -> Position {
+        let mut q = [0usize; 3];
+        q[axis] = k;
+        q[b] = bv;
+        q[2] = z;
+        if axis == 2 {
+            q[2] = k;
+        }
+        Position(q[0], q[1], q[2])
+    };
+    let straight = |p: Position, axis: usize| -> bool {
+        let b = at(w, p);
+        if b.kind.is_air() {
+            return true;
+        }
+        if protected.contains(&p) {
+            return false;
+        }
+        let mut a = [p.0, p.1, p.2];
+        let mut c = a;
+        a[axis] -= 1;
+        c[axis] += 1;
+        same_block(at(w, Position(a[0], a[1], a[2])), b)
+            || same_block(at(w, Position(c[0], c[1], c[2])), b)
+    };
+    let mut out = Vec::new();
+    for axis in 0..3 {
+        for k in lo[axis] + 1..hi[axis] {
+            // Whole plane.
+            let mut count = 0usize;
+            let mut ok = true;
+            let others = [0usize, 1, 2]
+                .into_iter()
+                .filter(|&x| x != axis)
+                .collect::<Vec<_>>();
+            for u in lo[others[0]]..=hi[others[0]] {
+                for v in lo[others[1]]..=hi[others[1]] {
+                    let mut q = [0usize; 3];
+                    q[axis] = k;
+                    q[others[0]] = u;
+                    q[others[1]] = v;
+                    let p = Position(q[0], q[1], q[2]);
+                    if !at(w, p).kind.is_air() {
+                        count += 1;
+                    }
+                    ok &= straight(p, axis);
+                }
+            }
+            if ok {
+                out.push((
+                    Cut {
+                        axis,
+                        k,
+                        band: None,
+                        low: false,
+                    },
+                    count,
+                ));
+                continue;
+            }
+            if axis == 2 {
+                continue;
+            }
+            // Bands of a horizontal plane: runs of straight columns.
+            let b = 1 - axis;
+            let column_ok =
+                |bv: usize| (lo[2]..=hi[2]).all(|z| straight(pos(axis, k, b, bv, z), axis));
+            let column_count = |bv: usize| {
+                (lo[2]..=hi[2])
+                    .filter(|&z| !at(w, pos(axis, k, b, bv, z)).kind.is_air())
+                    .count()
+            };
+            for low in [false, true] {
+                let moving = |a: usize| if low { a < k } else { a > k };
+                // Seam between b-coordinates `s` and `s + 1` on the moving side.
+                let seam_clean = |s: usize| {
+                    (lo[axis]..=hi[axis]).filter(|&a| moving(a)).all(|a| {
+                        (lo[2]..=hi[2]).all(|z| {
+                            at(w, pos(axis, a, b, s, z)).kind.is_air()
+                                || at(w, pos(axis, a, b, s + 1, z)).kind.is_air()
+                        })
+                    })
+                };
+                let mut bv = lo[b];
+                while bv <= hi[b] {
+                    if !column_ok(bv) {
+                        bv += 1;
+                        continue;
+                    }
+                    let start = bv;
+                    while bv <= hi[b] && column_ok(bv) {
+                        bv += 1;
+                    }
+                    let end = bv - 1;
+                    let mut l = start;
+                    while l <= end && l > lo[b] && !seam_clean(l - 1) {
+                        l += 1;
+                    }
+                    let mut h = end;
+                    while h >= l && h < hi[b] && !seam_clean(h) {
+                        if h == 0 {
+                            break;
+                        }
+                        h -= 1;
+                    }
+                    if l <= h && h >= l {
+                        let count = (l..=h).map(column_count).sum::<usize>();
+                        out.push((
+                            Cut {
+                                axis,
+                                k,
+                                band: Some((b, l, h)),
+                                low,
+                            },
+                            count,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn slice_world(w: &World3D, cut: &Cut) -> World3D {
+    let mut out = World3D::new(w.size);
+    for (p, b) in w.iter_block() {
+        if let Some(q) = shifted(p, cut) {
+            if !in_bounds(&out, q) {
+                continue;
+            }
+            out[q] = b;
+        }
+    }
+    out
+}
+
+fn slice_circuit(cur: &Circuit, cut: &Cut) -> Option<Circuit> {
+    let mut next = cur.clone();
+    next.world = slice_world(&cur.world, cut);
+    if next.world.iter_block().len() + 0 > cur.world.iter_block().len() {
+        return None;
+    }
+    for ps in &mut next.inputs {
+        for p in ps.iter_mut() {
+            *p = shifted(*p, cut)?;
+        }
+    }
+    for (_, p) in &mut next.outputs {
+        *p = shifted(*p, cut)?;
+    }
+    Some(next)
+}
+
+fn unsupported_set(w: &World3D) -> HashSet<Position> {
+    w.iter_block()
+        .into_iter()
+        .filter(|(p, _)| unsupported(w, *p))
+        .map(|(p, _)| p)
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// The anytime loop
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Default, Debug)]
+struct Stat {
+    tried: usize,
+    passed_filter: usize,
+    full_fail: usize,
+    accepted: usize,
+    blocks_removed: isize,
+    secs: f64,
+}
+
+struct Hints {
+    /// Static case order: most recently failing first.
+    order: Vec<usize>,
+    /// Transitions that failed a full check recently.
+    killers: Vec<(usize, usize)>,
+}
+
+impl Hints {
+    fn bump(&mut self, c: usize) {
+        if let Some(k) = self.order.iter().position(|&x| x == c) {
+            self.order.remove(k);
+            self.order.insert(0, c);
+        }
+    }
+}
+
+/// Filter: static cases in most-recently-failed order (early exit), then the
+/// known killer transitions as isolated pairs. Never accepts anything.
+fn filter(c: &Circuit, world: &World, hints: &Hints) -> Result<(), Fail> {
+    let torches = torch_positions(world);
+    for &k in &hints.order {
+        if !c.static_case(world, k, &torches) {
+            return Err(Fail::Static(k));
+        }
+    }
+    for &(f, t) in &hints.killers {
+        if !c.pair(world, f, t, &torches) {
+            return Err(Fail::Transition(f, t));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) struct RunOptions {
+    pub secs: f64,
+    pub threads: usize,
+    pub seed: u64,
+    pub tag: String,
+    pub resume: bool,
+}
+
+struct Outcome {
+    start: usize,
+    best: usize,
+    best_box: [usize; 3],
+    stats: Vec<Stat>,
+    curve: Vec<(f64, usize)>,
+}
+
+fn out_dir(c: &Circuit, tag: &str) -> PathBuf {
+    root().join("target/real-lns").join(&c.name).join(tag)
+}
+
+fn run(c: &Circuit, o: &RunOptions) -> eyre::Result<Outcome> {
+    let dir = out_dir(c, &o.tag);
+    std::fs::create_dir_all(&dir)?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(o.threads.max(1))
+        .build()?;
+    pool.install(|| run_in(c, o, &dir))
+}
+
+/// The interface as JSON: every input's driven positions and every output.
+fn interface_json(c: &Circuit) -> serde_json::Value {
+    json!({
+        "format": "redstone-compiler.real-lns-interface.v1",
+        "inputs": c.input_names.iter().zip(&c.inputs).map(|(n, ps)| json!({
+            "name": n, "positions": ps.iter().map(|p| [p.0, p.1, p.2]).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "outputs": c.outputs.iter().map(|(n, p)| json!({"name": n, "position": [p.0, p.1, p.2]}))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The same interface in the viewer's `redstone-compiler.outputs.v1` form.
+fn outputs_json(c: &Circuit) -> serde_json::Value {
+    json!({
+        "format": "redstone-compiler.outputs.v1",
+        "inputs": c.input_names.iter().zip(&c.inputs).map(|(n, ps)| json!({
+            "name": n, "position": [ps[0].0, ps[0].1, ps[0].2],
+        })).collect::<Vec<_>>(),
+        "outputs": c.outputs.iter().map(|(n, p)| json!({"name": n, "position": [p.0, p.1, p.2]}))
+            .collect::<Vec<_>>(),
+    })
+}
+
+fn read_interface(c: &mut Circuit, path: &Path) -> eyre::Result<()> {
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    let pos = |p: &serde_json::Value| {
+        Position(
+            p[0].as_u64().unwrap() as usize,
+            p[1].as_u64().unwrap() as usize,
+            p[2].as_u64().unwrap() as usize,
+        )
+    };
+    for (i, item) in v["inputs"].as_array().unwrap().iter().enumerate() {
+        eyre::ensure!(item["name"] == json!(c.input_names[i]), "interface order");
+        c.inputs[i] = item["positions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(pos)
+            .collect();
+    }
+    for (j, item) in v["outputs"].as_array().unwrap().iter().enumerate() {
+        eyre::ensure!(item["name"] == json!(c.outputs[j].0), "interface order");
+        c.outputs[j].1 = pos(&item["position"]);
+    }
+    Ok(())
+}
+
+fn volume(b: [usize; 3]) -> usize {
+    b[0] * b[1] * b[2]
+}
+
+/// Positions a kind sweeps over.
+fn sweep_for(kind: usize, w: &World3D, rng: &mut StdRng) -> Vec<Position> {
+    let mut v = w
+        .iter_block()
+        .into_iter()
+        .filter(|(_, b)| match kind {
+            2 | 3 => matches!(
+                b.kind,
+                BlockKind::Redstone { .. } | BlockKind::Repeater { .. }
+            ),
+            6 => matches!(b.kind, BlockKind::Redstone { .. }),
+            _ => true,
+        })
+        .map(|(p, _)| p)
+        .collect::<Vec<_>>();
+    v.shuffle(rng);
+    v
+}
+
+fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
+    let started = Instant::now();
+    let start_blocks = c0.world.iter_block().len();
+    let mut cur = c0.clone();
+    let mut t_offset = 0.0;
+    let curve_path = dir.join("curve.jsonl");
+    if o.resume && curve_path.is_file() {
+        if dir.join("best.nbt").is_file() {
+            let back = load_nbt(&dir.join("best.nbt"))?;
+            let mut fresh = World3D::new(c0.world.size);
+            for (p, b) in back.iter_block() {
+                fresh[p] = b;
+            }
+            cur.world = fresh;
+            read_interface(&mut cur, &dir.join("best.interface.json"))?;
+        }
+        // The clock continues from the previous chunk's end (its summary),
+        // else from the last curve line.
+        let previous: Option<serde_json::Value> = std::fs::read(dir.join("summary.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok());
+        if let Some(t) = previous.as_ref().and_then(|v| v["t_end"].as_f64()) {
+            t_offset = t;
+        } else if let Ok(text) = std::fs::read_to_string(&curve_path) {
+            if let Some(last) = text.lines().filter(|l| !l.is_empty()).last() {
+                let v: serde_json::Value = serde_json::from_str(last)?;
+                t_offset = v["t"].as_f64().unwrap_or(0.0);
+            }
+        }
+        let (_, back) = roundtrip(&cur.world)?;
+        if let Err(f) = cur.full(&back) {
+            eyre::bail!("{}: resumed layout fails its protocol: {f:?}", cur.name);
+        }
+        append(
+            &curve_path,
+            &json!({"t": t_offset, "blocks": cur.world.iter_block().len(),
+                    "box": bbox(&cur.world), "move": "resume", "gain": 0}),
+        )?;
+    } else {
+        // Start state: the stored layout must pass the full protocol after an
+        // NBT roundtrip, or there is nothing to preserve.
+        let (_, back) = roundtrip(&cur.world)?;
+        if let Err(f) = cur.full(&back) {
+            eyre::bail!("{}: stored layout fails its own protocol: {f:?}", cur.name);
+        }
+        std::fs::write(&curve_path, "")?;
+        append(
+            &curve_path,
+            &json!({"t": 0.0, "blocks": start_blocks, "box": bbox(&cur.world), "move": "start",
+                    "gain": 0, "verify_ms": 0}),
+        )?;
+    }
+    let mut rng = StdRng::seed_from_u64(o.seed ^ fxhash(&cur.name) ^ (t_offset as u64));
+    let mut hints = Hints {
+        order: (0..cur.cases.len()).collect(),
+        killers: Vec::new(),
+    };
+    let kinds = MOVE_KINDS.len();
+    let mut stats = vec![Stat::default(); kinds];
+    let mut blocks = cur.world.iter_block().len();
+    let mut curve = vec![(t_offset, blocks)];
+    let mut sweeps: Vec<(Vec<Position>, usize)> = vec![(Vec::new(), 0); kinds];
+    let mut dry = vec![false; kinds];
+    let mut produced_in_sweep = vec![0usize; kinds];
+    let mut slices: Vec<(Cut, usize)> = Vec::new();
+    let mut slices_fresh = true;
+    let mut retry: Vec<Move> = Vec::new();
+    let mut tabu: HashSet<Vec<(usize, usize, usize, String)>> = HashSet::new();
+    let mut version = 0u64;
+    let mut last_beat = Instant::now();
+    let batch = (o.threads * 4).max(8);
+    let mut protected = cur.protected();
+    let mut allowed_unsupported = unsupported_set(&cur.world);
+    let mut stuck_since: Option<f64> = None;
+    let keep_acyclic = grid_of(&cur.world).is_some_and(|g| g.stages().is_some());
+    while started.elapsed().as_secs_f64() < o.secs {
+        // Pick a kind: gain per CPU second with an exploration floor; kinds
+        // whose whole neighbourhood produced nothing new are dry until the
+        // next acceptance.
+        if slices_fresh {
+            slices = slice_candidates(&cur, &protected);
+            slices.shuffle(&mut rng);
+            slices_fresh = false;
+        }
+        let avail = (0..kinds)
+            .filter(|&k| !dry[k] && (k != 7 || !slices.is_empty()))
+            .collect::<Vec<_>>();
+        if avail.is_empty() {
+            // Every neighbourhood is exhausted around the incumbent.
+            if stuck_since.is_none() {
+                stuck_since = Some(t_offset + started.elapsed().as_secs_f64());
+                append(
+                    &curve_path,
+                    &json!({"t": stuck_since, "blocks": blocks, "box": bbox(&cur.world),
+                            "move": "exhausted", "gain": 0}),
+                )?;
+            }
+            // Randomised kinds (window triples, reroute spans, steiner radii)
+            // can still produce new candidates: reopen them.
+            for k in [3, 4, 6] {
+                dry[k] = false;
+                sweeps[k].1 = sweeps[k].0.len();
+            }
+            tabu.retain(|_| rng.gen_bool(0.5));
+            continue;
+        }
+        let weight = |k: usize| {
+            let s = &stats[k];
+            (s.blocks_removed.max(0) as f64 + 1.0) / (s.secs + 5.0) + 0.02
+        };
+        let total = avail.iter().map(|&k| weight(k)).sum::<f64>();
+        let mut pick = rng.gen_range(0.0..total);
+        let mut kind = avail[0];
+        for &k in &avail {
+            pick -= weight(k);
+            if pick <= 0.0 {
+                kind = k;
+                break;
+            }
+        }
+        let ctx = Ctx {
+            w: &cur.world,
+            protected: &protected,
+            base_unsupported: &allowed_unsupported,
+        };
+        let mut cands: Vec<Move> = std::mem::take(&mut retry)
+            .into_iter()
+            .filter(|m| m.slice.is_none() && m.fresh_on(&cur.world))
+            .collect();
+        let mut fresh_count = 0usize;
+        if kind == 7 {
+            while cands.len() < batch {
+                let Some((cut, count)) = slices.pop() else {
+                    break;
+                };
+                let m = Move {
+                    kind: 7,
+                    edits: Vec::new(),
+                    before: Vec::new(),
+                    slice: Some((cut, version)),
+                    slice_gain: count as isize,
+                };
+                if !tabu.contains(&m.key()) {
+                    cands.push(m);
+                    fresh_count += 1;
+                }
+            }
+            if slices.is_empty() {
+                dry[7] = true;
+            }
+        } else {
+            let mut scanned = 0usize;
+            while cands.len() < batch && scanned < batch * 8 {
+                let (list, cursor) = &mut sweeps[kind];
+                if *cursor >= list.len() {
+                    if !list.is_empty() && produced_in_sweep[kind] == 0 {
+                        dry[kind] = true;
+                    }
+                    *list = sweep_for(kind, &cur.world, &mut rng);
+                    *cursor = 0;
+                    produced_in_sweep[kind] = 0;
+                    if list.is_empty() || dry[kind] {
+                        dry[kind] = true;
+                        break;
+                    }
+                }
+                let p = list[*cursor];
+                *cursor += 1;
+                scanned += 1;
+                if at(&cur.world, p).kind.is_air() {
+                    continue;
+                }
+                let mut ms: Vec<Move> = match kind {
+                    0 => ctx.remove(p).into_iter().collect(),
+                    1 => ctx.cascade(p).into_iter().collect(),
+                    2 => {
+                        let dir = [
+                            Direction::East,
+                            Direction::West,
+                            Direction::North,
+                            Direction::South,
+                        ][rng.gen_range(0..4)];
+                        let len = rng.gen_range(2..=8);
+                        ctx.run(p, dir, len, rng.gen_bool(0.5))
+                            .into_iter()
+                            .collect()
+                    }
+                    3 => (0..3).filter_map(|_| ctx.reroute(p, &mut rng)).collect(),
+                    4 | 5 => {
+                        let side = if rng.gen_bool(0.5) { 3 } else { 4 };
+                        let mut v = ctx
+                            .window(p, side, &mut rng)
+                            .into_iter()
+                            .filter(|m| m.kind == kind)
+                            .collect::<Vec<_>>();
+                        v.shuffle(&mut rng);
+                        v.truncate(batch);
+                        v
+                    }
+                    6 => ctx.steiner(p, rng.gen_range(2..=4)).into_iter().collect(),
+                    _ => Vec::new(),
+                };
+                ms.retain(|m| m.gain() > 0 && !tabu.contains(&m.key()));
+                produced_in_sweep[kind] += ms.len();
+                fresh_count += ms.len();
+                cands.extend(ms);
+            }
+        }
+        if cands.is_empty() {
+            continue;
+        }
+        let _ = fresh_count;
+        // Parallel filter.
+        let hints_ref = &hints;
+        let cur_ref = &cur;
+        let allowed_ref = &allowed_unsupported;
+        let results = cands
+            .par_iter()
+            .map(|m| {
+                let t0 = Instant::now();
+                let verdict = (|| {
+                    if let Some((cut, _)) = m.slice {
+                        let next = slice_circuit(cur_ref, &cut)?;
+                        let before = allowed_ref
+                            .iter()
+                            .filter_map(|p| shifted(*p, &cut))
+                            .collect::<HashSet<_>>();
+                        if !unsupported_set(&next.world).is_subset(&before) {
+                            return None;
+                        }
+                        Some(filter(&next, &World::from(&next.world), hints_ref))
+                    } else {
+                        let after = m.apply(&cur_ref.world);
+                        if !ctx.supported(m, &after) {
+                            return None;
+                        }
+                        Some(filter(cur_ref, &World::from(&after), hints_ref))
+                    }
+                })();
+                (verdict, t0.elapsed().as_secs_f64())
+            })
+            .collect::<Vec<_>>();
+        let mut passing = Vec::new();
+        for (m, (r, secs)) in cands.iter().zip(results) {
+            let s = &mut stats[m.kind];
+            s.tried += 1;
+            s.secs += secs;
+            match r {
+                Some(Ok(())) => {
+                    s.passed_filter += 1;
+                    passing.push(m.clone());
+                }
+                Some(Err(Fail::Static(k))) => {
+                    hints.bump(k);
+                    tabu.insert(m.key());
+                }
+                _ => {
+                    tabu.insert(m.key());
+                }
+            }
+        }
+        // Full checks, best gain first, one at a time on the live incumbent.
+        passing.sort_by_key(|m| -m.gain());
+        let mut accepted_any = false;
+        for m in passing {
+            if accepted_any {
+                // The incumbent changed: refilter on it next round.
+                if m.slice.is_none() && retry.len() < 64 {
+                    retry.push(m);
+                }
+                continue;
+            }
+            let t0 = Instant::now();
+            let next = match m.slice {
+                Some((cut, _)) => match slice_circuit(&cur, &cut) {
+                    Some(n) => n,
+                    None => continue,
+                },
+                None => {
+                    let mut n = cur.clone();
+                    n.world = m.apply(&cur.world);
+                    n
+                }
+            };
+            let old_box = volume(bbox(&cur.world));
+            let new_blocks = next.world.iter_block().len();
+            if !(new_blocks < blocks
+                || (new_blocks == blocks && volume(bbox(&next.world)) < old_box))
+            {
+                continue;
+            }
+            let (bytes, back) = roundtrip(&next.world)?;
+            // A gate-acyclic incumbent stays gate-acyclic (`Spec` keeps
+            // `GateAcyclic`); the simulator alone would not notice a latent ring.
+            let verdict = if keep_acyclic
+                && grid_of(&World3D::from(&back)).is_none_or(|g| g.stages().is_none())
+            {
+                Err(Fail::Settle)
+            } else {
+                next.full(&back)
+            };
+            stats[m.kind].secs += t0.elapsed().as_secs_f64();
+            match verdict {
+                Ok(()) => {
+                    // Incumbent = the re-read world at the canonical size.
+                    let mut w = World3D::new(c0.world.size);
+                    for (p, b) in &back.blocks {
+                        w[*p] = *b;
+                    }
+                    let gain = blocks as isize - w.iter_block().len() as isize;
+                    cur = next;
+                    cur.world = w;
+                    blocks = cur.world.iter_block().len();
+                    version += 1;
+                    protected = cur.protected();
+                    allowed_unsupported = unsupported_set(&cur.world);
+                    let s = &mut stats[m.kind];
+                    s.accepted += 1;
+                    s.blocks_removed += gain;
+                    accepted_any = true;
+                    let t = t_offset + started.elapsed().as_secs_f64();
+                    curve.push((t, blocks));
+                    std::fs::write(dir.join(format!("step-{blocks:05}.nbt")), &bytes)?;
+                    std::fs::write(dir.join("best.nbt"), &bytes)?;
+                    std::fs::write(
+                        dir.join("best.interface.json"),
+                        serde_json::to_vec_pretty(&interface_json(&cur))?,
+                    )?;
+                    std::fs::write(
+                        dir.join("best.outputs.json"),
+                        serde_json::to_vec_pretty(&outputs_json(&cur))?,
+                    )?;
+                    append(
+                        &curve_path,
+                        &json!({"t": t, "blocks": blocks, "box": bbox(&cur.world),
+                                "move": MOVE_KINDS[m.kind], "gain": gain,
+                                "edits": m.edits.len(), "cut": m.slice.map(|(c, _)| format!("{c:?}")),
+                                "verify_ms": t0.elapsed().as_millis() as u64}),
+                    )?;
+                }
+                Err(f) => {
+                    stats[m.kind].full_fail += 1;
+                    tabu.insert(m.key());
+                    match f {
+                        Fail::Static(k) => hints.bump(k),
+                        Fail::Transition(a, b) => {
+                            if !hints.killers.contains(&(a, b)) {
+                                hints.killers.insert(0, (a, b));
+                                hints.killers.truncate(12);
+                            }
+                        }
+                        Fail::Settle => {}
+                    }
+                }
+            }
+        }
+        if accepted_any {
+            stuck_since = None;
+            dry = vec![false; kinds];
+            slices_fresh = true;
+            // A slice shifts coordinates: restart every sweep.
+            for s in sweeps.iter_mut() {
+                s.1 = s.0.len();
+            }
+            produced_in_sweep = vec![1; kinds];
+            if tabu.len() > 200_000 {
+                tabu.clear();
+            }
+        }
+        if last_beat.elapsed().as_secs_f64() > 60.0 {
+            last_beat = Instant::now();
+            let mut line = format!(
+                "[{}] t={:.0}s blocks={} box={:?}",
+                cur.name,
+                t_offset + started.elapsed().as_secs_f64(),
+                blocks,
+                bbox(&cur.world)
+            );
+            for (k, s) in stats.iter().enumerate() {
+                let _ = write!(
+                    line,
+                    " {}={}/{}/{}{}",
+                    MOVE_KINDS[k],
+                    s.accepted,
+                    s.passed_filter,
+                    s.tried,
+                    if dry[k] { "d" } else { "" }
+                );
+            }
+            println!("{line}");
+        }
+    }
+    let t_end = t_offset + started.elapsed().as_secs_f64();
+    let histogram = |w: &World3D| {
+        let mut h = BTreeMap::new();
+        for (_, b) in w.iter_block() {
+            *h.entry(b.kind.name()).or_insert(0usize) += 1;
+        }
+        h
+    };
+    let summary = json!({
+        "kinds_start": histogram(&c0.world), "kinds_best": histogram(&cur.world),
+        "circuit": cur.name, "source": cur.source, "protocol": cur.protocol,
+        "start_blocks": start_blocks, "start_box": bbox(&c0.world),
+        "best_blocks": blocks, "best_box": bbox(&cur.world), "t_end": t_end,
+        "t_offset": t_offset, "exhausted_at": stuck_since,
+        "threads": o.threads, "seed": o.seed, "keeps_gate_acyclic": keep_acyclic,
+        "moves": stats.iter().enumerate().map(|(k, s)| json!({
+            "move": MOVE_KINDS[k], "tried": s.tried, "passed_filter": s.passed_filter,
+            "full_fail": s.full_fail, "accepted": s.accepted, "blocks_removed": s.blocks_removed,
+            "cpu_secs": s.secs,
+        })).collect::<Vec<_>>(),
+        "killers": hints.killers.len(),
+    });
+    std::fs::write(
+        dir.join(format!("summary-{:.0}.json", t_end)),
+        serde_json::to_vec_pretty(&summary)?,
+    )?;
+    std::fs::write(
+        dir.join("summary.json"),
+        serde_json::to_vec_pretty(&summary)?,
+    )?;
+    append(
+        &curve_path,
+        &json!({"t": t_end, "blocks": blocks, "box": bbox(&cur.world), "move": "end", "gain": 0}),
+    )?;
+    Ok(Outcome {
+        start: start_blocks,
+        best: blocks,
+        best_box: bbox(&cur.world),
+        stats,
+        curve,
+    })
+}
+
+fn append(path: &Path, v: &serde_json::Value) -> eyre::Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
+    writeln!(f, "{v}")?;
+    Ok(())
+}
+
+fn fxhash(s: &str) -> u64 {
+    s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x100_0000_01b3)
+    })
+}
+
+/// Independent re-verification of a saved NBT with the circuit's protocol.
+pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json::Value> {
+    let t0 = Instant::now();
+    let bytes = std::fs::read(path)?;
+    let world = NBTRoot::from_nbt_bytes(&bytes)?.to_world();
+    let w3 = World3D::from(&world);
+    // The stored layout's own exceptions to the support rule, before any
+    // slice moved the interface.
+    let base = c.base_unsupported();
+    let mut c = c.clone();
+    let iface = path.with_extension("interface.json");
+    if iface.is_file() {
+        read_interface(&mut c, &iface)?;
+    }
+    let c = &c;
+    // Slices shift positions, so compare counts: the search never adds an
+    // unsupported block (each accepted step keeps the set within the shifted
+    // previous one).
+    let unsupported_now = unsupported_set(&w3).len();
+    let new_unsupported = unsupported_now.saturating_sub(base.len());
+    let verdict = c.full(&world);
+    Ok(json!({
+        "format": "redstone-compiler.real-lns-verification.v1",
+        "circuit": c.name,
+        "source": c.source,
+        "nbt": path.strip_prefix(root()).unwrap_or(path).display().to_string(),
+        "nbt_fnv1a64": format!("{:016x}", fxhash_bytes(&bytes)),
+        "blocks": world.blocks.len(),
+        "box": bbox(&w3),
+        "protocol": c.protocol,
+        "inputs": c.input_names, "outputs": c.outputs.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
+        "static_cases": c.cases.len(),
+        "transitions": format!("{:?}", c.transitions),
+        "transition_checks": match c.transitions {
+            Transitions::Walk => c.cases.len(),
+            _ => c.cases.len() * c.cases.len(),
+        },
+        "nbt_roundtrip": true,
+        "unsupported_blocks": unsupported_now,
+        "unsupported_blocks_in_source": base.len(),
+        "new_unsupported_blocks": new_unsupported,
+        "spec_facts": spec_facts(&w3),
+        "passed": verdict.is_ok() && new_unsupported == 0,
+        "failure": verdict.err().map(|f| format!("{f:?}")),
+        "verification_ms": t0.elapsed().as_millis() as u64,
+    }))
+}
+
+fn fxhash_bytes(b: &[u8]) -> u64 {
+    b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, x| {
+        (h ^ *x as u64).wrapping_mul(0x100_0000_01b3)
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Tests and runners
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env_list(key: &str, default: &str) -> Vec<String> {
+        std::env::var(key)
+            .unwrap_or_else(|_| default.into())
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn env_num<T: std::str::FromStr>(key: &str, default: T) -> T {
+        std::env::var(key)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    }
+
+    /// Every protocol accepts its stored layout and rejects a broken one.
+    #[test]
+    fn real_lns_protocol_smoke() -> eyre::Result<()> {
+        let c = circuit("fa13x9")?;
+        let (_, back) = roundtrip(&c.world)?;
+        assert_eq!(c.full(&back), Ok(()));
+        // Removing an output's torch breaks it.
+        let mut broken = c.world.clone();
+        let (_, out) = c.outputs[0].clone();
+        broken[out] = Block::default();
+        assert!(c.full(&World::from(&broken)).is_err());
+        let ctx_protected = c.protected();
+        assert!(ctx_protected.len() >= c.inputs.len() + c.outputs.len());
+        // The stage check sees a latch's ring and none in the adder.
+        let latch = load_nbt(&root().join("test/rs-latch-exact-2x3x3.nbt"))?;
+        assert_eq!(spec_facts(&latch).gate_acyclic, Some(false));
+        assert_eq!(spec_facts(&c.world).gate_acyclic, Some(true));
+        // A cut deletes exactly the blocks it counts and keeps the interface.
+        let base = circuit("fa-baseline")?;
+        let cuts = slice_candidates(&base, &base.protected());
+        assert!(cuts.iter().any(|(c, _)| c.band.is_none()));
+        assert!(cuts.iter().any(|(c, _)| c.band.is_some()));
+        for (cut, count) in &cuts {
+            let next = slice_circuit(&base, cut).expect("interface survives");
+            assert_eq!(
+                next.world.iter_block().len() + count,
+                base.world.iter_block().len(),
+                "{cut:?}"
+            );
+            for (_, p) in &next.outputs {
+                assert!(!at(&next.world, *p).kind.is_air());
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "loads and fully verifies every real circuit; RL_CIRCUITS"]
+    fn real_lns_probe() -> eyre::Result<()> {
+        let names = env_list(
+            "RL_CIRCUITS",
+            "fa13x9,fa-baseline,fa-right,adder2,adder8,dec-native,dec-matrix",
+        );
+        for name in names {
+            let c = circuit(&name)?;
+            let t0 = Instant::now();
+            let (_, back) = roundtrip(&c.world)?;
+            let verdict = c.full(&back);
+            let full_ms = t0.elapsed().as_millis();
+            let world = World::from(&c.world);
+            let torches = torch_positions(&world);
+            let t1 = Instant::now();
+            let ok1 = c.static_case(&world, 0, &torches);
+            let static_ms = t1.elapsed().as_secs_f64() * 1e3;
+            let unsupported = c.base_unsupported().len();
+            let mut kinds = BTreeMap::new();
+            for (_, b) in c.world.iter_block() {
+                *kinds.entry(b.kind.name()).or_insert(0usize) += 1;
+            }
+            println!(
+                "{name}: blocks={} size={:?} box={:?} cases={} {:?} full={verdict:?} in {full_ms} ms; \
+                 one static {ok1} {static_ms:.2} ms; base unsupported={unsupported}; {kinds:?}",
+                c.world.iter_block().len(),
+                c.world.size,
+                bbox(&c.world),
+                c.cases.len(),
+                c.transitions,
+            );
+        }
+        Ok(())
+    }
+
+    /// `RL_CIRCUITS=a,b RL_SECS=600 RL_TAG=t RL_THREADS=4 [RL_RESUME=1]`.
+    /// Circuits run concurrently, each on its own pool of `RL_THREADS`.
+    #[test]
+    #[ignore = "anytime LNS on real layouts; gated by RL_SECS"]
+    fn real_lns_run() -> eyre::Result<()> {
+        let secs: f64 = env_num("RL_SECS", 0.0);
+        if secs <= 0.0 {
+            return Ok(());
+        }
+        let names = env_list("RL_CIRCUITS", "fa13x9,adder2,adder8,dec-native");
+        let opts = RunOptions {
+            secs,
+            threads: env_num("RL_THREADS", 4usize),
+            seed: env_num("RL_SEED", 1u64),
+            tag: std::env::var("RL_TAG").unwrap_or_else(|_| "run".into()),
+            resume: std::env::var("RL_RESUME").is_ok_and(|v| v == "1"),
+        };
+        // `name` or `name:threads`.
+        let results = std::thread::scope(|s| {
+            let handles = names
+                .iter()
+                .map(|item| {
+                    let opts = &opts;
+                    s.spawn(move || -> eyre::Result<(String, Outcome)> {
+                        let (n, threads) = match item.split_once(':') {
+                            Some((n, t)) => (n.to_owned(), t.parse()?),
+                            None => (item.clone(), opts.threads),
+                        };
+                        let c = circuit(&n)?;
+                        let o = RunOptions {
+                            secs: opts.secs,
+                            threads,
+                            seed: opts.seed,
+                            tag: opts.tag.clone(),
+                            resume: opts.resume,
+                        };
+                        Ok((n, run(&c, &o)?))
+                    })
+                })
+                .collect::<Vec<_>>();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        for r in results {
+            let (name, o) = r?;
+            let at = |t: f64| {
+                o.curve
+                    .iter()
+                    .filter(|(x, _)| *x <= t)
+                    .map(|(_, b)| *b)
+                    .min()
+                    .unwrap_or(o.start)
+            };
+            println!(
+                "{name}: start {} -> best {} box {:?}; @60s {} @600s {} @3600s {}",
+                o.start,
+                o.best,
+                o.best_box,
+                at(60.0),
+                at(600.0),
+                at(3600.0)
+            );
+            for (k, s) in o.stats.iter().enumerate() {
+                println!(
+                    "   {:<10} tried {:>7} filter-pass {:>5} full-fail {:>4} accepted {:>4} removed {:>5} cpu {:.0}s",
+                    MOVE_KINDS[k], s.tried, s.passed_filter, s.full_fail, s.accepted,
+                    s.blocks_removed, s.secs
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// `RL_SPEC=circuit[:path],...`: `Spec` membership facts of the stored
+    /// layout or a saved one (with its `.interface.json`), and the lever-mount
+    /// repair when levers hang on non-solid blocks; writes the repaired layout
+    /// next to `path` as `<stem>-mounted.nbt` with its verification.
+    #[test]
+    #[ignore = "Spec facts and lever mounts; RL_SPEC"]
+    fn real_lns_spec() -> eyre::Result<()> {
+        let mut rows = Vec::new();
+        for item in env_list("RL_SPEC", "") {
+            let (name, path) = match item.split_once(':') {
+                Some((n, p)) => (n.to_owned(), Some(root().join(p))),
+                None => (item.clone(), None),
+            };
+            let mut c = circuit(&name)?;
+            if let Some(path) = &path {
+                let back = load_nbt(path)?;
+                let mut w = World3D::new(c.world.size);
+                for (p, b) in back.iter_block() {
+                    w[p] = b;
+                }
+                c.world = w;
+                let iface = path.with_extension("interface.json");
+                if iface.is_file() {
+                    read_interface(&mut c, &iface)?;
+                }
+            }
+            let facts = spec_facts(&c.world);
+            let mut row = json!({"circuit": name, "nbt": path.as_ref().map(|p| p.display().to_string())
+                .unwrap_or_else(|| c.source.clone()), "facts": facts});
+            if facts.unmounted_levers > 0 {
+                match mount_levers(&c)? {
+                    Some((m, added)) => {
+                        let mf = spec_facts(&m.world);
+                        row["mounted"] = json!({"added": added, "facts": mf});
+                        if let Some(path) = &path {
+                            let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+                            let out = path.with_file_name(format!("{stem}-mounted.nbt"));
+                            let (bytes, _) = roundtrip(&m.world)?;
+                            std::fs::write(&out, bytes)?;
+                            std::fs::write(
+                                out.with_extension("interface.json"),
+                                serde_json::to_vec_pretty(&interface_json(&m))?,
+                            )?;
+                            std::fs::write(
+                                out.with_extension("outputs.json"),
+                                serde_json::to_vec_pretty(&outputs_json(&m))?,
+                            )?;
+                            let v = verify_saved(&c, &out)?;
+                            std::fs::write(
+                                out.with_extension("verification.json"),
+                                serde_json::to_vec_pretty(&v)?,
+                            )?;
+                            row["mounted"]["nbt"] = json!(out.display().to_string());
+                            row["mounted"]["verified"] = v["passed"].clone();
+                        }
+                    }
+                    None => row["mounted"] = json!(null),
+                }
+            }
+            println!("{row}");
+            rows.push(row);
+        }
+        let out = root().join("target/real-lns/spec.jsonl");
+        std::fs::create_dir_all(out.parent().unwrap())?;
+        for r in rows {
+            append(&out, &r)?;
+        }
+        Ok(())
+    }
+
+    /// `RL_VERIFY=circuit:path[,circuit:path]`: independent re-verification of
+    /// saved NBTs; writes `<path>.verification.json`.
+    #[test]
+    #[ignore = "re-verifies saved NBTs; RL_VERIFY"]
+    fn real_lns_verify() -> eyre::Result<()> {
+        for item in env_list("RL_VERIFY", "") {
+            let (name, path) = item.split_once(':').unwrap();
+            let c = circuit(name)?;
+            let path = root().join(path);
+            let v = verify_saved(&c, &path)?;
+            println!("{}", serde_json::to_string_pretty(&v)?);
+            std::fs::write(
+                path.with_extension("verification.json"),
+                serde_json::to_vec_pretty(&v)?,
+            )?;
+            assert_eq!(v["passed"], json!(true));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod reroute_diag {
+    use super::*;
+
+    #[test]
+    #[ignore = "diagnostic"]
+    fn real_lns_reroute_diag() -> eyre::Result<()> {
+        for name in ["fa-baseline", "adder2", "dec-matrix", "adder8"] {
+            let c = circuit(name)?;
+            let protected = c.protected();
+            let base = c.base_unsupported();
+            let ctx = Ctx {
+                w: &c.world,
+                protected: &protected,
+                base_unsupported: &base,
+            };
+            let mut rng = StdRng::seed_from_u64(1);
+            let (mut dust, mut deg, mut lens, mut found) = (0, [0usize; 7], Vec::new(), 0);
+            let (mut st, mut st_gain) = (0usize, 0isize);
+            for (p, b) in c.world.iter_block() {
+                if !matches!(b.kind, BlockKind::Redstone { .. }) {
+                    continue;
+                }
+                dust += 1;
+                let d = p
+                    .cardinal()
+                    .into_iter()
+                    .filter(|r| in_bounds(&c.world, *r) && ctx.is_wire(*r))
+                    .count();
+                deg[d] += 1;
+                let path = ctx.wire_path(p);
+                lens.push(path.len());
+                for _ in 0..4 {
+                    if ctx.reroute(p, &mut rng).is_some() {
+                        found += 1;
+                    }
+                }
+                for r in 2..=4 {
+                    if let Some(m) = ctx.steiner(p, r) {
+                        st += 1;
+                        st_gain += m.gain();
+                    }
+                }
+            }
+            lens.sort();
+            let stairs = c
+                .world
+                .iter_block()
+                .into_iter()
+                .filter(|(p, b)| {
+                    matches!(b.kind, BlockKind::Redstone { .. })
+                        && [p.up()]
+                            .into_iter()
+                            .chain(p.down())
+                            .flat_map(|q| q.cardinal())
+                            .any(|r| {
+                                in_bounds(&c.world, r)
+                                    && matches!(at(&c.world, r).kind, BlockKind::Redstone { .. })
+                            })
+                })
+                .count();
+            println!("{name}: dust {dust} same-plane degree {deg:?} path len median {} max {} reroute found {found} steiner {st} (gain sum {st_gain}) dust-with-stair-neighbour {stairs}", lens[lens.len()/2], lens.last().unwrap());
+        }
+        Ok(())
+    }
+}
