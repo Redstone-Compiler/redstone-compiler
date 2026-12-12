@@ -1,0 +1,95 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "digit_0",
+      "position": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "digit_1",
+      "position": [
+        0,
+        8,
+        1
+      ]
+    },
+    {
+      "name": "digit_2",
+      "position": [
+        0,
+        16,
+        1
+      ]
+    },
+    {
+      "name": "digit_3",
+      "position": [
+        0,
+        24,
+        1
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "seg_0",
+      "position": [
+        52,
+        32,
+        4
+      ]
+    },
+    {
+      "name": "seg_1",
+      "position": [
+        52,
+        36,
+        4
+      ]
+    },
+    {
+      "name": "seg_2",
+      "position": [
+        52,
+        40,
+        4
+      ]
+    },
+    {
+      "name": "seg_3",
+      "position": [
+        52,
+        44,
+        4
+      ]
+    },
+    {
+      "name": "seg_4",
+      "position": [
+        52,
+        48,
+        4
+      ]
+    },
+    {
+      "name": "seg_5",
+      "position": [
+        52,
+        52,
+        4
+      ]
+    },
+    {
+      "name": "seg_6",
+      "position": [
+        52,
+        56,
+        4
+      ]
+    }
+  ]
+}

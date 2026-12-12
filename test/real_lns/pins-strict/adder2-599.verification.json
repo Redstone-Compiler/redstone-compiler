@@ -1,0 +1,73 @@
+{
+  "blocks": 599,
+  "box": [
+    73,
+    10,
+    9
+  ],
+  "circuit": "adder2",
+  "contract": {
+    "faces": true,
+    "groups": true,
+    "input_shift": [
+      0,
+      0,
+      0
+    ],
+    "levers_now": [
+      4,
+      2
+    ],
+    "levers_start": [
+      4,
+      2
+    ],
+    "output_shift": [
+      0,
+      0,
+      0
+    ],
+    "phi_levers": true,
+    "strict": true,
+    "violations": []
+  },
+  "contract_fixed": true,
+  "contract_start": "test/alu_display/nbt/alu-display-adder2-verified-73x10x9.nbt",
+  "exhaustive_static": {
+    "first_failure": null,
+    "passed": true,
+    "static_cases": 16
+  },
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "inputs": [
+    "a_0",
+    "a_1",
+    "b_0",
+    "b_1"
+  ],
+  "nbt": "test/real_lns/pins-strict/adder2-599.nbt",
+  "nbt_fnv1a64": "6aea444dac32db57",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "sum_0",
+    "sum_1",
+    "sum_2"
+  ],
+  "passed": true,
+  "protocol": "adder_nbt verify (2 bit): 16 fresh static cases + all 256 ordered transitions (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "source": "test/alu_display/nbt/alu-display-adder2-verified-73x10x9.nbt",
+  "spec_facts": {
+    "blocks": 599,
+    "gate_acyclic": true,
+    "unmounted_levers": 4,
+    "unsupported_signal": 0
+  },
+  "static_cases": 16,
+  "transition_checks": 256,
+  "transitions": "PairsContinuous",
+  "unsupported_blocks": 4,
+  "unsupported_blocks_in_source": 4,
+  "verification_ms": 122
+}

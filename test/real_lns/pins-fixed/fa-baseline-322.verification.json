@@ -1,0 +1,67 @@
+{
+  "blocks": 322,
+  "box": [
+    37,
+    19,
+    4
+  ],
+  "circuit": "fa-baseline",
+  "contract": {
+    "faces": true,
+    "groups": true,
+    "input_shift": [
+      0,
+      0,
+      0
+    ],
+    "levers_now": [
+      3,
+      1
+    ],
+    "levers_start": [
+      3,
+      1
+    ],
+    "output_shift": [
+      -10,
+      0,
+      0
+    ],
+    "phi_levers": true,
+    "strict": false,
+    "violations": []
+  },
+  "contract_fixed": true,
+  "contract_start": "test/full-adder-baseline.nbt",
+  "exhaustive_static": null,
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "inputs": [
+    "a",
+    "b",
+    "cin"
+  ],
+  "nbt": "test/real_lns/pins-fixed/fa-baseline-322.nbt",
+  "nbt_fnv1a64": "51c8a01d5ffb0f53",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "cout",
+    "sum"
+  ],
+  "passed": true,
+  "protocol": "RCELL verify: every input row fresh + every ordered transition from a fresh settle (MANUAL_INPUT_IDLE_CYCLES idle), outputs and torch burnout after every drive; probes dropped",
+  "source": "test/full-adder-baseline.nbt",
+  "spec_facts": {
+    "blocks": 322,
+    "gate_acyclic": true,
+    "unmounted_levers": 0,
+    "unsupported_signal": 0
+  },
+  "static_cases": 8,
+  "transition_checks": 64,
+  "transitions": "PairsFresh",
+  "unsupported_blocks": 0,
+  "unsupported_blocks_in_source": 0,
+  "verification_ms": 9
+}

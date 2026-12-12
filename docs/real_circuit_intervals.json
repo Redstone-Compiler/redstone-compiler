@@ -1,0 +1,3222 @@
+{
+  "format": "redstone-compiler.spec-at-intervals.v2",
+  "theorem": "RedstoneFormal.Spec.Pinned.checkParallel_sound",
+  "lower": "SpecWireInst.wire (hpwl+), per fixture",
+  "upper": "checked block count, null on rejection",
+  "kinds": "histogram indexed by Search.kindIdx, including air",
+  "trust": [
+    "structure NBT and interface conversion",
+    "Lean JSON decoding and compiled execution",
+    "S0 semantics, no game timing claim"
+  ],
+  "rows": [
+    {
+      "key": "fa-exopt-62",
+      "circuit": "fa-exopt",
+      "source_contract": "free",
+      "instance": "faExopt",
+      "L": 14,
+      "variant": "original",
+      "nbt": "test/real_lns/fa-exopt-62.nbt",
+      "sha256": "d10b0eaf3657d2f55c08ea64218d2b89da08b9903c3eabb96ed66b4bcbf5f1d3",
+      "interface_sha256": "e71516529097b654f803e99b18266c1c63b8874eed9b974988fe76c3eeba1c95",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 62,
+      "kinds": [
+        181,
+        28,
+        9,
+        3,
+        3,
+        0,
+        7,
+        1,
+        0,
+        0,
+        7,
+        1,
+        1,
+        2,
+        0,
+        0,
+        0
+      ],
+      "blocks": 62,
+      "domain": 8,
+      "measurement": {
+        "wall_ms": 883.263,
+        "workers": 1,
+        "process_rss_bytes": 39878656
+      }
+    },
+    {
+      "key": "fa-ex13x7-109",
+      "circuit": "fa-ex13x7",
+      "source_contract": "free",
+      "instance": "faEx13x7",
+      "L": 20,
+      "variant": "original",
+      "nbt": "test/real_lns/fa-ex13x7-109.nbt",
+      "sha256": "8928b8b95f085d8f5a1e031b6bde63bfbe570d31659b15bb921bc3d365d01e86",
+      "interface_sha256": "2b90a971ec1855634b5bfea038d10def309ef307296ce9a2ea3d5852f1086cae",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 109,
+      "kinds": [
+        227,
+        55,
+        10,
+        8,
+        4,
+        3,
+        7,
+        0,
+        0,
+        0,
+        18,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "blocks": 109,
+      "domain": 8,
+      "measurement": {
+        "wall_ms": 23.875,
+        "workers": 1,
+        "process_rss_bytes": 39878656
+      }
+    },
+    {
+      "key": "fa-baseline-264",
+      "circuit": "fa-baseline",
+      "source_contract": "free",
+      "instance": "faBaseline_264",
+      "L": 40,
+      "variant": "original",
+      "nbt": "test/real_lns/fa-baseline-264.nbt",
+      "sha256": "cecc0ef08a9b851d14335eb00d24dfeb51eb1e31c59acc0e07a1360332468dbe",
+      "interface_sha256": "c9244d899c171775b98127177b515b64663abc1287141726eccfbdde760ebc11",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 264,
+      "kinds": [
+        5371,
+        132,
+        94,
+        0,
+        0,
+        9,
+        0,
+        0,
+        0,
+        11,
+        8,
+        7,
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      "blocks": 264,
+      "domain": 8,
+      "measurement": {
+        "wall_ms": 28.372,
+        "workers": 1,
+        "process_rss_bytes": 41107456
+      }
+    },
+    {
+      "key": "adder2-583",
+      "circuit": "adder2",
+      "source_contract": "free",
+      "instance": "adder2_583",
+      "L": 68,
+      "variant": "original",
+      "nbt": "test/real_lns/adder2-583.nbt",
+      "sha256": "1538ac86f109895555318e6c3695849d5ed4f421a27f48dc16b3247122739510",
+      "interface_sha256": "4f9ea8edaa2cf1193782c7678d04b792327cf75841138e04fc2f90a58de02563",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=4",
+      "U": null,
+      "kinds": [
+        7887,
+        288,
+        229,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        23,
+        11,
+        1,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 583,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 21.48,
+        "workers": 1,
+        "process_rss_bytes": 40550400
+      }
+    },
+    {
+      "key": "adder2-583",
+      "circuit": "adder2",
+      "source_contract": "free",
+      "instance": "adder2_583",
+      "L": 68,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/adder2-583.nbt",
+      "sha256": "cd4f54f6f4fdf7bd26f778aaa5d0b0ce92c779ed17410618adf6db6474bf6d75",
+      "interface_sha256": "4f9ea8edaa2cf1193782c7678d04b792327cf75841138e04fc2f90a58de02563",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            2,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            22,
+            4,
+            4
+          ],
+          "old": [
+            23,
+            4,
+            4
+          ],
+          "new": [
+            21,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            2,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            22,
+            6,
+            4
+          ],
+          "old": [
+            23,
+            6,
+            4
+          ],
+          "new": [
+            21,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 4,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 587,
+      "kinds": [
+        7883,
+        292,
+        229,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        23,
+        11,
+        1,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "blocks": 587,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 42.049,
+        "workers": 1,
+        "process_rss_bytes": 41713664
+      }
+    },
+    {
+      "key": "adder8-2791",
+      "circuit": "adder8",
+      "source_contract": "free",
+      "instance": "adder8_2791",
+      "L": 174,
+      "variant": "original",
+      "nbt": "test/real_lns/adder8-2791.nbt",
+      "sha256": "cd3faace017620860ccd51f37e5c18bd7b71a0a961e75233e22e8dad9fa9f6f2",
+      "interface_sha256": "f76b3aa45e2a7552d585d42a137c0052be3b063c69be5145a89632b43023acd9",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=16",
+      "U": null,
+      "kinds": [
+        60239,
+        1382,
+        1088,
+        0,
+        15,
+        60,
+        45,
+        0,
+        8,
+        88,
+        69,
+        20,
+        0,
+        16,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2791,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 27.34,
+        "workers": 10,
+        "process_rss_bytes": 46497792
+      }
+    },
+    {
+      "key": "adder8-2791",
+      "circuit": "adder8",
+      "source_contract": "free",
+      "instance": "adder8_2791",
+      "L": 174,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/adder8-2791.nbt",
+      "sha256": "adb11a62b4d3009c92b0aa3cfab65407aa071651d0e7b255cd25072749a6795c",
+      "interface_sha256": "f76b3aa45e2a7552d585d42a137c0052be3b063c69be5145a89632b43023acd9",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            2,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            2,
+            7,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            2,
+            15,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            2,
+            17,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            15,
+            33,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            15,
+            35,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            58,
+            4
+          ],
+          "old": [
+            4,
+            58,
+            4
+          ],
+          "new": [
+            2,
+            58,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            60,
+            4
+          ],
+          "old": [
+            4,
+            60,
+            4
+          ],
+          "new": [
+            2,
+            60,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            15,
+            76,
+            4
+          ],
+          "old": [
+            16,
+            76,
+            4
+          ],
+          "new": [
+            14,
+            76,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            15,
+            78,
+            4
+          ],
+          "old": [
+            16,
+            78,
+            4
+          ],
+          "new": [
+            14,
+            78,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            4,
+            98,
+            4
+          ],
+          "old": [
+            5,
+            98,
+            4
+          ],
+          "new": [
+            3,
+            98,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            4,
+            100,
+            4
+          ],
+          "old": [
+            5,
+            100,
+            4
+          ],
+          "new": [
+            3,
+            100,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            116,
+            4
+          ],
+          "old": [
+            17,
+            116,
+            4
+          ],
+          "new": [
+            15,
+            116,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            118,
+            4
+          ],
+          "old": [
+            17,
+            118,
+            4
+          ],
+          "new": [
+            15,
+            118,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            4,
+            141,
+            4
+          ],
+          "old": [
+            5,
+            141,
+            4
+          ],
+          "new": [
+            3,
+            141,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            4,
+            143,
+            4
+          ],
+          "old": [
+            5,
+            143,
+            4
+          ],
+          "new": [
+            3,
+            143,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 16,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2807,
+      "kinds": [
+        60223,
+        1398,
+        1088,
+        0,
+        15,
+        60,
+        45,
+        0,
+        8,
+        88,
+        69,
+        20,
+        0,
+        0,
+        16,
+        0,
+        0
+      ],
+      "blocks": 2807,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 9535.31,
+        "workers": 10,
+        "process_rss_bytes": 107380736,
+        "hint_ns": 20554,
+        "row_ns": 1179264,
+        "sample": 64
+      }
+    },
+    {
+      "key": "dec-native-350",
+      "circuit": "dec-native",
+      "source_contract": "free",
+      "instance": "decNative",
+      "L": 21,
+      "variant": "original",
+      "nbt": "test/real_lns/dec-native-350.nbt",
+      "sha256": "7327a6f9b667873f96e4a62f6182c06d484a59718cde184bf2ea7f2fc651e17b",
+      "interface_sha256": "ce0df7677b29c285efa878ac3e82c4e0756a174927a6fc7cadb8d33fc9460f61",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 350,
+      "kinds": [
+        3412,
+        174,
+        79,
+        4,
+        11,
+        8,
+        15,
+        8,
+        7,
+        13,
+        14,
+        13,
+        2,
+        0,
+        1,
+        1,
+        0
+      ],
+      "blocks": 350,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 30.523,
+        "workers": 1,
+        "process_rss_bytes": 40583168
+      }
+    },
+    {
+      "key": "dec-matrix-2413",
+      "circuit": "dec-matrix",
+      "source_contract": "free",
+      "instance": "decMatrix_2413",
+      "L": 109,
+      "variant": "original",
+      "nbt": "test/real_lns/dec-matrix-2413.nbt",
+      "sha256": "fb164a73f5adc7edde024215c51f07bb7b0bf274900456dd0bdfd82a1462cec7",
+      "interface_sha256": "cf2842acfc73a0292c1b98b6e213b6a6b8799e16ca08d4f7597dd0e49edc423b",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2413,
+      "kinds": [
+        24929,
+        1201,
+        962,
+        0,
+        0,
+        43,
+        31,
+        0,
+        0,
+        80,
+        92,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2413,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 103.976,
+        "workers": 1,
+        "process_rss_bytes": 45940736
+      }
+    },
+    {
+      "key": "dec-whole-exact-3090",
+      "circuit": "dec-whole-exact",
+      "source_contract": "free",
+      "instance": "decWholeExact_3090",
+      "L": 178,
+      "variant": "original",
+      "nbt": "test/real_lns/dec-whole-exact-3090.nbt",
+      "sha256": "721806b40828791d90075a7b4ef238bc759b9fbf1aa6f4c8e89c3948025934b1",
+      "interface_sha256": "2229efcd5317ec300d08d6669cf2c760c2372fcd9562e93658cc472092a8f373",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 3090,
+      "kinds": [
+        57022,
+        1576,
+        255,
+        43,
+        0,
+        62,
+        20,
+        0,
+        70,
+        150,
+        910,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+      ],
+      "blocks": 3090,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 128.739,
+        "workers": 1,
+        "process_rss_bytes": 51920896
+      }
+    },
+    {
+      "key": "dec-voxel-2003",
+      "circuit": "dec-voxel",
+      "source_contract": "free",
+      "instance": "decVoxel_2003",
+      "L": 103,
+      "variant": "original",
+      "nbt": "test/real_lns/dec-voxel-2003.nbt",
+      "sha256": "97080578ef1fd029d10b0f933dfb10219831207390dbd2c5ddf12cef0985bb59",
+      "interface_sha256": "6e8032b9f0aa52efb9f97890b3a27a41a566934fd39414a6c55d9722ab38cb09",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2003,
+      "kinds": [
+        29749,
+        997,
+        780,
+        0,
+        0,
+        37,
+        32,
+        0,
+        0,
+        81,
+        72,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2003,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 90.106,
+        "workers": 1,
+        "process_rss_bytes": 46596096
+      }
+    },
+    {
+      "key": "pins-fixed/fa-baseline-322",
+      "circuit": "fa-baseline",
+      "source_contract": "pins-fixed",
+      "instance": "pfFaBaseline_322",
+      "L": 55,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/fa-baseline-322.nbt",
+      "sha256": "b0b224f138b3e3a451476016904bf5bda55209282314f79da79147d258951eb5",
+      "interface_sha256": "823fdaa4e4a8ec2e9b457492fe12da89de0af51c810b429693e120c4dd35b845",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 322,
+      "kinds": [
+        5313,
+        161,
+        128,
+        0,
+        0,
+        9,
+        0,
+        0,
+        0,
+        8,
+        6,
+        7,
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      "blocks": 322,
+      "domain": 8,
+      "measurement": {
+        "wall_ms": 31.022,
+        "workers": 1,
+        "process_rss_bytes": 41091072
+      }
+    },
+    {
+      "key": "pins-fixed/fa-baseline-412",
+      "circuit": "fa-baseline",
+      "source_contract": "pins-fixed",
+      "instance": "pfFaBaseline_412",
+      "L": 60,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/fa-baseline-412.nbt",
+      "sha256": "b60a1a1e2a4f4ef0dd5eee188f78d10d045db9df28e1637360d585b6bd0878d7",
+      "interface_sha256": "b6c4c841be3d2d4bef5c94adc4b4c3676c9d205c5d00e7b47bfa134e2d0657e4",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 412,
+      "kinds": [
+        5223,
+        206,
+        168,
+        0,
+        0,
+        9,
+        0,
+        0,
+        0,
+        11,
+        8,
+        7,
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      "blocks": 412,
+      "domain": 8,
+      "measurement": {
+        "wall_ms": 33.05,
+        "workers": 1,
+        "process_rss_bytes": 41107456
+      }
+    },
+    {
+      "key": "pins-fixed/adder2-599",
+      "circuit": "adder2",
+      "source_contract": "pins-fixed",
+      "instance": "pfAdder2_599",
+      "L": 82,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/adder2-599.nbt",
+      "sha256": "c6f83870a9409e56894382ad60ad1617b730c305358d33e62d119e03dc3f040d",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=4",
+      "U": null,
+      "kinds": [
+        7871,
+        296,
+        246,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        18,
+        6,
+        2,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 599,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 21.811,
+        "workers": 1,
+        "process_rss_bytes": 40583168
+      }
+    },
+    {
+      "key": "pins-fixed/adder2-599",
+      "circuit": "adder2",
+      "source_contract": "pins-fixed",
+      "instance": "pfAdder2_599",
+      "L": 82,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/pins-fixed/adder2-599.nbt",
+      "sha256": "5a23c39d3a5484794b1e7afafd3b6c8fe888ab90ca5457174e9b55b333c1fec7",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            2,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            4,
+            4
+          ],
+          "old": [
+            26,
+            4,
+            4
+          ],
+          "new": [
+            24,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            2,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            6,
+            4
+          ],
+          "old": [
+            26,
+            6,
+            4
+          ],
+          "new": [
+            24,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 4,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 603,
+      "kinds": [
+        7867,
+        300,
+        246,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        18,
+        6,
+        2,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "blocks": 603,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 42.826,
+        "workers": 1,
+        "process_rss_bytes": 41811968
+      }
+    },
+    {
+      "key": "pins-fixed/adder2-643",
+      "circuit": "adder2",
+      "source_contract": "pins-fixed",
+      "instance": "adder2",
+      "L": 82,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/adder2-643.nbt",
+      "sha256": "049d8b7945a791378fca1556036ecf9cd7ee7f8bee4e7fa4b179736ba94ecdf2",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=4",
+      "U": null,
+      "kinds": [
+        7827,
+        318,
+        257,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        25,
+        10,
+        2,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 643,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 21.263,
+        "workers": 1,
+        "process_rss_bytes": 40583168
+      }
+    },
+    {
+      "key": "pins-fixed/adder2-643",
+      "circuit": "adder2",
+      "source_contract": "pins-fixed",
+      "instance": "adder2",
+      "L": 82,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/pins-fixed/adder2-643.nbt",
+      "sha256": "978262cbcf6c1afabd33c1ad8ad474822ee60f13e929e7cca768f40ccbd197cb",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            2,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            4,
+            4
+          ],
+          "old": [
+            26,
+            4,
+            4
+          ],
+          "new": [
+            24,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            2,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            6,
+            4
+          ],
+          "old": [
+            26,
+            6,
+            4
+          ],
+          "new": [
+            24,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 4,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 647,
+      "kinds": [
+        7823,
+        322,
+        257,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        25,
+        10,
+        2,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "blocks": 647,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 44.954,
+        "workers": 1,
+        "process_rss_bytes": 41893888
+      }
+    },
+    {
+      "key": "pins-fixed/adder8-2767",
+      "circuit": "adder8",
+      "source_contract": "pins-fixed",
+      "instance": "pfAdder8_2767",
+      "L": 200,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/adder8-2767.nbt",
+      "sha256": "05c270b291c157fe35dce6f2ae47577bd7cdb00ce1ecf5952562d5df9fd4c996",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=16",
+      "U": null,
+      "kinds": [
+        60263,
+        1369,
+        1093,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        79,
+        69,
+        14,
+        0,
+        16,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2767,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 27.202,
+        "workers": 10,
+        "process_rss_bytes": 46497792
+      }
+    },
+    {
+      "key": "pins-fixed/adder8-2767",
+      "circuit": "adder8",
+      "source_contract": "pins-fixed",
+      "instance": "pfAdder8_2767",
+      "L": 200,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/pins-fixed/adder8-2767.nbt",
+      "sha256": "4ddb17b3b886aeaed519eba9791e1e7e159a404c5f3b2d73743667ad412349d7",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            2,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            2,
+            7,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            2,
+            15,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            2,
+            17,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            15,
+            33,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            15,
+            35,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            63,
+            4
+          ],
+          "old": [
+            4,
+            63,
+            4
+          ],
+          "new": [
+            2,
+            63,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            65,
+            4
+          ],
+          "old": [
+            4,
+            65,
+            4
+          ],
+          "new": [
+            2,
+            65,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            81,
+            4
+          ],
+          "old": [
+            17,
+            81,
+            4
+          ],
+          "new": [
+            15,
+            81,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            83,
+            4
+          ],
+          "old": [
+            17,
+            83,
+            4
+          ],
+          "new": [
+            15,
+            83,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            111,
+            4
+          ],
+          "old": [
+            4,
+            111,
+            4
+          ],
+          "new": [
+            2,
+            111,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            113,
+            4
+          ],
+          "old": [
+            4,
+            113,
+            4
+          ],
+          "new": [
+            2,
+            113,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            129,
+            4
+          ],
+          "old": [
+            17,
+            129,
+            4
+          ],
+          "new": [
+            15,
+            129,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            131,
+            4
+          ],
+          "old": [
+            17,
+            131,
+            4
+          ],
+          "new": [
+            15,
+            131,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            159,
+            4
+          ],
+          "old": [
+            4,
+            159,
+            4
+          ],
+          "new": [
+            2,
+            159,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            161,
+            4
+          ],
+          "old": [
+            4,
+            161,
+            4
+          ],
+          "new": [
+            2,
+            161,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 16,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2783,
+      "kinds": [
+        60247,
+        1385,
+        1093,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        79,
+        69,
+        14,
+        0,
+        0,
+        16,
+        0,
+        0
+      ],
+      "blocks": 2783,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 8659.284,
+        "workers": 10,
+        "process_rss_bytes": 115113984,
+        "hint_ns": 19853,
+        "row_ns": 1196510,
+        "sample": 64
+      }
+    },
+    {
+      "key": "pins-fixed/adder8-2909",
+      "circuit": "adder8",
+      "source_contract": "pins-fixed",
+      "instance": "adder8",
+      "L": 200,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/adder8-2909.nbt",
+      "sha256": "b6f15831057390a4a25ee328126c84d45613df91c4d2bef26843debed3414ee0",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=16",
+      "U": null,
+      "kinds": [
+        60121,
+        1440,
+        1130,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        95,
+        81,
+        20,
+        0,
+        16,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2909,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 27.628,
+        "workers": 10,
+        "process_rss_bytes": 46514176
+      }
+    },
+    {
+      "key": "pins-fixed/adder8-2909",
+      "circuit": "adder8",
+      "source_contract": "pins-fixed",
+      "instance": "adder8",
+      "L": 200,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/pins-fixed/adder8-2909.nbt",
+      "sha256": "5d9b2df6322edec85b9f0580b8ed0189cc0ae13857b1f97898617ad65a8d4b9c",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            2,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            2,
+            7,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            2,
+            15,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            2,
+            17,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            15,
+            33,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            15,
+            35,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            63,
+            4
+          ],
+          "old": [
+            4,
+            63,
+            4
+          ],
+          "new": [
+            2,
+            63,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            65,
+            4
+          ],
+          "old": [
+            4,
+            65,
+            4
+          ],
+          "new": [
+            2,
+            65,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            81,
+            4
+          ],
+          "old": [
+            17,
+            81,
+            4
+          ],
+          "new": [
+            15,
+            81,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            83,
+            4
+          ],
+          "old": [
+            17,
+            83,
+            4
+          ],
+          "new": [
+            15,
+            83,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            111,
+            4
+          ],
+          "old": [
+            4,
+            111,
+            4
+          ],
+          "new": [
+            2,
+            111,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            113,
+            4
+          ],
+          "old": [
+            4,
+            113,
+            4
+          ],
+          "new": [
+            2,
+            113,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            129,
+            4
+          ],
+          "old": [
+            17,
+            129,
+            4
+          ],
+          "new": [
+            15,
+            129,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            131,
+            4
+          ],
+          "old": [
+            17,
+            131,
+            4
+          ],
+          "new": [
+            15,
+            131,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            159,
+            4
+          ],
+          "old": [
+            4,
+            159,
+            4
+          ],
+          "new": [
+            2,
+            159,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            161,
+            4
+          ],
+          "old": [
+            4,
+            161,
+            4
+          ],
+          "new": [
+            2,
+            161,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 16,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2925,
+      "kinds": [
+        60105,
+        1456,
+        1130,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        95,
+        81,
+        20,
+        0,
+        0,
+        16,
+        0,
+        0
+      ],
+      "blocks": 2925,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 9381.298,
+        "workers": 10,
+        "process_rss_bytes": 110460928,
+        "hint_ns": 20642,
+        "row_ns": 1234084,
+        "sample": 64
+      }
+    },
+    {
+      "key": "pins-fixed/dec-matrix-2467",
+      "circuit": "dec-matrix",
+      "source_contract": "pins-fixed",
+      "instance": "pfDecMatrix_2467",
+      "L": 112,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/dec-matrix-2467.nbt",
+      "sha256": "6ac9ce56de8149b0d6ca969afd28b95cd4cab4a4486c6357b95a1e174514e3f6",
+      "interface_sha256": "831a45619ba3a4727b3c5df63bd115c5512e152553f5c11a74ec6dbda0fa483b",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2467,
+      "kinds": [
+        24875,
+        1228,
+        990,
+        0,
+        0,
+        43,
+        31,
+        0,
+        0,
+        80,
+        91,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2467,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 107.592,
+        "workers": 1,
+        "process_rss_bytes": 46039040
+      }
+    },
+    {
+      "key": "pins-fixed/dec-matrix-2627",
+      "circuit": "dec-matrix",
+      "source_contract": "pins-fixed",
+      "instance": "pfDecMatrix_2627",
+      "L": 119,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/dec-matrix-2627.nbt",
+      "sha256": "696fdc68307731f0914e087ad73555c38f31063731f8c15c7b7980ef2782cce5",
+      "interface_sha256": "5cd9d6a555c3f00fef4e2d705a8bf3c03d856ee70c873d47e13446fc571cd789",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2627,
+      "kinds": [
+        24715,
+        1308,
+        1069,
+        0,
+        0,
+        43,
+        31,
+        0,
+        0,
+        80,
+        92,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2627,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 115.146,
+        "workers": 1,
+        "process_rss_bytes": 46006272
+      }
+    },
+    {
+      "key": "pins-fixed/dec-whole-exact-3830",
+      "circuit": "dec-whole-exact",
+      "source_contract": "pins-fixed",
+      "instance": "pfDecWholeExact_3830",
+      "L": 242,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/dec-whole-exact-3830.nbt",
+      "sha256": "825314d8a54bb639a01505500c52c6726a439adc1893da77b06cef60dfcfcfd5",
+      "interface_sha256": "246ddb42075afe62baff92ed27161db5cdfbd0752b38f8fd75971ebcce867a94",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 3830,
+      "kinds": [
+        56282,
+        1946,
+        511,
+        43,
+        0,
+        62,
+        20,
+        0,
+        94,
+        175,
+        975,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+      ],
+      "blocks": 3830,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 164.305,
+        "workers": 1,
+        "process_rss_bytes": 51937280
+      }
+    },
+    {
+      "key": "pins-fixed/dec-whole-exact-4060",
+      "circuit": "dec-whole-exact",
+      "source_contract": "pins-fixed",
+      "instance": "pfDecWholeExact_4060",
+      "L": 242,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/dec-whole-exact-4060.nbt",
+      "sha256": "21c9879ce0f4c610c6523d02754552d561cdee4198c304bb376c8d4f9a992508",
+      "interface_sha256": "246ddb42075afe62baff92ed27161db5cdfbd0752b38f8fd75971ebcce867a94",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 4060,
+      "kinds": [
+        56052,
+        2061,
+        311,
+        43,
+        0,
+        62,
+        20,
+        0,
+        97,
+        206,
+        1256,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+      ],
+      "blocks": 4060,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 185.399,
+        "workers": 1,
+        "process_rss_bytes": 52002816
+      }
+    },
+    {
+      "key": "pins-fixed/dec-voxel-2174",
+      "circuit": "dec-voxel",
+      "source_contract": "pins-fixed",
+      "instance": "pfDecVoxel_2174",
+      "L": 112,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/dec-voxel-2174.nbt",
+      "sha256": "d56a3ad3a9af239b522177ba009a360f64809affc2233daf06fbe3e5baef2cc3",
+      "interface_sha256": "1c19b479971959ac996240d70eae7f648cdaae0d59079330ef6f814b6d313517",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2174,
+      "kinds": [
+        29578,
+        1083,
+        894,
+        0,
+        0,
+        37,
+        32,
+        0,
+        0,
+        58,
+        66,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2174,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 104.364,
+        "workers": 1,
+        "process_rss_bytes": 46415872
+      }
+    },
+    {
+      "key": "pins-fixed/dec-voxel-2254",
+      "circuit": "dec-voxel",
+      "source_contract": "pins-fixed",
+      "instance": "pfDecVoxel_2254",
+      "L": 116,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-fixed/dec-voxel-2254.nbt",
+      "sha256": "7724c3da87d35079733a9493db1886e510c38468115e0340c256a31648a1997a",
+      "interface_sha256": "d5db07bce5ea0486386b55b8bcdac9ccdabb151b0e804bf5fc630e6519ea68b2",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2254,
+      "kinds": [
+        29498,
+        1122,
+        907,
+        0,
+        0,
+        37,
+        32,
+        0,
+        0,
+        78,
+        74,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2254,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 101.776,
+        "workers": 1,
+        "process_rss_bytes": 46907392
+      }
+    },
+    {
+      "key": "pins-strict/fa-baseline-384",
+      "circuit": "fa-baseline",
+      "source_contract": "pins-strict",
+      "instance": "psFaBaseline_384",
+      "L": 65,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-strict/fa-baseline-384.nbt",
+      "sha256": "70246f2a4ef2bc80842cae2f53e873b3ad5d8a06e7fe9c9f85343335c1272744",
+      "interface_sha256": "c08ff3acb6f3a7d3195989c16276f314af9789dc866c1c2ccbf3db2dbe64f28e",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 384,
+      "kinds": [
+        5251,
+        192,
+        158,
+        0,
+        0,
+        9,
+        0,
+        0,
+        0,
+        9,
+        6,
+        7,
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      "blocks": 384,
+      "domain": 8,
+      "measurement": {
+        "wall_ms": 35.233,
+        "workers": 1,
+        "process_rss_bytes": 41025536
+      }
+    },
+    {
+      "key": "pins-strict/adder2-599",
+      "circuit": "adder2",
+      "source_contract": "pins-strict",
+      "instance": "psAdder2_599",
+      "L": 82,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-strict/adder2-599.nbt",
+      "sha256": "c6f83870a9409e56894382ad60ad1617b730c305358d33e62d119e03dc3f040d",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=4",
+      "U": null,
+      "kinds": [
+        7871,
+        296,
+        246,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        18,
+        6,
+        2,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 599,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 22.711,
+        "workers": 1,
+        "process_rss_bytes": 40632320
+      }
+    },
+    {
+      "key": "pins-strict/adder2-599",
+      "circuit": "adder2",
+      "source_contract": "pins-strict",
+      "instance": "psAdder2_599",
+      "L": 82,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/pins-strict/adder2-599.nbt",
+      "sha256": "5a23c39d3a5484794b1e7afafd3b6c8fe888ab90ca5457174e9b55b333c1fec7",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            2,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            4,
+            4
+          ],
+          "old": [
+            26,
+            4,
+            4
+          ],
+          "new": [
+            24,
+            4,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            2,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            6,
+            4
+          ],
+          "old": [
+            26,
+            6,
+            4
+          ],
+          "new": [
+            24,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 4,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 603,
+      "kinds": [
+        7867,
+        300,
+        246,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        18,
+        6,
+        2,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      "blocks": 603,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 44.025,
+        "workers": 1,
+        "process_rss_bytes": 41795584
+      }
+    },
+    {
+      "key": "pins-strict/adder8-2767",
+      "circuit": "adder8",
+      "source_contract": "pins-strict",
+      "instance": "psAdder8_2767",
+      "L": 200,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-strict/adder8-2767.nbt",
+      "sha256": "05c270b291c157fe35dce6f2ae47577bd7cdb00ce1ecf5952562d5df9fd4c996",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "REJECT",
+      "reason": "support-lever count=16",
+      "U": null,
+      "kinds": [
+        60263,
+        1369,
+        1093,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        79,
+        69,
+        14,
+        0,
+        16,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2767,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 27.628,
+        "workers": 10,
+        "process_rss_bytes": 46497792
+      }
+    },
+    {
+      "key": "pins-strict/adder8-2767",
+      "circuit": "adder8",
+      "source_contract": "pins-strict",
+      "instance": "psAdder8_2767",
+      "L": 200,
+      "variant": "mounted",
+      "nbt": "target/spec-at/mounted/pins-strict/adder8-2767.nbt",
+      "sha256": "4ddb17b3b886aeaed519eba9791e1e7e159a404c5f3b2d73743667ad412349d7",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            2,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            2,
+            7,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [
+            [
+              2,
+              7,
+              3
+            ]
+          ],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            2,
+            15,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            2,
+            17,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            15,
+            33,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            15,
+            35,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            63,
+            4
+          ],
+          "old": [
+            4,
+            63,
+            4
+          ],
+          "new": [
+            2,
+            63,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            65,
+            4
+          ],
+          "old": [
+            4,
+            65,
+            4
+          ],
+          "new": [
+            2,
+            65,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            81,
+            4
+          ],
+          "old": [
+            17,
+            81,
+            4
+          ],
+          "new": [
+            15,
+            81,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            83,
+            4
+          ],
+          "old": [
+            17,
+            83,
+            4
+          ],
+          "new": [
+            15,
+            83,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            111,
+            4
+          ],
+          "old": [
+            4,
+            111,
+            4
+          ],
+          "new": [
+            2,
+            111,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            113,
+            4
+          ],
+          "old": [
+            4,
+            113,
+            4
+          ],
+          "new": [
+            2,
+            113,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            129,
+            4
+          ],
+          "old": [
+            17,
+            129,
+            4
+          ],
+          "new": [
+            15,
+            129,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            131,
+            4
+          ],
+          "old": [
+            17,
+            131,
+            4
+          ],
+          "new": [
+            15,
+            131,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            159,
+            4
+          ],
+          "old": [
+            4,
+            159,
+            4
+          ],
+          "new": [
+            2,
+            159,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            161,
+            4
+          ],
+          "old": [
+            4,
+            161,
+            4
+          ],
+          "new": [
+            2,
+            161,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        }
+      ],
+      "added": 16,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2783,
+      "kinds": [
+        60247,
+        1385,
+        1093,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        79,
+        69,
+        14,
+        0,
+        0,
+        16,
+        0,
+        0
+      ],
+      "blocks": 2783,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 8693.548,
+        "workers": 10,
+        "process_rss_bytes": 110673920,
+        "hint_ns": 19171,
+        "row_ns": 1173746,
+        "sample": 64
+      }
+    },
+    {
+      "key": "pins-strict/dec-matrix-2739",
+      "circuit": "dec-matrix",
+      "source_contract": "pins-strict",
+      "instance": "psDecMatrix_2739",
+      "L": 125,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-strict/dec-matrix-2739.nbt",
+      "sha256": "317110fee5b8b240ec05980763c66a58a5a200ef137382104f152ead6154c4ee",
+      "interface_sha256": "045b4c1b33b5d057220d8130baa4ee54a1b6860e8cf927835d085aa9516fabf1",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2739,
+      "kinds": [
+        24603,
+        1364,
+        1126,
+        0,
+        0,
+        43,
+        31,
+        0,
+        0,
+        79,
+        92,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2739,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 119.184,
+        "workers": 1,
+        "process_rss_bytes": 45924352
+      }
+    },
+    {
+      "key": "pins-strict/dec-whole-exact-3862",
+      "circuit": "dec-whole-exact",
+      "source_contract": "pins-strict",
+      "instance": "psDecWholeExact_3862",
+      "L": 244,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-strict/dec-whole-exact-3862.nbt",
+      "sha256": "5836f053ccd81a062daf364c9240f10292fba944a2149d5bd70b840d698eeede",
+      "interface_sha256": "969cce5a89b4cae105ca0f39a2d2760cfdc5a7abd0762fe431a885c323a36dc6",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 3862,
+      "kinds": [
+        56250,
+        1962,
+        319,
+        43,
+        0,
+        62,
+        20,
+        0,
+        97,
+        200,
+        1155,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+      ],
+      "blocks": 3862,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 169.98,
+        "workers": 1,
+        "process_rss_bytes": 52035584
+      }
+    },
+    {
+      "key": "pins-strict/dec-voxel-2570",
+      "circuit": "dec-voxel",
+      "source_contract": "pins-strict",
+      "instance": "psDecVoxel_2570",
+      "L": 135,
+      "variant": "original",
+      "nbt": "test/real_lns/pins-strict/dec-voxel-2570.nbt",
+      "sha256": "5ca57059869c0a0b5760593e26eb5e3cb014fdf9691547c05adf9ecad2cf8ae7",
+      "interface_sha256": "5095c64508b2d0f393b118a9fde9bc645fdc23b5a48236ca6d61691079f45251",
+      "phiPins_nbt_box": true,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": true,
+      "status": "PASS",
+      "reason": null,
+      "U": 2570,
+      "kinds": [
+        29182,
+        1280,
+        1090,
+        0,
+        0,
+        36,
+        31,
+        0,
+        0,
+        68,
+        61,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0
+      ],
+      "blocks": 2570,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 116.067,
+        "workers": 1,
+        "process_rss_bytes": 46727168
+      }
+    }
+  ]
+}

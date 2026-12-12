@@ -1,0 +1,1954 @@
+{
+  "format": "redstone-compiler.spec-at-shared.v1",
+  "theorem": "RedstoneFormal.Spec.Pinned.checkParallel_sound",
+  "lower": "SpecWireInst.wire (hpwl+), per fixture",
+  "upper": "checked block count, null on rejection",
+  "kinds": "histogram indexed by Search.kindIdx, including air",
+  "trust": [
+    "structure NBT and interface conversion",
+    "Lean JSON decoding and compiled execution",
+    "S0 semantics, no game timing claim"
+  ],
+  "rows": [
+    {
+      "key": "adder2-583",
+      "circuit": "adder2",
+      "source_contract": "free",
+      "instance": "adder2_583",
+      "L": 68,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/adder2-583.nbt",
+      "sha256": "c5594513d53c3073f941634bff953db6f565a1ff1b2430bcdf71f9780a4a0535",
+      "interface_sha256": "4f9ea8edaa2cf1193782c7678d04b792327cf75841138e04fc2f90a58de02563",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            22,
+            4,
+            4
+          ],
+          "old": [
+            23,
+            4,
+            4
+          ],
+          "new": [
+            22,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            22,
+            6,
+            4
+          ],
+          "old": [
+            23,
+            6,
+            4
+          ],
+          "new": [
+            22,
+            5,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 2,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 585,
+      "kinds": [
+        7885,
+        290,
+        229,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        23,
+        11,
+        1,
+        0,
+        0,
+        0,
+        2,
+        2
+      ],
+      "blocks": 585,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 44.799,
+        "workers": 1,
+        "process_rss_bytes": 41664512
+      },
+      "source_nbt": "test/real_lns/adder2-583.nbt",
+      "source_sha256": "1538ac86f109895555318e6c3695849d5ed4f421a27f48dc16b3247122739510",
+      "boundary_levers": 2
+    },
+    {
+      "key": "adder8-2791",
+      "circuit": "adder8",
+      "source_contract": "free",
+      "instance": "adder8_2791",
+      "L": 174,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/adder8-2791.nbt",
+      "sha256": "282429116b8f90d467966ebe76a6b8a4956550c836799516be172747ee35a536",
+      "interface_sha256": "f76b3aa45e2a7552d585d42a137c0052be3b063c69be5145a89632b43023acd9",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            58,
+            4
+          ],
+          "old": [
+            4,
+            58,
+            4
+          ],
+          "new": [
+            3,
+            59,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            60,
+            4
+          ],
+          "old": [
+            4,
+            60,
+            4
+          ],
+          "new": [
+            3,
+            59,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            15,
+            76,
+            4
+          ],
+          "old": [
+            16,
+            76,
+            4
+          ],
+          "new": [
+            15,
+            77,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            15,
+            78,
+            4
+          ],
+          "old": [
+            16,
+            78,
+            4
+          ],
+          "new": [
+            15,
+            77,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            4,
+            98,
+            4
+          ],
+          "old": [
+            5,
+            98,
+            4
+          ],
+          "new": [
+            4,
+            99,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            4,
+            100,
+            4
+          ],
+          "old": [
+            5,
+            100,
+            4
+          ],
+          "new": [
+            4,
+            99,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            116,
+            4
+          ],
+          "old": [
+            17,
+            116,
+            4
+          ],
+          "new": [
+            16,
+            117,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            118,
+            4
+          ],
+          "old": [
+            17,
+            118,
+            4
+          ],
+          "new": [
+            16,
+            117,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            4,
+            141,
+            4
+          ],
+          "old": [
+            5,
+            141,
+            4
+          ],
+          "new": [
+            4,
+            142,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            4,
+            143,
+            4
+          ],
+          "old": [
+            5,
+            143,
+            4
+          ],
+          "new": [
+            4,
+            142,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 8,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2799,
+      "kinds": [
+        60231,
+        1390,
+        1088,
+        0,
+        15,
+        60,
+        45,
+        0,
+        8,
+        88,
+        69,
+        20,
+        0,
+        0,
+        0,
+        8,
+        8
+      ],
+      "blocks": 2799,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 8947.98,
+        "workers": 10,
+        "process_rss_bytes": 116359168,
+        "hint_ns": 20660,
+        "row_ns": 1201201,
+        "sample": 64
+      },
+      "source_nbt": "test/real_lns/adder8-2791.nbt",
+      "source_sha256": "cd3faace017620860ccd51f37e5c18bd7b71a0a961e75233e22e8dad9fa9f6f2",
+      "boundary_levers": 0
+    },
+    {
+      "key": "pins-fixed/adder2-599",
+      "circuit": "adder2",
+      "source_contract": "pins-fixed",
+      "instance": "pfAdder2_599",
+      "L": 82,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/pins-fixed/adder2-599.nbt",
+      "sha256": "460c264a7f053e38caab67135beb7a54e67415028815c8826476b84cd91beb9d",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            4,
+            4
+          ],
+          "old": [
+            26,
+            4,
+            4
+          ],
+          "new": [
+            25,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            25,
+            6,
+            4
+          ],
+          "old": [
+            26,
+            6,
+            4
+          ],
+          "new": [
+            25,
+            5,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 2,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 601,
+      "kinds": [
+        7869,
+        298,
+        246,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        18,
+        6,
+        2,
+        0,
+        0,
+        0,
+        2,
+        2
+      ],
+      "blocks": 601,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 44.093,
+        "workers": 1,
+        "process_rss_bytes": 41746432
+      },
+      "source_nbt": "test/real_lns/pins-fixed/adder2-599.nbt",
+      "source_sha256": "c6f83870a9409e56894382ad60ad1617b730c305358d33e62d119e03dc3f040d",
+      "boundary_levers": 2
+    },
+    {
+      "key": "pins-fixed/adder2-643",
+      "circuit": "adder2",
+      "source_contract": "pins-fixed",
+      "instance": "adder2",
+      "L": 82,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/pins-fixed/adder2-643.nbt",
+      "sha256": "11ef9e09a62f05f4550d85d22aabd4a9edad46710268cd1dab252cfa732f8778",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            4,
+            4
+          ],
+          "old": [
+            26,
+            4,
+            4
+          ],
+          "new": [
+            25,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            25,
+            6,
+            4
+          ],
+          "old": [
+            26,
+            6,
+            4
+          ],
+          "new": [
+            25,
+            5,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 2,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 645,
+      "kinds": [
+        7825,
+        320,
+        257,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        25,
+        10,
+        2,
+        0,
+        0,
+        0,
+        2,
+        2
+      ],
+      "blocks": 645,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 46.106,
+        "workers": 1,
+        "process_rss_bytes": 41697280
+      },
+      "source_nbt": "test/real_lns/pins-fixed/adder2-643.nbt",
+      "source_sha256": "049d8b7945a791378fca1556036ecf9cd7ee7f8bee4e7fa4b179736ba94ecdf2",
+      "boundary_levers": 2
+    },
+    {
+      "key": "pins-fixed/adder8-2767",
+      "circuit": "adder8",
+      "source_contract": "pins-fixed",
+      "instance": "pfAdder8_2767",
+      "L": 200,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/pins-fixed/adder8-2767.nbt",
+      "sha256": "09f6fe1c994c84b56d4f9faa245360d5b575b2c6be06de6f54f16f44ab044122",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            63,
+            4
+          ],
+          "old": [
+            4,
+            63,
+            4
+          ],
+          "new": [
+            3,
+            64,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            65,
+            4
+          ],
+          "old": [
+            4,
+            65,
+            4
+          ],
+          "new": [
+            3,
+            64,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            81,
+            4
+          ],
+          "old": [
+            17,
+            81,
+            4
+          ],
+          "new": [
+            16,
+            82,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            83,
+            4
+          ],
+          "old": [
+            17,
+            83,
+            4
+          ],
+          "new": [
+            16,
+            82,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            111,
+            4
+          ],
+          "old": [
+            4,
+            111,
+            4
+          ],
+          "new": [
+            3,
+            112,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            113,
+            4
+          ],
+          "old": [
+            4,
+            113,
+            4
+          ],
+          "new": [
+            3,
+            112,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            129,
+            4
+          ],
+          "old": [
+            17,
+            129,
+            4
+          ],
+          "new": [
+            16,
+            130,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            131,
+            4
+          ],
+          "old": [
+            17,
+            131,
+            4
+          ],
+          "new": [
+            16,
+            130,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            159,
+            4
+          ],
+          "old": [
+            4,
+            159,
+            4
+          ],
+          "new": [
+            3,
+            160,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            161,
+            4
+          ],
+          "old": [
+            4,
+            161,
+            4
+          ],
+          "new": [
+            3,
+            160,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 8,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2775,
+      "kinds": [
+        60255,
+        1377,
+        1093,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        79,
+        69,
+        14,
+        0,
+        0,
+        0,
+        8,
+        8
+      ],
+      "blocks": 2775,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 13993.87,
+        "workers": 10,
+        "process_rss_bytes": 106086400,
+        "hint_ns": 20832,
+        "row_ns": 1183899,
+        "sample": 64
+      },
+      "source_nbt": "test/real_lns/pins-fixed/adder8-2767.nbt",
+      "source_sha256": "05c270b291c157fe35dce6f2ae47577bd7cdb00ce1ecf5952562d5df9fd4c996",
+      "boundary_levers": 0
+    },
+    {
+      "key": "pins-fixed/adder8-2909",
+      "circuit": "adder8",
+      "source_contract": "pins-fixed",
+      "instance": "adder8",
+      "L": 200,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/pins-fixed/adder8-2909.nbt",
+      "sha256": "b5ccc7ed1907f2e9fcc2edae83de8a03e6d90a061d7e50257d7c2c890798bdae",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            63,
+            4
+          ],
+          "old": [
+            4,
+            63,
+            4
+          ],
+          "new": [
+            3,
+            64,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            65,
+            4
+          ],
+          "old": [
+            4,
+            65,
+            4
+          ],
+          "new": [
+            3,
+            64,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            81,
+            4
+          ],
+          "old": [
+            17,
+            81,
+            4
+          ],
+          "new": [
+            16,
+            82,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            83,
+            4
+          ],
+          "old": [
+            17,
+            83,
+            4
+          ],
+          "new": [
+            16,
+            82,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            111,
+            4
+          ],
+          "old": [
+            4,
+            111,
+            4
+          ],
+          "new": [
+            3,
+            112,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            113,
+            4
+          ],
+          "old": [
+            4,
+            113,
+            4
+          ],
+          "new": [
+            3,
+            112,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            129,
+            4
+          ],
+          "old": [
+            17,
+            129,
+            4
+          ],
+          "new": [
+            16,
+            130,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            131,
+            4
+          ],
+          "old": [
+            17,
+            131,
+            4
+          ],
+          "new": [
+            16,
+            130,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            159,
+            4
+          ],
+          "old": [
+            4,
+            159,
+            4
+          ],
+          "new": [
+            3,
+            160,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            161,
+            4
+          ],
+          "old": [
+            4,
+            161,
+            4
+          ],
+          "new": [
+            3,
+            160,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 8,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2917,
+      "kinds": [
+        60113,
+        1448,
+        1130,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        95,
+        81,
+        20,
+        0,
+        0,
+        0,
+        8,
+        8
+      ],
+      "blocks": 2917,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 15923.99,
+        "workers": 10,
+        "process_rss_bytes": 103710720,
+        "hint_ns": 22067,
+        "row_ns": 1294589,
+        "sample": 64
+      },
+      "source_nbt": "test/real_lns/pins-fixed/adder8-2909.nbt",
+      "source_sha256": "b6f15831057390a4a25ee328126c84d45613df91c4d2bef26843debed3414ee0",
+      "boundary_levers": 0
+    },
+    {
+      "key": "pins-strict/adder2-599",
+      "circuit": "adder2",
+      "source_contract": "pins-strict",
+      "instance": "psAdder2_599",
+      "L": 82,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/pins-strict/adder2-599.nbt",
+      "sha256": "460c264a7f053e38caab67135beb7a54e67415028815c8826476b84cd91beb9d",
+      "interface_sha256": "336c4e4903a028ee4fd05271159e238491cfe99cdac91baa1247cd8dc0d8f346",
+      "changes": [
+        {
+          "lever": [
+            3,
+            4,
+            4
+          ],
+          "old": [
+            4,
+            4,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            25,
+            4,
+            4
+          ],
+          "old": [
+            26,
+            4,
+            4
+          ],
+          "new": [
+            25,
+            5,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            6,
+            4
+          ],
+          "old": [
+            4,
+            6,
+            4
+          ],
+          "new": [
+            3,
+            5,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            25,
+            6,
+            4
+          ],
+          "old": [
+            26,
+            6,
+            4
+          ],
+          "new": [
+            25,
+            5,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 2,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 601,
+      "kinds": [
+        7869,
+        298,
+        246,
+        0,
+        3,
+        9,
+        12,
+        0,
+        3,
+        18,
+        6,
+        2,
+        0,
+        0,
+        0,
+        2,
+        2
+      ],
+      "blocks": 601,
+      "domain": 16,
+      "measurement": {
+        "wall_ms": 44.379,
+        "workers": 1,
+        "process_rss_bytes": 41795584
+      },
+      "source_nbt": "test/real_lns/pins-strict/adder2-599.nbt",
+      "source_sha256": "c6f83870a9409e56894382ad60ad1617b730c305358d33e62d119e03dc3f040d",
+      "boundary_levers": 2
+    },
+    {
+      "key": "pins-strict/adder8-2767",
+      "circuit": "adder8",
+      "source_contract": "pins-strict",
+      "instance": "psAdder8_2767",
+      "L": 200,
+      "variant": "shared",
+      "nbt": "target/spec-at/shared/pins-strict/adder8-2767.nbt",
+      "sha256": "09f6fe1c994c84b56d4f9faa245360d5b575b2c6be06de6f54f16f44ab044122",
+      "interface_sha256": "54be39a915651e665c3e70b42eed8a458100233fe71a081fd330d3fa9c06ff59",
+      "changes": [
+        {
+          "lever": [
+            3,
+            5,
+            4
+          ],
+          "old": [
+            4,
+            5,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            7,
+            4
+          ],
+          "old": [
+            4,
+            7,
+            4
+          ],
+          "new": [
+            3,
+            6,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            15,
+            4
+          ],
+          "old": [
+            4,
+            15,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            17,
+            4
+          ],
+          "old": [
+            4,
+            17,
+            4
+          ],
+          "new": [
+            3,
+            16,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            33,
+            4
+          ],
+          "old": [
+            17,
+            33,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            35,
+            4
+          ],
+          "old": [
+            17,
+            35,
+            4
+          ],
+          "new": [
+            16,
+            34,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            63,
+            4
+          ],
+          "old": [
+            4,
+            63,
+            4
+          ],
+          "new": [
+            3,
+            64,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            65,
+            4
+          ],
+          "old": [
+            4,
+            65,
+            4
+          ],
+          "new": [
+            3,
+            64,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            81,
+            4
+          ],
+          "old": [
+            17,
+            81,
+            4
+          ],
+          "new": [
+            16,
+            82,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            83,
+            4
+          ],
+          "old": [
+            17,
+            83,
+            4
+          ],
+          "new": [
+            16,
+            82,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            111,
+            4
+          ],
+          "old": [
+            4,
+            111,
+            4
+          ],
+          "new": [
+            3,
+            112,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            113,
+            4
+          ],
+          "old": [
+            4,
+            113,
+            4
+          ],
+          "new": [
+            3,
+            112,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            16,
+            129,
+            4
+          ],
+          "old": [
+            17,
+            129,
+            4
+          ],
+          "new": [
+            16,
+            130,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            16,
+            131,
+            4
+          ],
+          "old": [
+            17,
+            131,
+            4
+          ],
+          "new": [
+            16,
+            130,
+            4
+          ],
+          "added": false
+        },
+        {
+          "lever": [
+            3,
+            159,
+            4
+          ],
+          "old": [
+            4,
+            159,
+            4
+          ],
+          "new": [
+            3,
+            160,
+            4
+          ],
+          "added": true,
+          "adjacent_dust": [],
+          "readers": []
+        },
+        {
+          "lever": [
+            3,
+            161,
+            4
+          ],
+          "old": [
+            4,
+            161,
+            4
+          ],
+          "new": [
+            3,
+            160,
+            4
+          ],
+          "added": false
+        }
+      ],
+      "added": 8,
+      "contract_note": "SpecAtK with unchanged pin coordinates and unspecified repaired lever sides. Mount changes do not preserve the original LNS fixed or strict contracts.",
+      "phiPins_nbt_box": false,
+      "switch_gap": [],
+      "rust_lean_divergence_risk": false,
+      "phiPins_occupied_box": false,
+      "status": "PASS",
+      "reason": null,
+      "U": 2775,
+      "kinds": [
+        60255,
+        1377,
+        1093,
+        0,
+        15,
+        60,
+        45,
+        0,
+        7,
+        79,
+        69,
+        14,
+        0,
+        0,
+        0,
+        8,
+        8
+      ],
+      "blocks": 2775,
+      "domain": 65536,
+      "measurement": {
+        "wall_ms": 14427.48,
+        "workers": 10,
+        "process_rss_bytes": 113410048,
+        "hint_ns": 22003,
+        "row_ns": 1203180,
+        "sample": 64
+      },
+      "source_nbt": "test/real_lns/pins-strict/adder8-2767.nbt",
+      "source_sha256": "05c270b291c157fe35dce6f2ae47577bd7cdb00ce1ecf5952562d5df9fd4c996",
+      "boundary_levers": 0
+    }
+  ]
+}

@@ -79,6 +79,10 @@ if [ "$lean" = 1 ]; then
   fi
   step "lake build"
   (cd formal && locked ~/.elan/bin/lake build 2>&1 | tail -n 3)
+  # The default target does not refresh these executables. The exact tests
+  # call them directly, so a cached binary can reject a newer certificate.
+  step "build Lean search checkers"
+  (cd formal && locked ~/.elan/bin/lake build search-check search-check-fast 2>&1 | tail -n 3)
   step "lake exe site-export"
   (cd formal && locked ~/.elan/bin/lake exe site-export 2>&1 | tail -n 1)
 fi
