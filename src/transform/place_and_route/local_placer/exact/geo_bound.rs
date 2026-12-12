@@ -169,6 +169,11 @@ pub(super) struct Search<'a> {
     /// When set, leaves within the budget are collected (distinct node sets with their
     /// least value) instead of tightening the budget.
     collect: Option<Vec<(Vec<Nd>, usize)>>,
+    /// Called once per new collected node set (`node_sets_stream`, the anytime driver);
+    /// `false` stops the search.
+    on_new: Option<Box<dyn FnMut(&[Nd], usize) -> bool + 'a>>,
+    /// Abort the search when set (`node_sets_stream`).
+    stop: Option<&'a std::sync::atomic::AtomicBool>,
     pub(super) stats: Stats,
 }
 
@@ -358,6 +363,8 @@ impl<'a> Search<'a> {
             hs,
             min_torches,
             collect: None,
+            on_new: None,
+            stop: None,
             stats: Stats::default(),
         }
     }
@@ -509,6 +516,9 @@ impl<'a> Search<'a> {
         if self.opt.max_visits > 0 && self.stats.visits > self.opt.max_visits {
             self.stats.aborted = true;
         }
+        if self.stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            self.stats.aborted = true;
+        }
         if self.stats.aborted {
             return;
         }
@@ -622,7 +632,14 @@ impl<'a> Search<'a> {
                 key.sort();
                 match sets.iter_mut().find(|(k, _)| *k == key) {
                     Some(e) => e.1 = e.1.min(value),
-                    None => sets.push((key, value)),
+                    None => {
+                        if let Some(f) = self.on_new.as_mut() {
+                            if !f(&key, value) {
+                                self.stats.aborted = true;
+                            }
+                        }
+                        sets.push((key, value));
+                    }
                 }
                 return;
             }
@@ -1225,6 +1242,33 @@ pub(super) fn node_sets_within(p: &GeoProblem, opt: Options, budget: usize) -> (
     };
     s.dfs(st);
     (s.collect.take().unwrap_or_default(), s.stats)
+}
+
+/// `node_sets_within`, calling `f` on each new node set as soon as it is found (the
+/// anytime driver embeds survivors while the enumeration runs); stops when `stop` is set
+/// or `f` returns `false`.
+pub(super) fn node_sets_stream<'a>(
+    p: &'a GeoProblem,
+    opt: Options,
+    budget: usize,
+    stop: &'a std::sync::atomic::AtomicBool,
+    f: impl FnMut(&[Nd], usize) -> bool + 'a,
+) -> Stats {
+    let mut s = Search::new(p, opt, budget + 1);
+    s.collect = Some(Vec::new());
+    s.on_new = Some(Box::new(f));
+    s.stop = Some(stop);
+    let st = State {
+        nodes: Vec::new(),
+        prec: Vec::new(),
+        under: Vec::new(),
+        rep_targets: Vec::new(),
+        attach: vec![None; p.inputs.len()],
+        queue: p.outputs.iter().map(|&o| Ob::Output(o)).collect(),
+        head: 0,
+    };
+    s.dfs(st);
+    s.stats
 }
 
 /// The least value below `limit`, or `None`.
