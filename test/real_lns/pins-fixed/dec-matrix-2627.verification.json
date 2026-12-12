@@ -1,0 +1,72 @@
+{
+  "blocks": 2627,
+  "box": [
+    60,
+    57,
+    6
+  ],
+  "circuit": "dec-matrix",
+  "contract": {
+    "faces": true,
+    "groups": true,
+    "input_shift": [
+      0,
+      0,
+      0
+    ],
+    "levers_now": [
+      4,
+      4
+    ],
+    "levers_start": [
+      4,
+      4
+    ],
+    "output_shift": [
+      -1,
+      -5,
+      0
+    ],
+    "phi_levers": true,
+    "strict": false,
+    "violations": []
+  },
+  "contract_fixed": true,
+  "contract_start": "test/alu_display/nbt/alu-display-decoder-matrix.nbt",
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "inputs": [
+    "digit_0",
+    "digit_1",
+    "digit_2",
+    "digit_3"
+  ],
+  "nbt": "test/real_lns/pins-fixed/dec-matrix-2627.nbt",
+  "nbt_fnv1a64": "12f9cf1b478caaf6",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "seg_0",
+    "seg_1",
+    "seg_2",
+    "seg_3",
+    "seg_4",
+    "seg_5",
+    "seg_6"
+  ],
+  "passed": true,
+  "protocol": "decoder_verify: 16 fresh static inputs + 256 ordered transitions (512 drives, 61 idle cycles), outputs and torch burnout after every drive",
+  "source": "test/alu_display/nbt/alu-display-decoder-matrix.nbt",
+  "spec_facts": {
+    "blocks": 2627,
+    "gate_acyclic": true,
+    "unmounted_levers": 0,
+    "unsupported_signal": 0
+  },
+  "static_cases": 16,
+  "transition_checks": 256,
+  "transitions": "PairsContinuous",
+  "unsupported_blocks": 0,
+  "unsupported_blocks_in_source": 0,
+  "verification_ms": 541
+}

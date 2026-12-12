@@ -16,6 +16,7 @@
 //! Design notes: `docs/exact_local_placer.md`.
 
 mod acyclic;
+#[cfg(test)] mod block_census;
 pub mod block_bound;
 mod bus_origins;
 mod bus_power;
@@ -108,6 +109,7 @@ mod s3_sem;
 mod s4_comp;
 #[cfg(test)]
 mod s5_exact;
+#[cfg(test)] mod real_lns;
 mod s5_bin;
 #[cfg(test)]
 mod cnf_grounding;

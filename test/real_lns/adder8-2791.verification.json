@@ -1,0 +1,59 @@
+{
+  "blocks": 2791,
+  "box": [
+    25,
+    154,
+    10
+  ],
+  "circuit": "adder8",
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "inputs": [
+    "a_0",
+    "a_1",
+    "a_2",
+    "a_3",
+    "a_4",
+    "a_5",
+    "a_6",
+    "a_7",
+    "b_0",
+    "b_1",
+    "b_2",
+    "b_3",
+    "b_4",
+    "b_5",
+    "b_6",
+    "b_7"
+  ],
+  "nbt": "test/real_lns/adder8-2791.nbt",
+  "nbt_fnv1a64": "11396ad2230f2ce1",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "sum_0",
+    "sum_1",
+    "sum_2",
+    "sum_3",
+    "sum_4",
+    "sum_5",
+    "sum_6",
+    "sum_7",
+    "sum_8"
+  ],
+  "passed": true,
+  "protocol": "adder_nbt verify (8 bit): 289 fresh static cases (33 directed + 256 seeded random) + the same 289 as one continuous walk (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "source": "test/alu_display/nbt/alu-display-adder8-verified.nbt",
+  "spec_facts": {
+    "blocks": 2791,
+    "gate_acyclic": true,
+    "unmounted_levers": 16,
+    "unsupported_signal": 0
+  },
+  "static_cases": 289,
+  "transition_checks": 289,
+  "transitions": "Walk",
+  "unsupported_blocks": 16,
+  "unsupported_blocks_in_source": 16,
+  "verification_ms": 713
+}

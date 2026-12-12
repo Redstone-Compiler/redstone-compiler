@@ -1,0 +1,53 @@
+{
+  "format": "redstone-compiler.real-lns-interface.v1",
+  "inputs": [
+    {
+      "name": "a",
+      "positions": [
+        [
+          4,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "b",
+      "positions": [
+        [
+          6,
+          12,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "cin",
+      "positions": [
+        [
+          18,
+          12,
+          1
+        ]
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "cout",
+      "position": [
+        24,
+        15,
+        3
+      ]
+    },
+    {
+      "name": "sum",
+      "position": [
+        28,
+        7,
+        1
+      ]
+    }
+  ]
+}
