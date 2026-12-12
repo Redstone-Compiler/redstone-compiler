@@ -16,7 +16,11 @@
 //! * `real_lns_probe`: loads every circuit, verifies the stored layout with the
 //!   full protocol and prints block counts and timings.
 //! * `real_lns_run`: the anytime loop; `RL_CIRCUITS`, `RL_SECS`, `RL_TAG`,
-//!   `RL_THREADS`, `RL_RESUME`, `RL_SEED`. Output under `target/real-lns/`.
+//!   `RL_THREADS`, `RL_RESUME`, `RL_SEED`, `RL_PINS=fixed|strict` (keep the
+//!   start's interface contract, `check_contract`). Output under
+//!   `target/real-lns/`.
+//! * `real_lns_verify` / `real_lns_contract`: re-verify a saved NBT (with the
+//!   contract clauses) / check only the contract.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
@@ -1677,7 +1681,16 @@ fn shifted(p: Position, cut: &Cut) -> Option<Position> {
 /// planes `axis = k` (any axis; empty planes shrink only the box), and bands of
 /// a horizontal plane (all heights, an interval of the other horizontal axis)
 /// whose seams on the moving side touch nothing across them.
-fn slice_candidates(cur: &Circuit, protected: &HashSet<Position>) -> Vec<(Cut, usize)> {
+///
+/// With `fixed` (the current input and output groups), only cuts that move
+/// each group as a whole are kept (contract clause 1): a whole plane that
+/// splits a group falls back to bands, and a band that splits a group is
+/// replaced by the maximal sub-bands between clean seams that do not.
+fn slice_candidates(
+    cur: &Circuit,
+    protected: &HashSet<Position>,
+    fixed: Option<&[Vec<Position>; 2]>,
+) -> Vec<(Cut, usize)> {
     let w = &cur.world;
     let blocks = w.iter_block();
     let (mut lo, mut hi) = ([usize::MAX; 3], [0usize; 3]);
@@ -1739,16 +1752,16 @@ fn slice_candidates(cur: &Circuit, protected: &HashSet<Position>) -> Vec<(Cut, u
                 }
             }
             if ok {
-                out.push((
-                    Cut {
-                        axis,
-                        k,
-                        band: None,
-                        low: false,
-                    },
-                    count,
-                ));
-                continue;
+                let cut = Cut {
+                    axis,
+                    k,
+                    band: None,
+                    low: false,
+                };
+                if fixed.is_none_or(|g| cut_keeps_groups(&cut, g)) {
+                    out.push((cut, count));
+                    continue;
+                }
             }
             if axis == 2 {
                 continue;
@@ -1795,17 +1808,50 @@ fn slice_candidates(cur: &Circuit, protected: &HashSet<Position>) -> Vec<(Cut, u
                         }
                         h -= 1;
                     }
-                    if l <= h && h >= l {
+                    let mk = |l: usize, h: usize| Cut {
+                        axis,
+                        k,
+                        band: Some((b, l, h)),
+                        low,
+                    };
+                    let Some(groups) = fixed else {
+                        if l <= h {
+                            let count = (l..=h).map(column_count).sum::<usize>();
+                            out.push((mk(l, h), count));
+                        }
+                        continue;
+                    };
+                    if l > h {
+                        continue;
+                    }
+                    if cut_keeps_groups(&mk(l, h), groups) {
                         let count = (l..=h).map(column_count).sum::<usize>();
-                        out.push((
-                            Cut {
-                                axis,
-                                k,
-                                band: Some((b, l, h)),
-                                low,
-                            },
-                            count,
-                        ));
+                        out.push((mk(l, h), count));
+                        continue;
+                    }
+                    // Sub-bands between clean seams that keep every group whole:
+                    // for each start, the widest end; then drop nested ones.
+                    let starts = (l..=h)
+                        .filter(|&s| s == lo[b] || seam_clean(s - 1))
+                        .collect::<Vec<_>>();
+                    let ends = (l..=h)
+                        .filter(|&e| e == hi[b] || seam_clean(e))
+                        .collect::<Vec<_>>();
+                    let mut subs: Vec<(usize, usize)> = Vec::new();
+                    for &s in &starts {
+                        if let Some(&e) = ends
+                            .iter()
+                            .rev()
+                            .find(|&&e| e >= s && cut_keeps_groups(&mk(s, e), groups))
+                        {
+                            if !subs.iter().any(|&(s0, e0)| s0 <= s && e <= e0) {
+                                subs.push((s, e));
+                            }
+                        }
+                    }
+                    for (s, e) in subs {
+                        let count = (s..=e).map(column_count).sum::<usize>();
+                        out.push((mk(s, e), count));
                     }
                 }
             }
@@ -1850,6 +1896,256 @@ fn unsupported_set(w: &World3D) -> HashSet<Position> {
         .filter(|(p, _)| unsupported(w, *p))
         .map(|(p, _)| p)
         .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Interface contract (`RL_PINS=fixed`, docs/real_circuit_lns.md section 10)
+// ---------------------------------------------------------------------------
+
+/// Lowest and highest occupied coordinate per axis.
+fn box_lohi(w: &World3D) -> Option<([usize; 3], [usize; 3])> {
+    let (mut lo, mut hi) = ([usize::MAX; 3], [0usize; 3]);
+    for (p, _) in w.iter_block() {
+        let q = [p.0, p.1, p.2];
+        for k in 0..3 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    (lo[0] != usize::MAX).then_some((lo, hi))
+}
+
+/// Faces of the occupied box a cell lies on: bit `2a` is the low face of
+/// axis `a`, bit `2a + 1` the high face.
+fn face_mask(p: Position, lo: [usize; 3], hi: [usize; 3]) -> u8 {
+    let q = [p.0, p.1, p.2];
+    let mut m = 0;
+    for a in 0..3 {
+        if q[a] == lo[a] {
+            m |= 1 << (2 * a);
+        }
+        if q[a] == hi[a] {
+            m |= 1 << (2 * a + 1);
+        }
+    }
+    m
+}
+
+/// The four side faces (x and y), Lean `hBoundary` on the occupied box.
+const H_FACES: u8 = 0b1111;
+
+/// One layout's interface geometry: the input group (every driven position,
+/// then the solid each lever hangs on) and the output group, each cell with
+/// its block and its faces of the occupied box.
+#[derive(Clone, Debug)]
+pub(crate) struct Iface {
+    /// Input pins (flattened driven positions) with their lever mounts.
+    input_pins: Vec<Position>,
+    mounts: Vec<Option<Position>>,
+    outputs: Vec<Position>,
+    input_blocks: Vec<Block>,
+    output_blocks: Vec<Block>,
+    input_faces: Vec<u8>,
+    output_faces: Vec<u8>,
+}
+
+impl Iface {
+    fn of(inputs: &[Vec<Position>], outputs: &[(String, Position)], w: &World3D) -> Self {
+        let (lo, hi) = box_lohi(w).unwrap_or(([0; 3], [0; 3]));
+        let input_pins = inputs.iter().flatten().copied().collect::<Vec<_>>();
+        let mounts = input_pins
+            .iter()
+            .map(|p| {
+                let b = at(w, *p);
+                if b.kind.is_switch() {
+                    p.walk(b.direction)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let outputs = outputs.iter().map(|(_, p)| *p).collect::<Vec<_>>();
+        Iface {
+            input_blocks: input_pins.iter().map(|p| at(w, *p)).collect(),
+            output_blocks: outputs.iter().map(|p| at(w, *p)).collect(),
+            input_faces: input_pins.iter().map(|p| face_mask(*p, lo, hi)).collect(),
+            output_faces: outputs.iter().map(|p| face_mask(*p, lo, hi)).collect(),
+            input_pins,
+            mounts,
+            outputs,
+        }
+    }
+
+    pub(crate) fn of_circuit(c: &Circuit) -> Self {
+        Self::of(&c.inputs, &c.outputs, &c.world)
+    }
+
+    /// Lever pins and how many lie on the horizontal boundary (`phiPins`).
+    fn levers(&self) -> (usize, usize) {
+        let mut n = 0;
+        let mut hb = 0;
+        for (b, f) in self.input_blocks.iter().zip(&self.input_faces) {
+            if b.kind.is_switch() {
+                n += 1;
+                if f & H_FACES != 0 {
+                    hb += 1;
+                }
+            }
+        }
+        (n, hb)
+    }
+}
+
+fn delta(a: Position, b: Position) -> [i64; 3] {
+    [
+        b.0 as i64 - a.0 as i64,
+        b.1 as i64 - a.1 as i64,
+        b.2 as i64 - a.2 as i64,
+    ]
+}
+
+/// The contract clauses for a candidate interface against the start's.
+#[derive(Clone, Debug, Default, serde::Serialize)]
+pub(crate) struct ContractCheck {
+    /// Clause 1: the input group (pins and lever mounts) and the output group
+    /// each moved as a whole (pairwise offsets unchanged) and every pin keeps
+    /// its block kind and facing.
+    pub groups: bool,
+    pub input_shift: Option<[i64; 3]>,
+    pub output_shift: Option<[i64; 3]>,
+    /// Clause 2: a pin on a face of the start's occupied box lies on the same
+    /// face of the candidate's occupied box.
+    pub faces: bool,
+    /// Clause 3: a lever on the horizontal boundary in the start still is.
+    pub phi_levers: bool,
+    /// `phiPins` lever status: (levers, on the horizontal boundary), start
+    /// and candidate.
+    pub levers_start: (usize, usize),
+    pub levers_now: (usize, usize),
+    /// Strict: clause 1 for all pins together (one common shift).
+    pub strict: bool,
+    pub violations: Vec<String>,
+}
+
+impl ContractCheck {
+    pub(crate) fn fixed_ok(&self) -> bool {
+        self.groups && self.faces && self.phi_levers
+    }
+}
+
+pub(crate) fn check_contract(start: &Iface, now: &Iface) -> ContractCheck {
+    let mut r = ContractCheck {
+        groups: true,
+        faces: true,
+        phi_levers: true,
+        levers_start: start.levers(),
+        levers_now: now.levers(),
+        ..Default::default()
+    };
+    if start.input_pins.len() != now.input_pins.len() || start.outputs.len() != now.outputs.len() {
+        r.groups = false;
+        r.faces = false;
+        r.phi_levers = false;
+        r.violations.push("pin count".into());
+        return r;
+    }
+    // Clause 1, inputs: pins and mounts share one shift.
+    let mut shift_in = None;
+    for i in 0..start.input_pins.len() {
+        let d = delta(start.input_pins[i], now.input_pins[i]);
+        let s = *shift_in.get_or_insert(d);
+        if d != s {
+            r.groups = false;
+            r.violations
+                .push(format!("input pin {i} shift {d:?} != {s:?}"));
+        }
+        if !same_block(start.input_blocks[i], now.input_blocks[i]) {
+            r.groups = false;
+            r.violations.push(format!("input pin {i} block changed"));
+        }
+        match (start.mounts[i], now.mounts[i]) {
+            (None, None) => {}
+            (Some(a), Some(b)) if delta(a, b) == s => {}
+            _ => {
+                r.groups = false;
+                r.violations.push(format!("input pin {i} mount moved"));
+            }
+        }
+    }
+    let mut shift_out = None;
+    for j in 0..start.outputs.len() {
+        let d = delta(start.outputs[j], now.outputs[j]);
+        let s = *shift_out.get_or_insert(d);
+        if d != s {
+            r.groups = false;
+            r.violations
+                .push(format!("output {j} shift {d:?} != {s:?}"));
+        }
+        if !same_block(start.output_blocks[j], now.output_blocks[j]) {
+            r.groups = false;
+            r.violations.push(format!("output {j} block changed"));
+        }
+    }
+    r.input_shift = shift_in;
+    r.output_shift = shift_out;
+    // Clause 2: faces kept (as a superset of the start's faces).
+    let pairs = start
+        .input_faces
+        .iter()
+        .zip(&now.input_faces)
+        .map(|(a, b)| ("input", a, b))
+        .chain(
+            start
+                .output_faces
+                .iter()
+                .zip(&now.output_faces)
+                .map(|(a, b)| ("output", a, b)),
+        );
+    for (k, (what, a, b)) in pairs.enumerate() {
+        if a & b != *a {
+            r.faces = false;
+            r.violations
+                .push(format!("{what} pin #{k} faces {a:06b} -> {b:06b}"));
+        }
+    }
+    // Clause 3: levers on the horizontal boundary stay there.
+    for i in 0..start.input_pins.len() {
+        if start.input_blocks[i].kind.is_switch()
+            && start.input_faces[i] & H_FACES != 0
+            && now.input_faces[i] & H_FACES == 0
+        {
+            r.phi_levers = false;
+            r.violations
+                .push(format!("lever {i} left the horizontal boundary"));
+        }
+    }
+    r.strict = r.groups && (shift_out.is_none() || shift_in.is_none() || shift_in == shift_out);
+    r
+}
+
+/// Positions of the current input group (pins and lever mounts) and output
+/// group, for the cheap clause-1 test of a cut.
+fn pin_groups(c: &Circuit) -> [Vec<Position>; 2] {
+    let mut ins = Vec::new();
+    for p in c.inputs.iter().flatten() {
+        ins.push(*p);
+        let b = at(&c.world, *p);
+        if b.kind.is_switch() {
+            ins.extend(p.walk(b.direction));
+        }
+    }
+    [ins, c.outputs.iter().map(|(_, p)| *p).collect()]
+}
+
+/// A cut keeps clause 1 when it moves each group as a whole.
+fn cut_keeps_groups(cut: &Cut, groups: &[Vec<Position>; 2]) -> bool {
+    groups.iter().all(|g| {
+        let mut shift = None;
+        g.iter().all(|p| match shifted(*p, cut) {
+            None => false,
+            Some(q) => *shift.get_or_insert(delta(*p, q)) == delta(*p, q),
+        })
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1905,6 +2201,11 @@ pub(crate) struct RunOptions {
     pub seed: u64,
     pub tag: String,
     pub resume: bool,
+    /// `RL_PINS=fixed`: every accepted candidate keeps the start's interface
+    /// contract (`check_contract`, docs section 10).
+    pub pins_fixed: bool,
+    /// `RL_PINS=strict`: as `fixed`, and all pins move together (one group).
+    pub pins_strict: bool,
 }
 
 struct Outcome {
@@ -2016,18 +2317,26 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             cur.world = fresh;
             read_interface(&mut cur, &dir.join("best.interface.json"))?;
         }
-        // The clock continues from the previous chunk's end (its summary),
-        // else from the last curve line.
+        // The clock continues from the previous chunks' end: at least one
+        // chunk budget per earlier chunk (`start`/`resume` lines), the
+        // previous summary's `t_end` when it is later. The last curve line
+        // alone is the last acceptance, not the end of the chunk (the old
+        // offset bug).
         let previous: Option<serde_json::Value> = std::fs::read(dir.join("summary.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok());
-        if let Some(t) = previous.as_ref().and_then(|v| v["t_end"].as_f64()) {
-            t_offset = t;
-        } else if let Ok(text) = std::fs::read_to_string(&curve_path) {
-            if let Some(last) = text.lines().filter(|l| !l.is_empty()).last() {
-                let v: serde_json::Value = serde_json::from_str(last)?;
-                t_offset = v["t"].as_f64().unwrap_or(0.0);
+        let text = std::fs::read_to_string(&curve_path).unwrap_or_default();
+        let mut chunks = 0usize;
+        for line in text.lines().filter(|l| !l.is_empty()) {
+            let v: serde_json::Value = serde_json::from_str(line)?;
+            if v["move"] == "start" || v["move"] == "resume" {
+                chunks += 1;
             }
+            t_offset = f64::max(t_offset, v["t"].as_f64().unwrap_or(0.0));
+        }
+        t_offset = t_offset.max(chunks as f64 * o.secs);
+        if let Some(t) = previous.as_ref().and_then(|v| v["t_end"].as_f64()) {
+            t_offset = t_offset.max(t);
         }
         let (_, back) = roundtrip(&cur.world)?;
         if let Err(f) = cur.full(&back) {
@@ -2074,13 +2383,27 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
     let mut protected = cur.protected();
     let mut allowed_unsupported = unsupported_set(&cur.world);
     let mut stuck_since: Option<f64> = None;
-    let keep_acyclic = grid_of(&cur.world).is_some_and(|g| g.stages().is_some());
+    // From the start layout, so the gate is on from the first chunk.
+    let keep_acyclic = grid_of(&c0.world).is_some_and(|g| g.stages().is_some());
+    // The interface contract is always against the start layout (also after
+    // a resume).
+    let start_iface = Iface::of_circuit(c0);
+    let fixed = o.pins_fixed || o.pins_strict;
+    let strict_mode = o.pins_strict;
+    let ok = move |r: &ContractCheck| r.fixed_ok() && (!strict_mode || r.strict);
+    let mut strict_accepted = 0usize;
+    let mut no_shrink = 0usize;
     while started.elapsed().as_secs_f64() < o.secs {
         // Pick a kind: gain per CPU second with an exploration floor; kinds
         // whose whole neighbourhood produced nothing new are dry until the
         // next acceptance.
         if slices_fresh {
-            slices = slice_candidates(&cur, &protected);
+            let mut groups = pin_groups(&cur);
+            if strict_mode {
+                let outs = std::mem::take(&mut groups[1]);
+                groups[0].extend(outs);
+            }
+            slices = slice_candidates(&cur, &protected, fixed.then_some(&groups));
             slices.shuffle(&mut rng);
             slices_fresh = false;
         }
@@ -2216,6 +2539,11 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         let hints_ref = &hints;
         let cur_ref = &cur;
         let allowed_ref = &allowed_unsupported;
+        let start_ref = &start_iface;
+        let cur_blocks = blocks;
+        let cur_volume = volume(bbox(&cur.world));
+        // `None`: rejected before simulation (support, interface contract,
+        // or no shrink at all); such candidates go to the tabu list.
         let results = cands
             .par_iter()
             .map(|m| {
@@ -2223,6 +2551,12 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                 let verdict = (|| {
                     if let Some((cut, _)) = m.slice {
                         let next = slice_circuit(cur_ref, &cut)?;
+                        let n = next.world.iter_block().len();
+                        if !(n < cur_blocks
+                            || (n == cur_blocks && volume(bbox(&next.world)) < cur_volume))
+                        {
+                            return None;
+                        }
                         let before = allowed_ref
                             .iter()
                             .filter_map(|p| shifted(*p, &cut))
@@ -2230,10 +2564,21 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         if !unsupported_set(&next.world).is_subset(&before) {
                             return None;
                         }
+                        if fixed && !ok(&check_contract(start_ref, &Iface::of_circuit(&next))) {
+                            return None;
+                        }
                         Some(filter(&next, &World::from(&next.world), hints_ref))
                     } else {
                         let after = m.apply(&cur_ref.world);
                         if !ctx.supported(m, &after) {
+                            return None;
+                        }
+                        if fixed
+                            && !ok(&check_contract(
+                                start_ref,
+                                &Iface::of(&cur_ref.inputs, &cur_ref.outputs, &after),
+                            ))
+                        {
                             return None;
                         }
                         Some(filter(cur_ref, &World::from(&after), hints_ref))
@@ -2289,6 +2634,14 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             if !(new_blocks < blocks
                 || (new_blocks == blocks && volume(bbox(&next.world)) < old_box))
             {
+                // Passed the filter but shrinks nothing: never again.
+                no_shrink += 1;
+                tabu.insert(m.key());
+                continue;
+            }
+            let contract = check_contract(&start_iface, &Iface::of_circuit(&next));
+            if fixed && !ok(&contract) {
+                tabu.insert(m.key());
                 continue;
             }
             let (bytes, back) = roundtrip(&next.world)?;
@@ -2320,6 +2673,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                     s.accepted += 1;
                     s.blocks_removed += gain;
                     accepted_any = true;
+                    strict_accepted += usize::from(contract.strict);
                     let t = t_offset + started.elapsed().as_secs_f64();
                     curve.push((t, blocks));
                     std::fs::write(dir.join(format!("step-{blocks:05}.nbt")), &bytes)?;
@@ -2337,7 +2691,8 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                         &json!({"t": t, "blocks": blocks, "box": bbox(&cur.world),
                                 "move": MOVE_KINDS[m.kind], "gain": gain,
                                 "edits": m.edits.len(), "cut": m.slice.map(|(c, _)| format!("{c:?}")),
-                                "verify_ms": t0.elapsed().as_millis() as u64}),
+                                "verify_ms": t0.elapsed().as_millis() as u64,
+                                "contract": contract.fixed_ok(), "strict": contract.strict}),
                     )?;
                 }
                 Err(f) => {
@@ -2407,6 +2762,9 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         "best_blocks": blocks, "best_box": bbox(&cur.world), "t_end": t_end,
         "t_offset": t_offset, "exhausted_at": stuck_since,
         "threads": o.threads, "seed": o.seed, "keeps_gate_acyclic": keep_acyclic,
+        "pins": if strict_mode { "strict" } else if fixed { "fixed" } else { "free" },
+        "contract_best": check_contract(&start_iface, &Iface::of_circuit(&cur)),
+        "strict_accepted": strict_accepted, "no_shrink_tabu": no_shrink,
         "moves": stats.iter().enumerate().map(|(k, s)| json!({
             "move": MOVE_KINDS[k], "tried": s.tried, "passed_filter": s.passed_filter,
             "full_fail": s.full_fail, "accepted": s.accepted, "blocks_removed": s.blocks_removed,
@@ -2460,12 +2818,15 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     // The stored layout's own exceptions to the support rule, before any
     // slice moved the interface.
     let base = c.base_unsupported();
+    let start_iface = Iface::of_circuit(c);
     let mut c = c.clone();
     let iface = path.with_extension("interface.json");
     if iface.is_file() {
         read_interface(&mut c, &iface)?;
     }
     let c = &c;
+    // The interface contract against the start layout `c` was loaded with.
+    let contract = check_contract(&start_iface, &Iface::of(&c.inputs, &c.outputs, &w3));
     // Slices shift positions, so compare counts: the search never adds an
     // unsupported block (each accepted step keeps the set within the shifted
     // previous one).
@@ -2493,6 +2854,9 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
         "unsupported_blocks_in_source": base.len(),
         "new_unsupported_blocks": new_unsupported,
         "spec_facts": spec_facts(&w3),
+        "contract_start": c.source,
+        "contract": contract,
+        "contract_fixed": contract.fixed_ok(),
         "passed": verdict.is_ok() && new_unsupported == 0,
         "failure": verdict.err().map(|f| format!("{f:?}")),
         "verification_ms": t0.elapsed().as_millis() as u64,
@@ -2548,9 +2912,23 @@ mod tests {
         assert_eq!(spec_facts(&c.world).gate_acyclic, Some(true));
         // A cut deletes exactly the blocks it counts and keeps the interface.
         let base = circuit("fa-baseline")?;
-        let cuts = slice_candidates(&base, &base.protected());
+        let cuts = slice_candidates(&base, &base.protected(), None);
         assert!(cuts.iter().any(|(c, _)| c.band.is_none()));
         assert!(cuts.iter().any(|(c, _)| c.band.is_some()));
+        // Fixed-pin cuts move each pin group as a whole.
+        let groups = pin_groups(&base);
+        let fixed_cuts = slice_candidates(&base, &base.protected(), Some(&groups));
+        assert!(!fixed_cuts.is_empty());
+        let start = Iface::of_circuit(&base);
+        let me = check_contract(&start, &start);
+        assert!(me.fixed_ok() && me.strict, "{me:?}");
+        for (cut, _) in &fixed_cuts {
+            let next = slice_circuit(&base, cut).expect("interface survives");
+            assert!(
+                check_contract(&start, &Iface::of_circuit(&next)).groups,
+                "{cut:?}"
+            );
+        }
         for (cut, count) in &cuts {
             let next = slice_circuit(&base, cut).expect("interface survives");
             assert_eq!(
@@ -2617,6 +2995,8 @@ mod tests {
             seed: env_num("RL_SEED", 1u64),
             tag: std::env::var("RL_TAG").unwrap_or_else(|_| "run".into()),
             resume: std::env::var("RL_RESUME").is_ok_and(|v| v == "1"),
+            pins_fixed: std::env::var("RL_PINS").is_ok_and(|v| v == "fixed"),
+            pins_strict: std::env::var("RL_PINS").is_ok_and(|v| v == "strict"),
         };
         // `name` or `name:threads`.
         let results = std::thread::scope(|s| {
@@ -2636,6 +3016,8 @@ mod tests {
                             seed: opts.seed,
                             tag: opts.tag.clone(),
                             resume: opts.resume,
+                            pins_fixed: opts.pins_fixed,
+                            pins_strict: opts.pins_strict,
                         };
                         Ok((n, run(&c, &o)?))
                     })
@@ -2742,6 +3124,53 @@ mod tests {
         std::fs::create_dir_all(out.parent().unwrap())?;
         for r in rows {
             append(&out, &r)?;
+        }
+        Ok(())
+    }
+
+    /// `RL_CONTRACT=circuit:path[,circuit:path]`: the interface contract of a
+    /// saved layout (with its `.interface.json`) against the circuit's start
+    /// layout, clause by clause, without simulation. Appends to
+    /// `target/real-lns/contract.jsonl`.
+    #[test]
+    #[ignore = "interface contract of saved NBTs; RL_CONTRACT"]
+    fn real_lns_contract() -> eyre::Result<()> {
+        let out = root().join("target/real-lns/contract.jsonl");
+        std::fs::create_dir_all(out.parent().unwrap())?;
+        for item in env_list("RL_CONTRACT", "") {
+            let (name, path) = item.split_once(':').unwrap();
+            let c0 = circuit(name)?;
+            let path = root().join(path);
+            let w = load_nbt(&path)?;
+            let mut c = c0.clone();
+            read_interface(&mut c, &path.with_extension("interface.json"))?;
+            let r = check_contract(
+                &Iface::of_circuit(&c0),
+                &Iface::of(&c.inputs, &c.outputs, &w),
+            );
+            println!(
+                "{name} {}: groups {} faces {} phi_levers {} strict {} | levers on hBoundary start {}/{} now {}/{} | shifts in {:?} out {:?} | {} violations {:?}",
+                path.display(),
+                r.groups,
+                r.faces,
+                r.phi_levers,
+                r.strict,
+                r.levers_start.1,
+                r.levers_start.0,
+                r.levers_now.1,
+                r.levers_now.0,
+                r.input_shift,
+                r.output_shift,
+                r.violations.len(),
+                r.violations.iter().take(4).collect::<Vec<_>>()
+            );
+            append(
+                &out,
+                &json!({"circuit": name, "start": c0.source,
+                        "nbt": path.strip_prefix(root()).unwrap_or(&path).display().to_string(),
+                        "blocks": w.iter_block().len(), "box": bbox(&w),
+                        "contract": r, "fixed_ok": r.fixed_ok()}),
+            )?;
         }
         Ok(())
     }
