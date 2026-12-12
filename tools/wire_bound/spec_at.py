@@ -7,16 +7,11 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 import nbt
-from run import adder, decoder, full_adder
+from run import adder, decoder, full_adder, fixtures
 
 ROOT = Path(__file__).resolve().parents[2]
 EXE = ROOT / "formal/.lake/build/bin/spec-at-check"
 OUT = ROOT / "target/spec-at"
-FIXTURES = (
-    "fa-exopt-62", "fa-ex13x7-109", "dec-native-350",
-    "pins-fixed/dec-matrix-2627", "pins-fixed/dec-voxel-2254",
-    "pins-fixed/adder2-643",
-)
 
 
 def code(p):
@@ -69,7 +64,7 @@ def export(base):
     if base.name.startswith("fa-"):
         ins, outs = full_adder()
     elif base.name.startswith("adder"):
-        ins, outs = adder(2)
+        ins, outs = adder(int(base.name[5]))
     else:
         ins, outs = decoder()
     inputs, outputs = {}, {}
@@ -149,19 +144,71 @@ def wrong_function():
     verify(dest, "output")
 
 
+def has_missing_mount(base):
+    world = nbt.load(base.with_suffix(".nbt"))
+    return any(world.get(tuple(a+b for a, b in zip(p, d)), (None,))[0] != "solid"
+               for p, (kind, d) in world.items() if kind == "switch")
+
+
+def stream_tests():
+    """Exercise coverage and rejection on the real streaming entry point."""
+    layout = export(ROOT / "test/real_lns/fa-ex13x7-109")
+
+    def expect(tag, reason):
+        path = OUT / f"stream-{tag}.json"
+        path.write_text(json.dumps(layout))
+        r = subprocess.run([EXE, "--stream", path], text=True, capture_output=True)
+        if r.returncode != 1 or "REJECT " + reason not in r.stdout:
+            raise RuntimeError((tag, r.stdout, r.stderr))
+        print(tag, r.stdout.splitlines()[-1])
+
+    layout["outputs"].reverse()
+    expect("swap", "pin mismatch")
+    layout["outputs"].reverse()
+    a = layout["kinds"]
+    i = index(layout["size"], (0, 7, 1))
+    if a[i] != 2 or a[i-1] != 1:
+        raise RuntimeError("unexpected dust or support")
+    layout["count"] -= 1
+    a[i-1] = 0
+    expect("support", "support-dust")
+    a[i-1] = 1
+    a[i] = 0
+    expect("one-wrong", "output first=5 observed=1")
+    # Bad case 5 belongs to part 2 modulo 3. Other parts must never claim PASS.
+    for k in range(3):
+        r = subprocess.run([EXE, "--part", "3", str(k)], input=json.dumps(layout),
+                           text=True, capture_output=True)
+        expected = "REJECT output first=5 observed=1" if k == 2 else f"PART {k}/3 domain=8"
+        if r.returncode != int(k == 2) or r.stdout.splitlines()[-1] != expected:
+            raise RuntimeError((k, r.stdout, r.stderr))
+    layout = json.loads((OUT / "wrong-function.layout.json").read_text())
+    expect("inverted", "output first=3")
+    for n, i in (("0", "0"), ("3", "3")):
+        if subprocess.run([EXE, "--part", n, i], input=b"").returncode != 2:
+            raise RuntimeError("invalid partition accepted")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in FIXTURES:
-        base = ROOT / "test/real_lns" / name
-        src = OUT / (base.name + ".layout.json")
-        dest = OUT / (base.name + ".json")
-        src.write_text(json.dumps(export(base)))
+    for name, func, directory in fixtures():
+        if func == "adder8":
+            continue  # Checked by intervals.py without materializing the rows.
+        base = ROOT / directory / name
+        key = base.relative_to(ROOT / "test/real_lns")
+        src = OUT / key.with_suffix(".layout.json")
+        dest = OUT / key.with_suffix(".json")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        layout = export(base)
+        layout["name"] = str(key)
+        src.write_text(json.dumps(layout))
         subprocess.run([EXE, "--generate", src, dest], check=True)
-        negative = base.name.startswith("adder")
+        negative = func == "adder2" and has_missing_mount(base)
         verify(dest, "support" if negative else None)
         if not negative:
             mutants(dest)
     wrong_function()
+    stream_tests()
 
 
 if __name__ == "__main__":

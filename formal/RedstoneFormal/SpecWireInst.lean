@@ -863,6 +863,61 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 
 
 end decVoxel_2003
 
+/-! ### `pins-fixed/fa-baseline-322`
+
+Pins: `test/real_lns/pins-fixed/fa-baseline-322.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/fa-baseline-322.nbt`
+(stored layout inside a 38×21×4 box, 322 blocks). -/
+
+namespace pfFaBaseline_322
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨2, 2, 1⟩, ⟨2, 14, 1⟩, ⟨26, 14, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨37, 8, 1⟩, ⟨31, 18, 3⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .west, some .west, some .west
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .west, some .west
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 3 2 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 3 2 lev out ld od
+
+/-- `hpwl` of `pins-fixed/fa-baseline-322` over `SpecAt`: 35 + 16 + 2 + 1 = 54. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 3 [150, 232]) lev out w) :
+    54 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub fullAdder_hub
+    (by decide : (⟨37, 8, 1⟩ : Pos) ∈ pins) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨31, 18, 3⟩ : Pos) ∈ pins) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨31, 18, 3⟩ : Pos) ∈ pins) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-fixed/fa-baseline-322` over `SpecAtK`: 36 + 16 + 2 + 1 = 55. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 3 [150, 232]) lev out ld od w) :
+    55 ≤ blocks w bx.cells :=
+  h.wire_span_hub fullAdder_hub
+    (by decide : (⟨37, 8, 1⟩ : Pos) ∈ terms) (by decide : (⟨1, 2, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨31, 18, 3⟩ : Pos) ∈ terms) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨31, 18, 3⟩ : Pos) ∈ terms) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ terms)
+
+end pfFaBaseline_322
+
 /-! ### `pins-fixed/fa-baseline-412`
 
 Pins: `test/real_lns/pins-fixed/fa-baseline-412.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/fa-baseline-412.nbt`
@@ -917,6 +972,176 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 3 [150, 232]) lev ou
     (by decide : (⟨36, 18, 3⟩ : Pos) ∈ terms) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ terms)
 
 end pfFaBaseline_412
+
+/-! ### `pins-fixed/adder2-599`
+
+Pins: `test/real_lns/pins-fixed/adder2-599.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/adder2-599.nbt`
+(stored layout inside a 76×10×9 box, 599 blocks). -/
+
+namespace pfAdder2_599
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨3, 4, 4⟩, ⟨25, 4, 4⟩, ⟨3, 6, 4⟩, ⟨25, 6, 4⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨5, 6, 2⟩, ⟨36, 6, 2⟩, ⟨75, 9, 1⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    none, none, none, none
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .down, some .down
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 3 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 3 lev out ld od
+
+/-- `hpwl` of `pins-fixed/adder2-599` over `SpecAt`: 72 + 5 + 3 + 1 = 81. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 4, adderOuts 2⟩ : Instance)) lev out w) :
+    81 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub adder2_hub
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ pins) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ pins)
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ pins) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ pins)
+    (by decide : (⟨3, 4, 4⟩ : Pos) ∈ pins) (by decide : (⟨75, 9, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-fixed/adder2-599` over `SpecAtK`: 72 + 5 + 4 + 1 = 82. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 4, adderOuts 2⟩ : Instance)) lev out ld od w) :
+    82 ≤ blocks w bx.cells :=
+  h.wire_span_hub adder2_hub
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ terms) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ terms)
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ terms) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ terms)
+    (by decide : (⟨3, 4, 4⟩ : Pos) ∈ terms) (by decide : (⟨75, 9, 0⟩ : Pos) ∈ terms)
+
+end pfAdder2_599
+
+/-! ### `pins-fixed/adder8-2581`
+
+Pins: `test/real_lns/pins-fixed/adder8-2581.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/adder8-2581.nbt`
+(stored layout inside a 27×182×10 box, 2581 blocks). -/
+
+namespace pfAdder8_2581
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨3, 7, 4⟩, ⟨3, 17, 4⟩, ⟨16, 35, 4⟩, ⟨3, 65, 4⟩, ⟨16, 83, 4⟩, ⟨3, 113, 4⟩, ⟨16, 131, 4⟩,
+    ⟨3, 161, 4⟩, ⟨3, 5, 4⟩, ⟨3, 15, 4⟩, ⟨16, 33, 4⟩, ⟨3, 63, 4⟩, ⟨16, 81, 4⟩, ⟨3, 111, 4⟩,
+    ⟨16, 129, 4⟩, ⟨3, 159, 4⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨8, 4, 2⟩, ⟨21, 14, 2⟩, ⟨8, 42, 2⟩, ⟨21, 62, 2⟩, ⟨8, 90, 2⟩, ⟨21, 110, 2⟩, ⟨8, 138, 2⟩,
+    ⟨21, 158, 2⟩, ⟨9, 181, 1⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    none, none, none, none, none, none, none, none, none, none, none, none, none, none, none,
+    none
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .down, some .down, some .down, some .down, some .down, some .down,
+    some .down, some .down
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 16 9 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 16 9 lev out ld od
+
+/-- `hpwl` of `pins-fixed/adder8-2581` over `SpecAt`: 18 + 177 + 3 + 1 = 199. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out w) :
+    199 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub adder8_hub
+    (by decide : (⟨21, 14, 2⟩ : Pos) ∈ pins) (by decide : (⟨3, 7, 4⟩ : Pos) ∈ pins)
+    (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ pins)
+    (by decide : (⟨3, 7, 4⟩ : Pos) ∈ pins) (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-fixed/adder8-2581` over `SpecAtK`: 18 + 177 + 4 + 1 = 200. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out ld od w) :
+    200 ≤ blocks w bx.cells :=
+  h.wire_span_hub adder8_hub
+    (by decide : (⟨21, 14, 2⟩ : Pos) ∈ terms) (by decide : (⟨3, 7, 4⟩ : Pos) ∈ terms)
+    (by decide : (⟨9, 181, 1⟩ : Pos) ∈ terms) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ terms)
+    (by decide : (⟨3, 7, 4⟩ : Pos) ∈ terms) (by decide : (⟨9, 181, 0⟩ : Pos) ∈ terms)
+
+end pfAdder8_2581
+
+/-! ### `pins-fixed/dec-matrix-2467`
+
+Pins: `test/real_lns/pins-fixed/dec-matrix-2467.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/dec-matrix-2467.nbt`
+(stored layout inside a 53×57×6 box, 2467 blocks). -/
+
+namespace pfDecMatrix_2467
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨0, 0, 1⟩, ⟨0, 8, 1⟩, ⟨0, 16, 1⟩, ⟨0, 24, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨52, 32, 4⟩, ⟨52, 36, 4⟩, ⟨52, 40, 4⟩, ⟨52, 44, 4⟩, ⟨48, 48, 4⟩, ⟨52, 52, 4⟩, ⟨52, 56, 4⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .east, some .east, some .east, some .east
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .west, some .west, some .west, some .west, some .west, some .west, some .west
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 7 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 7 lev out ld od
+
+/-- `hpwl` of `pins-fixed/dec-matrix-2467` over `SpecAt`: 52 + 56 + 3 + 1 = 112. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out w) :
+    112 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub decoder_hub
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨52, 56, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-fixed/dec-matrix-2467` over `SpecAtK`: 52 + 56 + 3 + 1 = 112. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out ld od w) :
+    112 ≤ blocks w bx.cells :=
+  h.wire_span_hub decoder_hub
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨52, 56, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+
+end pfDecMatrix_2467
 
 /-! ### `pins-fixed/dec-matrix-2627`
 
@@ -973,6 +1198,61 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 
 
 end pfDecMatrix_2627
 
+/-! ### `pins-fixed/dec-whole-exact-3830`
+
+Pins: `test/real_lns/pins-fixed/dec-whole-exact-3830.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/dec-whole-exact-3830.nbt`
+(stored layout inside a 31×214×6 box, 3830 blocks). -/
+
+namespace pfDecWholeExact_3830
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨1, 39, 1⟩, ⟨7, 9, 1⟩, ⟨13, 0, 1⟩, ⟨19, 19, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨25, 104, 2⟩, ⟨25, 133, 4⟩, ⟨4, 75, 1⟩, ⟨1, 213, 4⟩, ⟨4, 45, 1⟩, ⟨25, 174, 2⟩, ⟨1, 203, 4⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .north, some .north, some .north, some .north
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .south, some .down, some .south, some .down, some .down, some .south
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 7 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 7 lev out ld od
+
+/-- `hpwl` of `pins-fixed/dec-whole-exact-3830` over `SpecAt`: 24 + 213 + 3 + 1 = 241. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out w) :
+    241 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub decoder_hub
+    (by decide : (⟨25, 104, 2⟩ : Pos) ∈ pins) (by decide : (⟨1, 39, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨1, 213, 4⟩ : Pos) ∈ pins) (by decide : (⟨13, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨25, 133, 4⟩ : Pos) ∈ pins) (by decide : (⟨1, 39, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-fixed/dec-whole-exact-3830` over `SpecAtK`: 24 + 213 + 4 + 1 = 242. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out ld od w) :
+    242 ≤ blocks w bx.cells :=
+  h.wire_span_hub decoder_hub
+    (by decide : (⟨25, 104, 2⟩ : Pos) ∈ terms) (by decide : (⟨1, 39, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨1, 213, 4⟩ : Pos) ∈ terms) (by decide : (⟨13, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨25, 133, 4⟩ : Pos) ∈ terms) (by decide : (⟨4, 75, 0⟩ : Pos) ∈ terms)
+
+end pfDecWholeExact_3830
+
 /-! ### `pins-fixed/dec-whole-exact-4060`
 
 Pins: `test/real_lns/pins-fixed/dec-whole-exact-4060.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/dec-whole-exact-4060.nbt`
@@ -1028,6 +1308,61 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 
 
 end pfDecWholeExact_4060
 
+/-! ### `pins-fixed/dec-voxel-2174`
+
+Pins: `test/real_lns/pins-fixed/dec-voxel-2174.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/dec-voxel-2174.nbt`
+(stored layout inside a 53×57×6 box, 2174 blocks). -/
+
+namespace pfDecVoxel_2174
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨0, 0, 1⟩, ⟨0, 8, 1⟩, ⟨0, 16, 1⟩, ⟨0, 24, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨52, 32, 4⟩, ⟨52, 36, 4⟩, ⟨52, 40, 4⟩, ⟨52, 44, 4⟩, ⟨52, 48, 4⟩, ⟨52, 52, 4⟩, ⟨52, 56, 4⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .east, some .east, some .east, some .east
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .down, some .down, some .down, some .down, some .down, some .down
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 7 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 7 lev out ld od
+
+/-- `hpwl` of `pins-fixed/dec-voxel-2174` over `SpecAt`: 52 + 56 + 3 + 1 = 112. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out w) :
+    112 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub decoder_hub
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨52, 56, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-fixed/dec-voxel-2174` over `SpecAtK`: 52 + 56 + 3 + 1 = 112. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out ld od w) :
+    112 ≤ blocks w bx.cells :=
+  h.wire_span_hub decoder_hub
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨52, 56, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨52, 32, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+
+end pfDecVoxel_2174
+
 /-! ### `pins-fixed/dec-voxel-2254`
 
 Pins: `test/real_lns/pins-fixed/dec-voxel-2254.interface.json`; block kinds and mounts: `test/real_lns/pins-fixed/dec-voxel-2254.nbt`
@@ -1082,5 +1417,340 @@ theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 
     (by decide : (⟨56, 32, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
 
 end pfDecVoxel_2254
+
+/-! ### `pins-strict/fa-baseline-384`
+
+Pins: `test/real_lns/pins-strict/fa-baseline-384.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/fa-baseline-384.nbt`
+(stored layout inside a 48×21×4 box, 384 blocks). -/
+
+namespace psFaBaseline_384
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨2, 2, 1⟩, ⟨2, 14, 1⟩, ⟨26, 14, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨47, 8, 1⟩, ⟨41, 18, 3⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .west, some .west, some .west
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .west, some .west
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 3 2 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 3 2 lev out ld od
+
+/-- `hpwl` of `pins-strict/fa-baseline-384` over `SpecAt`: 45 + 16 + 2 + 1 = 64. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 3 [150, 232]) lev out w) :
+    64 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub fullAdder_hub
+    (by decide : (⟨47, 8, 1⟩ : Pos) ∈ pins) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨41, 18, 3⟩ : Pos) ∈ pins) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨41, 18, 3⟩ : Pos) ∈ pins) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-strict/fa-baseline-384` over `SpecAtK`: 46 + 16 + 2 + 1 = 65. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 3 [150, 232]) lev out ld od w) :
+    65 ≤ blocks w bx.cells :=
+  h.wire_span_hub fullAdder_hub
+    (by decide : (⟨47, 8, 1⟩ : Pos) ∈ terms) (by decide : (⟨1, 2, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨41, 18, 3⟩ : Pos) ∈ terms) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨41, 18, 3⟩ : Pos) ∈ terms) (by decide : (⟨2, 2, 1⟩ : Pos) ∈ terms)
+
+end psFaBaseline_384
+
+/-! ### `pins-strict/adder2-599`
+
+Pins: `test/real_lns/pins-strict/adder2-599.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/adder2-599.nbt`
+(stored layout inside a 76×10×9 box, 599 blocks). -/
+
+namespace psAdder2_599
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨3, 4, 4⟩, ⟨25, 4, 4⟩, ⟨3, 6, 4⟩, ⟨25, 6, 4⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨5, 6, 2⟩, ⟨36, 6, 2⟩, ⟨75, 9, 1⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    none, none, none, none
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .down, some .down
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 3 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 3 lev out ld od
+
+/-- `hpwl` of `pins-strict/adder2-599` over `SpecAt`: 72 + 5 + 3 + 1 = 81. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 4, adderOuts 2⟩ : Instance)) lev out w) :
+    81 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub adder2_hub
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ pins) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ pins)
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ pins) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ pins)
+    (by decide : (⟨3, 4, 4⟩ : Pos) ∈ pins) (by decide : (⟨75, 9, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-strict/adder2-599` over `SpecAtK`: 72 + 5 + 4 + 1 = 82. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 4, adderOuts 2⟩ : Instance)) lev out ld od w) :
+    82 ≤ blocks w bx.cells :=
+  h.wire_span_hub adder2_hub
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ terms) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ terms)
+    (by decide : (⟨75, 9, 1⟩ : Pos) ∈ terms) (by decide : (⟨3, 4, 4⟩ : Pos) ∈ terms)
+    (by decide : (⟨3, 4, 4⟩ : Pos) ∈ terms) (by decide : (⟨75, 9, 0⟩ : Pos) ∈ terms)
+
+end psAdder2_599
+
+/-! ### `pins-strict/adder8-2581`
+
+Pins: `test/real_lns/pins-strict/adder8-2581.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/adder8-2581.nbt`
+(stored layout inside a 27×182×10 box, 2581 blocks). -/
+
+namespace psAdder8_2581
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨3, 7, 4⟩, ⟨3, 17, 4⟩, ⟨16, 35, 4⟩, ⟨3, 65, 4⟩, ⟨16, 83, 4⟩, ⟨3, 113, 4⟩, ⟨16, 131, 4⟩,
+    ⟨3, 161, 4⟩, ⟨3, 5, 4⟩, ⟨3, 15, 4⟩, ⟨16, 33, 4⟩, ⟨3, 63, 4⟩, ⟨16, 81, 4⟩, ⟨3, 111, 4⟩,
+    ⟨16, 129, 4⟩, ⟨3, 159, 4⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨8, 4, 2⟩, ⟨21, 14, 2⟩, ⟨8, 42, 2⟩, ⟨21, 62, 2⟩, ⟨8, 90, 2⟩, ⟨21, 110, 2⟩, ⟨8, 138, 2⟩,
+    ⟨21, 158, 2⟩, ⟨9, 181, 1⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    none, none, none, none, none, none, none, none, none, none, none, none, none, none, none,
+    none
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .down, some .down, some .down, some .down, some .down, some .down,
+    some .down, some .down
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 16 9 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 16 9 lev out ld od
+
+/-- `hpwl` of `pins-strict/adder8-2581` over `SpecAt`: 18 + 177 + 3 + 1 = 199. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out w) :
+    199 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub adder8_hub
+    (by decide : (⟨21, 14, 2⟩ : Pos) ∈ pins) (by decide : (⟨3, 7, 4⟩ : Pos) ∈ pins)
+    (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ pins)
+    (by decide : (⟨3, 7, 4⟩ : Pos) ∈ pins) (by decide : (⟨9, 181, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-strict/adder8-2581` over `SpecAtK`: 18 + 177 + 4 + 1 = 200. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK ((⟨bx, 16, adderOuts 8⟩ : Instance)) lev out ld od w) :
+    200 ≤ blocks w bx.cells :=
+  h.wire_span_hub adder8_hub
+    (by decide : (⟨21, 14, 2⟩ : Pos) ∈ terms) (by decide : (⟨3, 7, 4⟩ : Pos) ∈ terms)
+    (by decide : (⟨9, 181, 1⟩ : Pos) ∈ terms) (by decide : (⟨8, 4, 2⟩ : Pos) ∈ terms)
+    (by decide : (⟨3, 7, 4⟩ : Pos) ∈ terms) (by decide : (⟨9, 181, 0⟩ : Pos) ∈ terms)
+
+end psAdder8_2581
+
+/-! ### `pins-strict/dec-matrix-2739`
+
+Pins: `test/real_lns/pins-strict/dec-matrix-2739.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/dec-matrix-2739.nbt`
+(stored layout inside a 61×62×6 box, 2739 blocks). -/
+
+namespace psDecMatrix_2739
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨0, 0, 1⟩, ⟨0, 8, 1⟩, ⟨0, 16, 1⟩, ⟨0, 24, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨60, 37, 4⟩, ⟨60, 41, 4⟩, ⟨60, 45, 4⟩, ⟨60, 49, 4⟩, ⟨56, 53, 4⟩, ⟨60, 57, 4⟩, ⟨60, 61, 4⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .east, some .east, some .east, some .east
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .west, some .west, some .west, some .west, some .west, some .west, some .west
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 7 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 7 lev out ld od
+
+/-- `hpwl` of `pins-strict/dec-matrix-2739` over `SpecAt`: 60 + 61 + 3 + 1 = 125. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out w) :
+    125 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub decoder_hub
+    (by decide : (⟨60, 37, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨60, 61, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨60, 37, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-strict/dec-matrix-2739` over `SpecAtK`: 60 + 61 + 3 + 1 = 125. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out ld od w) :
+    125 ≤ blocks w bx.cells :=
+  h.wire_span_hub decoder_hub
+    (by decide : (⟨60, 37, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨60, 61, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨60, 37, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+
+end psDecMatrix_2739
+
+/-! ### `pins-strict/dec-whole-exact-3862`
+
+Pins: `test/real_lns/pins-strict/dec-whole-exact-3862.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/dec-whole-exact-3862.nbt`
+(stored layout inside a 31×216×6 box, 3862 blocks). -/
+
+namespace psDecWholeExact_3862
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨1, 39, 1⟩, ⟨7, 9, 1⟩, ⟨13, 0, 1⟩, ⟨19, 19, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨25, 106, 2⟩, ⟨25, 135, 4⟩, ⟨4, 77, 1⟩, ⟨1, 215, 4⟩, ⟨4, 47, 1⟩, ⟨25, 176, 2⟩, ⟨1, 205, 4⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .north, some .north, some .north, some .north
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .south, some .down, some .south, some .down, some .down, some .south
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 7 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 7 lev out ld od
+
+/-- `hpwl` of `pins-strict/dec-whole-exact-3862` over `SpecAt`: 24 + 215 + 3 + 1 = 243. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out w) :
+    243 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub decoder_hub
+    (by decide : (⟨25, 106, 2⟩ : Pos) ∈ pins) (by decide : (⟨1, 39, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨1, 215, 4⟩ : Pos) ∈ pins) (by decide : (⟨13, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨25, 135, 4⟩ : Pos) ∈ pins) (by decide : (⟨1, 39, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-strict/dec-whole-exact-3862` over `SpecAtK`: 24 + 215 + 4 + 1 = 244. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out ld od w) :
+    244 ≤ blocks w bx.cells :=
+  h.wire_span_hub decoder_hub
+    (by decide : (⟨25, 106, 2⟩ : Pos) ∈ terms) (by decide : (⟨1, 39, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨1, 215, 4⟩ : Pos) ∈ terms) (by decide : (⟨13, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨25, 135, 4⟩ : Pos) ∈ terms) (by decide : (⟨4, 77, 0⟩ : Pos) ∈ terms)
+
+end psDecWholeExact_3862
+
+/-! ### `pins-strict/dec-voxel-2570`
+
+Pins: `test/real_lns/pins-strict/dec-voxel-2570.interface.json`; block kinds and mounts: `test/real_lns/pins-strict/dec-voxel-2570.nbt`
+(stored layout inside a 71×62×6 box, 2570 blocks). -/
+
+namespace psDecVoxel_2570
+
+/-- Lever of input bit `k`. -/
+def lev : Nat → Pos := fun k =>
+  ([
+    ⟨0, 0, 1⟩, ⟨0, 8, 1⟩, ⟨0, 16, 1⟩, ⟨0, 24, 1⟩
+  ] : List Pos).getD k ⟨0, 0, 0⟩
+
+/-- Cell of output `j`. -/
+def out : Nat → Pos := fun j =>
+  ([
+    ⟨70, 37, 4⟩, ⟨70, 41, 4⟩, ⟨70, 45, 4⟩, ⟨70, 49, 4⟩, ⟨70, 53, 4⟩, ⟨70, 57, 4⟩, ⟨70, 61, 4⟩
+  ] : List Pos).getD j ⟨0, 0, 0⟩
+
+/-- Side of the block lever `k` hangs on (`none`: not fixed). -/
+def ld : Nat → Option Dir6 := fun k =>
+  ([
+    some .east, some .east, some .east, some .east
+  ] : List (Option Dir6)).getD k none
+
+/-- Side of the block the component on output cell `j` stands or hangs on. -/
+def od : Nat → Option Dir6 := fun j =>
+  ([
+    some .down, some .down, some .down, some .down, some .down, some .down, some .down
+  ] : List (Option Dir6)).getD j none
+
+/-- The pins. -/
+def pins : List Pos := pinTerms 4 7 lev out (fun _ => none) (fun _ => none)
+
+/-- The pins and their fixed mount cells. -/
+def terms : List Pos := pinTerms 4 7 lev out ld od
+
+/-- `hpwl` of `pins-strict/dec-voxel-2570` over `SpecAt`: 70 + 61 + 3 + 1 = 135. -/
+theorem hpwl {bx : Box} {w : World} (h : SpecAt (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out w) :
+    135 ≤ blocks w bx.cells :=
+  h.toK.wire_span_hub decoder_hub
+    (by decide : (⟨70, 37, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨70, 61, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+    (by decide : (⟨70, 37, 4⟩ : Pos) ∈ pins) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ pins)
+
+/-- `hpwl+` of `pins-strict/dec-voxel-2570` over `SpecAtK`: 70 + 61 + 3 + 1 = 135. -/
+theorem wire {bx : Box} {w : World} (h : SpecAtK (ttInst bx 4 [1005, 927, 1019, 877, 325, 881, 892]) lev out ld od w) :
+    135 ≤ blocks w bx.cells :=
+  h.wire_span_hub decoder_hub
+    (by decide : (⟨70, 37, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨70, 61, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+    (by decide : (⟨70, 37, 4⟩ : Pos) ∈ terms) (by decide : (⟨0, 0, 1⟩ : Pos) ∈ terms)
+
+end psDecVoxel_2570
 
 end RedstoneFormal.Spec.WireInst

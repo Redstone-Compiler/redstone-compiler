@@ -331,14 +331,18 @@ STRICT = [
 
 # Every committed LNS fixture against its own pins (U = that fixture; a different pinned
 # problem per row when the pins moved).
-OWN = [
-    ("fa-exopt-62", "full_adder", T), ("fa-ex13x7-109", "full_adder", T), ("fa-baseline-264", "full_adder", T),
-    ("adder2-583", "adder2", T), ("adder8-2791", "adder8", T), ("dec-native-350", "decoder", T),
-    ("dec-matrix-2413", "decoder", T), ("dec-whole-exact-3090", "decoder", T), ("dec-voxel-2003", "decoder", T),
-    ("fa-baseline-412", "full_adder", T + "pins-fixed/"), ("adder2-643", "adder2", T + "pins-fixed/"),
-    ("adder8-2909", "adder8", T + "pins-fixed/"), ("dec-matrix-2627", "decoder", T + "pins-fixed/"),
-    ("dec-whole-exact-4060", "decoder", T + "pins-fixed/"), ("dec-voxel-2254", "decoder", T + "pins-fixed/"),
-]
+def fixtures():
+    circuits = {item["key"]: item["func"] for item in STRICT}
+    for sub in ("", "pins-fixed/", "pins-strict/"):
+        folder = T + sub
+        paths = glob.glob(os.path.join(ROOT, folder, "*.nbt"))
+        order = {k: i for i, k in enumerate(circuits)}
+        for path in sorted(paths, key=lambda p: (order.get(os.path.basename(p).rsplit("-", 1)[0], -1), p)):
+            stem = os.path.basename(path)[:-4]
+            circuit, _, count = stem.rpartition("-")
+            if circuit not in circuits or not count.isdigit():
+                raise ValueError(f"unknown fixture {folder}{stem}")
+            yield stem, circuits[circuit], folder
 
 
 DIRS = {(1, 0, 0): "east", (-1, 0, 0): "west", (0, 1, 0): "north", (0, -1, 0): "south",
@@ -489,7 +493,7 @@ def evaluate(key, func, nbt_path, ins_pos, outs_pos, u, u_src, dw_max, u_path=No
 
 def lean_name(key):
     """`dec-whole-exact` -> decWholeExact, `pins-fixed/fa-baseline-412` -> pfFaBaseline_412."""
-    parts = re.split(r"[-/]", key.replace("pins-fixed/", "pf-"))
+    parts = re.split(r"[-/]", key.replace("pins-fixed/", "pf-").replace("pins-strict/", "ps-"))
     name = parts[0]
     for part in parts[1:]:
         name += ("_" + part) if part.isdigit() else part[:1].upper() + part[1:]
@@ -516,10 +520,10 @@ def run(dw_max):
         r["lean_name"] = lean_name(f["key"])
         by_nbt[f["nbt"]] = r["lean_name"]
         strict.append(r)
-    for name, func, d in OWN:
+    for name, func, d in fixtures():
         iface = d + name + ".interface.json"
         ins_pos, outs_pos = read_interface(os.path.join(ROOT, iface))
-        key = name if d == T else "pins-fixed/" + name
+        key = d[len(T):] + name
         r = evaluate(key, func, d + name + ".nbt", ins_pos, outs_pos, None, "the fixture itself", dw_max, None, iface)
         r["lean_name"] = by_nbt.get(d + name + ".nbt") or lean_name(key)
         own.append(r)
