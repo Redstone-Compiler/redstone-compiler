@@ -105,3 +105,4 @@ import RedstoneFormal.SearchAnytime
 import RedstoneFormal.SpecAnytime
 import RedstoneFormal.Domain.WireBound
 import RedstoneFormal.SpecWire
+import RedstoneFormal.SpecWireInst

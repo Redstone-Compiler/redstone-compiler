@@ -26,8 +26,15 @@ of the input case (`pinEnc`), and output `j` is read at `out j` in every settled
   non-air face neighbours of such pins (their supports), the sum of the three extents plus
   one is at most the number of blocks (half-perimeter bound).
 * `SpecAt.steiner`: the blocks contain a polycube through all those terminals.
+* `SpecAtK I lev out ld od w`: `SpecAt` plus the mount side of pins (`mountDir`: a lever's
+  attachment, the support side of an output's component). `SpecAtK ⊆ SpecAt`
+  (`SpecAtK.specAt`), the mount cells are solid (`lever_mount_solid`, `out_mount_solid`), and
+  `SpecAtK.wire_span_hub` / `steiner_hub` take the pins and their mount cells (`pinTerms`,
+  a list that does not mention the layout) as terminals. `SpecAt` itself fixes no attachment,
+  so over `SpecAt` only the pins are terminals. Instances with the real pin coordinates:
+  `SpecWireInst.lean`.
 * `Hub`, `SpecAt.wire_span_hub`: when one output depends on every input bit and every output
-  on some bit, all pins (and their supports) are terminals. `fullAdder_hub`, `decoder_hub`,
+  on some bit, all pins (and their non-air face neighbours) are terminals. `fullAdder_hub`, `decoder_hub`,
   `adder2_hub`, `adder8_hub` check this for the real functions on explicit witness cases.
 * `WireTight`: a five-block layout (lever, block, torch, block, torch: a torch staircase)
   that is a `SpecAt` member with `blocks = dist1 (lev 0) (out 0) + 1`. The bound
@@ -282,6 +289,129 @@ theorem SpecAt.steiner_hub (h : SpecAt I lev out w) {jh : Nat} (hub : Hub I.n I.
   obtain ⟨D, hD, hnd, -, hTD, hlen⟩ := h.steiner (h.lever_ne_air hub.1)
     (fun t ht => let ⟨u, hu, hr⟩ := hT t ht; ⟨u, depConn_pin hub hu, hr⟩)
   exact ⟨D, hD, hnd, hTD, hlen⟩
+
+/-! ## Pins with a fixed mount side -/
+
+/-- The side on which a component needs its supporting block: below for dust, repeaters and
+floor torches or levers, the wall side for wall torches and levers. -/
+def mountDir : Block → Option Dir6
+  | .dust => some .down
+  | .repeater _ => some .down
+  | .torch a => some a.dir
+  | .switch a => some a.dir
+  | _ => none
+
+/-- In a `Support` world the cell on a component's mount side is a solid block. -/
+theorem mount_solid (hS : Support w) {p : Pos} {e : Dir6} (h : mountDir (w p) = some e) :
+    (w (p.step e)).isSolid = true := by
+  cases hb : w p with
+  | air => rw [hb] at h; cases h
+  | solid => rw [hb] at h; cases h
+  | dust => rw [hb] at h; cases h; exact hS.dust p hb
+  | torch a => rw [hb] at h; cases h; exact hS.torch p a hb
+  | repeater d => rw [hb] at h; cases h; exact hS.repeater p d hb
+  | switch a => rw [hb] at h; cases h; exact hS.switch p a hb
+
+/--
+**`SpecAt` with the mount side of some pins fixed.** `ld k = some e` says the lever of bit `k`
+hangs on the cell toward `e` (its attachment), `od j = some e` that the component on output
+cell `j` needs its support toward `e` (below for dust and repeaters, the attachment side for a
+torch). `none` leaves the pin's attachment free. This is the part of the pinned contract of
+`docs/real_circuit_lns.md` 10.1 (block kind and direction of every pin) that the wiring bound
+uses.
+-/
+structure SpecAtK (I : Instance) (lev out : Nat → Pos) (ld od : Nat → Option Dir6)
+    (w : World) : Prop where
+  base : SpecAt I lev out w
+  leverMount : ∀ k e, k < I.n → ld k = some e → mountDir (w (lev k)) = some e
+  outMount : ∀ j e, j < I.outs.length → od j = some e → mountDir (w (out j)) = some e
+
+variable {ld od : Nat → Option Dir6}
+
+/-- `SpecAtK ⊆ SpecAt`. -/
+theorem SpecAtK.specAt (h : SpecAtK I lev out ld od w) : SpecAt I lev out w := h.base
+
+/-- `SpecAtK ⊆ Spec anyPins`. -/
+theorem SpecAtK.spec (h : SpecAtK I lev out ld od w) : Spec anyPins I w := h.base.spec
+
+/-- With no mount side fixed, `SpecAtK` is `SpecAt`. -/
+theorem SpecAt.toK (h : SpecAt I lev out w) :
+    SpecAtK I lev out (fun _ => none) (fun _ => none) w :=
+  ⟨h, fun _ _ _ he => (nomatch he), fun _ _ _ he => (nomatch he)⟩
+
+/-- The cell a lever with a fixed attachment hangs on is a solid block. -/
+theorem SpecAtK.lever_mount_solid (h : SpecAtK I lev out ld od w) {k : Nat} {e : Dir6}
+    (hk : k < I.n) (he : ld k = some e) : (w ((lev k).step e)).isSolid = true :=
+  mount_solid h.base.support (h.leverMount k e hk he)
+
+/-- The cell an output with a fixed mount side stands or hangs on is a solid block. -/
+theorem SpecAtK.out_mount_solid (h : SpecAtK I lev out ld od w) {j : Nat} {e : Dir6}
+    (hj : j < I.outs.length) (he : od j = some e) : (w ((out j).step e)).isSolid = true :=
+  mount_solid h.base.support (h.outMount j e hj he)
+
+/-- A pin cell and, when its mount side is fixed, the cell it stands or hangs on. -/
+def pinCells (p : Pos) : Option Dir6 → List Pos
+  | none => [p]
+  | some e => [p, p.step e]
+
+/-- The terminals of a pinned interface: every pin and every fixed mount cell. They depend
+only on the interface, not on the layout. -/
+def pinTerms (n m : Nat) (lev out : Nat → Pos) (ld od : Nat → Option Dir6) : List Pos :=
+  (List.range n).flatMap (fun k => pinCells (lev k) (ld k)) ++
+    (List.range m).flatMap (fun j => pinCells (out j) (od j))
+
+/-- Every cell of `pinTerms` is a pin or a non-air face neighbour of a pin. -/
+theorem SpecAtK.terminal (h : SpecAtK I lev out ld od w) {t : Pos}
+    (ht : t ∈ pinTerms I.n I.outs.length lev out ld od) :
+    ∃ u, Pin I lev out u ∧ (t = u ∨ ∃ e : Dir6, t = u.step e ∧ w t ≠ .air) := by
+  have key : ∀ (u : Pos) (o : Option Dir6), Pin I lev out u →
+      (∀ e, o = some e → (w (u.step e)).isSolid = true) → t ∈ pinCells u o →
+      ∃ u, Pin I lev out u ∧ (t = u ∨ ∃ e : Dir6, t = u.step e ∧ w t ≠ .air) := by
+    intro u o hu hs hmem
+    cases o with
+    | none => exact ⟨u, hu, .inl (List.mem_singleton.1 hmem)⟩
+    | some e =>
+      rcases List.mem_cons.1 hmem with rfl | hmem
+      · exact ⟨_, hu, .inl rfl⟩
+      · have ht := List.mem_singleton.1 hmem
+        refine ⟨u, hu, .inr ⟨e, ht, ?_⟩⟩
+        rw [ht]
+        intro hair
+        have hsol := hs e rfl
+        rw [hair] at hsol
+        cases hsol
+  rcases List.mem_append.1 ht with ht | ht
+  · obtain ⟨k, hk, hmem⟩ := List.mem_flatMap.1 ht
+    have hk := List.mem_range.1 hk
+    exact key _ _ (.inl ⟨k, hk, rfl⟩) (fun e he => h.lever_mount_solid hk he) hmem
+  · obtain ⟨j, hj, hmem⟩ := List.mem_flatMap.1 ht
+    have hj := List.mem_range.1 hj
+    exact key _ _ (.inr ⟨j, hj, rfl⟩) (fun e he => h.out_mount_solid hj he) hmem
+
+/--
+**Half-perimeter wiring bound over the pins and their fixed mounts.** Under the hub criterion
+the x, y and z extents of the interface's terminals (`pinTerms`: no reference to the layout),
+plus one, are at most the number of blocks of every `SpecAtK` layout.
+-/
+theorem SpecAtK.wire_span_hub (h : SpecAtK I lev out ld od w) {jh : Nat}
+    (hub : Hub I.n I.outs jh) {p1 p2 p3 p4 p5 p6 : Pos}
+    (h1 : p1 ∈ pinTerms I.n I.outs.length lev out ld od)
+    (h2 : p2 ∈ pinTerms I.n I.outs.length lev out ld od)
+    (h3 : p3 ∈ pinTerms I.n I.outs.length lev out ld od)
+    (h4 : p4 ∈ pinTerms I.n I.outs.length lev out ld od)
+    (h5 : p5 ∈ pinTerms I.n I.outs.length lev out ld od)
+    (h6 : p6 ∈ pinTerms I.n I.outs.length lev out ld od) :
+    (p1.x - p2.x).natAbs + (p3.y - p4.y).natAbs + (p5.z - p6.z).natAbs + 1 ≤
+      blocks w I.box.cells :=
+  h.base.wire_span_hub hub (fun _ ht => h.terminal ht) h1 h2 h3 h4 h5 h6
+
+/-- **Steiner form over the pins and their fixed mounts**: the blocks contain a polycube
+through every cell of `pinTerms`. -/
+theorem SpecAtK.steiner_hub (h : SpecAtK I lev out ld od w) {jh : Nat}
+    (hub : Hub I.n I.outs jh) :
+    ∃ D, Poly D ∧ D.Nodup ∧ (∀ t ∈ pinTerms I.n I.outs.length lev out ld od, t ∈ D) ∧
+      D.length ≤ blocks w I.box.cells :=
+  h.base.steiner_hub hub (fun _ ht => h.terminal ht)
 
 end Pinned
 

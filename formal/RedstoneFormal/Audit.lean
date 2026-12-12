@@ -73,6 +73,7 @@ import RedstoneFormal.SearchAnytime
 import RedstoneFormal.SpecAnytime
 import RedstoneFormal.Domain.WireBound
 import RedstoneFormal.SpecWire
+import RedstoneFormal.SpecWireInst
 
 /-!
 # Axiom audit
@@ -4114,3 +4115,146 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.WireTight.depends' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.WireTight.depends
+
+/-! ### Pinned mounts (`SpecAtK`) and the real pin geometries (`SpecWireInst.lean`) -/
+
+/-- info: 'RedstoneFormal.Spec.mount_solid' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mount_solid
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.specAt' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.specAt
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.spec
+
+/-- info: 'RedstoneFormal.Spec.SpecAt.toK' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAt.toK
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.lever_mount_solid' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.lever_mount_solid
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.out_mount_solid' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.out_mount_solid
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.terminal' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.terminal
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.wire_span_hub' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.wire_span_hub
+
+/-- info: 'RedstoneFormal.Spec.SpecAtK.steiner_hub' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.SpecAtK.steiner_hub
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faExopt.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faExopt.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faExopt.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faExopt.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faEx13x7.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faEx13x7.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faEx13x7.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faEx13x7.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faBaseline.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faBaseline.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faBaseline.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faBaseline.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder2.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder2.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder2.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder2.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder8.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder8.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder8.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder8.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decNative.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decNative.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decNative.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decNative.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decMatrix.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decMatrix.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decMatrix.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decMatrix.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decWholeExact.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decWholeExact.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decWholeExact.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decWholeExact.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decVoxel.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decVoxel.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decVoxel.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decVoxel.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faBaseline_264.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faBaseline_264.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.faBaseline_264.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.faBaseline_264.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder2_583.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder2_583.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder2_583.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder2_583.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder8_2791.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder8_2791.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.adder8_2791.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.adder8_2791.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decMatrix_2413.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decMatrix_2413.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decMatrix_2413.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decMatrix_2413.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decWholeExact_3090.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decWholeExact_3090.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decWholeExact_3090.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decWholeExact_3090.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decVoxel_2003.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decVoxel_2003.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.decVoxel_2003.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.decVoxel_2003.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfFaBaseline_412.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfFaBaseline_412.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfFaBaseline_412.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfFaBaseline_412.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfDecMatrix_2627.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecMatrix_2627.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfDecMatrix_2627.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecMatrix_2627.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfDecWholeExact_4060.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecWholeExact_4060.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfDecWholeExact_4060.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecWholeExact_4060.wire
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfDecVoxel_2254.hpwl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecVoxel_2254.hpwl
+
+/-- info: 'RedstoneFormal.Spec.WireInst.pfDecVoxel_2254.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.WireInst.pfDecVoxel_2254.wire

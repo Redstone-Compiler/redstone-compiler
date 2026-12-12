@@ -2,6 +2,8 @@
 """Wiring lower bounds for the real circuits with pinned interfaces.
 
     python3 tools/wire_bound/run.py [--json OUT] [--selftest] [--dw-max K]
+    python3 tools/wire_bound/run.py --lean          # print formal/RedstoneFormal/SpecWireInst.lean
+    python3 tools/wire_bound/run.py --check-lean    # fail if the committed file differs
 
 For every real circuit this prints the old lower bound L (`docs/real_circuit_census.md` 4.2),
 the wiring lower bound for the circuit's pin positions, their maximum, the upper bound U
@@ -10,30 +12,50 @@ the wiring lower bound for the circuit's pin positions, their maximum, the upper
 What each number rests on:
 
 * `pair`   = max over (lever, output) pairs where the output depends on the lever's bit of
-             dist1 + 1.  Lean: `Spec.SpecAt.wire_dist` (`Wire.lever_dist_bound` on S0).
-* `hpwl`   = x extent + y extent + z extent + 1 of the pins of one dependency-connected pin
-             set.  Lean: `Spec.SpecAt.wire_span` (`Wire.fconn_span`).
-* `hpwl+`  = the same with the block each pin stands or hangs on added as a terminal (the
-             pinned contract fixes the pin's block kind and direction, and `Support` forces
-             that block).  Lean: `SpecAt.wire_span` with `Terminal` neighbours.
-* `steiner`= size of a smallest face-connected cell set through the terminals (rectilinear
-             Steiner tree length + 1).  Lean proves that the blocks contain such a set
-             (`SpecAt.steiner`); the *value* is computed here (Dreyfus-Wagner on the Hanan
-             grid, exact for at most `--dw-max` terminals; for more terminals the maximum of
-             sound lower estimates: an exact value on a terminal subset, MST/2, and 2/3 of
-             the MST of the xy projection).  The computation is not checked by Lean.
+             dist1 + 1.  Lean: `Spec.SpecAt.wire_dist`.  Never above `hpwl`; informative only.
+* `hpwl`   = x extent + y extent + z extent + 1 of the pins.  A bound over `SpecAt` (levers
+             and output cells at fixed positions, nothing else fixed).  Lean:
+             `SpecAt.wire_span_hub` with the function's `*_hub` theorem; the number for these
+             pin coordinates is the kernel-checked theorem `WireInst.<name>.hpwl`.
+* `hpwl+`  = the same with the mount cell of every pin whose mount side is fixed added as a
+             terminal (the cell a lever hangs on, the cell under an output dust or repeater,
+             the cell an output torch hangs on).  A bound over `SpecAtK` (= `SpecAt` + those
+             mount sides, which the pinned contract of `docs/real_circuit_lns.md` 10.1 fixes;
+             `SpecAtK` is a subset of `SpecAt`).  `SpecAt` alone does not fix a lever's
+             attachment, so `hpwl+` is NOT a bound over `SpecAt`.  Lean:
+             `SpecAtK.wire_span_hub`; instance theorem `WireInst.<name>.wire`.
+             A pin whose mount cell is not a solid block in the stored layout (the adders'
+             levers hang on dust) gets no fixed mount side.
+* `L`      = max(old L, hpwl+): over `SpecAtK`.  Over `SpecAt` it is max(old L, hpwl).
+             No sum is claimed.
+* `steiner`, `steiner+`, `L+`: NOT Lean-checked.  `steiner` is the size of a smallest
+             face-connected cell set through the pins (rectilinear Steiner tree length + 1),
+             `steiner+` through the pins and fixed mount cells.  Lean proves that the blocks
+             contain such a set (`SpecAt.steiner_hub`, `SpecAtK.steiner_hub`); the *value*
+             is computed here (Dreyfus-Wagner on the Hanan grid, exact for at most `--dw-max`
+             terminals; for more terminals the maximum of lower estimates: an exact value on
+             a terminal subset, MST/2, and 2/3 of the MST of the xy projection).
+
+The bounds depend only on the offsets between the pins, so they are unchanged when all pins
+move by one common vector (the strict contract allows exactly that).
 
 The dependency relation (which output depends on which input bit) is computed here from the
 truth table: full adder, n-bit adder, BCD to 7-segment decoder (`MASKS` of
-`examples/support/decoder_verify.rs`).  That all pins form one dependency-connected set is
-also checked in Lean for these four functions (`SpecWire.lean`: `fullAdder_hub`,
-`decoder_hub`, `adder2_hub`, `adder8_hub`; `SpecAt.wire_span_hub`), with the same bit order
-as here.
+`examples/support/decoder_verify.rs`).  Lean checks the hub criterion for the same functions
+(`SpecWire.lean`: `fullAdder_hub`, `decoder_hub`, `adder2_hub`, `adder8_hub`); the generated
+instance file states the truth-table masks computed here, so a mismatch fails `lake build`.
+
+`--lean` writes the instance theorems (pin coordinates, mount sides, the six extreme
+terminals and the resulting number) for every row of both tables; `--check-lean` compares
+that text with the committed `formal/RedstoneFormal/SpecWireInst.lean`, and a normal run
+reports the result.  Lean's kernel re-derives every number from the coordinates, so "in
+sync" means the `hpwl` and `hpwl+` columns printed here are the Lean-stated ones.
 
 No SAT, no Rust.
 """
 
 import argparse
+import glob
 import itertools
 import json
 import math
@@ -275,16 +297,21 @@ T = "test/real_lns/"
 A = "test/alu_display/nbt/"
 
 # The pinned problems.  Pin geometry = the original interface (strict contract of
-# docs/real_circuit_lns.md 10.1: every pin keeps its offset to every other pin).  U = the best
+# docs/real_circuit_lns.md 10.1: every pin keeps its offset to every other pin; a common
+# translation of all pins is allowed and does not change any bound here).  U = the best
 # layout stored or reported under that contract.  `u_src` says where U comes from; when the
-# strict layout is a committed fixture its NBT is read and counted.
+# strict layout is a committed fixture its NBT is read and counted.  Rows with `strict_key`
+# have their best strict layout outside the committed fixtures: `strict_layout` looks for
+# `test/real_lns/pins-strict/<key>-*.nbt`, then for the uncommitted run output
+# `target/real-lns/<key>/pins-strict/best.nbt`, and falls back to the number reported in
+# docs/real_circuit_lns.md 10.4.
 STRICT = [
     dict(key="fa-exopt", func="full_adder", nbt=T + "fa-exopt-62.nbt", iface=T + "fa-exopt-62.interface.json",
          u=None, u_src="fixture test/real_lns/fa-exopt-62 (strict contract holds)"),
     dict(key="fa-ex13x7", func="full_adder", nbt=T + "fa-ex13x7-109.nbt", iface=T + "fa-ex13x7-109.interface.json",
          u=None, u_src="fixture test/real_lns/fa-ex13x7-109 (strict contract holds)"),
     dict(key="fa-baseline", func="full_adder", nbt="test/full-adder-baseline.nbt", rcell="test/full-adder-baseline.rcell",
-         u=466, u_src="docs/real_circuit_lns.md 10.4 strict column (layout not committed; original 482)"),
+         u=466, strict_key="fa-baseline", original=482),
     dict(key="adder2", func="adder2", nbt=T + "pins-fixed/adder2-643.nbt", iface=T + "pins-fixed/adder2-643.interface.json",
          u=None, u_src="fixture test/real_lns/pins-fixed/adder2-643 (strict contract holds)"),
     dict(key="adder8", func="adder8", nbt=T + "pins-fixed/adder8-2909.nbt", iface=T + "pins-fixed/adder8-2909.interface.json",
@@ -296,10 +323,10 @@ STRICT = [
          u=None, u_src="original test/alu_display/nbt/alu-display-decoder-matrix (strict LNS found nothing smaller)"),
     dict(key="dec-whole-exact", func="decoder", nbt=A + "alu-display-decoder-whole-exact.nbt",
          iface=A + "alu-display-decoder-whole-exact.outputs.json",
-         u=4092, u_src="docs/real_circuit_lns.md 10.4 strict column (layout not committed; original 4132)"),
+         u=4092, strict_key="dec-whole-exact", original=4132),
     dict(key="dec-voxel", func="decoder", nbt=A + "alu-display-decoder-whole-voxel-sat.nbt",
          iface=A + "alu-display-decoder-whole-voxel-sat.outputs.json",
-         u=2607, u_src="docs/real_circuit_lns.md 10.4 strict column (layout not committed; original 4668)"),
+         u=2607, strict_key="dec-voxel", original=4668),
 ]
 
 # Every committed LNS fixture against its own pins (U = that fixture; a different pinned
@@ -314,7 +341,63 @@ OWN = [
 ]
 
 
-def evaluate(key, func, nbt_path, ins_pos, outs_pos, u, u_src, dw_max):
+DIRS = {(1, 0, 0): "east", (-1, 0, 0): "west", (0, 1, 0): "north", (0, -1, 0): "south",
+        (0, 0, 1): "up", (0, 0, -1): "down"}
+LEAN_FILE = "formal/RedstoneFormal/SpecWireInst.lean"
+
+
+def strict_layout(key):
+    """Best strict-contract layout of a row whose strict layout is not one of the listed
+    fixtures: (path relative to ROOT or None, where it comes from)."""
+    best = None
+    for path in sorted(glob.glob(os.path.join(ROOT, "test/real_lns/pins-strict", key + "-[0-9]*.nbt"))):
+        n = len(nbt.load(path))
+        if best is None or n < best[0]:
+            best = (n, os.path.relpath(path, ROOT))
+    if best:
+        return best[1], "fixture " + best[1]
+    path = f"target/real-lns/{key}/pins-strict/best.nbt"
+    if os.path.exists(os.path.join(ROOT, path)):
+        return path, f"uncommitted run output {path}"
+    return None, f"docs/real_circuit_lns.md 10.4 strict column (run output {path} not present here)"
+
+
+def pin_table(world, pos, notes=None):
+    """Per pin: (position, kind, mount side vector, mount cell if it is a solid block)."""
+    out = {}
+    for name, p in pos.items():
+        cell = world.get(p)
+        if cell is None:
+            if notes is not None:
+                notes.append(f"{name} at {p} is air in the layout")
+            out[name] = (p, None, None, None)
+            continue
+        kind, d = cell
+        if notes is not None:
+            if name.startswith("in:") and kind != "switch":
+                notes.append(f"{name} at {p} is {kind}, not a lever")
+            if name.startswith("out:") and kind not in ("dust", "repeater", "torch"):
+                notes.append(f"{name} at {p} is {kind}, not an output kind")
+        mount = None
+        if d is not None:
+            m = tuple(a + b for a, b in zip(p, d))
+            below = world.get(m)
+            if below is not None and below[0] == "solid" and not (kind == "switch" and d == (0, 0, 1)):
+                mount = m
+        out[name] = (p, kind, d, mount)
+    return out
+
+
+def extremes(points):
+    """Six points: (max x, min x, max y, min y, max z, min z) attained in `points`."""
+    six = []
+    for i in range(3):
+        six.append(max(points, key=lambda q: q[i]))
+        six.append(min(points, key=lambda q: q[i]))
+    return six
+
+
+def evaluate(key, func, nbt_path, ins_pos, outs_pos, u, u_src, dw_max, u_path=None, pins_src=""):
     ins, outs = FUNCS[func]()
     dep = dependencies(ins, outs)
     comps = components(ins, outs, dep)
@@ -331,38 +414,41 @@ def evaluate(key, func, nbt_path, ins_pos, outs_pos, u, u_src, dw_max):
         pos["in:" + i] = ins_pos[i][0]
     for o in outs:
         pos["out:" + o] = outs_pos[o]
-    # the block each pin stands or hangs on, as fixed by the pin's kind and direction
-    sup = {}
-    off_solid = {}
-    for name, p in pos.items():
-        cell = world.get(p)
-        want = "switch" if name.startswith("in:") else None
-        if cell is None:
-            notes.append(f"{name} at {p} is air in the layout")
-            continue
-        kind, d = cell
-        if want and kind != want:
-            notes.append(f"{name} at {p} is {kind}, not a lever")
-        if not want and kind not in ("dust", "repeater", "torch"):
-            notes.append(f"{name} at {p} is {kind}, not an output kind")
-        if d is None:
-            continue
-        s = tuple(a + b for a, b in zip(p, d))
-        below = world.get(s)
-        if below is None:
-            notes.append(f"{name}: support cell {s} is air")
-        elif below[0] != "solid":
-            off_solid.setdefault(below[0], []).append(name)
-        else:
-            sup[name] = s
-    for kind, names in off_solid.items():
-        notes.append(f"{len(names)} pins stand on {kind}, not on a solid block (the stored layout is not a "
-                     f"`Support` layout there; those cells are not used as terminals): {', '.join(names)}")
-    comp = comps[0]
+    if len(set(pos.values())) != len(pos):
+        raise SystemExit(f"{key}: two pins share a cell")
     if len(comps) > 1:
-        notes.append(f"{len(comps)} dependency components; bounds use the largest ({len(comp)} pins)")
-    pts = [pos[a] for a in comp]
-    pts_sup = pts + [sup[a] for a in comp if a in sup]
+        raise SystemExit(f"{key}: {len(comps)} dependency components (the hub criterion fails)")
+    # kind, mount side and mount cell of every pin, as the pinned contract fixes them
+    pins = pin_table(world, pos, notes)
+    off_solid = {}
+    for name, (pp, kind, d, mount) in pins.items():
+        if d is not None and mount is None:
+            m = tuple(a + b for a, b in zip(pp, d))
+            under = world.get(m)
+            off_solid.setdefault(under[0] if under else "air", []).append(name)
+    for kind, names in off_solid.items():
+        notes.append(f"{len(names)} pins stand or hang on {kind}, not on a solid block: the stored layout is not a "
+                     f"`Support` layout there, their mount side is left free (no terminal): {', '.join(names)}")
+    levers_off = sum(1 for name in pins if name.startswith("in:") and pins[name][2] is not None and pins[name][3] is None)
+    # the upper bound layout
+    u_val = blocks if u is None else u
+    if u_path is not None:
+        uw = nbt.load(os.path.join(ROOT, u_path))
+        if len(uw) != u:
+            notes.append(f"U layout {u_path} has {len(uw)} blocks, the reported strict value is {u}")
+        u_val = len(uw)
+        moved = [n for n in pins if pin_table(uw, {n: pins[n][0]})[n][1:] != pins[n][1:]]
+        if moved:
+            notes.append(f"U layout {u_path}: pin kind or mount differs at {', '.join(moved)}")
+        else:
+            u_src += f" ({u_val} blocks counted; every pin and mount in place)"
+    order = ["in:" + i for i in ins] + ["out:" + o for o in outs]
+    pts = [pins[a][0] for a in order]
+    terms = []
+    for a in order:
+        terms.append(pins[a][0])
+        if pins[a][3] is not None:
+            terms.append(pins[a][3])
     pair, pair_at = 0, None
     for o in outs:
         for i in dep[o]:
@@ -370,53 +456,229 @@ def evaluate(key, func, nbt_path, ins_pos, outs_pos, u, u_src, dw_max):
             if d > pair:
                 pair, pair_at = d, (i, o)
     st, st_exact, st_how = steiner_cells(pts, dw_max)
-    stp, stp_exact, stp_how = steiner_cells(pts_sup, dw_max)
+    stp, stp_exact, stp_how = steiner_cells(terms, dw_max)
     stp, stp_how = max((stp, stp_how), (st, st_how + " (pins only)"))
     old, old_plus = OLD[func]
-    wire = max(pair, hpwl(pts) + 1, hpwl(pts_sup) + 1)
-    L = max(old, wire)
+    h, hp = hpwl(pts) + 1, hpwl(terms) + 1
+    assert pair <= h <= hp
+    L = max(old, hp)
     L_plus = max(old_plus, L, st, stp)
-    u_val = blocks if u is None else u
+    n_ins = len(ins)
+    masks = [sum(1 << x for x in range(1 << n_ins) if f(x)) for f in outs.values()] if n_ins <= 4 else None
     return dict(
-        key=key, func=func, pins=len(pts), terminals=len(set(pts_sup)), full_dependency=all(len(dep[o]) == len(ins) for o in outs),
+        key=key, func=func, pins=len(pts), terminals=len(set(terms)),
+        full_dependency=all(len(dep[o]) == len(ins) for o in outs),
         blocks_in_nbt=blocks, old_L=old, old_L_plus=old_plus,
-        pair=pair, pair_at=pair_at, hpwl=hpwl(pts) + 1, hpwl_sup=hpwl(pts_sup) + 1,
+        pair=pair, pair_at=pair_at, hpwl=h, hpwl_sup=hp,
         steiner=st, steiner_exact=st_exact, steiner_how=st_how,
         steiner_sup=stp, steiner_sup_how=stp_how,
-        wire_L=wire, L=L, L_plus=L_plus, U=u_val, U_src=u_src,
+        L_specAt=max(old, h), L=L, L_plus=L_plus, U=u_val, U_src=u_src,
+        levers_off_solid=levers_off,
         ratio_old=round(u_val / old, 1), ratio=round(u_val / L, 1), ratio_plus=round(u_val / L_plus, 1),
         notes=notes,
+        lean=dict(
+            nbt=nbt_path, pins_src=pins_src, n=n_ins, m=len(outs), masks=masks,
+            lev=[pins["in:" + i][0] for i in ins], out=[pins["out:" + o][0] for o in outs],
+            ld=[DIRS[pins["in:" + i][2]] if pins["in:" + i][3] is not None else None for i in ins],
+            od=[DIRS[pins["out:" + o][2]] if pins["out:" + o][3] is not None else None for o in outs],
+            six=extremes(pts), six_k=extremes(terms),
+            extent=tuple(max(q[i] for q in world) + 1 for i in range(3)),
+        ),
     )
+
+
+def lean_name(key):
+    """`dec-whole-exact` -> decWholeExact, `pins-fixed/fa-baseline-412` -> pfFaBaseline_412."""
+    parts = re.split(r"[-/]", key.replace("pins-fixed/", "pf-"))
+    name = parts[0]
+    for part in parts[1:]:
+        name += ("_" + part) if part.isdigit() else part[:1].upper() + part[1:]
+    return name
 
 
 def run(dw_max):
     strict, own = [], []
+    by_nbt = {}
     for f in STRICT:
         if "rcell" in f:
             ins_pos, outs_pos = read_rcell(os.path.join(ROOT, f["rcell"]))
+            pins_src = f["rcell"]
         else:
             ins_pos, outs_pos = read_interface(os.path.join(ROOT, f["iface"]))
+            pins_src = f["iface"]
             if not ins_pos:
                 raise SystemExit(f"{f['key']}: no input positions in {f['iface']}")
-        strict.append(evaluate(f["key"], f["func"], f["nbt"], ins_pos, outs_pos, f["u"], f["u_src"], dw_max))
+        u_path, u_src = None, f.get("u_src")
+        if "strict_key" in f:
+            u_path, u_src = strict_layout(f["strict_key"])
+            u_src = f"strict-contract best, {u_src}; original {f['original']}"
+        r = evaluate(f["key"], f["func"], f["nbt"], ins_pos, outs_pos, f["u"], u_src, dw_max, u_path, pins_src)
+        r["lean_name"] = lean_name(f["key"])
+        by_nbt[f["nbt"]] = r["lean_name"]
+        strict.append(r)
     for name, func, d in OWN:
-        ins_pos, outs_pos = read_interface(os.path.join(ROOT, d + name + ".interface.json"))
-        own.append(evaluate(name if d == T else "pins-fixed/" + name, func, d + name + ".nbt", ins_pos, outs_pos,
-                            None, "the fixture itself", dw_max))
+        iface = d + name + ".interface.json"
+        ins_pos, outs_pos = read_interface(os.path.join(ROOT, iface))
+        key = name if d == T else "pins-fixed/" + name
+        r = evaluate(key, func, d + name + ".nbt", ins_pos, outs_pos, None, "the fixture itself", dw_max, None, iface)
+        r["lean_name"] = by_nbt.get(d + name + ".nbt") or lean_name(key)
+        own.append(r)
     return strict, own
 
 
 def table(rows):
-    head = ["circuit", "pins", "old L", "pair", "hpwl", "hpwl+", "wire L", "L = max", "U", "U/old L", "U/L",
-            "steiner", "steiner+", "L+", "U/L+"]
-    out = ["| " + " | ".join(head) + " |", "|" + "|".join(["---"] + ["---:"] * (len(head) - 1)) + "|"]
+    head = ["circuit", "pins", "old L", "pair", "hpwl", "hpwl+", "L", "U", "U/old L", "U/L",
+            "steiner", "steiner+", "L+", "U/L+", "Lean"]
+    out = ["| " + " | ".join(head) + " |", "|" + "|".join(["---"] + ["---:"] * (len(head) - 2) + ["---"]) + "|"]
     for r in rows:
+        dagger = "†" if r["levers_off_solid"] else ""
         out.append("| " + " | ".join(str(v) for v in [
-            f"`{r['key']}`", r["pins"], r["old_L"], r["pair"], r["hpwl"], r["hpwl_sup"], r["wire_L"], r["L"],
-            r["U"], r["ratio_old"], r["ratio"],
+            f"`{r['key']}`", r["pins"], r["old_L"], r["pair"], r["hpwl"], r["hpwl_sup"], r["L"],
+            f"{r['U']}{dagger}", r["ratio_old"], r["ratio"],
             f"{r['steiner']}" + ("" if r["steiner_exact"] else "*"), r["steiner_sup"], r["L_plus"], r["ratio_plus"],
+            f"`{r['lean_name']}`",
         ]) + " |")
     return "\n".join(out)
+
+
+LEGEND = """Legend:
+- `hpwl`: Lean-checked over `SpecAt` (pin positions fixed): theorem `WireInst.<Lean>.hpwl`.
+- `hpwl+`, `L` = max(old L, hpwl+): Lean-checked over `SpecAtK` (pin positions and mount sides
+  fixed; a subset of `SpecAt`): theorem `WireInst.<Lean>.wire`.  Over `SpecAt`, L = max(old L, hpwl).
+- old L: docs/real_circuit_census.md 4.2 (computed by Rust, not by Lean); combined by max, never summed.
+- `steiner`, `steiner+`, `L+`, `U/L+`: NOT Lean-checked (computed Steiner minimum; `L+` also uses the
+  census's argued L+).  `*`: not exact (more terminals than --dw-max), a lower estimate.
+- U: measured (layout verified by the Rust simulator, not a Lean `SpecAt` membership proof).
+  `†`: the U layout's levers hang on dust, so as stored it is not a `Support` layout and not a
+  member of `SpecAt`/`SpecAtK`; see docs/wire_lower_bound.md 6.
+- All bounds are invariant under moving all pins by one common vector."""
+
+
+# ---------------------------------------------------------------------------
+# Lean instance file
+# ---------------------------------------------------------------------------
+
+INST = {
+    "full_adder": ("ttInst bx {n} {masks}", "fullAdder_hub"),
+    "decoder": ("ttInst bx {n} {masks}", "decoder_hub"),
+    "adder2": ("(⟨bx, 4, adderOuts 2⟩ : Instance)", "adder2_hub"),
+    "adder8": ("(⟨bx, 16, adderOuts 8⟩ : Instance)", "adder8_hub"),
+}
+
+
+def _pos(q):
+    return "⟨" + ", ".join(str(v) if v >= 0 else f"({v})" for v in q) + "⟩"
+
+
+def _wrap(items, indent, width=96):
+    lines, cur = [], ""
+    for i, it in enumerate(items):
+        piece = it + ("," if i + 1 < len(items) else "")
+        if cur and len(indent) + len(cur) + 1 + len(piece) > width:
+            lines.append(indent + cur)
+            cur = piece
+        else:
+            cur = (cur + " " + piece) if cur else piece
+    lines.append(indent + cur)
+    return "\n".join(lines)
+
+
+def _fn(name, var, typ, items, default, doc):
+    lt = typ if " " not in typ else f"({typ})"
+    return (f"/-- {doc} -/\ndef {name} : Nat → {typ} := fun {var} =>\n  ([\n{_wrap(items, '    ')}\n"
+            f"  ] : List {lt}).getD {var} {default}\n")
+
+
+def lean_instance(r):
+    d = r["lean"]
+    inst, hub = INST[r["func"]]
+    inst = inst.format(n=d["n"], masks="[" + ", ".join(map(str, d["masks"])) + "]" if d["masks"] else "")
+    n, m = d["n"], d["m"]
+
+    def proof(six, where):
+        mem = [f"(by decide : ({_pos(q)} : Pos) ∈ {where})" for q in six]
+        return "\n".join("    " + " ".join(mem[i:i + 2]) for i in (0, 2, 4))
+
+    def ext(six):
+        return " + ".join(str(six[2 * i][i] - six[2 * i + 1][i]) for i in range(3)) + " + 1"
+
+    opt = lambda v: "none" if v is None else f"some .{v}"  # noqa: E731
+    sx, sy, sz = d["extent"]
+    out = [
+        f"/-! ### `{r['key']}`\n\nPins: `{d['pins_src']}`; block kinds and mounts: `{d['nbt']}`\n"
+        f"(stored layout inside a {sx}×{sy}×{sz} box, {r['blocks_in_nbt']} blocks). -/\n",
+        f"namespace {r['lean_name']}\n",
+        _fn("lev", "k", "Pos", [_pos(q) for q in d["lev"]], "⟨0, 0, 0⟩", "Lever of input bit `k`."),
+        _fn("out", "j", "Pos", [_pos(q) for q in d["out"]], "⟨0, 0, 0⟩", "Cell of output `j`."),
+        _fn("ld", "k", "Option Dir6", [opt(v) for v in d["ld"]], "none",
+            "Side of the block lever `k` hangs on (`none`: not fixed)."),
+        _fn("od", "j", "Option Dir6", [opt(v) for v in d["od"]], "none",
+            "Side of the block the component on output cell `j` stands or hangs on."),
+        f"/-- The pins. -/\ndef pins : List Pos := pinTerms {n} {m} lev out (fun _ => none) (fun _ => none)\n",
+        f"/-- The pins and their fixed mount cells. -/\ndef terms : List Pos := pinTerms {n} {m} lev out ld od\n",
+        f"/-- `hpwl` of `{r['key']}` over `SpecAt`: {ext(d['six'])} = {r['hpwl']}. -/\n"
+        f"theorem hpwl {{bx : Box}} {{w : World}} (h : SpecAt ({inst}) lev out w) :\n"
+        f"    {r['hpwl']} ≤ blocks w bx.cells :=\n  h.toK.wire_span_hub {hub}\n{proof(d['six'], 'pins')}\n",
+        f"/-- `hpwl+` of `{r['key']}` over `SpecAtK`: {ext(d['six_k'])} = {r['hpwl_sup']}. -/\n"
+        f"theorem wire {{bx : Box}} {{w : World}} (h : SpecAtK ({inst}) lev out ld od w) :\n"
+        f"    {r['hpwl_sup']} ≤ blocks w bx.cells :=\n  h.wire_span_hub {hub}\n{proof(d['six_k'], 'terms')}\n",
+        f"end {r['lean_name']}\n",
+    ]
+    return "\n".join(out)
+
+
+LEAN_HEAD = """import RedstoneFormal.SpecWire
+
+/-!
+# Wiring bounds of the real circuits' pin geometries (`docs/wire_lower_bound.md` 5)
+
+GENERATED by `python3 tools/wire_bound/run.py --lean`; do not edit by hand
+(`--check-lean` compares this file with the tool's output).
+
+One namespace per pin geometry: the lever cells `lev`, the output cells `out`, the mount sides
+`ld`/`od` read from the stored layout (a lever's attachment, the support side of an output's
+component; `none` where the stored mount cell is not a solid block), and two theorems for
+every box `bx` and world `w`:
+
+* `hpwl : SpecAt I lev out w → N ≤ blocks w bx.cells` (pins only),
+* `wire : SpecAtK I lev out ld od w → N' ≤ blocks w bx.cells` (pins and fixed mount cells),
+
+where `I` is the instance of the circuit's function in the box `bx` (`ttInst` with the
+truth-table masks, or `adderOuts`). The numbers are the half perimeters of the terminals plus
+one; the kernel recomputes them from the coordinates of six extreme terminals, each checked
+to be a terminal by `decide`. The theorems hold for every box, so in particular for the box
+of the stored layout.
+
+No `sorry`, no `native_decide`.
+-/
+
+namespace RedstoneFormal.Spec.WireInst
+
+open RedstoneFormal RedstoneFormal.Physics RedstoneFormal.Domain
+open RedstoneFormal.Search RedstoneFormal.Search.Lib
+
+"""
+
+
+def lean_file(strict, own):
+    seen, parts = set(), []
+    for r in strict + own:
+        if r["lean_name"] in seen:
+            continue
+        seen.add(r["lean_name"])
+        parts.append(lean_instance(r))
+    return LEAN_HEAD + "\n".join(parts) + "\nend RedstoneFormal.Spec.WireInst\n", sorted(seen)
+
+
+def lean_status(strict, own):
+    text, names = lean_file(strict, own)
+    path = os.path.join(ROOT, LEAN_FILE)
+    if not os.path.exists(path):
+        return False, f"{LEAN_FILE} is missing (write it with --lean)"
+    if open(path).read() != text:
+        return False, f"DRIFT: {LEAN_FILE} differs from the tool's output (regenerate with --lean and rebuild)"
+    return True, (f"{LEAN_FILE} is in sync: the hpwl and hpwl+ columns are the numbers of its "
+                  f"{2 * len(names)} kernel-checked theorems ({len(names)} pin geometries)")
 
 
 def selftest():
@@ -457,17 +719,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--lean", action="store_true", help="print the Lean instance file")
+    ap.add_argument("--check-lean", action="store_true", help="fail if the committed Lean instance file differs")
     ap.add_argument("--dw-max", type=int, default=11, help="largest terminal count solved exactly")
     args = ap.parse_args()
     if args.selftest:
         selftest()
         return
+    if args.lean or args.check_lean:
+        strict, own = run(1)  # the Steiner columns are not part of the Lean file
+        if args.lean:
+            sys.stdout.write(lean_file(strict, own)[0])
+            return
+        ok, msg = lean_status(strict, own)
+        print(msg)
+        sys.exit(0 if ok else 1)
     strict, own = run(args.dw_max)
     print("## Pinned problems (original pin geometry; U = best layout under the strict contract)\n")
     print(table(strict))
     print("\n## Every committed LNS fixture against its own pins\n")
     print(table(own))
-    print("\n`*`: not exact (more terminals than --dw-max); a lower estimate of the Steiner minimum.")
+    print("\n" + LEGEND)
+    print("- Lean: " + lean_status(strict, own)[1])
     print("\n## Notes\n")
     for r in strict + own:
         how = f"steiner: {r['steiner_how']}; steiner+: {r['steiner_sup_how']}"
