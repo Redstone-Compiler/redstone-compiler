@@ -11,9 +11,15 @@
 //! own original verification protocol (every static case, every transition the
 //! original checked, torch burnout after every drive) and the edit makes no
 //! block newly unsupported. For adder8 we additionally check four known
-//! failing transitions on fresh simulators. Cheap filters (static cases in most-recently-failed
-//! order, known killer transitions) only decide which candidates reach that
-//! full check; they never accept anything.
+//! failing transitions on fresh simulators. An adder candidate must then pass
+//! seeded random operand walks (`Circuit::walk_gate`: uniform and
+//! carry-structured `Stress` drives, seed derived from the run seed and the
+//! acceptance index, so the search cannot fit one fixed sample), the
+//! incumbent passes a larger sample every few minutes and at the end, and a
+//! failure rolls the search back to the last incumbent that passed one
+//! (docs section 12). Cheap filters (static cases in most-recently-failed
+//! order, known killer transitions and operand pairs) only decide which
+//! candidates reach that full check; they never accept anything.
 //!
 //! Entry points (all `#[ignore]`, gated by env vars):
 //! * `real_lns_probe`: loads every circuit, verifies the stored layout with the
@@ -21,13 +27,21 @@
 //! * `real_lns_run`: the anytime loop; `RL_CIRCUITS`, `RL_SECS`, `RL_TAG`,
 //!   `RL_THREADS`, `RL_RESUME`, `RL_SEED`, `RL_PINS=fixed|strict` (keep the
 //!   start's interface contract, `check_contract`), `RL_PLATEAU` (sideways
-//!   steps), `RL_LOOKAHEAD`, `RL_MOVES`, `RL_FILTER_CASES`; a circuit entry
-//!   `key:threads:start.nbt` starts from a saved layout. Output under
-//!   `target/real-lns/`.
+//!   steps), `RL_LOOKAHEAD`, `RL_MOVES`, `RL_FILTER_CASES`; adders:
+//!   `RL_ACC_UNIFORM`/`RL_ACC_STRESS` (walk drives per accepted candidate),
+//!   `RL_DEEP_UNIFORM`/`RL_DEEP_STRESS`/`RL_DEEP_SECS` (incumbent sample); a
+//!   circuit entry `key:threads:start.nbt` starts from a saved layout. Output
+//!   under `target/real-lns/` (`step-<blocks>.nbt` per improving move,
+//!   `side-<index>-<blocks>.nbt` per equal-count move).
 //! * `real_lns_verify` / `real_lns_contract`: re-verify a saved NBT (with the
-//!   contract clauses; `RL_EXHAUSTIVE=1` adds every input pair of the adders)
-//!   / check only the contract. RL_WALK_STEPS=N adds 20 seeded walks of N
-//!   drives to the saved 8-bit adder verification.
+//!   contract clauses, which are part of `passed` for files under
+//!   `pins-fixed/`/`pins-strict/`; `RL_EXHAUSTIVE=1` adds every input pair of
+//!   the adders) / check only the contract. `RL_WALK_STEPS=N` adds 20 seeded
+//!   uniform walks of N drives to a saved adder's verification,
+//!   `RL_STRESS_STEPS=N` 20 carry-structured ones.
+//! * `real_lns_walks` / `real_lns_walk_diag`: failure counts of the operand
+//!   walks on saved adders (bisecting step files) / the torch toggle trains
+//!   of one operand transition.
 //! * `real_lns_dump`: ASCII layers of a layout (`RL_DUMP`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -260,10 +274,42 @@ fn adder(width: usize) -> eyre::Result<Circuit> {
     } else {
         "alu-display-adder8-verified"
     };
+    let ins = adder_inputs(width)
+        .into_iter()
+        .map(|(n, p)| (n.to_owned(), p))
+        .collect();
+    adder_from(format!("adder{width}"), stem, width, Some(ins))
+}
+
+/// The `adder_nbt --exact-chain` adders (`docs/carry_tiles.md`): the same
+/// `adder_nbt` protocol (2 bit: all ordered pairs; 4 bit: all 256 inputs as
+/// fresh static cases and as one walk; 8 bit: the 289-case list), levers from
+/// the fixture's own `outputs.json`.
+fn adder_chain(width: usize) -> eyre::Result<Circuit> {
+    adder_from(
+        format!("adder{width}x"),
+        &format!("alu-display-adder{width}-exact-chain"),
+        width,
+        None,
+    )
+}
+
+fn adder_from(
+    name: String,
+    stem: &str,
+    width: usize,
+    ins: Option<Vec<(String, [usize; 3])>>,
+) -> eyre::Result<Circuit> {
     let dir = root().join("test/alu_display/nbt");
     let world = load_nbt(&dir.join(format!("{stem}.nbt")))?;
-    let (_, outputs) = pins(&dir.join(format!("{stem}.outputs.json")))?;
-    let ins = adder_inputs(width);
+    let (listed, outputs) = pins(&dir.join(format!("{stem}.outputs.json")))?;
+    let ins = ins.unwrap_or_else(|| {
+        listed
+            .into_iter()
+            .map(|(n, p)| (n, [p.0, p.1, p.2]))
+            .collect()
+    });
+    eyre::ensure!(ins.len() == 2 * width, "{stem}: {} inputs", ins.len());
     for (n, p) in &ins {
         let b = world[Position(p[0], p[1], p[2])];
         eyre::ensure!(b.kind.is_switch(), "{stem}: input {n} is not a lever");
@@ -296,6 +342,13 @@ fn adder(width: usize) -> eyre::Result<Circuit> {
             "adder_nbt verify (2 bit): 16 fresh static cases + all 256 ordered transitions \
              (61 idle cycles), integer oracle a+b, torch burnout after every drive",
         )
+    } else if width <= 4 {
+        (
+            Transitions::Walk,
+            "adder_nbt verify (4 bit): all 256 inputs as fresh static cases + the same 256 as \
+             one continuous walk (61 idle cycles), integer oracle a+b, torch burnout after \
+             every drive",
+        )
     } else {
         (
             Transitions::Walk,
@@ -305,7 +358,7 @@ fn adder(width: usize) -> eyre::Result<Circuit> {
         )
     };
     Ok(Circuit {
-        name: format!("adder{width}"),
+        name,
         source: format!("test/alu_display/nbt/{stem}.nbt"),
         world,
         input_names: ins.iter().map(|(n, _)| n.to_string()).collect(),
@@ -329,10 +382,7 @@ fn adder(width: usize) -> eyre::Result<Circuit> {
 /// The adder with every input pair as a static case (a check beyond the
 /// original protocol, for `RL_EXHAUSTIVE`).
 fn adder_all_cases(c: &Circuit) -> Option<Circuit> {
-    let width = c.input_names.len() / 2;
-    if !c.name.starts_with("adder") || width == 0 || width > 8 {
-        return None;
-    }
+    let width = c.adder_width()?;
     let mut all = c.clone();
     all.cases.clear();
     all.expected.clear();
@@ -458,6 +508,9 @@ fn circuit_inner(name: &str) -> eyre::Result<Circuit> {
     match name {
         "adder2" => adder(2),
         "adder8" => adder(8),
+        "adder2x" => adder_chain(2),
+        "adder4x" => adder_chain(4),
+        "adder8x" => adder_chain(8),
         "fa13x9" => rcell("full-adder-2x13x9"),
         "fa-baseline" => rcell("full-adder-baseline"),
         "fa-right" => rcell("full-adder-right-inputs-2x14x10"),
@@ -485,6 +538,93 @@ pub(crate) enum Fail {
     Transition(usize, usize),
     /// Index into ADDER8_REGRESSIONS, independent of the static case array.
     AdderPair(usize),
+    /// An operand transition `(a, b) -> (a', b')` of an adder that failed in
+    /// a random walk or as a remembered killer pair.
+    Walk((usize, usize), (usize, usize)),
+}
+
+/// A failing drive of a random operand walk: the operands driven before it on
+/// the same simulator (`None` at a walk's first drive) and at the drive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct WalkFail {
+    pub walk: usize,
+    pub step: usize,
+    pub prev: Option<(usize, usize)>,
+    pub cur: (usize, usize),
+    /// The layout did not settle from the all-off state.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub settle: bool,
+}
+
+/// How a walk draws its operands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) enum WalkKind {
+    /// Both operands uniform (the fixture gate's `sampled_walks`).
+    Uniform,
+    /// Carry-structured operands: all bits generate/kill `(x, x)`, all bits
+    /// propagate `(x, !x)`, a propagate chain broken at one bit, a propagate
+    /// run above or below generate/kill bits, and uniform pairs. The known
+    /// burnouts sit in transitions between such words (ripple glitch trains
+    /// through a long propagate chain), where uniform pairs rarely land.
+    Stress,
+}
+
+impl WalkKind {
+    /// The operands of one drive: two numbers from `rng`, a third for the
+    /// class of a `Stress` drive.
+    fn draw(self, rng: &mut StdRng, width: usize) -> (usize, usize) {
+        let n = 1usize << width;
+        let mask = n - 1;
+        let (x, y) = (rng.gen_range(0..n), rng.gen_range(0..n));
+        match self {
+            WalkKind::Uniform => (x, y),
+            WalkKind::Stress => {
+                let k = y % width;
+                match rng.gen_range(0..16usize) {
+                    0..=4 => (x, x),
+                    5..=9 => (x, x ^ mask),
+                    10 | 11 => (x, x ^ mask ^ (1 << k)),
+                    12 => (x, x ^ (mask >> k)),
+                    13 => (x, x ^ (mask << k & mask)),
+                    _ => (x, y),
+                }
+            }
+        }
+    }
+}
+
+/// Cycles of the simulator's torch burnout window and the toggles inside it
+/// that burn a torch out (`TORCH_BURNOUT_WINDOW_CYCLES`,
+/// `TORCH_BURNOUT_TOGGLE_LIMIT` in `world/simulator.rs`, private there).
+const BURNOUT_WINDOW: usize = 60;
+const BURNOUT_TOGGLES: usize = 8;
+
+/// The random walks of one acceptance or deep check: `walks` simulators,
+/// walk `k` seeded with `seed + k`, `uniform` and `stress` drives per walk.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(crate) struct WalkPlan {
+    pub seed: u64,
+    pub walks: usize,
+    pub uniform: usize,
+    pub stress: usize,
+}
+
+impl WalkPlan {
+    /// `uniform` and `stress` drives in total, split over `walks` simulators.
+    fn split(seed: u64, walks: usize, uniform: usize, stress: usize) -> Option<Self> {
+        let walks = walks.max(1);
+        (uniform + stress > 0).then(|| Self {
+            seed,
+            walks,
+            uniform: uniform.div_ceil(walks),
+            stress: stress.div_ceil(walks),
+        })
+    }
+
+    fn json(&self) -> serde_json::Value {
+        json!({"seed_hex": format!("{:016x}", self.seed), "walks": self.walks,
+               "uniform_per_walk": self.uniform, "stress_per_walk": self.stress})
+    }
 }
 
 impl Circuit {
@@ -639,8 +779,232 @@ impl Circuit {
             && self.word_ok(&sim, e1, torches)
     }
 
+    /// Operand width of an adder (inputs `a_i`/`b_i`, outputs `sum_j`): the
+    /// circuits whose oracle is known for every input word.
+    pub(crate) fn adder_width(&self) -> Option<usize> {
+        let width = self.input_names.len() / 2;
+        (self.name.starts_with("adder") && (1..=8).contains(&width)).then_some(width)
+    }
+
+    /// Seeded continuous operand walks beyond the original protocol (adders
+    /// only). Every drive is the original walk's step: idle, drive, sum and
+    /// torch burnout. Walk `k` uses `StdRng` seeded with `seed + k` and draws
+    /// two numbers per drive, so its operands do not depend on scheduling.
+    /// With `all`, a failing walk continues on a fresh simulator and every
+    /// failure is returned; otherwise the first failure of the lowest failing
+    /// walk is returned alone.
+    pub(crate) fn operand_walks(
+        &self,
+        world: &World,
+        seed: u64,
+        walks: usize,
+        steps: usize,
+        kind: WalkKind,
+        all: bool,
+    ) -> Vec<WalkFail> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let Some(width) = self.adder_width() else {
+            return Vec::new();
+        };
+        let torches = torch_positions(world);
+        let torches = &torches;
+        let lowest = AtomicUsize::new(usize::MAX);
+        let lowest = &lowest;
+        let mut fails = (0..walks)
+            .into_par_iter()
+            .flat_map_iter(move |walk| {
+                let mut out = Vec::new();
+                let mut rng = StdRng::seed_from_u64(seed.wrapping_add(walk as u64));
+                let Some(mut sim) = self.fresh(world) else {
+                    lowest.fetch_min(walk, Ordering::Relaxed);
+                    out.push(WalkFail {
+                        walk,
+                        step: 0,
+                        prev: None,
+                        cur: (0, 0),
+                        settle: true,
+                    });
+                    return out;
+                };
+                let mut prev = None;
+                for step in 0..steps {
+                    if !all && lowest.load(Ordering::Relaxed) < walk {
+                        break;
+                    }
+                    let cur = kind.draw(&mut rng, width);
+                    let (word, want) = self.operand_words(cur.0, cur.1);
+                    if sim.advance_idle_cycles(self.idle).is_ok()
+                        && self.drive_word(&mut sim, word)
+                        && self.word_ok(&sim, want, torches)
+                    {
+                        prev = Some(cur);
+                        continue;
+                    }
+                    out.push(WalkFail {
+                        walk,
+                        step,
+                        prev,
+                        cur,
+                        settle: false,
+                    });
+                    if !all {
+                        lowest.fetch_min(walk, Ordering::Relaxed);
+                        break;
+                    }
+                    prev = None;
+                    match self.fresh(world) {
+                        Some(s) => sim = s,
+                        None => break,
+                    }
+                }
+                out
+            })
+            .collect::<Vec<_>>();
+        fails.sort_by_key(|f| (f.walk, f.step));
+        if !all {
+            fails.truncate(1);
+        }
+        fails
+    }
+
+    /// How close the walks of `operand_walks` come to torch burnout: for
+    /// every drive, the most state changes of one torch inside any burnout
+    /// window, as seen in the simulator trace (the lit state before each
+    /// event aimed at the torch). Returns the histogram over passing drives,
+    /// index = that maximum (capped at `BURNOUT_TOGGLES`), and after it one
+    /// more entry, the number of failing drives (wrong sum or a burned
+    /// torch). This is an indicator, not the simulator's own count: its
+    /// toggle history is private, and passing drives are seen at the cap, so
+    /// the trace sees changes the burnout rule does not count. Several times
+    /// slower than `operand_walks` (the trace formats every event).
+    pub(crate) fn walk_margins(
+        &self,
+        world: &World,
+        seed: u64,
+        walks: usize,
+        steps: usize,
+        kind: WalkKind,
+    ) -> Vec<usize> {
+        let Some(width) = self.adder_width() else {
+            return Vec::new();
+        };
+        let torches = torch_positions(world);
+        let torches = &torches;
+        let is_torch = torches
+            .iter()
+            .map(|p| [p.0, p.1, p.2])
+            .collect::<HashSet<_>>();
+        let is_torch = &is_torch;
+        (0..walks)
+            .into_par_iter()
+            .map(move |walk| {
+                let mut hist = vec![0usize; BURNOUT_TOGGLES + 2];
+                let mut rng = StdRng::seed_from_u64(seed.wrapping_add(walk as u64));
+                let Some(mut sim) = self.fresh(world) else {
+                    hist[BURNOUT_TOGGLES + 1] += steps;
+                    return hist;
+                };
+                sim.set_trace_limit(usize::MAX / 2);
+                for _ in 0..steps {
+                    let cur = kind.draw(&mut rng, width);
+                    let (word, want) = self.operand_words(cur.0, cur.1);
+                    sim.clear_trace();
+                    let ok = sim.advance_idle_cycles(self.idle).is_ok()
+                        && self.drive_word(&mut sim, word)
+                        && self.word_ok(&sim, want, torches);
+                    if !ok {
+                        hist[BURNOUT_TOGGLES + 1] += 1;
+                        match self.fresh(world) {
+                            Some(s) => sim = s,
+                            None => break,
+                        }
+                        sim.set_trace_limit(usize::MAX / 2);
+                        continue;
+                    }
+                    // Every toggle of a torch happens in an event aimed at
+                    // it, so consecutive sightings see every state.
+                    let mut seen: HashMap<[usize; 3], (bool, Vec<usize>)> = HashMap::new();
+                    for e in sim.trace() {
+                        if !is_torch.contains(&e.target_position) {
+                            continue;
+                        }
+                        let lit = e.block_before.contains("is_on: true");
+                        let entry = seen
+                            .entry(e.target_position)
+                            .or_insert_with(|| (lit, Vec::new()));
+                        if entry.0 != lit {
+                            entry.0 = lit;
+                            entry.1.push(e.cycle);
+                        }
+                    }
+                    let mut most = 0;
+                    for (p, (lit, cycles)) in &mut seen {
+                        let end = sim.world()[Position(p[0], p[1], p[2])].kind.is_powered();
+                        if *lit != end {
+                            cycles.push(sim.trace().last().map_or(0, |e| e.cycle));
+                        }
+                        for i in 0..cycles.len() {
+                            let n = cycles[i..]
+                                .iter()
+                                .take_while(|c| **c - cycles[i] <= BURNOUT_WINDOW)
+                                .count();
+                            most = most.max(n);
+                        }
+                    }
+                    hist[most.min(BURNOUT_TOGGLES)] += 1;
+                }
+                hist
+            })
+            .reduce(
+                || vec![0usize; BURNOUT_TOGGLES + 2],
+                |a, b| a.iter().zip(&b).map(|(x, y)| x + y).collect(),
+            )
+    }
+
+    /// The additional acceptance check of the adders: the remembered killer
+    /// pairs as isolated transitions, then the plan's stress and uniform
+    /// walks. `Ok` for every other circuit.
+    fn walk_gate(
+        &self,
+        world: &World,
+        pairs: &[((usize, usize), (usize, usize))],
+        plan: Option<&WalkPlan>,
+    ) -> Result<(), Fail> {
+        if self.adder_width().is_none() {
+            return Ok(());
+        }
+        let torches = torch_positions(world);
+        let bad = pairs
+            .par_iter()
+            .find_first(|&&(prev, cur)| !self.operand_pair(world, &torches, prev, cur));
+        if let Some(&(prev, cur)) = bad {
+            return Err(Fail::Walk(prev, cur));
+        }
+        let Some(plan) = plan else {
+            return Ok(());
+        };
+        for (kind, steps, seed) in [
+            (WalkKind::Stress, plan.stress, plan.seed ^ 0x5745_5353),
+            (WalkKind::Uniform, plan.uniform, plan.seed),
+        ] {
+            if steps == 0 {
+                continue;
+            }
+            if let Some(f) = self
+                .operand_walks(world, seed, plan.walks, steps, kind, false)
+                .first()
+            {
+                if f.settle {
+                    return Err(Fail::Settle);
+                }
+                return Err(Fail::Walk(f.prev.unwrap_or((0, 0)), f.cur));
+            }
+        }
+        Ok(())
+    }
+
     fn adder8_regressions(&self, world: &World, torches: &[Position]) -> Result<(), Fail> {
-        if self.name == "adder8" {
+        if self.name.starts_with("adder8") {
             for (i, &(prev, cur)) in ADDER8_REGRESSIONS.iter().enumerate() {
                 if !self.operand_pair(world, torches, prev, cur) {
                     return Err(Fail::AdderPair(i));
@@ -2957,6 +3321,9 @@ struct Hints {
     order: Vec<usize>,
     /// Transitions that failed a full check recently.
     killers: Vec<(usize, usize)>,
+    /// Operand transitions of an adder that failed a random walk, most
+    /// recent first (`Fail::Walk`).
+    pairs: Vec<((usize, usize), (usize, usize))>,
 }
 
 impl Hints {
@@ -2981,6 +3348,11 @@ fn filter(c: &Circuit, world: &World, hints: &Hints, limit: usize) -> Result<(),
     for &(f, t) in &hints.killers {
         if !c.pair(world, f, t, &torches) {
             return Err(Fail::Transition(f, t));
+        }
+    }
+    for &(prev, cur) in hints.pairs.iter().take(8) {
+        if !c.operand_pair(world, &torches, prev, cur) {
+            return Err(Fail::Walk(prev, cur));
         }
     }
     Ok(())
@@ -3012,6 +3384,21 @@ pub(crate) struct RunOptions {
     /// `RL_LOOKAHEAD=0` turns the 2-step shift off (default on; it only
     /// runs while a sideways budget is granted).
     pub lookahead: bool,
+    /// Adders only, `RL_ACC_UNIFORM`/`RL_ACC_STRESS`: random-walk drives every
+    /// candidate must pass after the original protocol, under a seed derived
+    /// from the run seed and the acceptance index (docs section 12).
+    pub acc_uniform: usize,
+    pub acc_stress: usize,
+    /// `RL_DEEP_UNIFORM`/`RL_DEEP_STRESS`/`RL_DEEP_SECS`: the larger sample
+    /// the incumbent must pass every `deep_secs` seconds and at the end of
+    /// the run; a failure rolls the search back to the last incumbent that
+    /// passed one.
+    pub deep_uniform: usize,
+    pub deep_stress: usize,
+    pub deep_secs: f64,
+    /// `RL_DEBUG_ROLLBACK=n`: force one rollback once `n` moves are accepted
+    /// (exercises the rollback path; never set in measured runs).
+    pub debug_rollback: Option<usize>,
 }
 
 struct Outcome {
@@ -3114,6 +3501,9 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
     let mut cur = c0.clone();
     let mut t_offset = 0.0;
     let curve_path = dir.join("curve.jsonl");
+    // Accepted moves so far in this directory (the index in the step files'
+    // names and of the per-acceptance walk seed).
+    let mut seq = 0usize;
     if o.resume && curve_path.is_file() {
         if dir.join("best.nbt").is_file() {
             let back = load_nbt(&dir.join("best.nbt"))?;
@@ -3139,6 +3529,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             if v["move"] == "start" || v["move"] == "resume" {
                 chunks += 1;
             }
+            seq = seq.max(v["seq"].as_u64().unwrap_or(0) as usize);
             t_offset = f64::max(t_offset, v["t"].as_f64().unwrap_or(0.0));
         }
         t_offset = t_offset.max(chunks as f64 * o.secs);
@@ -3164,6 +3555,27 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         if let Err(f) = cur.full(&back) {
             eyre::bail!("{}: stored layout fails its own protocol: {f:?}", cur.name);
         }
+        // A fresh run owns its directory: the step files of an earlier run
+        // under the same tag go, and `best.*` is the start itself, so that a
+        // later `RL_RESUME` after a chunk without acceptances cannot pick up
+        // a stale layout.
+        for entry in std::fs::read_dir(dir)? {
+            let path = entry?.path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if (name.starts_with("step-") || name.starts_with("side-")) && name.ends_with(".nbt") {
+                std::fs::remove_file(&path)?;
+            }
+        }
+        let (bytes, _) = roundtrip(&cur.world)?;
+        std::fs::write(dir.join("best.nbt"), &bytes)?;
+        std::fs::write(
+            dir.join("best.interface.json"),
+            serde_json::to_vec_pretty(&interface_json(&cur))?,
+        )?;
+        std::fs::write(
+            dir.join("best.outputs.json"),
+            serde_json::to_vec_pretty(&outputs_json(&cur))?,
+        )?;
         std::fs::write(&curve_path, "")?;
         append(
             &curve_path,
@@ -3182,10 +3594,79 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             r.violations
         );
     }
+    // From the stored layout, so the gate is on from the first chunk.
+    let keep_acyclic = grid_of(&c0.world).is_some_and(|g| g.stages().is_some());
+    if o.from.is_some() || (o.resume && t_offset > 0.0) {
+        // A loaded or resumed start is held to what every accepted step is:
+        // gate-acyclic when the stored layout is, and no more unsupported
+        // blocks than the stored layout has (slices shift positions, so
+        // counts are compared, as in `verify_saved`).
+        eyre::ensure!(
+            !keep_acyclic || grid_of(&cur.world).is_some_and(|g| g.stages().is_some()),
+            "{}: the start layout is not gate-acyclic",
+            cur.name
+        );
+        let (now, base) = (
+            unsupported_set(&cur.world).len(),
+            c0.base_unsupported().len(),
+        );
+        eyre::ensure!(
+            now <= base,
+            "{}: the start layout has {now} unsupported blocks, the stored layout {base}",
+            cur.name
+        );
+    }
+    // Adders: the random-walk checks beyond the original protocol.
+    let adder = cur.adder_width().is_some();
+    let walk_threads = (o.threads * 2).clamp(2, 16);
+    let walk_name = cur.name.clone();
+    let walk_name = &walk_name;
+    let acc_plan = move |seq: usize| {
+        WalkPlan::split(
+            fxhash(&format!("{}/{walk_name}/acc/{seq}", o.seed)),
+            walk_threads,
+            o.acc_uniform,
+            o.acc_stress,
+        )
+        .filter(|_| adder)
+    };
+    let deep_plan = move |seq: usize, round: usize| {
+        WalkPlan::split(
+            fxhash(&format!("{}/{walk_name}/deep/{seq}/{round}", o.seed)),
+            walk_threads,
+            o.deep_uniform,
+            o.deep_stress,
+        )
+        .filter(|_| adder)
+    };
+    let mut deep_round = 0usize;
+    // The start must pass a deep check itself: it is the first checkpoint.
+    if let Some(plan) = deep_plan(seq, deep_round) {
+        let t0 = Instant::now();
+        let (_, back) = roundtrip(&cur.world)?;
+        if let Err(f) = cur.walk_gate(&back, &[], Some(&plan)) {
+            eyre::bail!(
+                "{}: the start layout fails the random walks: {f:?}",
+                cur.name
+            );
+        }
+        append(
+            &curve_path,
+            &json!({"t": t_offset, "blocks": cur.world.iter_block().len(), "move": "deep",
+                    "seq": seq, "passed": true, "walk": plan.json(),
+                    "ms": t0.elapsed().as_millis() as u64}),
+        )?;
+    }
+    let mut checkpoint = (cur.clone(), seq, t_offset);
+    let mut deep_at = Instant::now();
+    let mut deep_version = 0u64;
+    let (mut rollbacks, mut rolled_back, mut deep_checks) = (0usize, 0usize, 1usize);
+    let mut walk_fails = 0usize;
     let mut rng = StdRng::seed_from_u64(o.seed ^ fxhash(&cur.name) ^ (t_offset as u64));
     let mut hints = Hints {
         order: (0..cur.cases.len()).collect(),
         killers: Vec::new(),
+        pairs: Vec::new(),
     };
     let kinds = MOVE_KINDS.len();
     let mut stats = vec![Stat::default(); kinds];
@@ -3204,8 +3685,6 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
     let mut protected = cur.protected();
     let mut allowed_unsupported = unsupported_set(&cur.world);
     let mut stuck_since: Option<f64> = None;
-    // From the start layout, so the gate is on from the first chunk.
-    let keep_acyclic = grid_of(&c0.world).is_some_and(|g| g.stages().is_some());
     // The interface contract is always against the start layout (also after
     // a resume).
     let start_iface = Iface::of_circuit(c0);
@@ -3237,7 +3716,99 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
     let mut plateau_granted = false;
     let mut sideways_accepted = 0usize;
     let (mut direct_tried, mut direct_accepted) = (0usize, 0usize);
+    // Back to the last incumbent that passed a deep check: the incumbent was
+    // shown to fail an operand transition, so every state accepted since the
+    // checkpoint is suspect. The failing pairs stay in `hints.pairs` and are
+    // checked on every later candidate.
+    macro_rules! rollback {
+        ($reason:expr) => {{
+            let t = t_offset + started.elapsed().as_secs_f64();
+            let from_blocks = blocks;
+            cur = checkpoint.0.clone();
+            blocks = cur.world.iter_block().len();
+            version += 1;
+            deep_version = version;
+            deep_at = Instant::now();
+            protected = cur.protected();
+            allowed_unsupported = unsupported_set(&cur.world);
+            rollbacks += 1;
+            rolled_back += seq - checkpoint.1;
+            curve.retain(|(x, _)| *x <= checkpoint.2);
+            curve.push((t, blocks));
+            let (bytes, _) = roundtrip(&cur.world)?;
+            std::fs::write(dir.join("best.nbt"), &bytes)?;
+            std::fs::write(
+                dir.join("best.interface.json"),
+                serde_json::to_vec_pretty(&interface_json(&cur))?,
+            )?;
+            std::fs::write(
+                dir.join("best.outputs.json"),
+                serde_json::to_vec_pretty(&outputs_json(&cur))?,
+            )?;
+            append(
+                &curve_path,
+                &json!({"t": t, "blocks": blocks, "box": bbox(&cur.world), "move": "rollback",
+                        "gain": 0, "from_blocks": from_blocks, "to_seq": checkpoint.1,
+                        "discarded_after_seq": checkpoint.1, "discarded_to_seq": seq,
+                        "reason": $reason}),
+            )?;
+            dry = vec![false; kinds];
+            slices_fresh = true;
+            shift_fresh = true;
+            for s in sweeps.iter_mut() {
+                s.1 = s.0.len();
+            }
+            produced_in_sweep = vec![1; kinds];
+            retry.clear();
+            tabu.clear();
+            plateau_left = 0;
+            plateau_granted = false;
+            stuck_since = None;
+        }};
+    }
+    // The larger sample on the incumbent; a pass makes it the checkpoint.
+    macro_rules! deep_check {
+        () => {{
+            deep_round += 1;
+            if let Some(plan) = deep_plan(seq, deep_round) {
+                let t0 = Instant::now();
+                let (_, back) = roundtrip(&cur.world)?;
+                let verdict = cur.walk_gate(&back, &hints.pairs, Some(&plan));
+                deep_checks += 1;
+                let t = t_offset + started.elapsed().as_secs_f64();
+                append(
+                    &curve_path,
+                    &json!({"t": t, "blocks": blocks, "move": "deep", "seq": seq,
+                            "passed": verdict.is_ok(), "walk": plan.json(),
+                            "failure": verdict.err().map(|f| format!("{f:?}")),
+                            "ms": t0.elapsed().as_millis() as u64}),
+                )?;
+                match verdict {
+                    Ok(()) => {
+                        checkpoint = (cur.clone(), seq, t);
+                        deep_version = version;
+                        deep_at = Instant::now();
+                    }
+                    Err(f) => {
+                        if let Fail::Walk(a, b) = f {
+                            hints.pairs.retain(|x| *x != (a, b));
+                            hints.pairs.insert(0, (a, b));
+                            hints.pairs.truncate(48);
+                        }
+                        rollback!(format!("deep check: {f:?}"));
+                    }
+                }
+            }
+        }};
+    }
     while started.elapsed().as_secs_f64() < o.secs {
+        if adder && version != deep_version && deep_at.elapsed().as_secs_f64() >= o.deep_secs {
+            deep_check!();
+        }
+        if o.debug_rollback.is_some_and(|n| seq >= n) && rollbacks == 0 && seq > checkpoint.1 {
+            rollback!("RL_DEBUG_ROLLBACK");
+            continue;
+        }
         // Pick a kind: gain per CPU second with an exploration floor; kinds
         // whose whole neighbourhood produced nothing new are dry until the
         // next acceptance.
@@ -3565,6 +4136,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
         let mut accepted_any = false;
         let mut improved_any = false;
         let mut sideways_last = false;
+        let mut incumbent_fails: Option<String> = None;
         for m in passing {
             if accepted_any {
                 // The incumbent changed. A plain edit whose cells are
@@ -3619,12 +4191,19 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             let (bytes, back) = roundtrip(&next.world)?;
             // A gate-acyclic incumbent stays gate-acyclic (`Spec` keeps
             // `GateAcyclic`); the simulator alone would not notice a latent ring.
+            let plan = acc_plan(seq + 1);
+            let mut walk_ms = 0u64;
             let verdict = if keep_acyclic
                 && grid_of(&World3D::from(&back)).is_none_or(|g| g.stages().is_none())
             {
                 Err(Fail::Settle)
             } else {
-                next.full(&back)
+                next.full(&back).and_then(|()| {
+                    let t1 = Instant::now();
+                    let r = next.walk_gate(&back, &hints.pairs, plan.as_ref());
+                    walk_ms = t1.elapsed().as_millis() as u64;
+                    r
+                })
             };
             stats[m.kind].secs += t0.elapsed().as_secs_f64();
             match verdict {
@@ -3659,9 +4238,17 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                     strict_accepted += usize::from(contract.strict);
                     let t = t_offset + started.elapsed().as_secs_f64();
                     curve.push((t, blocks));
-                    if !sideways {
-                        std::fs::write(dir.join(format!("step-{blocks:05}.nbt")), &bytes)?;
-                    }
+                    // Every accepted state is kept, so a later failure can be
+                    // bisected: `step-<blocks>` for a move that removes
+                    // blocks, `side-<index>-<blocks>` for an equal-count one
+                    // (sideways steps and volume-only improvements).
+                    seq += 1;
+                    let file = if gain > 0 {
+                        format!("step-{blocks:05}.nbt")
+                    } else {
+                        format!("side-{seq:05}-{blocks:05}.nbt")
+                    };
+                    std::fs::write(dir.join(&file), &bytes)?;
                     std::fs::write(dir.join("best.nbt"), &bytes)?;
                     std::fs::write(
                         dir.join("best.interface.json"),
@@ -3677,6 +4264,8 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                                 "move": MOVE_KINDS[m.kind], "gain": gain,
                                 "edits": m.edits.len(), "cut": m.slice.map(|(c, _)| format!("{c:?}")),
                                 "verify_ms": t0.elapsed().as_millis() as u64,
+                                "seq": seq, "file": file, "walk_ms": walk_ms,
+                                "walk": plan.map(|p| p.json()),
                                 "sideways": sideways, "pins_moved": m.pins.len(), "note": m.note,
                                 "contract": contract.fixed_ok(), "strict": contract.strict}),
                     )?;
@@ -3692,10 +4281,43 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
                                 hints.killers.truncate(12);
                             }
                         }
+                        Fail::Walk(a, b) => {
+                            walk_fails += 1;
+                            hints.pairs.retain(|x| *x != (a, b));
+                            hints.pairs.insert(0, (a, b));
+                            hints.pairs.truncate(48);
+                            // The same transition on the incumbent: when it
+                            // fails there too, the defect was accepted
+                            // earlier (it slipped through its sample).
+                            let w = World::from(&cur.world);
+                            if !cur.operand_pair(&w, &torch_positions(&w), a, b) {
+                                incumbent_fails = Some(format!("incumbent fails {a:?} -> {b:?}"));
+                            }
+                        }
                         Fail::AdderPair(_) | Fail::Settle => {}
                     }
                 }
             }
+            if incumbent_fails.is_some() {
+                break;
+            }
+        }
+        if let Some(reason) = incumbent_fails {
+            if seq > checkpoint.1 {
+                rollback!(reason);
+                continue;
+            }
+            // The checkpoint itself fails the new pair: nothing earlier to
+            // return to in this run.
+            append(
+                &curve_path,
+                &json!({"t": t_offset + started.elapsed().as_secs_f64(), "blocks": blocks,
+                        "move": "checkpoint-fails", "seq": seq, "reason": reason}),
+            )?;
+            eyre::bail!(
+                "{}: the checkpoint fails a random-walk pair: {reason}",
+                cur.name
+            );
         }
         if accepted_any {
             if improved_any {
@@ -3744,6 +4366,12 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             println!("{line}");
         }
     }
+    // The macros also reset the search state for the next round; nothing
+    // reads it after this last check.
+    #[allow(unused_assignments)]
+    if adder && version != deep_version {
+        deep_check!();
+    }
     let t_end = t_offset + started.elapsed().as_secs_f64();
     let histogram = |w: &World3D| {
         let mut h = BTreeMap::new();
@@ -3772,6 +4400,12 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
             "cpu_secs": s.secs,
         })).collect::<Vec<_>>(),
         "killers": hints.killers.len(),
+        "accepted_seq": seq, "walk_pairs": hints.pairs,
+        "acc_walk": acc_plan(0).map(|p| p.json()), "deep_walk": deep_plan(0, 0).map(|p| p.json()),
+        "deep_secs": o.deep_secs, "deep_checks": deep_checks, "walk_fails": walk_fails,
+        "rollbacks": rollbacks, "rolled_back_accepts": rolled_back,
+        "debug_rollback": o.debug_rollback,
+        "checkpoint_seq": checkpoint.1,
     });
     std::fs::write(
         dir.join(format!("summary-{:.0}.json", t_end)),
@@ -3856,33 +4490,46 @@ const ADDER8_REGRESSIONS: [((usize, usize), (usize, usize)); 4] = [
     ((252, 248), (139, 127)),
 ];
 
-/// An additional sample for saved files. Index the first failing walk in seed
-/// order, independent of how rayon schedules the simulators.
-fn sampled_walks(c: &Circuit, world: &World, steps: usize) -> serde_json::Value {
+/// An additional sample for saved files (`RL_WALK_STEPS`): 20 seeded uniform
+/// walks; the first failing walk in seed order, independent of how rayon
+/// schedules the simulators. `RL_STRESS_STEPS` adds 20 carry-structured walks
+/// (`WalkKind::Stress`) under their own seed.
+fn sampled_walks(c: &Circuit, world: &World, steps: usize, kind: WalkKind) -> serde_json::Value {
     const SEED: u64 = 0xadda_8f00_deca_2026;
+    const STRESS_SEED: u64 = 0x57e5_5f00_deca_2026;
     const WALKS: usize = 20;
-    let torches = torch_positions(world);
-    let failure = (0..WALKS).into_par_iter().find_map_first(|walk| {
-        let mut rng = StdRng::seed_from_u64(SEED + walk as u64);
-        let Some(mut sim) = c.fresh(world) else {
-            return Some(json!({"walk": walk, "error": "settle"}));
-        };
-        let mut prev = None;
-        for step in 0..steps {
-            let cur = (rng.gen_range(0..256usize), rng.gen_range(0..256usize));
-            let (word, want) = c.operand_words(cur.0, cur.1);
-            if sim.advance_idle_cycles(c.idle).is_err()
-                || !c.drive_word(&mut sim, word)
-                || !c.word_ok(&sim, want, &torches)
-            {
-                return Some(json!({"walk": walk, "step": step, "prev": prev, "cur": cur}));
+    let seed = match kind {
+        WalkKind::Uniform => SEED,
+        WalkKind::Stress => STRESS_SEED,
+    };
+    let t0 = Instant::now();
+    let failure = c
+        .operand_walks(world, seed, WALKS, steps, kind, false)
+        .first()
+        .map(|f| {
+            if f.settle {
+                json!({"walk": f.walk, "error": "settle"})
+            } else {
+                json!({"walk": f.walk, "step": f.step, "prev": f.prev, "cur": f.cur})
             }
-            prev = Some(cur);
-        }
-        None
-    });
-    json!({"seed_hex": format!("{SEED:016x}"), "walks": WALKS, "steps_per_walk": steps,
+        });
+    json!({"seed_hex": format!("{seed:016x}"), "walks": WALKS, "steps_per_walk": steps,
+           "drives": WALKS * steps, "kind": kind, "idle_cycles": c.idle,
+           "secs": t0.elapsed().as_secs_f64(),
            "passed": failure.is_none(), "first_failure": failure})
+}
+
+/// `RL_<key>` as a positive count, `None` when unset.
+fn env_steps(key: &str) -> eyre::Result<Option<usize>> {
+    match std::env::var(key) {
+        Ok(s) => {
+            let steps = s.parse::<usize>()?;
+            eyre::ensure!(steps > 0, "{key} must be positive");
+            Ok(Some(steps))
+        }
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
 }
 
 /// Independent re-verification of a saved NBT with the circuit's protocol.
@@ -3895,6 +4542,7 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     // slice moved the interface.
     let base = c.base_unsupported();
     let start_iface = Iface::of_circuit(c);
+    let start = c;
     let mut c = c.clone();
     let iface = path.with_extension("interface.json");
     if iface.is_file() {
@@ -3925,25 +4573,39 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     let exhaustive_ok = exhaustive
         .as_ref()
         .is_none_or(|v| v["passed"] == json!(true));
-    let walks = if c.name == "adder8" {
-        match std::env::var("RL_WALK_STEPS") {
-            Ok(s) => {
-                let steps = s.parse::<usize>()?;
-                eyre::ensure!(steps > 0, "RL_WALK_STEPS must be positive");
-                Some(sampled_walks(c, &world, steps))
-            }
-            Err(std::env::VarError::NotPresent) => None,
-            Err(e) => return Err(e.into()),
-        }
+    let (walks, stress) = if c.adder_width().is_some() {
+        (
+            env_steps("RL_WALK_STEPS")?
+                .map(|steps| sampled_walks(c, &world, steps, WalkKind::Uniform)),
+            env_steps("RL_STRESS_STEPS")?
+                .map(|steps| sampled_walks(c, &world, steps, WalkKind::Stress)),
+        )
     } else {
-        None
+        (None, None)
     };
-    let walks_ok = walks.as_ref().is_none_or(|v| v["passed"] == json!(true));
+    let walks_ok = [&walks, &stress]
+        .iter()
+        .all(|w| w.as_ref().is_none_or(|v| v["passed"] == json!(true)));
+    // The contract of the directory the fixture is stored in, and the start
+    // layout's `GateAcyclic`, are part of `passed`.
+    let required = path
+        .components()
+        .filter_map(|p| p.as_os_str().to_str())
+        .find(|p| *p == "pins-fixed" || *p == "pins-strict");
+    let contract_ok = match required {
+        Some("pins-strict") => contract.fixed_ok() && contract.strict,
+        Some(_) => contract.fixed_ok(),
+        None => true,
+    };
+    let facts = spec_facts(&w3);
+    let source_acyclic = grid_of(&start.world).is_some_and(|g| g.stages().is_some());
+    let acyclic_ok = !source_acyclic || facts.gate_acyclic == Some(true);
     Ok(json!({
         "format": "redstone-compiler.real-lns-verification.v1",
         "exhaustive_static": exhaustive,
-        "isolated_adder_pairs": (c.name == "adder8").then_some(ADDER8_REGRESSIONS),
+        "isolated_adder_pairs": c.name.starts_with("adder8").then_some(ADDER8_REGRESSIONS),
         "sampled_walks": walks,
+        "stress_walks": stress,
         "circuit": c.name,
         "source": c.source,
         "nbt": path.strip_prefix(root()).unwrap_or(path).display().to_string(),
@@ -3962,11 +4624,15 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
         "unsupported_blocks": unsupported_now,
         "unsupported_blocks_in_source": base.len(),
         "new_unsupported_blocks": new_unsupported,
-        "spec_facts": spec_facts(&w3),
+        "spec_facts": facts,
         "contract_start": c.source,
         "contract": contract,
         "contract_fixed": contract.fixed_ok(),
-        "passed": verdict.is_ok() && new_unsupported == 0 && exhaustive_ok && walks_ok,
+        "contract_required": required,
+        "contract_required_ok": contract_ok,
+        "gate_acyclic_required": source_acyclic,
+        "passed": verdict.is_ok() && new_unsupported == 0 && exhaustive_ok && walks_ok
+            && contract_ok && acyclic_ok,
         "failure": verdict.err().map(|f| format!("{f:?}")),
         "verification_ms": t0.elapsed().as_millis() as u64,
     }))
@@ -4028,6 +4694,48 @@ mod tests {
                     path.display()
                 );
             }
+        }
+        Ok(())
+    }
+
+    /// The random operand walks accept the stored exact-chain adders, do not
+    /// depend on scheduling, and reject a layout with one torch removed.
+    #[test]
+    fn real_lns_walks_smoke() -> eyre::Result<()> {
+        for name in ["adder2x", "adder4x"] {
+            let c = circuit(name)?;
+            let (_, back) = roundtrip(&c.world)?;
+            assert_eq!(c.full(&back), Ok(()), "{name}");
+            let plan = WalkPlan::split(7, 4, 200, 200).unwrap();
+            assert_eq!(c.walk_gate(&back, &[], Some(&plan)), Ok(()), "{name}");
+            let torch = c
+                .world
+                .iter_block()
+                .into_iter()
+                .filter(|(_, b)| matches!(b.kind, BlockKind::Torch { .. }))
+                .map(|(p, _)| p)
+                .max()
+                .unwrap();
+            let mut broken = c.clone();
+            broken.world[torch] = Block::default();
+            let world = World::from(&broken.world);
+            for kind in [WalkKind::Uniform, WalkKind::Stress] {
+                let a = broken.operand_walks(&world, 7, 4, 100, kind, false);
+                let b = broken.operand_walks(&world, 7, 4, 100, kind, false);
+                assert_eq!(
+                    a, b,
+                    "{name} {kind:?}: scheduling changed the first failure"
+                );
+                let every = broken.operand_walks(&world, 7, 4, 100, kind, true);
+                assert_eq!(a.first(), every.first(), "{name} {kind:?}");
+            }
+            assert!(
+                matches!(
+                    broken.walk_gate(&world, &[], Some(&plan)),
+                    Err(Fail::Walk(..) | Fail::Settle)
+                ),
+                "{name}: a removed torch passes the walks"
+            );
         }
         Ok(())
     }
@@ -4192,6 +4900,14 @@ mod tests {
             filter_cases: env_num("RL_FILTER_CASES", 64usize),
             moves: env_list("RL_MOVES", ""),
             lookahead: env_num("RL_LOOKAHEAD", 1usize) != 0,
+            acc_uniform: env_num("RL_ACC_UNIFORM", 1000usize),
+            acc_stress: env_num("RL_ACC_STRESS", 3000usize),
+            deep_uniform: env_num("RL_DEEP_UNIFORM", 10_000usize),
+            deep_stress: env_num("RL_DEEP_STRESS", 20_000usize),
+            deep_secs: env_num("RL_DEEP_SECS", 180.0),
+            debug_rollback: std::env::var("RL_DEBUG_ROLLBACK")
+                .ok()
+                .and_then(|v| v.parse().ok()),
         };
         // `name`, `name:threads` or `name:threads:start.nbt` (a saved layout
         // with its `.interface.json`, relative to the repository).
@@ -4222,6 +4938,12 @@ mod tests {
                             filter_cases: opts.filter_cases,
                             moves: opts.moves.clone(),
                             lookahead: opts.lookahead,
+                            acc_uniform: opts.acc_uniform,
+                            acc_stress: opts.acc_stress,
+                            deep_uniform: opts.deep_uniform,
+                            deep_stress: opts.deep_stress,
+                            deep_secs: opts.deep_secs,
+                            debug_rollback: opts.debug_rollback,
                         };
                         Ok((n, run(&c, &o)?))
                     })
@@ -4328,6 +5050,181 @@ mod tests {
         std::fs::create_dir_all(out.parent().unwrap())?;
         for r in rows {
             append(&out, &r)?;
+        }
+        Ok(())
+    }
+
+    /// `RL_WALKS=circuit:path[,circuit:path]`: only the seeded operand walks
+    /// of the adders on saved layouts, counting every failure (for bisecting
+    /// step files and measuring failure densities and cost). `RL_WALK_STEPS`
+    /// uniform and `RL_STRESS_STEPS` stress drives per walk in `RL_WALKERS`
+    /// walks from `RL_WALK_SEED`; appends to `target/real-lns/walks.jsonl`.
+    #[test]
+    #[ignore = "random operand walks on saved adder NBTs; RL_WALKS"]
+    fn real_lns_walks() -> eyre::Result<()> {
+        let uniform = env_num("RL_WALK_STEPS", 1000usize);
+        let stress = env_num("RL_STRESS_STEPS", 1000usize);
+        let walks = env_num("RL_WALKERS", 20usize).max(1);
+        let seed = env_num("RL_WALK_SEED", 1u64);
+        let out = root().join("target/real-lns/walks.jsonl");
+        std::fs::create_dir_all(out.parent().unwrap())?;
+        for item in env_list("RL_WALKS", "") {
+            let (name, path) = item.split_once(':').unwrap();
+            let mut c = circuit(name)?;
+            let path = root().join(path);
+            load_into(&mut c, &path)?;
+            let world = World::from(&c.world);
+            let mut line = json!({
+                "circuit": name, "nbt": path.strip_prefix(root()).unwrap_or(&path).display().to_string(),
+                "blocks": c.world.iter_block().len(), "seed": seed, "walks": walks,
+            });
+            for (key, kind, steps) in [
+                ("uniform", WalkKind::Uniform, uniform),
+                ("stress", WalkKind::Stress, stress),
+            ] {
+                let t0 = Instant::now();
+                let fails = c.operand_walks(&world, seed, walks, steps, kind, true);
+                line[key] = json!({
+                    "drives": walks * steps, "failures": fails.len(),
+                    "first": fails.iter().take(4).collect::<Vec<_>>(),
+                    "secs": t0.elapsed().as_secs_f64(),
+                });
+            }
+            println!("{line}");
+            append(&out, &line)?;
+        }
+        Ok(())
+    }
+
+    /// `RL_MARGIN=circuit:path,...`: how close saved adders come to torch
+    /// burnout (`Circuit::walk_margins`, an indicator read from the trace).
+    /// For the seeded walks of `real_lns_walks` (`RL_WALK_STEPS`,
+    /// `RL_STRESS_STEPS`, `RL_WALKERS`, `RL_WALK_SEED`): the histogram over
+    /// passing drives of the most state changes of one torch inside a
+    /// burnout window, and the number of failed drives. Appends to
+    /// `target/real-lns/margins.jsonl`.
+    #[test]
+    #[ignore = "burnout margin of saved adder NBTs; RL_MARGIN"]
+    fn real_lns_margin() -> eyre::Result<()> {
+        let uniform = env_num("RL_WALK_STEPS", 100usize);
+        let stress = env_num("RL_STRESS_STEPS", 100usize);
+        let walks = env_num("RL_WALKERS", 20usize).max(1);
+        let seed = env_num("RL_WALK_SEED", 1u64);
+        let out = root().join("target/real-lns/margins.jsonl");
+        std::fs::create_dir_all(out.parent().unwrap())?;
+        for item in env_list("RL_MARGIN", "") {
+            let (name, path) = item.split_once(':').unwrap();
+            let mut c = circuit(name)?;
+            let path = root().join(path);
+            load_into(&mut c, &path)?;
+            let world = World::from(&c.world);
+            let mut line = json!({
+                "circuit": name, "nbt": path.strip_prefix(root()).unwrap_or(&path).display().to_string(),
+                "blocks": c.world.iter_block().len(), "seed": seed, "walks": walks,
+                "window_cycles": BURNOUT_WINDOW, "burnout_toggles": BURNOUT_TOGGLES,
+            });
+            for (key, kind, steps) in [
+                ("uniform", WalkKind::Uniform, uniform),
+                ("stress", WalkKind::Stress, stress),
+            ] {
+                let t0 = Instant::now();
+                let mut hist = c.walk_margins(&world, seed, walks, steps, kind);
+                let failed = hist.pop();
+                line[key] = json!({
+                    "drives": walks * steps, "max_changes_histogram": hist,
+                    "failed_drives": failed,
+                    "secs": t0.elapsed().as_secs_f64(),
+                });
+            }
+            println!("{line}");
+            append(&out, &line)?;
+        }
+        Ok(())
+    }
+
+    /// `RL_DIAG=circuit:path,...` and `RL_PAIR=a,b,c,d`: the torches that
+    /// change state most during the operand transition `(a, b) -> (c, d)` on
+    /// a fresh simulator, with the cycles of the changes (read from the
+    /// simulator trace, as in `Circuit::walk_margins`). Burnout is 8 toggles
+    /// of one torch within 60 cycles, so this shows how close a layout's
+    /// glitch trains are to it.
+    #[test]
+    #[ignore = "torch toggle trains of one adder transition; RL_DIAG, RL_PAIR"]
+    fn real_lns_walk_diag() -> eyre::Result<()> {
+        let pair = env_list("RL_PAIR", "63,60,93,162")
+            .iter()
+            .map(|v| v.parse::<usize>().unwrap())
+            .collect::<Vec<_>>();
+        for item in env_list("RL_DIAG", "") {
+            let (name, path) = item.split_once(':').unwrap();
+            let mut c = circuit(name)?;
+            let path = root().join(path);
+            load_into(&mut c, &path)?;
+            let world = World::from(&c.world);
+            let torches = torch_positions(&world);
+            let mut sim = c.fresh(&world).unwrap();
+            let (w0, e0) = c.operand_words(pair[0], pair[1]);
+            let (w1, e1) = c.operand_words(pair[2], pair[3]);
+            let first = c.drive_word(&mut sim, w0) && c.word_ok(&sim, e0, &torches);
+            sim.advance_idle_cycles(c.idle)?;
+            sim.set_trace_limit(5_000_000);
+            sim.clear_trace();
+            let is_torch = torches.iter().copied().collect::<HashSet<_>>();
+            let driven = c.drive_word(&mut sim, w1);
+            let second = driven && c.word_ok(&sim, e1, &torches);
+            // Events aimed at each torch, with the torch state seen before.
+            let mut per: BTreeMap<[usize; 3], Vec<(usize, bool)>> = BTreeMap::new();
+            let (mut c0, mut c1) = (usize::MAX, 0);
+            for e in sim.trace() {
+                c0 = c0.min(e.cycle);
+                c1 = c1.max(e.cycle);
+                let t = e.target_position;
+                if is_torch.contains(&Position(t[0], t[1], t[2])) {
+                    per.entry(t)
+                        .or_default()
+                        .push((e.cycle, e.block_before.contains("is_on: true")));
+                }
+            }
+            let mut rows = per
+                .iter()
+                .map(|(p, v)| {
+                    let mut cycles = Vec::new();
+                    for k in 1..v.len() {
+                        if v[k].1 != v[k - 1].1 {
+                            cycles.push(v[k].0 - c0);
+                        }
+                    }
+                    let end = sim.world()[Position(p[0], p[1], p[2])].kind.is_powered();
+                    if v.last().is_some_and(|l| l.1 != end) {
+                        cycles.push(c1 - c0);
+                    }
+                    // Most toggles inside any 60-cycle window.
+                    let window = (0..cycles.len())
+                        .map(|i| {
+                            cycles[i..]
+                                .iter()
+                                .take_while(|c| **c - cycles[i] <= 60)
+                                .count()
+                        })
+                        .max()
+                        .unwrap_or(0);
+                    (window, cycles.len(), *p, cycles)
+                })
+                .collect::<Vec<_>>();
+            rows.sort_by(|a, b| b.cmp(a));
+            let burned = torches
+                .iter()
+                .filter(|p| sim.is_torch_burned_out(**p))
+                .collect::<Vec<_>>();
+            println!(
+                "{name} {} blocks {} pair {pair:?}: first {first} second {second} cycles {} burned {burned:?}",
+                path.strip_prefix(root()).unwrap_or(&path).display(),
+                c.world.iter_block().len(),
+                c1.saturating_sub(c0),
+            );
+            for (window, n, p, cycles) in rows.iter().take(4) {
+                println!("   torch {p:?}: {n} toggles, {window} within 60 cycles, at {cycles:?}");
+            }
         }
         Ok(())
     }
