@@ -170,6 +170,14 @@ theorem nand_anytime_reject : checkMin nandI ⟨6, #[], .bound 9⟩ = none := by
 /-- With fuel 0 the quota and static parts are weak: the root bound is 5. -/
 theorem nand_anytime_fuel0 : checkMin nandI ⟨0, #[], .lb⟩ = some (.val 5) := by decide +kernel
 
+/-- A `cap` keeps an expanded node at its parent's bound: the root `lb` 8 over a split. -/
+theorem nand_anytime_cap : checkMin nandI ⟨6, #[], .cap 8 [] nandSplit⟩ = some (.val 8) := by
+  decide +kernel
+
+/-- A `cap` above the current `lb` is rejected (fuel 0: `lb` is 5). -/
+theorem nand_anytime_cap_reject : checkMin nandI ⟨0, #[], .cap 6 [] .lb⟩ = none := by
+  decide +kernel
+
 /-- **NAND2 2x4x3: every `Spec` member has at least 8 blocks** (from the one-split tree). -/
 theorem nand_anytime_lower (P : PinRule) (w : World) (h : Spec P nandI w) :
     8 ≤ blocks w nand8Box.cells :=

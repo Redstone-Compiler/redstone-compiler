@@ -710,15 +710,33 @@
     "note": "fuel 6(값 12)은 커널에서 시간 초과."
    },
    "upper": {
-    "value": 18,
+    "value": 14,
     "status": "proved",
     "evidence": [
-     "RedstoneFormal.Spec.muxD18b_spec"
+     "RedstoneFormal.Spec.mux14_spec",
+     "RedstoneFormal.Spec.mux14_specWit",
+     "RedstoneFormal.Spec.mux_spec_interval14"
     ],
     "hyps": [],
-    "title": "muxD18b ∈ Spec (커널)"
+    "title": "mux14 ∈ Spec phiPins (커널)",
+    "note": "애니타임 드라이버 LNS가 찾은 14칸 MUX(`docs/anytime_driver.md` 3.2). 13칸 검사는 거짓(`mux14_specWit_13`).",
+    "docs": [
+     "docs/spec_relations.md §4",
+     "docs/anytime_driver.md §3.2"
+    ]
    },
    "alts": [
+    {
+     "value": 18,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.muxD18b_spec"
+     ],
+     "hyps": [],
+     "title": "muxD18b ∈ Spec (커널)",
+     "side": "upper",
+     "id": "mux.spec.up.muxD18b"
+    },
     {
      "value": 12,
      "status": "proved",
@@ -753,15 +771,30 @@
     "note": "fuel 6(값 12)은 커널에서 시간 초과."
    },
    "upper": {
-    "value": 17,
+    "value": 14,
     "status": "proved",
     "evidence": [
-     "RedstoneFormal.Spec.mux17_spec_any"
+     "RedstoneFormal.Spec.mux_spec_any_interval14",
+     "RedstoneFormal.Spec.mux14_spec"
     ],
     "hyps": [],
-    "title": "mux17 ∈ Spec anyPins (안쪽 레버)"
+    "title": "mux14 ∈ Spec anyPins (phiPins 원소, Spec.mono)",
+    "docs": [
+     "docs/spec_relations.md §4"
+    ]
    },
    "alts": [
+    {
+     "value": 17,
+     "status": "proved",
+     "evidence": [
+      "RedstoneFormal.Spec.mux17_spec_any"
+     ],
+     "hyps": [],
+     "title": "mux17 ∈ Spec anyPins (안쪽 레버)",
+     "side": "upper",
+     "id": "mux.spec-any.up.mux17"
+    },
     {
      "value": 12,
      "status": "proved",

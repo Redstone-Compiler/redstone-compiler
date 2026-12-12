@@ -502,6 +502,8 @@ python3 tools/geo_bound/xor_slack.py
 2026-12-06 추가(트랙 G-merged). 목표는 병합 Φ XOR2의 틈 [14, 17](`class_network_projection.md` 9.4절)을 9절처럼
 빡빡한 배치 논증으로 좁히는 것이었다. 결과는 반대 방향으로 닫혔다. **블록 14개짜리 병합 XOR2 배치가 있다.**
 그래서 병합 XOR2 2x6x4의 최적은 14이고(9.4절의 하한 14와 같다), 어떤 건전한 하한도 14를 넘을 수 없다.
+(정정 2026-12-12: 하한 14는 넷리스트 어휘 상대다(`hvoc`). 어휘 없는 병합 Φ의 하한은 `Spec` 12(`spec_relations.md` 8절)이므로
+어휘 없는 병합 Φ XOR2는 [12, 14]다. 같은 종류의 geo 하한이 병합 MUX에서는 실제로 틀린다: geo 17 > `mux14_phiAdm_merged` 14.)
 SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). Lean `formal/RedstoneFormal/Domain/GeoTightMerged.lean`
 (네임스페이스 `RedstoneFormal.Domain.TightM`), 공리 가드 10개(`Audit.lean` 끝 절, 표준 공리만), `sorry`·`native_decide` 없음.
 

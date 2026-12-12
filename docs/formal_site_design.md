@@ -649,7 +649,9 @@ tools/fast_opt_status/run.py ──► docs/fast_optimal_status.json ──(교�
 ### 8.6 v1에서 고친 등급 (모두 문서로 확인)
 
 * 병합 MUX는 닫히지 않았다. `mux17`은 안쪽 레버가 있어 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`): "S0 + eager 병합 Φ 배치,
-  안쪽 레버". (v2 Spec 감사 뒤: 병합 MUX 상한은 `muxD18b_phiAdm_merged`의 18이다.) `run.py` `KNOWN`과 `survivor_witness.md` 1절도 고쳤다.
+  안쪽 레버". (v2 Spec 감사 뒤: 병합 MUX 상한은 `muxD18b_phiAdm_merged`의 18이다. 2026-12-12: 14칸 `mux14_phiAdm_merged`로 14가 됐고,
+  geo 하한 17은 넷리스트 어휘 상대라 이 구간에서 거짓 끝점(`false`)이 됐다. 관계 `phi-*~classnet`, `phi-*~cnf`, `phi-default~class-cnf`에
+  가정 `A-netlist-vocab`을 붙였다. `prepare-status.mjs`는 계산 강도가 `false`인 끝점을 대표 끝점과 `KNOWN` 대조에서 뺀다.) `run.py` `KNOWN`과 `survivor_witness.md` 1절도 고쳤다.
 * 병합 반가산기의 Φ 상한은 40(측정, `fast_optimal_a_tier.md` 3.3). `haM18`(18칸)은 같은 이유로 Φ 상한이 아니다.
 * `A-static-3input`은 가정이다(`block_lower_bound.md` 2·5절). 병합 AND3에 geo 하한 12(`phi_interference_bound_merged`)를 더했다.
 * 기본(과 병합) geo 하한은 `GateAcyclic`과 `Reach15`를 가설로 갖는다(`phi_class_network_bound_default`의 `hga`, `h15`).

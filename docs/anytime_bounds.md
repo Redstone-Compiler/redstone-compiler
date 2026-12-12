@@ -15,6 +15,7 @@ S0–S4 탐색 증명 트리(`docs/search_proof_trees.md`, `docs/search_driver.m
 
 **값** `LB`: 자연수 `val n` 또는 `∞`(`top`). `LB.min`은 작은 쪽, `LB.leq`는 `∞`가 가장 큰 순서,
 `LB.Below v c`는 "`v`가 블록 수 `c`의 하한"이고 `Below top c = False`다(값이 `∞`인 잎에 해당하는 세계는 없다).
+`LB.max`는 큰 쪽(`cap`의 값).
 
 **트리** `AT`(S3와 같은 분기):
 
@@ -27,6 +28,7 @@ S0–S4 탐색 증명 트리(`docs/search_proof_trees.md`, `docs/search_driver.m
 | `sem hints` | 모든 칸이 결정되면 `∞`, 아니면 `max(F + 1, lb)` | S3 `semOk`를 예산 `F`에서: 미결정 칸은 모두 공기를 허용하고 결정된 세계가 반박됨 |
 | `bound v` | `v` | `v ≤ lb` |
 | `lb` | `lb` | 항상 |
+| `cap v hints t` | `max(v, t)` | `v ≤ lb`, 또는 `sem hints`가 받아들여지고 그 값이 `v` 이상(`capOk`). 그리고 `t`가 받아들여짐 |
 
 여기서 `F`는 공기를 허용하지 않는 칸 수(`forcedA` = `forcedCount`)이고, 부분 배정의 하한 `lb`(`lbA`)는
 
@@ -65,6 +67,15 @@ theorem expand_mono (C : Hole) (a) (v) :
     ∃ v', mn c L lim I 0 a (C.plug s') = some v' ∧ v.leq v' = true
 theorem checkMin_expand (C : Hole) (h : checkMin I ⟨fuel, lemmas, C.plug s⟩ = some v) (hs : …) :
     ∃ v', checkMin I ⟨fuel, lemmas, C.plug s'⟩ = some v' ∧ v.leq v' = true
+theorem capOk_sound (hok : capOk I c v hints a = true) (hext : ExtA I.box a.toList w) … : v ≤ blocks w I.box.cells
+theorem expand_cap (C : Hole) (h : mn c L lim I 0 a (C.plug s) = some v)
+    (hs : ∀ a', C.reach I a = some a' →
+      (∀ u, mn c L lim I 0 a' s = some u → u.leq (.val k) = true) ∧
+      capOk I c k hints a' = true ∧ ∃ x, mn c L lim I 0 a' t = some x) :
+    ∃ v', mn c L lim I 0 a (C.plug (.cap k hints t)) = some v' ∧ v.leq v' = true
+theorem expand_lb_cap    -- 열린 잎 `lb`를 `cap (lbA …) [] t`로: 가드는 정의상 참, t만 받아들여지면 됨
+theorem expand_bound_cap -- `bound k`를 `cap k [] t`로
+theorem expand_sem_cap   -- 값이 k인 `sem hints`를 `cap k hints t`로
 
 -- SpecAnytime.lean (namespace RedstoneFormal.Spec)
 theorem spec_lower_of_checkMin (h : checkMin I cert = some (.val L)) :
@@ -93,7 +104,7 @@ theorem IR.checkMin_spec_lower (h : Anytime.checkMin I cert = some (.val L)) : L
   `b := blocks w`에서 `quotaOk`가 참이 되어 `quota_sound`의 `b < blocks`와 모순. 새 수학은 없고 기존 건전성을 값으로 다시 읽었다.
 - `semV_sound`: 모두 결정이면 어떤 `b`에서도 `detOkA`가 참이므로 `b = blocks w`에서 `semOk_sound`로 모순(값 `∞`).
   아니면 예산 `F`에서 `semOk`가 참이므로 `blocks ≤ F`이면 모순, 즉 `F + 1 ≤ blocks`.
-- 기존 정리는 이름을 바꾸거나 지우지 않았다. `sorry`·`native_decide`·새 공리 없음. 새 공개 정리 49개(`IR.checkMin_spec_lower` 포함)는 모두
+- 기존 정리는 이름을 바꾸거나 지우지 않았다. `sorry`·`native_decide`·새 공리 없음. 새 공개 정리 61개(`IR.checkMin_spec_lower` 포함; 2026-12-12 개정의 `cap` 관련 12개 포함)는 모두
   `Audit.lean` 끝 절 "Anytime lower bounds"에 `#print axioms` 가드가 있다(표준 공리 `propext`, `Classical.choice`,
   `Quot.sound`만).
 
@@ -101,12 +112,17 @@ theorem IR.checkMin_spec_lower (h : Anytime.checkMin I cert = some (.val L)) : L
 
 - 프런티어 잎이 모두 `bound`/`lb`인 부분 트리의 값은 `L = min(잎 값)`이고 `checkMin_sound`로 증명된 하한이다.
   뿌리 하나짜리 트리 `lb`도 받아들여진다(값 = 정적 하한과 할당량 하한의 최댓값).
-- **전개는 국소적이다**(`expand_mono`). 트리 안의 구멍(`Hole`: `split`의 한쪽, `fix`를 따라가는 경로)에 있는 하위 트리
+- **전개는 국소적이다**(`expand_mono`). 트리 안의 구멍(`Hole`: `split`의 한쪽, `fix`·`cap`을 따라가는 경로)에 있는 하위 트리
   `s`를, 그 구멍에 도달하는 배정(`Hole.reach`)에서 값이 `s` 이상인 `s'`로 바꾸면 뿌리 값은 내려가지 않는다. 열린 잎
   `bound v`를 값이 `v` 이상인 하위 트리로 바꾸는 것이 특수한 경우다(`expand_leaf`, 검사기 수준 `checkMin_expand`).
-  따라서 드라이버는 잎을 아무 순서로 펼치고 다시 내보내도 되며 `L`은 단조 비감소다. 일반적인 단조성(임의의 전개가
-  `L`을 올린다)은 증명하지 않았다: 잎 하나를 펼친 하위 트리의 값이 원래 잎 값보다 작을 수 있다(예: `bound 8`을
-  `lb`가 7인 두 잎으로 쪼갬). 드라이버가 지켜야 할 조건이 `hs`다.
+  **전제 `hs`가 없으면 단조성은 성립하지 않는다**: 잎 하나를 펼친 하위 트리의 값이 원래 잎 값보다 작을 수 있다(예: `bound 8`을
+  `lb`가 7인 두 잎으로 쪼갬). 그래서 "아무 순서로 펼쳐도 `L`이 오르기만 한다"는 펼친 하위 트리가 `hs`를 만족할 때만 맞다.
+- **`cap`으로 단조성을 구성으로 얻는다**(`expand_cap`). 잎 `s`(값 `k`)를 펼칠 때 하위 트리를 `cap k hints t`로 감싸면
+  검사기는 그 노드 값을 `max(k, t)`로 계산하므로 `t`가 무엇이든 `hs`가 성립한다. 남는 조건은 가드 `capOk`(`k ≤ lb`, 또는 `sem`
+  잎의 값 이상)와 `t`의 수용뿐이다. 잎 종류별로 가드가 저절로 참인 판: `lb` → `cap (lbA …) [] t`(`expand_lb_cap`),
+  `bound k` → `cap k [] t`(`expand_bound_cap`), 값 `k`인 `sem hints` → `cap k hints t`(`expand_sem_cap`). 러스트 작성기는
+  펼친 노드마다 그 노드의 Lean 하한으로 `cap`을 씌운다(`docs/anytime_driver.md` 4절). 그러면 펼침 순서와 무관하게
+  `L`은 내려가지 않는다.
 - `∞` 값은 "상자 안에 실현 배치가 없다"(`checkMin_top_sound`)이며, 증인과 함께면 모순이다(`anytime_top_witness_absurd`).
 
 ## 4. 형식 `anytime-search-tree/1`
@@ -123,18 +139,21 @@ theorem IR.checkMin_spec_lower (h : Anytime.checkMin I cert = some (.val L)) : L
  "witness": {"cells": [[x, y, z, kindIdx], ...], "sigma": [비트, ...], "blocks": U, "pins": "phi"}}
 ```
 
-- 노드: `{"split": [x,y,z], "mask": m, "yes": i, "no": j}`, `{"fix": i}`, `{"ref": i}`, `{"mref": i}`, 잎
+- 노드: `{"split": [x,y,z], "mask": m, "yes": i, "no": j}`, `{"fix": i}`, `{"ref": i}`, `{"mref": i}`,
+  `{"cap": v, "child": i}`(선택 `"states": [...]`: `sem` 가드용 상태 힌트; = `cap v hints t`), 잎
   `{"leaf": "dead"|"levers"|"noOut"}`, `{"leaf": "noTorch", "out": k, "x": x, "y": y}`, `{"leaf": "empty", "cell": [x,y,z]}`,
   `{"leaf": "sem", "states": [...]}`(힌트 선택), `{"leaf": "open", "value": v}`(= `bound v`), `{"leaf": "open"}`(= `lb`).
   S3의 `budget`, `bound`, `quota` 잎은 예산 상대적이므로 거부한다(대신 `open`).
 - `value`: 정수 또는 `null`(= `∞`). 주장값은 계산값 이하이면 된다(낮춰 주장해도 됨).
 - `fuel`: 생략 시 6(S3 `quotaFuel`과 같음).
+- `outputs`가 비면 거부한다(출력이 없으면 레버 `n`개짜리 아무 배치나 인스턴스를 실현한다).
 - `witness`(선택): `specWitOk P I U cells σ`로 검사. `sigma`는 상자 순서(`x`, `y`, `z`)의 스위치마다 읽는 입력 비트,
   `pins`는 `"phi"`(기본, `phiPins`), `"face"`, `"any"`.
 
 ```bash
 cd formal && ~/.elan/bin/lake exe anytime-check [-t THREADS] [-p PAR] FILE.json ...
-# 출력: L=<n|inf>, (증인이 있으면) U=<n> 또는 U=rejected, 요약 줄. 거부 시 REJECTED, 종료 코드 1
+# 출력: L=<n|inf>, (증인이 있으면) U=<n> 또는 U=rejected, 요약 줄
+#   "ACCEPTED, instance box SXxSYxSZ, n=N, outputs=[...], fuel F, ..." (L·U가 말하는 인스턴스). 거부 시 REJECTED, 종료 코드 1
 ```
 
 ## 5. 신뢰 기반
@@ -159,6 +178,7 @@ cd formal && ~/.elan/bin/lake exe anytime-check [-t THREADS] [-p PAR] FILE.json 
 | `nand_anytime_split` | 분기 하나(`(0,0,0)` 가루 → `dead` = `∞`, 나머지 `open 8`): `L = 8` |
 | `nand_anytime_ref` | 보조정리(뿌리 배정, 값 8)를 `ref`/`mref`로 인용: `L = 8` |
 | `nand_anytime_reject` | `open 9`는 거부(`none`) |
+| `nand_anytime_cap`, `nand_anytime_cap_reject` | `cap 8`로 감싼 분기는 `L = 8`; 연료 0(`lb = 5`)에서 `cap 6`은 거부 |
 | `nand_anytime_fuel0` | 연료 0이면 뿌리 `lb = 5`(할당량·정적 하한이 약함) |
 | `nand_anytime_interval`, `nand_anytime_specOpt` | 8블록 NAND 증인과 함께 `Spec phiPins` 최적값 ∈ [8, 8], 즉 `SpecOpt = 8` |
 | `inverter_anytime_sem` | 인버터 1x3x2, 완전 결정된 토치 없는 배정 `copy132`가 `sem` 보조정리로 `∞`, 뿌리 `L = 3` |
@@ -166,7 +186,10 @@ cd formal && ~/.elan/bin/lake exe anytime-check [-t THREADS] [-p PAR] FILE.json 
 **측정(컴파일된 검사기, 이 기계):**
 
 - `tools/anytime/nand2_2x4x3_shallow.json`: `L=8`, `U=8`(검사 2 ms). `nand2_2x4x3_reject.json`: REJECTED.
-  `nand2_2x4x3_fuel0.json`: `L=5`, `U=8`.
+  `nand2_2x4x3_fuel0.json`: `L=5`, `U=8`. `nand2_2x4x3_fuel0_cap.json`(뿌리를 `cap 5`로 감쌈): `L=5`;
+  `nand2_2x4x3_fuel0_cap_reject.json`(`cap 6`): REJECTED. 출력 목록을 비운 인증서: 파싱 단계에서 REJECTED.
+- 러스트 작성기가 `cap`을 씌운 NAND2 단위 시험 인증서(300,884 노드, 이 중 `cap` 32,571개): `L=8`, `U=8`, 파싱 210 ms + 검사 945 ms.
+  `cap` 하나를 8 → 9로 올리면 REJECTED.
 - S3 인증서와의 일관성: NAND2 2x4x3 예산 7 S3 트리(`s2-nand2-2x4x3-quota-sem-b7.json`, 노드 2,014,982, 보조정리 73,029)를
   `tools/anytime/from_s3.py`로 변환(예산 잎 → `open`, 보조정리 값 8)하면 `L=8`(= 예산 + 1). 검사 시간은
   12 스레드·`par 6`에서 571 ms(같은 트리의 `search-check-fast` 549 ms), 1 스레드에서 3,741 ms(같은 조건 3,885 ms).
@@ -183,6 +206,9 @@ cd formal && ~/.elan/bin/lake exe anytime-check [-t THREADS] [-p PAR] FILE.json 
   아직 어떤 칸에도 나타날 수 없음)은 없다.
 - S0의 `prop` 노드(등록 전파기)와 S4의 닫힌 성분 잎, S5 정확 배치 잎은 넣지 않았다(S5는 `Spec`이 아니라
   `ExactLayout` 하한이라 이 형식에 섞으면 안 된다).
-- `lb`의 연료는 인증서 머리의 `fuel` 하나다. MUX처럼 연료 6의 `blockBoundSupp`가 커널에서 너무 느린 인스턴스의 커널
-  예제는 낮은 연료로만 가능하다(컴파일된 검사기에는 문제없음).
+- `lb`의 연료는 인증서 머리의 `fuel` 하나이고, 검사기는 `quotaPre`·`blockBoundSupp`를 인증서마다 한 번(`mkCtx`) 계산한다.
+  3입력에서는 그 한 번이 연료에 따라 빠르게 커진다(측정, 컴파일된 `anytime-check`, MUX 3x6x4 뿌리 `open`): 연료 2 → `L=10`,
+  7.9 s; 연료 3 → `L=12`(Rust 3입력 정적 값과 같음), 180 s. 연료 4 → 12, 257 s; 연료 6 → 12, 260 s. 커널 예제는 연료 2(`bound_mux` = 10)만 했다.
+  예전 판의 "컴파일된 검사기에는 문제없음"은 절반만 맞다: 컴파일된 검사기는 연료 6에서도 끝나지만(260 s, 인증서당 한 번),
+  작은 인증서의 검사 시간을 지배한다. 드라이버 문서(`anytime_driver.md` 3.1)의 측정과 같은 숫자다.
 - 이진 형식(`s3-search-tree-bin/1` 같은)과 바이트 위에서 바로 도는 검사기는 아직 없다(JSON 파싱이 검사보다 길다: 1.2 s 대 0.57 s).

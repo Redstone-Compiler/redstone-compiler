@@ -15,9 +15,15 @@ bound holds for every pin rule (it is proved through `Spec.realizes`).
 | NAND2 | 2x4x3 | **= 8** | = 8 | 8 (`= 8`) |
 | XOR2 | 2x6x4 | [9, 14] | [9, 14] | 14 (`xor14_phiAdm_merged`) |
 | XNOR2 | 2x6x4 | [11, 15] | [11, 15] | — (`xnor15` breaks a Φ ban) |
-| MUX | 3x6x4 | [10, 18] | [10, 17] | 18 (`muxD18b_phiAdm_merged`) |
+| MUX | 3x6x4 | [10, 14] | [10, 14] | 14 (`mux14_phiAdm_merged`) |
 | half adder | 3x6x4 | [11, —] | [11, 18] | — |
 | AND3 | 3x6x4 | [—, 12] | [—, 12] | — (`and3_12` breaks a Φ ban) |
+
+**MUX and the netlist vocabulary.** The 14-block MUX (`mux14_spec`, `mux14_phiAdm_merged`)
+was found by the anytime driver; earlier the table read [10, 18] / [10, 17] / 18. The figures
+"merged MUX ≥ 17" (`phi_interference_bound_merged`) and "default MUX = 18" are optima relative
+to the netlist vocabulary (`hvoc` / `VocabCore`): the 14-block layout's merged dust carries
+signals outside it.
 
 **NAND2 against Φ.** The `Spec` optimum 8 equals the merged-Φ optimum (`nand8_phiOpt_merged`)
 and lies strictly below the default-Φ optimum 9 (`nand9_phiOpt_default`, given the compiled
@@ -145,6 +151,61 @@ theorem muxD18b_phiAdm_merged (fl : PhiMirror.Flags) :
         (witKappa box364 SurvivorWitnessPhi.muxD18bCells [0, 2, 1]) ∧
       phiBlocks box364 (witKappa box364 SurvivorWitnessPhi.muxD18bCells [0, 2, 1]) = 18 :=
   phiWitOkσ_sound fl muxD18b_phiWit_merged
+
+/-! ## The 14-block MUX (`docs/anytime_driver.md` 3.2)
+
+Found by the anytime driver's LNS (Rust test `anytime_mux14_witness`). It uses merged-OR dust
+whose signals (0xfa, 0xcf, 0x05, 0x30) are outside the netlist vocabulary of
+`(a & ~s) | (b & s)`, so it is a merged-Φ solution of the free-pin instance but not one of
+the vocabulary-restricted encodings behind the earlier "MUX ≥ 17 (merged)" and
+"MUX = 18 (default)" figures: those are optima **relative to the netlist vocabulary**
+(`hvoc` / `VocabCore`), not optima of Φ or `Spec`. -/
+
+/-- The 14-block MUX 3x6x4 (kinds by `kindIdx`), lever bit map `[2, 0, 1]`. -/
+def mux14Cells : List (Pos × Nat) :=
+  [(⟨0, 0, 0⟩, 1), (⟨0, 0, 1⟩, 2), (⟨0, 1, 0⟩, 6), (⟨0, 1, 1⟩, 7), (⟨0, 1, 2⟩, 13), (⟨0, 2, 1⟩, 1),
+    (⟨0, 2, 2⟩, 2), (⟨0, 3, 1⟩, 15), (⟨1, 0, 1⟩, 4), (⟨1, 0, 2⟩, 7), (⟨1, 1, 2⟩, 1), (⟨2, 0, 1⟩, 1),
+    (⟨2, 0, 2⟩, 2), (⟨2, 1, 1⟩, 15)]
+
+/-- The `Spec phiPins` witness check of the 14-block MUX (kernel). -/
+theorem mux14_specWit :
+    specWitOk phiPins (ttInst box364 3 [202]) 14 mux14Cells [2, 0, 1] = true := by
+  decide +kernel
+
+/-- The same check with 13 blocks fails: the layout has exactly 14 blocks. -/
+theorem mux14_specWit_13 :
+    specWitOk phiPins (ttInst box364 3 [202]) 13 mux14Cells [2, 0, 1] = false := by
+  decide +kernel
+
+/-- **A 14-block `Spec phiPins` MUX in 3x6x4.** -/
+theorem mux14_spec :
+    Spec phiPins (ttInst box364 3 [202]) (witWorld box364 mux14Cells) ∧
+      blocks (witWorld box364 mux14Cells) box364.cells = 14 :=
+  specWitOk_sound (ttInst_periodic _ _ _) mux14_specWit
+
+/-- The free-pin merged-Φ witness check of the 14-block MUX (kernel). -/
+theorem mux14_phiWit_merged :
+    phiWitOkσ Mode.mergedDust cfgMerged box364 3 [202] 14 mux14Cells [2, 0, 1] = true := by
+  decide +kernel
+
+/-- **The 14-block MUX is a free-pin merged-Φ solution** (`PhiAdm`, every flag setting), so
+the merged-Φ MUX optimum is at most 14. -/
+theorem mux14_phiAdm_merged (fl : PhiMirror.Flags) :
+    PhiAdm Mode.mergedDust cfgMerged fl box364 3 [202] (witKappa box364 mux14Cells [2, 0, 1]) ∧
+      phiBlocks box364 (witKappa box364 mux14Cells [2, 0, 1]) = 14 :=
+  phiWitOkσ_sound fl mux14_phiWit_merged
+
+/-- **MUX 3x6x4: `Spec phiPins` ∈ [10, 14]** (supersedes the upper end of `mux_spec_interval`). -/
+theorem mux_spec_interval14 :
+    (∀ w, Spec phiPins (ttInst box364 3 [202]) w → 10 ≤ blocks w box364.cells) ∧
+      ∃ w, Spec phiPins (ttInst box364 3 [202]) w ∧ blocks w box364.cells = 14 :=
+  ⟨fun _ h => mux_spec_lower h, _, mux14_spec⟩
+
+/-- **MUX 3x6x4: `Spec anyPins` ∈ [10, 14]** (the phiPins witness, by `Spec.mono`). -/
+theorem mux_spec_any_interval14 :
+    (∀ w, Spec anyPins (ttInst box364 3 [202]) w → 10 ≤ blocks w box364.cells) ∧
+      ∃ w, Spec anyPins (ttInst box364 3 [202]) w ∧ blocks w box364.cells = 14 :=
+  ⟨fun _ h => mux_spec_lower h, _, Spec.mono (le_anyPins _) mux14_spec.1, mux14_spec.2⟩
 
 /-- **`xorAuto14`, `xnor15` and `and3_12` break the rsdsl switch-side ban** (`noSwitchSideCheck`:
 the block beside a switch carries weak power that torches ignore but repeaters take, so the

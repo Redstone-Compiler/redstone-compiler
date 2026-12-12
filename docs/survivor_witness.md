@@ -50,6 +50,11 @@ rsdsl 금지 규칙도 요구하는데, `xnor15`, `and3_12`(그리고 `xorAuto14
 (`survivor_switchSide_fails`, **증명됨**). 그래서 병합 XNOR2와 병합 AND3는 Φ 상한이 없다(하한 15, 12만 있다). 세 배치는
 `Spec` 원소다(`spec_relations.md` 3절). 병합 XOR2 14는 손 증인 `xor14`가 자유 핀 병합 Φ 해라서(`xor14_phiAdm_merged`) 그대로 닫혀 있다.
 
+**정정 (2026-12-12, 넷리스트 어휘).** 이 표의 하한(geo, 클래스 SAT)은 모두 넷리스트 어휘 상대다(가설 `hvoc`). 병합 MUX의 하한 17은
+자유 핀 병합 Φ에서 거짓이다: 애니타임 드라이버의 LNS가 찾은 14칸 `mux14`가 자유 핀 병합 Φ 해다(`mux14_phiAdm_merged`, 커널;
+병합 가루 신호 0xfa, 0xcf, 0x05, 0x30이 넷리스트 어휘 밖이라 매장기 열거에 보이지 않는다). 그래서 병합 MUX의 Φ 상한은 14이고
+[17, 18]은 넷리스트 어휘로 제한한 Φ의 구간이다. 기본 MUX 18, 병합 XOR2 14의 닫힘도 넷리스트 어휘 상대다(`spec_relations.md` 4절).
+
 "최적 = 하한"의 하한 쪽은 기존 문서의 상태 그대로다: Lean 정리(`phi_interference_bound_merged`,
 `phi_class_network_bound_default` 등) + 평가기 열거의 완전성 **논증**. 하한은 상자를 쓰지 않으므로 상자 안 증인이 그
 상자의 최적을 닫는다(벤치마크 상자 2x6x4 / 3x6x4에 들어간다).

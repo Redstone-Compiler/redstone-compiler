@@ -202,11 +202,15 @@ for (const [id, { obj }] of nodes) {
 }
 
 // The headline endpoint of each side: the best value (largest lower, smallest upper), ties broken
-// by the stronger computed status. The other endpoints stay as `alts` (ticks on the number line).
+// by the stronger computed status. An endpoint whose computed strength is `false` is not a bound
+// (e.g. a vocabulary-relative geo value above a kernel-checked Φ witness) and is headline only
+// when nothing else is valued. The other endpoints stay as `alts` (ticks on the number line).
 for (const iv of intervals) {
   const all = [iv.lower, iv.upper, ...(iv.alts ?? [])].filter(Boolean);
   const pick = (side, better) => {
-    const c = all.filter(e => e.side === side && e.value !== null && e.value !== undefined);
+    const valued = all.filter(e => e.side === side && e.value !== null && e.value !== undefined);
+    const sound = valued.filter(e => e.strength !== 'false');
+    const c = sound.length ? sound : valued;
     if (!c.length) return iv[side];
     return c.reduce((a, b) => (better(b.value, a.value) || (b.value === a.value && rank(b.strength) > rank(a.strength)) ? b : a));
   };
@@ -283,8 +287,9 @@ if (status) {
     if (!iv) { problems.push(`fast_optimal_status ${row.case}/${row.mode}: no catalog interval ${id}`); continue; }
     checked++;
     const all = [iv.lower, iv.upper, ...(iv.alts ?? [])].filter(e => e && e.value !== null && e.value !== undefined);
-    const lows = all.filter(e => e.side === 'lower');
-    const ups = all.filter(e => e.side === 'upper');
+    // false endpoints are not bounds; the run's geo value is still compared below
+    const lows = all.filter(e => e.side === 'lower' && e.strength !== 'false');
+    const ups = all.filter(e => e.side === 'upper' && e.strength !== 'false');
     const where = `${id} vs fast_optimal_status.json`;
     if ((iv.box ?? '—') !== row.box) problems.push(`${where}: box ${iv.box} ≠ ${row.box}`);
     for (const e of all.filter(e => e.run === 'static')) {

@@ -5,6 +5,9 @@ import RedstoneFormal.SearchTreeFormat
 /-!
 # `lake exe anytime-check`: anytime lower bounds and witness upper bounds
 
+An empty `"outputs"` list is rejected: it would make every layout with `n` levers realize the
+instance. The `ACCEPTED` line names the instance (box, `n`, output masks) the bounds are about.
+
 Reads `anytime-search-tree/1` certificates (JSON; format in `docs/anytime_bounds.md` §4) and
 runs `Search.Anytime.checkMinPar` on the instance `⟨box, inputs, outputs.map maskFn⟩`
 (`= ttInst box inputs outputs`, `Spec.maskInst_eq`). An accepted tree prints `L=…` (`inf`
@@ -63,13 +66,15 @@ def parseNode (built : Array AT) (j : Json) : Except String AT := do
     | l => throw s!"unknown or budget-relative leaf {l}"
   else if (j.getObjVal? "fix").isOk then
     return .fix (← child "fix")
+  else if (j.getObjVal? "cap").isOk then
+    return .cap (← nat j "cap") (← parseHints j) (← child "child")
   else if (j.getObjVal? "ref").isOk then
     return .ref (← nat j "ref")
   else if (j.getObjVal? "mref").isOk then
     return .mref (← nat j "mref")
   else if let .ok cell := j.getObjVal? "split" then
     return .split (← parsePos cell) (← nat j "mask") (← child "yes") (← child "no")
-  else throw "a node is a leaf, fix, ref, mref or split"
+  else throw "a node is a leaf, fix, cap, ref, mref or split"
 
 /-- The witness block. -/
 structure Wit where
@@ -96,6 +101,7 @@ def parseFile (j : Json) : Except String File := do
     | _ => throw "box"
   let n ← nat j "inputs"
   let masks ← (← (← j.getObjVal? "outputs").getArr?).toList.mapM fun (m : Json) => m.getNat?
+  if masks.isEmpty then throw "no outputs (an empty output list makes every layout trivially realize the instance)"
   let fuel ← match j.getObjVal? "fuel" with
     | .ok f => f.getNat?
     | .error _ => pure 6
@@ -154,7 +160,7 @@ def main (args : List String) : IO UInt32 := do
       match r with
       | none =>
         bad := bad + 1
-        IO.println s!"REJECTED {f}: a split is outside the box, a leaf claim fails or a lemma value is too high ({F.nodes} nodes, {F.cert.lemmas.size} lemmas, check {t2 - t1} ms)"
+        IO.println s!"REJECTED {f}: a split is outside the box, a leaf or cap claim fails or a lemma value is too high ({F.nodes} nodes, {F.cert.lemmas.size} lemmas, check {t2 - t1} ms)"
       | some v =>
         IO.println s!"L={v.toString}"
         let mut wl := ""
@@ -175,7 +181,7 @@ def main (args : List String) : IO UInt32 := do
               bad := bad + 1
               IO.println "U=rejected"
               wl := s!", witness REJECTED (pins {W.pins})"
-        IO.println s!"anytime-check {f}: ACCEPTED, box {F.box.sx}x{F.box.sy}x{F.box.sz}, inputs {F.n}, fuel {F.cert.fuel}, {F.nodes} nodes, {F.cert.lemmas.size} lemmas, parse {t1 - t0} ms, check {t2 - t1} ms ({threads} threads, par {par}){wl}"
+        IO.println s!"anytime-check {f}: ACCEPTED, instance box {F.box.sx}x{F.box.sy}x{F.box.sz}, n={F.n}, outputs={F.masks}, fuel {F.cert.fuel}, {F.nodes} nodes, {F.cert.lemmas.size} lemmas, parse {t1 - t0} ms, check {t2 - t1} ms ({threads} threads, par {par}){wl}"
   return if bad == 0 then 0 else 1
 
 end RedstoneFormal.AnytimeCheck

@@ -335,9 +335,10 @@
     "Tight.phi_xor2_survivor_bound"
    ],
    "hyps": [
-    "A-gate-acyclic"
+    "A-gate-acyclic",
+    "A-netlist-vocab"
    ],
-   "note": "정리의 가설: `hga : GateAcyclic`, `h15 : Reach15`. `Reach15`는 예산 ≤ 15에서만 Φ에서 나온다(`phiAdm_of_L`); 그래서 하한마다 따로 붙인다.",
+   "note": "정리의 가설: `hga : GateAcyclic`, `h15 : Reach15`. `Reach15`는 예산 ≤ 15에서만 Φ에서 나온다(`phiAdm_of_L`); 그래서 하한마다 따로 붙인다. 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
    "docs": [
     "docs/class_network_projection.md §8"
    ]
@@ -356,9 +357,10 @@
     "PhiNet.cx_not_wireRanked"
    ],
    "hyps": [
-    "A-gate-acyclic"
+    "A-gate-acyclic",
+    "A-netlist-vocab"
    ],
-   "note": "`WireRanked` 없이 닫았다(D10b). 가설 `GateAcyclic`, `Reach15`(하한마다).",
+   "note": "`WireRanked` 없이 닫았다(D10b). 가설 `GateAcyclic`, `Reach15`(하한마다). 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
    "docs": [
     "docs/class_network_projection.md §9"
    ]
@@ -379,9 +381,10 @@
    "hyps": [
     "A-cnfrules",
     "A-dimacs",
-    "A-compiled-checker"
+    "A-compiled-checker",
+    "A-netlist-vocab"
    ],
-   "note": "덤프한 7개 인스턴스(NOT, NOR×2, OR, AND, NAND, XOR2)에서만. 그 밖은 BudgetFaithful 가정. XOR2 덤프에는 CNF 전체의 LRAT이 없다(큐브별 L0만).",
+   "note": "덤프한 7개 인스턴스(NOT, NOR×2, OR, AND, NAND, XOR2)에서만. 그 밖은 BudgetFaithful 가정. XOR2 덤프에는 CNF 전체의 LRAT이 없다(큐브별 L0만). 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
    "docs": [
     "docs/cnf_grounding_check.md §8.3",
     "docs/cnf_grounding_check.md §5.1"
@@ -402,9 +405,10 @@
     "OptCert.optimal_of_certificate"
    ],
    "hyps": [
-    "A-budget-faithful"
+    "A-budget-faithful",
+    "A-netlist-vocab"
    ],
-   "note": "병합 모드는 V-CNF가 덮지 않는다(`configProblems`가 거부).",
+   "note": "병합 모드는 V-CNF가 덮지 않는다(`configProblems`가 거부). 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
    "docs": [
     "docs/certified_optimum_library.md §1.2",
     "docs/cnf_grounding_check.md §8.6"
@@ -424,9 +428,10 @@
     "ClassCnf.cost_link_sound"
    ],
    "hyps": [
-    "A-budget-faithful"
+    "A-budget-faithful",
+    "A-netlist-vocab"
    ],
-   "note": "추상 부분(층이 함의된 절이면 예산 질문이 같다)은 증명. 네트워크 절이 Φ 해의 사영에서 성립한다는 것은 N2 4.2 논증.",
+   "note": "추상 부분(층이 함의된 절이면 예산 질문이 같다)은 증명. 네트워크 절이 Φ 해의 사영에서 성립한다는 것은 N2 4.2 논증. 넷리스트 어휘 상대(`A-netlist-vocab`): 정리의 가설 `hvoc`/`VocabCore`.",
    "docs": [
     "docs/fast_optimal_class_cnf.md §2",
     "docs/fast_optimal_xor_closed.md §1"
@@ -658,6 +663,17 @@
    "docs": [
     "docs/formal_layers_plan.md",
     "docs/lean_differential_p1.md"
+   ]
+  },
+  {
+   "id": "A-netlist-vocab",
+   "status": "assumed",
+   "title": "배치의 신호가 넷리스트 어휘 안에 있다 (hvoc / VocabCore)",
+   "summary": "geo 하한(`hvoc`)과 Rust·클래스 CNF 하한(`VocabCore`)은 칸 신호가 넷리스트 어휘 안에 있는 배치에만 성립한다. Rust Exact 인스턴스는 이 제한을 걸지만 Lean 자유 핀 Φ(`PhiAdm`)는 걸지 않으므로 Φ의 성질이 아니라 추가 제한이다. 병합 MUX 3x6x4에서는 거짓이다: 14칸 `mux14`(`mux14_phiAdm_merged`, 커널)는 어휘 밖 병합 가루 신호(0xfa, 0xcf, 0x05, 0x30)를 쓰고 geo 17보다 작다.",
+   "checkedBy": "반례: Spec.mux14_phiAdm_merged (커널)",
+   "docs": [
+    "docs/anytime_driver.md §3.2",
+    "docs/spec_relations.md §4"
    ]
   }
  ],
@@ -2477,7 +2493,8 @@
       "docs/fast_optimal_class_cnf.md §3.3"
      ]
     }
-   ]
+   ],
+   "note": "하한 18은 넷리스트 어휘 상대(`A-netlist-vocab`): 어휘 밖 신호를 쓰는 18칸 미만 기본 Φ 해가 없다는 증명은 없다."
   },
   {
    "instance": "mux",
@@ -2486,10 +2503,11 @@
    "lower": {
     "id": "mux.phi-merged.lo.geo",
     "value": 17,
-    "status": "proved",
-    "title": "geo_bound 클래스 네트워크 하한",
+    "status": "false",
+    "title": "geo_bound 클래스 네트워크 하한 (넷리스트 어휘 상대, Φ 하한 아님)",
     "evidence": [
-     "MergedNet.phi_interference_bound_merged"
+     "MergedNet.phi_interference_bound_merged",
+     "Spec.mux14_phiAdm_merged"
     ],
     "hyps": [
      "phi-merged~classnet",
@@ -2499,29 +2517,49 @@
     ],
     "docs": [
      "docs/class_network_projection.md §9.4",
-     "docs/fast_optimal_status.md §1"
+     "docs/fast_optimal_status.md §1",
+     "docs/anytime_driver.md §3.2"
     ],
     "run": "geo",
-    "check": "한도 없이 약 2분 (1.38억 방문)"
+    "check": "한도 없이 약 2분 (1.38억 방문)",
+    "note": "17은 넷리스트 어휘(`hvoc`) 안의 배치에 대한 하한이다. 14칸 자유 핀 병합 Φ 해 `mux14`(`mux14_phiAdm_merged`, 커널)가 있어 병합 Φ 하한으로는 거짓이다."
    },
    "upper": {
-    "id": "mux.phi-merged.up.wit",
-    "value": 18,
+    "id": "mux.phi-merged.up.mux14",
+    "value": 14,
     "status": "proved",
-    "title": "muxD18b: 18칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
+    "title": "mux14: 14칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
     "evidence": [
-     "Spec.muxD18b_phiAdm_merged",
-     "Spec.muxD18b_phiWit_merged"
+     "Spec.mux14_phiAdm_merged",
+     "Spec.mux14_phiWit_merged"
     ],
     "hyps": [
      "A-untranscribed-surv"
     ],
     "docs": [
-     "docs/spec_relations.md §4",
-     "docs/survivor_witness.md §6.3"
+     "docs/anytime_driver.md §3.2",
+     "docs/spec_relations.md §4"
     ]
    },
    "alts": [
+    {
+     "id": "mux.phi-merged.up.wit",
+     "value": 18,
+     "status": "proved",
+     "title": "muxD18b: 18칸 자유 핀 병합 Φ 해 (PhiAdm, 커널)",
+     "evidence": [
+      "Spec.muxD18b_phiAdm_merged",
+      "Spec.muxD18b_phiWit_merged"
+     ],
+     "hyps": [
+      "A-untranscribed-surv"
+     ],
+     "docs": [
+      "docs/spec_relations.md §4",
+      "docs/survivor_witness.md §6.3"
+     ],
+     "side": "upper"
+    },
     {
      "id": "mux.phi-merged.lo.static",
      "value": 12,
@@ -2542,7 +2580,7 @@
      "run": "static"
     }
    ],
-   "note": "`mux17`(17칸)은 S0 + eager 병합 Φ 배치이고 안쪽 레버가 있다(`interior_lever_not_phi`): 자유 핀 Φ 해가 아니다. 병합 Φ 상한은 기본 Φ 증인 `muxD18b`의 18이다(`muxD18b_phiAdm_merged`)."
+   "note": "병합 Φ 상한은 애니타임 드라이버가 찾은 `mux14`의 14다(`mux14_phiAdm_merged`). 이전 상한 18(`muxD18b_phiAdm_merged`)과 geo 17은 넷리스트 어휘 상대 값이다. `mux17`(17칸)은 안쪽 레버라 자유 핀 Φ 해가 아니다(`interior_lever_not_phi`)."
   },
   {
    "instance": "and3",

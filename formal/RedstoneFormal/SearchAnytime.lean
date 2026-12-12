@@ -27,7 +27,12 @@ most the value of their tree, and references return the claimed value.
 * `checkMin_sound : checkMin I c = some (.val L) → ∀ w, Realizes I w → L ≤ blocks w`;
 * `checkMin_top_sound : checkMin I c = some .top → ∀ w, ¬ Realizes I w`;
 * `expand_mono` / `checkMin_expand`: replacing a subtree by one whose value at the same
-  assignment is not smaller does not lower the root value (expansion is local).
+  assignment is not smaller does not lower the root value (expansion is local). The premise
+  is needed: splitting `bound 8` into two leaves whose `lb` is 7 lowers the value.
+* `cap v hints t` (value `max v (val t)`, guard `capOk`: `v ≤ lb d` or the `sem` value is at
+  least `v`): `expand_cap` and its instances `expand_lb_cap`, `expand_bound_cap`,
+  `expand_sem_cap` make the premise of `expand_mono` hold by construction, so an emitter
+  that wraps every expanded leaf in `cap` never lowers the root value.
 
 The checker is array-based (the twins of `SearchCheckFast.lean`), with parallel lemmas and
 parallel splits above depth `par`, and is proved sound directly; `mn_par` shows that `par`
@@ -71,6 +76,30 @@ def toString : LB → String
   | .top => "inf"
   | .val n => s!"{n}"
 
+/-- The larger value. -/
+def max : LB → LB → LB
+  | .top, _ => .top
+  | .val _, .top => .top
+  | .val x, .val y => .val (if x ≤ y then y else x)
+
+/-- Both bounds hold, so the larger one does. -/
+theorem below_max {a b : LB} {c : Nat} (ha : a.Below c) (hb : b.Below c) : (a.max b).Below c := by
+  cases a with
+  | top => exact ha.elim
+  | val x =>
+    cases b with
+    | top => exact hb.elim
+    | val y => simp only [max, Below] at ha hb ⊢; split <;> omega
+
+theorem leq_max_left (a b : LB) : a.leq (a.max b) = true := by
+  cases a <;> cases b <;> simp only [max, leq, decide_eq_true_eq] <;> (try split) <;> omega
+
+theorem max_mono_right (a : LB) {b b' : LB} (hb : b.leq b' = true) :
+    (a.max b).leq (a.max b') = true := by
+  cases a <;> cases b <;> cases b' <;>
+    simp only [max, leq, decide_eq_true_eq, Bool.false_eq_true] at hb ⊢ <;>
+    (repeat' split) <;> omega
+
 theorem below_min_left {a : LB} (b : LB) {c : Nat} (h : a.Below c) : (a.min b).Below c := by
   cases a with
   | top => exact h.elim
@@ -97,6 +126,10 @@ theorem below_of_leq {a b : LB} {c : Nat} (hab : a.leq b = true) (h : b.Below c)
 
 theorem leq_refl (a : LB) : a.leq a = true := by
   cases a <;> simp [leq]
+
+theorem leq_trans {a b c : LB} (h1 : a.leq b = true) (h2 : b.leq c = true) : a.leq c = true := by
+  cases a <;> cases b <;> cases c <;>
+    simp only [leq, decide_eq_true_eq, Bool.false_eq_true] at h1 h2 ⊢ <;> omega
 
 theorem min_mono {a a' b b' : LB} (ha : a.leq a' = true) (hb : b.leq b' = true) :
     (a.min b).leq (a'.min b') = true := by
@@ -143,12 +176,18 @@ inductive AT where
   | bound (v : Nat)
   /-- Open leaf with value `lb`. -/
   | lb
+  /-- **Cap**: the value of `t`, raised to at least `v`. Accepted when `v ≤ lb` at the current
+  assignment, or when the semantic leaf with state hints `hints` accepts it with a value
+  `≥ v`. Wrapping an expanded node in `cap` makes expansion monotone by construction
+  (`expand_bound_cap`). -/
+  | cap (v : Nat) (hints : List Hint) (t : AT)
   deriving Repr, Inhabited
 
 /-- Number of nodes. -/
 def AT.size : AT → Nat
   | .split _ _ yes no => yes.size + no.size + 1
   | .fix t => t.size + 1
+  | .cap _ _ t => t.size + 1
   | _ => 1
 
 /-- A certificate: the fuel of the bounds, the lemmas `(dom, claimed value, tree)` and the root. -/
@@ -283,6 +322,28 @@ theorem semV_sound {I : Instance} {c : Ctx} (hc : c.Ok I) {w : World} (hreal : R
       omega
   · cases h
 
+/-- The guard of `cap v hints`: `v` is at most `lb`, or at most the semantic leaf's value. -/
+def capOk (I : @& Instance) (c : @& Ctx) (v : Nat) (hints : @& List Hint) (a : @& Array Nat) : Bool :=
+  decide (v ≤ lbA I c a) ||
+    match semV I c hints a with
+    | some .top => true
+    | some (.val u) => decide (v ≤ u)
+    | none => false
+
+theorem capOk_sound {I : Instance} {c : Ctx} (hc : c.Ok I) {w : World} (hreal : Realizes I w)
+    {v : Nat} {hints : List Hint} {a : Array Nat} (h : capOk I c v hints a = true)
+    (hext : ExtA I.box a.toList w) (hlen : a.size = I.box.size) : v ≤ blocks w I.box.cells := by
+  simp only [capOk, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with h | h
+  · exact Nat.le_trans h (lbA_sound hc hreal hext hlen)
+  · split at h
+    · rename_i hs
+      exact (semV_sound hc hreal hs hext hlen).elim
+    · rename_i u hs
+      simp only [decide_eq_true_eq] at h
+      exact Nat.le_trans h (semV_sound hc hreal hs hext hlen)
+    · cases h
+
 /-! ## The checker -/
 
 /-- The two halves of a split, the second in a `Task` when `par > 0`. -/
@@ -338,6 +399,8 @@ def mn (c : @& Ctx) (L : @& Array (List Nat × LB)) (lim : @& Nat) (I : @& Insta
   | _, a, .sem hints => semV I c hints a
   | _, a, .bound v => if v ≤ lbA I c a then some (.val v) else none
   | _, a, .lb => some (.val (lbA I c a))
+  | par, a, .cap v hints t =>
+    if capOk I c v hints a then (mn c L lim I par a t).map (LB.max (.val v)) else none
 
 /-- A fresh copy of the context for the copy `cpI I i` of the instance (equal to it, by
 `cpC_ok`). Each lemma task works on its own copies, so that threads do not contend on the
@@ -534,6 +597,19 @@ theorem mn_sound {c : Ctx} (hc : c.Ok I) {L : Array (List Nat × LB)} {lim : Nat
     simp only [mn, Option.some.injEq] at h
     subst h
     exact lbA_sound hc hreal hext hlen
+  | cap u hints t ih =>
+    intro par a v h hext hlen
+    simp only [mn] at h
+    split at h
+    · rename_i hok
+      cases ht : mn c L lim I par a t with
+      | none => rw [ht] at h; cases h
+      | some x =>
+        rw [ht] at h
+        simp only [Option.map_some, Option.some.injEq] at h
+        subst h
+        exact LB.below_max (capOk_sound hc hreal hok hext hlen) (ih par a x ht hext hlen)
+    · cases h
 
 /-- Every lemma of an accepted table is bounded by its claimed value (strong induction on its
 index). -/
@@ -632,6 +708,9 @@ theorem mn_par (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Instance)
   | fix t ih =>
     intro par a
     simp only [mn, ih]
+  | cap v hints t ih =>
+    intro par a
+    simp only [mn, ih]
   | _ => intro par a; rfl
 
 theorem checkMinPar_eq (I : Instance) (cert : Cert) (threads par : Nat) :
@@ -651,6 +730,8 @@ inductive Hole where
   /-- Inside the `no` side of a split (the `yes` side is `t`). -/
   | onNo (p : Pos) (m : Nat) (t : AT) (h : Hole)
   | fix (h : Hole)
+  /-- Below a `cap v hints`. -/
+  | onCap (v : Nat) (hints : List Hint) (h : Hole)
   deriving Inhabited
 
 def Hole.plug : Hole → AT → AT
@@ -658,6 +739,7 @@ def Hole.plug : Hole → AT → AT
   | .onYes p m h t, s => .split p m (h.plug s) t
   | .onNo p m t h, s => .split p m t (h.plug s)
   | .fix h, s => .fix (h.plug s)
+  | .onCap v hints h, s => .cap v hints (h.plug s)
 
 def Hole.reach (I : Instance) : Hole → Array Nat → Option (Array Nat)
   | .here, a => some a
@@ -667,6 +749,7 @@ def Hole.reach (I : Instance) : Hole → Array Nat → Option (Array Nat)
   | .fix h, a =>
     let r := propagateA I.box.sx I.box.sy I.box.sz a (fixFuel a.size)
     if r.1 then none else h.reach I r.2
+  | .onCap _ _ h, a => h.reach I a
 
 /--
 **Expansion is local.** If the root value of a tree is `v`, and at the assignment that reaches
@@ -722,6 +805,22 @@ theorem expand_mono (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Inst
     · rename_i hd
       simp only [hd, Bool.false_eq_true, ite_false] at hs ⊢
       exact ih _ v h hs
+  | onCap u hints C ih =>
+    intro a v h hs
+    simp only [Hole.plug, mn] at h ⊢
+    simp only [Hole.reach] at hs
+    split at h
+    · rename_i hok
+      cases hx : mn c L lim I 0 a (C.plug s) with
+      | none => rw [hx] at h; cases h
+      | some x =>
+        rw [hx] at h
+        simp only [Option.map_some, Option.some.injEq] at h
+        subst h
+        obtain ⟨x', hx', hxx⟩ := ih a x hx hs
+        refine ⟨(LB.val u).max x', ?_, LB.max_mono_right _ hxx⟩
+        simp only [hok, ↓reduceIte, hx', Option.map_some]
+    · cases h
 
 /-- **Expanding an open leaf.** Replacing the leaf `bound u` (or any subtree of value `u`) by a
 subtree whose value at the reached assignment is at least `u` does not lower the root value. -/
@@ -732,6 +831,88 @@ theorem expand_leaf (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Inst
       ∃ u', mn c L lim I 0 a' s' = some u' ∧ u.leq u' = true) :
     ∃ v', mn c L lim I 0 a (C.plug s') = some v' ∧ v.leq v' = true :=
   expand_mono c L lim I C a v h hs
+
+/-- A `cap v hints t` whose guard holds and whose subtree is accepted has a value at least `v`. -/
+theorem cap_ge (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Instance) {par : Nat}
+    {a : Array Nat} {v : Nat} {hints : List Hint} {t : AT} {x : LB}
+    (hok : capOk I c v hints a = true) (ht : mn c L lim I par a t = some x) :
+    mn c L lim I par a (.cap v hints t) = some ((LB.val v).max x) ∧
+      (LB.val v).leq ((LB.val v).max x) = true := by
+  refine ⟨?_, LB.leq_max_left _ _⟩
+  simp only [mn, hok, ↓reduceIte, ht, Option.map_some]
+
+/--
+**Monotone expansion by construction.** Replace the subtree `s` at hole `C` by
+`cap k hints t`, where every value of `s` at the reached assignment is at most `k`, the
+guard `capOk` holds there, and `t` is accepted there. Then `expand_mono`'s premise holds, so
+the root value does not drop, whatever `t` is.
+-/
+theorem expand_cap (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Instance)
+    {s t : AT} {k : Nat} {hints : List Hint} (C : Hole) {a : Array Nat} {v : LB}
+    (h : mn c L lim I 0 a (C.plug s) = some v)
+    (hs : ∀ a', C.reach I a = some a' →
+      (∀ u, mn c L lim I 0 a' s = some u → u.leq (.val k) = true) ∧
+      capOk I c k hints a' = true ∧ ∃ x, mn c L lim I 0 a' t = some x) :
+    ∃ v', mn c L lim I 0 a (C.plug (.cap k hints t)) = some v' ∧ v.leq v' = true := by
+  refine expand_mono c L lim I C a v h ?_
+  intro a' hr u hu
+  obtain ⟨hle, hok, x, hx⟩ := hs a' hr
+  obtain ⟨hc, hge⟩ := cap_ge c L lim I hok hx
+  exact ⟨_, hc, LB.leq_trans (hle u hu) hge⟩
+
+/-- An open `lb` leaf expanded under `cap (lbA …)`: the guard holds by definition. -/
+theorem expand_lb_cap (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Instance)
+    {t : AT} (C : Hole) {a a' : Array Nat} {v : LB}
+    (h : mn c L lim I 0 a (C.plug .lb) = some v) (hr : C.reach I a = some a')
+    (ht : ∃ x, mn c L lim I 0 a' t = some x) :
+    ∃ v', mn c L lim I 0 a (C.plug (.cap (lbA I c a') [] t)) = some v' ∧ v.leq v' = true := by
+  refine expand_cap c L lim I C h ?_
+  intro a'' hr'
+  rw [hr] at hr'
+  cases hr'
+  refine ⟨?_, ?_, ht⟩
+  · intro u hu
+    simp only [mn, Option.some.injEq] at hu
+    subst hu
+    exact LB.leq_refl _
+  · simp [capOk]
+
+/-- A `bound k` leaf expanded under `cap k`: the leaf's own guard is the cap's guard. -/
+theorem expand_bound_cap (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Instance)
+    {t : AT} {k : Nat} (C : Hole) {a : Array Nat} {v : LB}
+    (h : mn c L lim I 0 a (C.plug (.bound k)) = some v)
+    (ht : ∀ a', C.reach I a = some a' → ∃ x, mn c L lim I 0 a' t = some x) :
+    ∃ v', mn c L lim I 0 a (C.plug (.cap k [] t)) = some v' ∧ v.leq v' = true := by
+  refine expand_mono c L lim I C a v h ?_
+  intro a' hr u hu
+  simp only [mn] at hu
+  split at hu
+  · rename_i hk
+    simp only [Option.some.injEq] at hu
+    subst hu
+    have hok : capOk I c k [] a' = true := by simp [capOk, hk]
+    obtain ⟨x, hx⟩ := ht a' hr
+    obtain ⟨hc, hge⟩ := cap_ge c L lim I hok hx
+    exact ⟨_, hc, hge⟩
+  · cases hu
+
+/-- A `sem hints` leaf of finite value `k` expanded under `cap k hints`. -/
+theorem expand_sem_cap (c : Ctx) (L : Array (List Nat × LB)) (lim : Nat) (I : Instance)
+    {t : AT} {k : Nat} {hints : List Hint} (C : Hole) {a a' : Array Nat} {v : LB}
+    (h : mn c L lim I 0 a (C.plug (.sem hints)) = some v) (hr : C.reach I a = some a')
+    (hk : semV I c hints a' = some (.val k))
+    (ht : ∃ x, mn c L lim I 0 a' t = some x) :
+    ∃ v', mn c L lim I 0 a (C.plug (.cap k hints t)) = some v' ∧ v.leq v' = true := by
+  refine expand_cap c L lim I C h ?_
+  intro a'' hr'
+  rw [hr] at hr'
+  cases hr'
+  refine ⟨?_, ?_, ht⟩
+  · intro u hu
+    simp only [mn, hk, Option.some.injEq] at hu
+    subst hu
+    exact LB.leq_refl _
+  · simp [capOk, hk]
 
 /-- **Expansion at the checker level**: same fuel and lemmas, the root's subtree at hole `C`
 replaced. -/

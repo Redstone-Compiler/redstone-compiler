@@ -3482,6 +3482,27 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 /-- info: 'RedstoneFormal.Spec.muxD18b_phiAdm_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.muxD18b_phiAdm_merged
 
+/-- info: 'RedstoneFormal.Spec.mux14_specWit' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux14_specWit
+
+/-- info: 'RedstoneFormal.Spec.mux14_specWit_13' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux14_specWit_13
+
+/-- info: 'RedstoneFormal.Spec.mux14_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux14_spec
+
+/-- info: 'RedstoneFormal.Spec.mux14_phiWit_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux14_phiWit_merged
+
+/-- info: 'RedstoneFormal.Spec.mux14_phiAdm_merged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux14_phiAdm_merged
+
+/-- info: 'RedstoneFormal.Spec.mux_spec_interval14' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux_spec_interval14
+
+/-- info: 'RedstoneFormal.Spec.mux_spec_any_interval14' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.mux_spec_any_interval14
+
 /-- info: 'RedstoneFormal.Spec.survivor_switchSide_fails' depends on axioms: [propext] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.survivor_switchSide_fails
 
@@ -3739,6 +3760,36 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 /-- info: 'RedstoneFormal.Search.Anytime.checkMin_expand' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Search.Anytime.checkMin_expand
 
+/-- info: 'RedstoneFormal.Search.Anytime.LB.below_max' does not depend on any axioms -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.below_max
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.leq_max_left' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.leq_max_left
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.max_mono_right' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.max_mono_right
+
+/-- info: 'RedstoneFormal.Search.Anytime.LB.leq_trans' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.leq_trans
+
+/-- info: 'RedstoneFormal.Search.Anytime.capOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.capOk_sound
+
+/-- info: 'RedstoneFormal.Search.Anytime.cap_ge' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.cap_ge
+
+/-- info: 'RedstoneFormal.Search.Anytime.expand_cap' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.expand_cap
+
+/-- info: 'RedstoneFormal.Search.Anytime.expand_lb_cap' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.expand_lb_cap
+
+/-- info: 'RedstoneFormal.Search.Anytime.expand_bound_cap' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.expand_bound_cap
+
+/-- info: 'RedstoneFormal.Search.Anytime.expand_sem_cap' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.Anytime.expand_sem_cap
+
 /-- info: 'RedstoneFormal.Spec.spec_lower_of_checkMin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.spec_lower_of_checkMin
 
@@ -3783,6 +3834,12 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.nand_anytime_reject' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_reject
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_cap' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_cap
+
+/-- info: 'RedstoneFormal.Spec.nand_anytime_cap_reject' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_cap_reject
 
 /-- info: 'RedstoneFormal.Spec.nand_anytime_fuel0' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_fuel0

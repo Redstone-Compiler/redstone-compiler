@@ -25,8 +25,10 @@
 //!     reach potential, `reachOk_sound`; closed components, `compOk_sound`);
 //!   - `meas`: `s4` plus the MEASURED-ONLY quota with the support split.
 //!
-//!   The search orders by `meas`; `L` (certified) is the least `cert` over open and
-//!   pruned leaves, `L_s4` and `L_m` likewise.
+//!   A child's three values are raised to at least its parent's (the certificate
+//!   wraps each expanded node in `cap`, Lean `expand_cap`), so `L` never drops when
+//!   a node is expanded. The search orders by `meas`; `L` (certified) is the least
+//!   `cert` over open and pruned leaves, `L_s4` and `L_m` likewise.
 //!
 //! No SAT solver is used anywhere.
 
@@ -999,8 +1001,15 @@ pub(super) fn run(p: &Prob, o: &Opts, log: &mut dyn std::io::Write) -> Report {
                     a.first = first;
                     a.kids = x.kids.len() as u8;
                 }
+                // A child's bounds are at least its parent's: every layout below the child is
+                // below the parent. The certificate says the same with `cap` (`emit`), so `L`
+                // never drops when a node is expanded.
+                let (pc, ps) = (tree[x.id as usize].cert, tree[x.id as usize].s4);
                 for (k, kid) in x.kids.into_iter().enumerate() {
-                    let ev = kid.eval;
+                    let mut ev = kid.eval;
+                    ev.cert = ev.cert.max(pc);
+                    ev.s4 = ev.s4.max(ps).max(ev.cert);
+                    ev.meas = ev.meas.max(e.lb).max(ev.s4);
                     let id = tree.len() as u32;
                     let lay = ev.layout.as_ref().is_some_and(|l| l.blocks as u32 <= ev.meas);
                     let st = if ev.meas == INF {
@@ -1310,10 +1319,19 @@ pub(super) fn out_dir() -> PathBuf {
 /// assignment, refuted leaves their S3 leaf, every other leaf (open, pruned, closed
 /// by an S4 or measured-only bound) a `sem` leaf when its certified bound is the
 /// semantic `F + 1`, else `{"leaf":"open"}` (Lean recomputes `lb`). With a witness.
-/// Returns the `L` the checker should compute.
-/// `max_depth`: expanded nodes at this depth are written as leaves (a truncation;
-/// by `expand_mono` the checker's `L` can only be lower than the full tree's).
-pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> u32 {
+///
+/// Every expanded node is wrapped as `{"cap":v,"child":chain}` (with `"states"` when
+/// `v` comes from the semantic leaf), `v` the node's own Lean bound (`lean_cap`). The
+/// checker then values the node `max(v, min over children)`, so expanding a node never
+/// lowers the certified `L` (`SearchAnytime.expand_cap`): without `cap`, `expand_mono`
+/// only keeps `L` when the children's value is at least the leaf's, which a child's
+/// recomputed `lb` need not be.
+///
+/// Returns the `L` the checker should compute for `n <= 2`; `None` for 3 inputs, whose
+/// Lean `lb` (fuel 2) exact-core cannot reproduce (its `block_bound_supp` covers `n <= 2`).
+/// `max_depth`: expanded nodes at this depth are written as leaves (a truncation; the
+/// checker's `L` is then at most the full tree's, and still a valid lower bound).
+pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Option<u32> {
     let (sx, sy, sz) = p.size;
     let mut nodes: Vec<String> = Vec::new();
     let mut root_masks = vec![ALL; p.cells()];
@@ -1352,22 +1370,80 @@ pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> u32 {
     }
     s.push('}');
     std::fs::write(path, s).unwrap();
-    value
+    (p.n <= 2).then_some(value)
 }
 
-/// The checker's `minGatesUpTo` fuel: 6 (S3's) for `n <= 2`; for 3 inputs fuel 6
-/// does not finish in the compiled checker (measured: > 3 min on one leaf), so 2
-/// (a weaker `lb`, still sound; the driver's `L` for 3 inputs uses the Rust value).
+/// The checker's `minGatesUpTo` fuel: 6 (S3's) for `n <= 2`. For 3 inputs the checker
+/// computes `quotaPre`/`blockBoundSupp` once per certificate (`mkCtx`), and that cost
+/// grows fast with the fuel (measured on MUX 3x6x4, compiled `anytime-check`: fuel 2
+/// gives `lb` 10 in 7.9 s, fuel 3 gives 12, the Rust 3-input value, in 180 s; fuel 4 and 6 also 12, 257 s and
+/// 260 s). Default 2;
+/// `ANY_EMIT_FUEL=3` buys the Rust value at three minutes per check.
 fn emit_fuel(p: &Prob) -> u32 {
     if p.n <= 2 {
         FUEL
     } else {
-        2
+        std::env::var("ANY_EMIT_FUEL").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+    }
+}
+
+/// Lean's `lbA` at a propagated assignment, for `n <= 2` (there `static_lb` and `quota`
+/// are exact-core's `block_bound_supp` / `min_gates` at fuel 6, the checker's values). For
+/// 3 inputs the forced-cell count `F`, which is at most `lbA`.
+fn lean_lb(p: &Prob, m: &[u32]) -> u32 {
+    let forced = m.iter().filter(|&&x| x & AIR == 0).count();
+    if p.n == 0 || p.n > 2 {
+        return forced as u32;
+    }
+    let Some((nn, wq)) = p.quota else { return forced as u32 };
+    let ov = |k: u32| m.iter().filter(|&&x| x & AIR == 0 && x & k != 0).count();
+    let (o_l, o_t, o_s, o_w) = (ov(SWITCH), ov(TORCH), ov(SOLID), ov(WIRE));
+    let val = |ql: usize, qt: usize, qs: usize, qw: usize| {
+        forced + ql.saturating_sub(o_l) + qt.saturating_sub(o_t) + qs.saturating_sub(o_s) + qw.saturating_sub(o_w)
+    };
+    let q = val(p.n, nn, nn.max(1), wq).min(val(p.n, nn + 1, nn + 1, 0)) as u32;
+    (forced as u32).max(q).max(p.static_lb)
+}
+
+/// The air completion of `m` when it is refuted with an undecided cell: Lean's `semV`
+/// value `max(F + 1, lbA)` (as far as `lean_lb` knows it) and the state hints.
+fn air_sem(p: &Prob, m: &[u32]) -> Option<(u32, String)> {
+    let mut decided = true;
+    let kinds: Option<Vec<u8>> = m
+        .iter()
+        .map(|&x| match s3_sem::single(x) {
+            Some(k) => Some(k),
+            None if x & AIR != 0 => {
+                decided = false;
+                Some(0)
+            }
+            None => None,
+        })
+        .collect();
+    let kinds = kinds?;
+    if decided {
+        return None;
+    }
+    let w = s3_sem::World { size: p.size, kinds: &kinds };
+    if !w.refuted(p.n, &p.outs) {
+        return None;
+    }
+    let forced = m.iter().filter(|&&x| x & AIR == 0).count() as u32;
+    let st = w.hints_json(p.n, &p.outs)?;
+    Some(((forced + 1).max(lean_lb(p, m)), st))
+}
+
+/// The `cap` of an expanded node at its propagated assignment `m`: `(v, states)`.
+fn lean_cap(p: &Prob, m: &[u32]) -> (u32, Option<String>) {
+    let lb = lean_lb(p, m);
+    match air_sem(p, m) {
+        Some((v, st)) if v > lb => (v, Some(st)),
+        _ => (lb, None),
     }
 }
 
 /// Emit the subtree of node `k` at the unpropagated assignment `pre` (children
-/// first); returns the leaf value the checker computes (minimum over leaves).
+/// first); returns the value the checker computes for it (for `n <= 2`).
 fn emit_node(p: &Prob, tree: &[ANode], k: usize, pre: &mut Vec<u32>, out: &mut Vec<String>, depth: usize) -> u32 {
     let a = tree[k];
     let mut m = pre.clone();
@@ -1379,7 +1455,13 @@ fn emit_node(p: &Prob, tree: &[ANode], k: usize, pre: &mut Vec<u32>, out: &mut V
         St::Expanded if depth > 0 => {
             let kids: Vec<usize> = (a.first as usize..a.first as usize + a.kids as usize).collect();
             let cell = a.cell as usize;
-            emit_chain(p, tree, &m, cell, &kids, out, depth - 1)
+            let (chain, v) = emit_chain(p, tree, &m, cell, &kids, out, depth - 1);
+            let (cap, st) = lean_cap(p, &m);
+            match st {
+                Some(st) => out.push(format!("{{\"cap\":{cap},\"states\":{st},\"child\":{chain}}}")),
+                None => out.push(format!("{{\"cap\":{cap},\"child\":{chain}}}")),
+            }
+            (out.len() - 1, v.max(cap))
         }
         _ => emit_leaf(p, &a, &m, out),
     };
@@ -1412,7 +1494,7 @@ fn emit_chain(p: &Prob, tree: &[ANode], m: &[u32], cell: usize, kids: &[usize], 
     (out.len() - 1, vy.min(vno))
 }
 
-/// A leaf at the propagated assignment `m`.
+/// A leaf at the propagated assignment `m`; its value is the checker's (`n <= 2`).
 fn emit_leaf(p: &Prob, a: &ANode, m: &[u32], out: &mut Vec<String>) -> (usize, u32) {
     let s = match a.why {
         Why::Dead => ("{\"leaf\":\"dead\"}".to_string(), INF),
@@ -1426,9 +1508,11 @@ fn emit_leaf(p: &Prob, a: &ANode, m: &[u32], out: &mut Vec<String>) -> (usize, u
             let kinds: Vec<u8> = m.iter().map(|&x| s3_sem::single(x).unwrap_or(0)).collect();
             let w = s3_sem::World { size: p.size, kinds: &kinds };
             let st = w.hints_json(p.n, &p.outs).unwrap_or_else(|| "[]".into());
-            (format!("{{\"leaf\":\"sem\",\"states\":{st}}}"), a.cert)
+            let forced = m.iter().filter(|&&x| x & AIR == 0).count() as u32;
+            let decided = m.iter().all(|&x| s3_sem::single(x).is_some());
+            (format!("{{\"leaf\":\"sem\",\"states\":{st}}}"), if decided { INF } else { (forced + 1).max(lean_lb(p, m)) })
         }
-        _ => ("{\"leaf\":\"open\"}".to_string(), a.cert),
+        _ => ("{\"leaf\":\"open\"}".to_string(), lean_lb(p, m)),
     };
     out.push(s.0);
     (out.len() - 1, s.1)
@@ -1473,9 +1557,10 @@ mod tests {
     }
 
     /// MUX 3x6x4 in 14 blocks, levers on the horizontal boundary (`Spec phiPins`): found
-    /// by LNS from the 17-block library witness (`docs/anytime_driver.md` 4절). It passes
+    /// by LNS from the 17-block library witness (`docs/anytime_driver.md` 3.2). It passes
     /// `validate` (S0 twin, `GateAcyclic`, Rust simulator); `anytime-check` accepts it as a
-    /// `specWitOk` witness.
+    /// `specWitOk` witness. Lean: `Spec.mux14_spec` and `Spec.mux14_phiAdm_merged`
+    /// (`SpecIntervals.lean`, a free-pin merged-Φ solution).
     #[test]
     fn anytime_mux14_witness() {
         let p = instance("mux");
@@ -1508,7 +1593,7 @@ mod tests {
         println!("L={} U={:?} expanded={} events={:?}", r.l_cert, r.u, r.expanded, r.events);
         std::fs::create_dir_all(out_dir()).unwrap();
         let path = out_dir().join("nand2-unit.json");
-        let v = emit(&p, &r, &path, usize::MAX);
+        let v = emit(&p, &r, &path, usize::MAX).unwrap();
         assert_eq!(v.min(r.u.map_or(INF, |u| u as u32)), r.l_cert);
     }
 
@@ -1610,10 +1695,10 @@ mod tests {
                 let v = emit(&p, &r, &path, env_or("ANY_EMIT_DEPTH", usize::MAX));
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 println!(
-                    "EMITTED {} leafmin={} L_expected={} bytes={size} write={:.2}s",
+                    "EMITTED {} root={} L_expected={} bytes={size} write={:.2}s",
                     path.display(),
-                    fmt_b(v),
-                    fmt_b(v.min(r.u.map_or(INF, |u| u as u32))),
+                    v.map_or("unknown (3 inputs)".into(), fmt_b),
+                    v.map_or("unknown (3 inputs)".into(), |v| fmt_b(v.min(r.u.map_or(INF, |u| u as u32)))),
                     t.elapsed().as_secs_f64()
                 );
                 if flag("ANY_CHECK") {
