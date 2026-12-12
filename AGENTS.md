@@ -18,6 +18,7 @@
 - Verified native Exact BCD decoder (112 bits, 256 transitions), reproducible warm search, flattened RTL graph and earlier bounded attempts: `docs/whole_decoder_exact.md`
 - Whole-decoder window construction/compaction runner, live-frontier measurements, interface contracts and failed construction checkpoints: `docs/whole_decoder_construct.md`
 - Verilog RTL interface design notes: `docs/verilog_rtl_interface_design.md`
+- Real-circuit block census and honest global lower bounds (every block of the stored full adders, 2/4/8-bit adders and all 9 BCD decoders classified by role from simulated cell functions and a repeater-to-dust counterfactual; support 44% / wire 32% / transport repeaters 17% / logic 3.7% in the large layouts; L from levers, Markov and `blockBoundSupp` on output subsets plus argued closure-canonical and restriction bounds, U/L 3.7 (full adder) to 434 (decoder); greedy single-block pruning, e.g. native-exact decoder 499 → 363): `docs/real_circuit_census.md`; Rust `exact/block_census.rs`, summary `tools/real_circuit_census/summarize.py`.
 - RCIR language and lowering design: `docs/intermediate_representation_design.md`
 - Physical design intent and local-cell recipes: `docs/physical_design_intent.md`
 - Physical design intent and local cell recipes: `docs/physical_design_intent.md`
