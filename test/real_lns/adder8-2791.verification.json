@@ -6,8 +6,71 @@
     10
   ],
   "circuit": "adder8",
+  "contract": {
+    "faces": true,
+    "groups": false,
+    "input_shift": [
+      0,
+      0,
+      0
+    ],
+    "levers_now": [
+      16,
+      0
+    ],
+    "levers_start": [
+      16,
+      0
+    ],
+    "output_shift": [
+      0,
+      0,
+      0
+    ],
+    "phi_levers": true,
+    "strict": false,
+    "violations": [
+      "input pin 3 shift [0, -5, 0] != [0, 0, 0]",
+      "input pin 3 mount moved",
+      "input pin 4 shift [-1, -5, 0] != [0, 0, 0]",
+      "input pin 4 mount moved",
+      "input pin 5 shift [1, -13, 0] != [0, 0, 0]",
+      "input pin 5 mount moved",
+      "input pin 6 shift [0, -13, 0] != [0, 0, 0]",
+      "input pin 6 mount moved",
+      "input pin 7 shift [1, -18, 0] != [0, 0, 0]",
+      "input pin 7 mount moved",
+      "input pin 11 shift [0, -5, 0] != [0, 0, 0]",
+      "input pin 11 mount moved",
+      "input pin 12 shift [-1, -5, 0] != [0, 0, 0]",
+      "input pin 12 mount moved",
+      "input pin 13 shift [1, -13, 0] != [0, 0, 0]",
+      "input pin 13 mount moved",
+      "input pin 14 shift [0, -13, 0] != [0, 0, 0]",
+      "input pin 14 mount moved",
+      "input pin 15 shift [1, -18, 0] != [0, 0, 0]",
+      "input pin 15 mount moved",
+      "output 2 shift [0, -3, 0] != [0, 0, 0]",
+      "output 3 shift [0, -5, 0] != [0, 0, 0]",
+      "output 4 shift [0, -8, 0] != [0, 0, 0]",
+      "output 5 shift [0, -13, 0] != [0, 0, 0]",
+      "output 6 shift [0, -16, 0] != [0, 0, 0]",
+      "output 7 shift [0, -18, 0] != [0, 0, 0]",
+      "output 8 shift [3, -26, 0] != [0, 0, 0]"
+    ]
+  },
+  "contract_fixed": false,
+  "contract_required": null,
+  "contract_required_ok": true,
+  "contract_start": "test/alu_display/nbt/alu-display-adder8-verified.nbt",
+  "exhaustive_static": {
+    "first_failure": null,
+    "passed": true,
+    "static_cases": 65536
+  },
   "failure": null,
   "format": "redstone-compiler.real-lns-verification.v1",
+  "gate_acyclic_required": true,
   "inputs": [
     "a_0",
     "a_1",
@@ -26,6 +89,48 @@
     "b_6",
     "b_7"
   ],
+  "isolated_adder_pairs": [
+    [
+      [
+        63,
+        60
+      ],
+      [
+        93,
+        162
+      ]
+    ],
+    [
+      [
+        187,
+        59
+      ],
+      [
+        75,
+        191
+      ]
+    ],
+    [
+      [
+        244,
+        255
+      ],
+      [
+        222,
+        175
+      ]
+    ],
+    [
+      [
+        252,
+        248
+      ],
+      [
+        139,
+        127
+      ]
+    ]
+  ],
   "nbt": "test/real_lns/adder8-2791.nbt",
   "nbt_fnv1a64": "11396ad2230f2ce1",
   "nbt_roundtrip": true,
@@ -43,6 +148,17 @@
   ],
   "passed": true,
   "protocol": "adder_nbt verify (8 bit): 289 fresh static cases (33 directed + 256 seeded random) + the same 289 as one continuous walk (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "sampled_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Uniform",
+    "passed": true,
+    "secs": 15.907130667,
+    "seed_hex": "adda8f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
   "source": "test/alu_display/nbt/alu-display-adder8-verified.nbt",
   "spec_facts": {
     "blocks": 2791,
@@ -51,9 +167,20 @@
     "unsupported_signal": 0
   },
   "static_cases": 289,
+  "stress_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Stress",
+    "passed": true,
+    "secs": 17.61547575,
+    "seed_hex": "57e55f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
   "transition_checks": 289,
   "transitions": "Walk",
   "unsupported_blocks": 16,
   "unsupported_blocks_in_source": 16,
-  "verification_ms": 713
+  "verification_ms": 94723
 }

@@ -7,9 +7,11 @@ SAT은 어디에도 쓰지 않는다(CaDiCaL도, Exact 배치기의 SAT 경로�
 **8비트 가산기 정정.** 11절의 2,581블록과 2,643블록 배치에서 연속 구동 중 오답 또는 토치 번아웃이 발생했다.
 두 핀 계약 모두 **2,767블록**을 채택했다. 11.7절에서 반례와 검사 범위를 설명한다.
 
+**12절(2026-12-13).** 그 실패의 원인(리플 캐리의 글리치 열이 토치 번아웃 창 안으로 압축됨), 가산기 후보를 채택마다 다른 시드의 무작위 연속 구동으로 검사하는 절차와 되돌림, 그 아래에서 다시 잰 값: 8비트 가산기 2,767 → **2,593**(두 계약 모두; 정적 전수와 표본 110만 구동 통과, 다만 번아웃까지의 거리가 원본보다 얇다), `adder_nbt --exact-chain` 가산기 289 → **264**, 621 → **589**, 1,285 → **1,245**. 모두 표본 검사를 통과한 측정값이다.
+
 - 코드: `src/transform/place_and_route/local_placer/exact/real_lns.rs` (시험 전용 모듈, `#[cfg(test)]`).
-- 산출물: `target/real-lns/<회로>/<태그>/` (`curve.jsonl`, 개선마다 `step-<블록>.nbt`, `best.nbt`, `best.interface.json`, `best.outputs.json`, `summary*.json`).
-- 고정 파일과 검증 JSON은 `test/real_lns/`에 있다. 핀 계약별 파일은 `pins-fixed/`와 `pins-strict/`에 둔다.
+- 산출물: `target/real-lns/<회로>/<태그>/` (`curve.jsonl`, 개선마다 `step-<블록>.nbt`, 12절부터 블록 수가 같은 채택마다 `side-<채택 번호>-<블록>.nbt`, `best.nbt`, `best.interface.json`, `best.outputs.json`, `summary*.json`).
+- 고정 파일과 검증 JSON은 `test/real_lns/`에 있다. 핀 계약별 파일은 `pins-fixed/`와 `pins-strict/`에 둔다. exact-chain 가산기의 것은 `exact-chain/pins-{fixed,strict}/`에 있다(12절).
 - 블록 역할 조사(트랙 1)는 `docs/real_circuit_census.md`다. 이 문서의 분석 절은 그 요약 수치를 인용한다.
 
 ## 1. 대상 회로와 원래 검증
@@ -523,7 +525,7 @@ RL_CONTRACT=dec-matrix:test/real_lns/dec-matrix-2413.nbt,dec-matrix:test/real_ln
 | `ab-*` | 묶음 강체 | `adder8`:2 다섯 개 | 2,909 | 5분 | `868833b` |
 
 - `d7ea2cc`에는 2-step 내다보기와 창 문제 병렬 풀이가 없다(그 밖의 탐색은 같다). 그래서 `fixed2`의 첫 묶음과 `strict2`의 작은 회로는 내다보기 없이 돈 결과다.
-- 커밋 전에 돌린 예비 실행(`t-shift` 60초 `shift`만, `t2-fixed` 180초, `t3-plateau` 150초, `t4-fixed` 200초, `t4-strict` 150초, `look-test` 240초)은 표에 넣지 않았다. 다만 그중 넷이 본 실행보다 낮은 배치를 남겼고(`adder2` 599, `dec-voxel` 2,191, `dec-whole-exact` 고정 3,834·엄격 3,862), 저장 파일에서 다시 검증해 고정 파일로 삼았다(11.7절에 출처 표시). 본 실행과 예비 실행의 차이는 탐색 경로(옆걸음 예산을 주는 시점)이고 채택 판정은 같다.
+- 커밋 전에 돌린 예비 실행(`t-shift` 60초 `shift`만, `t2-fixed` 180초, `t3-plateau` 150초, `t4-fixed` 200초, `t4-strict` 150초, `look-test` 240초)은 표에 넣지 않았다. 다만 그중 셋이 본 실행보다 낮은 배치를 남겼다(`adder2` 599, `dec-voxel` 2,191 — `fixed2b`의 출발점, `dec-whole-exact` 엄격 3,862). 저장 파일에서 다시 검증해 고정 파일이나 출발점으로 삼았다(11.7절에 출처 표시). `dec-whole-exact` 고정의 예비 실행 값 3,834는 본 실행의 끝값 3,830보다 높아 쓰지 않았다. 본 실행과 예비 실행의 차이는 탐색 경로(옆걸음 예산을 주는 시점)이고 채택 판정은 같다.
 - 곡선(`curve.jsonl`)과 요약은 손대지 않았다.
 - 이 절과 함께 들어간 커밋은 `868833b`에서 `rustfmt`와 주석만 바꿨다. 다시 빌드한 뒤 30초 실행으로 `fa-baseline` 412 → 322, `dec-matrix` 2,627 → 2,467이 그대로 나오는 것만 확인했다.
 - 실행 벽시계 합계는 예비 실행을 포함해 약 2시간 40분이다.
@@ -622,7 +624,7 @@ RL_CONTRACT=dec-matrix:test/real_lns/dec-matrix-2413.nbt,dec-matrix:test/real_ln
 |---|---:|---:|---:|---:|---:|---|
 | `fa-baseline` (고정) | 88/15 | 0 | 2/1 | 0 | 0 | x− 52, x+ 22, y 16 |
 | `fa-baseline` (엄격) | 80/17 | 0 | 0 | 2/1 | 0 | x+ 38, x− 28, y 16 |
-| `adder2` (고정) | 36/9 | 0 | 0 | 2/1 | 0 | x− 34 |
+| `adder2` (고정) | 36/9 | 0 | 0 | 2/1 | 0 | x− 34, y+ 4 |
 | `adder8` (고정) | 36/11 | 107/26 | 50/12 | 10/5 | 0 | y− 141, x− 26, y+ 22, x+ 14 |
 | `adder8` (엄격) | 52/9 | 61/15 | 34/8 | 6/3 | 0 | y− 109, x− 24, x+ 12, y+ 8 |
 | `dec-matrix` (고정) | 160/11 | 0 | 0 | 0 | 0 | x− 138, x+ 20, y− 2 |
@@ -770,10 +772,25 @@ RL_PLATEAU=30 RL_PINS=fixed RL_SECS=720 RL_TAG=fixed2 \
 # 이어서(같은 태그)
 RL_PLATEAU=30 RL_PINS=fixed RL_SECS=1200 RL_TAG=fixed2 RL_RESUME=1 RL_CIRCUITS=adder8:4,dec-whole-exact:2 \
   cargo test --release --lib real_lns_run -- --ignored --nocapture
-# 엄격 계약(원본에서 출발). strict2의 `fa-baseline`, `dec-voxel`, `dec-whole-exact`는 10절의 엄격 최선
-# (`target/real-lns/<키>/pins-strict/best.nbt`, 커밋되지 않음; 10.7절의 엄격 실행이 만든다)에서 출발했다:
-#   RL_CIRCUITS=dec-voxel:2:target/real-lns/dec-voxel/pins-strict/best.nbt,...
-RL_PLATEAU=30 RL_PINS=strict RL_SECS=720 RL_TAG=strict2 RL_CIRCUITS=dec-matrix:1,fa-baseline:1,adder2:1 \
+# `fa-ex13x7` 5분(묶음 강체; 엄격은 RL_PINS=strict RL_TAG=strict2)
+RL_PLATEAU=30 RL_PINS=fixed RL_SECS=300 RL_TAG=fixed2 RL_CIRCUITS=fa-ex13x7:1:test/real_lns/fa-ex13x7-109.nbt \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# fixed2b: 예비 실행 t4-fixed의 2,191(커밋되지 않음, `target/real-lns/dec-voxel/t4-fixed/best.nbt`)에서 20분
+RL_PLATEAU=100 RL_PINS=fixed RL_SECS=1200 RL_TAG=fixed2b \
+  RL_CIRCUITS=dec-voxel:2:target/real-lns/dec-voxel/t4-fixed/best.nbt \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# 엄격 계약 strict2, 큰 회로 30분. `adder8`은 10절 고정 파일(엄격도 참), `dec-voxel`·`dec-whole-exact`는
+# 10절의 엄격 최선(`target/real-lns/<키>/pins-strict/best.nbt`, 커밋되지 않음; 10.7절의 엄격 실행이 만든다)에서 출발
+RL_PLATEAU=30 RL_PINS=strict RL_SECS=1800 RL_TAG=strict2 \
+  RL_CIRCUITS=adder8:4:test/real_lns/pins-fixed/adder8-2909.nbt,dec-voxel:2:target/real-lns/dec-voxel/pins-strict/best.nbt,dec-whole-exact:2:target/real-lns/dec-whole-exact/pins-strict/best.nbt \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# 엄격 계약 strict2, 작은 회로 12분. `dec-matrix`만 원본에서, `fa-baseline`은 10절 엄격 최선 466,
+# `adder2`는 10절 고정 파일 643(엄격도 참), `dec-native`는 350에서 출발
+RL_PLATEAU=30 RL_PINS=strict RL_SECS=720 RL_TAG=strict2 \
+  RL_CIRCUITS=dec-matrix:1,fa-baseline:1:target/real-lns/fa-baseline/pins-strict/best.nbt,adder2:1:test/real_lns/pins-fixed/adder2-643.nbt,dec-native:1:test/real_lns/dec-native-350.nbt \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# 원본에서 출발한 대조 실행(fixed2-orig / strict2-orig; 7분, `dec-matrix`·`fa-ex13x7`는 고정만 10분)
+RL_PLATEAU=30 RL_PINS=strict RL_SECS=420 RL_TAG=strict2-orig RL_CIRCUITS=fa-baseline:1,adder2:1 \
   cargo test --release --lib real_lns_run -- --ignored --nocapture
 # 이동 고르기, 내다보기 끄기, 필터 사례 수
 RL_MOVES=shift RL_LOOKAHEAD=0 RL_FILTER_CASES=289 RL_PINS=fixed RL_SECS=60 RL_TAG=t RL_CIRCUITS=fa-baseline:1 \
@@ -792,3 +809,268 @@ RL_DUMP=dec-matrix:test/real_lns/pins-fixed/dec-matrix-2467.nbt RL_DUMP_DIR=targ
 ```
 
 `real_lns_protocol_smoke`는 이제 `shift`도 본다: 엄격 핀에서 핀과 레버 받침이 제자리인지, 편집의 블록 수 계산이 실제와 맞는지, 전체 배치 `shift` 하나가 전체 절차를 통과하는지, 묶음 강체 핀에서 1항이 유지되는지.
+
+
+## 12. 가산기의 무작위 연속 구동 검사, 되돌림, exact-chain 가산기 (2026-12-13)
+
+11.7.1절의 사고(정적 전수와 원래 289걸음을 통과한 `adder8` 2,581이 무작위 연속 구동에서 실패)를 받아, 가산기 후보의 채택 검사 자체를 강화하고 그 아래에서 다시 쟀다. 채택본 2,767과 반례 네 쌍, 저장 파일의 `RL_WALK_STEPS` 표본 검사는 11.7절(다른 작업자의 정정)에 있다. 이 절은 그 위에 얹은 것이다: 원인 진단, 채택 때마다 시드가 바뀌는 무작위 걸음 검사, 되돌림, 옆걸음 저장, `adder_nbt --exact-chain` 가산기(`docs/carry_tiles.md`)를 LNS 회로로 추가한 결과.
+
+**모두 Rust 시뮬레이터의 측정값이다.** 무작위 걸음은 표본이다. 8비트의 순서 있는 입력 전이 2³²쌍을 전수 검사한 것이 아니고, Lean으로 확인한 것도 없다.
+
+### 12.1 원인: 글리치 열이 번아웃 창 안으로 압축된다
+
+감사가 찾은 실패 쌍은 모두 토치 번아웃을 동반한다(오답은 꺼진 채 남은 토치의 결과다). 시뮬레이터의 번아웃 규칙은 "한 토치가 60주기 안에 8번 바뀌면 꺼진 채 남는다"(`TORCH_BURNOUT_WINDOW_CYCLES = 60`, `TORCH_BURNOUT_TOGGLE_LIMIT = 8`)이고, 구동 사이의 61주기 대기는 이 창을 비운다. 그래서 실패는 **한 번의 입력 변화 안에서** 생긴다. 리플 캐리 가산기는 입력이 한꺼번에 바뀌면 아래 비트의 캐리가 차례로 도착하면서 위 비트의 합·캐리 토치가 여러 번 바뀐다(글리치 열). 바뀌는 횟수는 원본에서도 8번을 넘는다. 원본이 번아웃되지 않는 것은 긴 리피터 줄이 그 열을 60주기보다 길게 늘여 놓았기 때문이다. LNS가 리피터를 가루로 바꾸거나(`fold`, `run`) 경로를 줄이면 같은 열이 60주기 창 안으로 들어온다.
+
+`real_lns_walk_diag`로 전이 (63, 60) → (93, 162) 하나를 추적한 결과(가장 많이 바뀐 토치). 변화 수는 추적 기록에서 토치의 켜짐 상태가 바뀐 횟수를 센 것이고, 시뮬레이터 내부의 번아웃 계수(비공개)와 정확히 같지는 않다(12.6절):
+
+| 배치 | 정착까지(주기) | 가장 많이 바뀐 토치의 변화 수 | 그중 60주기 창 안 최대 | 결과 |
+|---|---:|---:|---:|---|
+| 원본 3,433 | 246 | 9 | 5 | 통과 |
+| `pins-fixed/adder8-2909` | 198 | 9 | 5 | 통과 |
+| 채택본 2,767 | 165 | 5 | 4 | 통과 |
+| `fixed2/step-02765` | 127 | 7 | 5 | 통과(이 전이는; 다른 전이에서 번아웃) |
+| `fixed2` 끝 2,581 | 103 | 8 | 7 + 번아웃 | 토치 두 개 번아웃, 127 출력(정답 255) |
+
+
+정적 사례(새 시뮬레이터, 모든 레버가 꺼진 상태에서 한 번 구동)는 이 현상을 보지 못한다. 꺼진 상태에서 출발하는 전이만 보기 때문이다. 원래의 289걸음은 2³²쌍 중 289쌍이다.
+
+**어떤 전이가 위험한가.** 실패는 "전파 사슬이 긴 입력"으로 들어가거나 거기서 나오는 전이에 몰려 있다. 균등 무작위 쌍에서는 8비트 모두 전파(`a_i ≠ b_i`)일 확률이 2⁻⁸이라 드물다. 그래서 캐리 구조를 겨냥한 표본(`WalkKind::Stress`)을 따로 만들었다: 매 구동의 피연산자를 `(x, x)`(모든 비트 생성/소멸) 5/16, `(x, ¬x)`(모든 비트 전파) 5/16, 전파 사슬을 한 비트에서 끊은 것 2/16, 아래쪽/위쪽 일부만 전파 1/16씩, 균등 2/16 중에서 뽑는다. 같은 배치에서 잰 실패 밀도(각 20,000구동):
+
+| 배치 | 균등 걸음 실패 / 20,000 | Stress 걸음 실패 / 20,000 |
+|---|---:|---:|
+| 원본 3,433 | 0 | 0 |
+| 10절 `pins-fixed/adder8-2909` | 0 | 0 |
+| 핀 자유 `adder8-2791` | 0 | 0 |
+| 채택본 `adder8-2767` | 0 | 0 |
+| 새 `adder8-2593` (12.4절) | 0 | 0 |
+| `walk-fixed` 끝 2,625 (12.4절) | 0 | 0 |
+| `walk-fixed` 체크포인트 131 (2,633, 12.4절) | 0 | 0 |
+| `fixed2/step-02765` (탈락) | 2 (0.010%) | 82 (0.41%) |
+| `fixed2` 끝 2,581 (탈락) | 10 (0.050%) | 190 (0.95%) |
+| `strict2/step-02805` (탈락) | 1 (0.005%) | 16 (0.08%) |
+| `strict2` 끝 2,643 (탈락) | 1 (0.005%) | 82 (0.41%) |
+| exact-chain 8비트 원본 1,285 | 0 | 0 |
+| 새 `adder8x-1245` | 0 | 0 |
+| exact-chain 4비트 원본 621 | 0 | 0 |
+| 새 `adder4x-589` | 0 | 0 |
+| exact-chain 2비트 원본 289 | 0 | 0 |
+| 새 `adder2x-264` | 0 | 0 |
+
+
+Stress 걸음은 균등 걸음보다 실패를 16–82배 자주 만난다(균등 쪽이 1–10건이라 비율은 거칠다). 균등 걸음으로 0.005%–0.05%인 결함이 Stress로는 0.08%–0.95%다. 걸음 20개 × 1,000구동, 시드 1이고 `real_lns_walks`로 재현된다.
+
+**언제 생겼나.** 11절의 두 `adder8` 실행이 남긴 단계 파일(`step-<블록>.nbt`) 전부를 같은 표본(Stress 30,000구동 + 균등 5,000구동, 시드 1)으로 훑었다. 숫자는 Stress 실패 수다.
+
+| 실행 | 단계 파일(블록) | 파일 수 | Stress 실패 / 30,000 | 균등 실패 / 5,000 |
+|---|---|---:|---:|---:|
+| `fixed2` | 2,901–2,767 | 37 | 0 | 0 |
+| `fixed2` | 2,765–2,697 | 26 | 123 | 1 |
+| `fixed2` | 2,695–2,671 | 8 | 256 | 1 |
+| `fixed2` | 2,669–2,638 | 6 | 287 | 2 |
+| `fixed2` | 2,636–2,632 | 3 | 259 | 1 |
+| `fixed2` | 2,631–2,619 | 3 | 141 | 0 |
+| `fixed2` | 2,615–2,607 | 3 | 134 | 0 |
+| `fixed2` | 2,603–2,581 | 7 | 276 | 1 |
+| `strict2` | 2,901–2,813 | 25 | 0 | 0 |
+| `strict2` | 2,805–2,687 | 36 | 22 | 1 |
+| `strict2` | 2,685–2,667 | 4 | 0 | 0 |
+| `strict2` | 2,663–2,643 | 6 | 123 | 1 |
+
+
+결함은 특정 채택에서 생기고(실패 수가 계단처럼 바뀐다), 뒤의 채택에서 없어지기도 한다(`strict2`의 2,685–2,667). 저장 단계 사이에는 저장하지 않은 옆걸음이 끼어 있어 당시에는 어느 이동인지 특정할 수 없었다(12.3절에서 고쳤다). `fixed2`의 2,767(채택본)까지와 `strict2`의 2,813까지는 깨끗하다.
+
+### 12.2 채택 검사: 채택마다 시드가 바뀌는 무작위 걸음
+
+원래 절차(`Circuit::full`: 정적 사례 전부, 원래 전이, 8비트의 반례 네 쌍)는 그대로다. 가산기(이름이 `adder`로 시작하는 회로)에는 그 뒤에 다음이 붙는다(`Circuit::walk_gate`).
+
+1. **기억한 실패 쌍.** 이 실행에서 걸음 검사가 실패한 피연산자 전이(최대 48개)를 새 시뮬레이터에서 하나씩 다시 구동한다. 최근 8개는 필터에서도 본다.
+2. **Stress 걸음** 3,000구동(`RL_ACC_STRESS`), **균등 걸음** 1,000구동(`RL_ACC_UNIFORM`). 걸음 수는 스레드의 두 배(2–16)이고 구동을 고르게 나눈다. 매 구동은 원래 걸음과 같다: 61주기 대기, 구동, 합 비교, 모든 토치의 번아웃 검사.
+3. **시드.** `fxhash("<실행 시드>/<회로>/acc/<채택 번호>")`. 채택 번호는 그 후보가 채택되면 받을 번호다. 그래서 채택된 걸음마다 표본이 다르고, 탐색이 고정된 표본 하나에 맞춰질 수 없다(289걸음에 맞춰졌던 것이 11.7.1절의 사고다). 걸음 `k`는 `StdRng(seed + k)`에서 구동마다 두 수(Stress는 세 수)를 뽑으므로 스레드 배치와 무관하게 재현된다. 채택 줄(`curve.jsonl`)의 `walk`에 시드와 걸음·구동 수가 남는다.
+4. **깊은 검사와 되돌림.** 표본은 표본이라 결함이 한 번 빠져나갈 수 있다. 그래서 현직 배치는 180초마다(`RL_DEEP_SECS`), 그리고 실행 끝에 더 큰 표본(Stress 20,000 + 균등 10,000구동, `RL_DEEP_STRESS`/`RL_DEEP_UNIFORM`)을 통과해야 하고, 통과한 현직이 **체크포인트**가 된다. 깊은 검사가 실패하거나, 후보가 걸음 검사에서 실패한 바로 그 전이를 **현직도** 실패하면(결함이 이미 채택돼 있었다는 뜻) 마지막 체크포인트로 되돌린다(`rollback` 줄: 버린 채택 번호 구간, 이유). 실패 쌍은 기억에 남아 이후 모든 후보에 적용된다. 출발 배치도 깊은 검사를 통과해야 실행이 시작된다. 실행이 끝나고 보고하는 최선은 항상 깊은 검사를 통과한 체크포인트다.
+
+**비용과 검출 확률.** 구동 하나는 `adder8`(2,767블록)에서 CPU 약 1.75 ms다(10스레드에서 20,000구동 3.5초; exact-chain 8비트는 0.8 ms). 채택 검사 4,000구동은 CPU 7초, 4스레드 실행에서 벽시계 1.65초(원래 절차 포함 검증 전체 2.74초)이고, 깊은 검사는 12.1초다. 균등 걸음 기준 0.1%인 결함은 위 표의 비율대로면 Stress 기준 1.6% 이상이므로 채택 검사 한 번이 놓칠 확률은 e^(−3000×0.016) 수준이다. 위 표에서 가장 옅은 결함(균등 0.005%, Stress 0.08%)은 한 번에 1 − e^(−2.4−0.05) ≈ 91%, 두 번의 채택 안에 99%, 깊은 검사 한 번에 1 − e^(−16) 로 잡힌다. 이 수치는 "결함의 Stress 밀도가 위에서 본 것과 비슷하다"는 가정 아래의 것이고, Stress 표본이 드물게 만나는 다른 종류의 전이에 대해서는 보장이 없다.
+
+### 12.3 함께 고친 것
+
+- **옆걸음 저장.** 채택된 모든 상태를 저장한다. 블록이 준 걸음은 `step-<블록>.nbt`, 블록 수가 같은 걸음(옆걸음, 부피만 준 걸음)은 `side-<채택 번호>-<블록>.nbt`. 채택 줄에 `seq`(채택 번호)와 `file`이 남는다. 새 실행은 같은 태그의 옛 단계 파일을 지우고 시작한다. `real_lns_walks`(`RL_WALKS=회로:파일,...`)가 저장 파일들의 걸음 실패 수를 세므로, 나중에 결함이 드러나면 어느 이동에서 생겼는지 이분할 수 있다.
+- **S1.** `verify_saved`의 `passed`는 이제 파일이 놓인 디렉터리의 계약도 요구한다(`pins-fixed/` 아래는 묶음 강체 조항 전부, `pins-strict/` 아래는 엄격까지; `contract_required`, `contract_required_ok`). 원본이 `GateAcyclic`이면 저장 배치도 그래야 한다(`gate_acyclic_required`).
+- **S3.** 저장 배치에서 출발하거나 이어서 할 때, 원본이 `GateAcyclic`이면 출발 배치도 그런지, 받침 없는 블록이 원본보다 많지 않은지 검사하고 아니면 거부한다. 새 실행은 `best.*`를 출발 배치로 덮어쓰므로, 채택이 없던 실행 뒤의 `RL_RESUME`이 같은 태그의 옛 `best.nbt`를 집지 않는다.
+- **S2와 잔글씨.** 11.8절의 재현 명령(엄격 실행의 출발점, `fixed2b`, `fa-ex13x7`, 큰 회로의 엄격 실행), 11.2절의 예비 실행 문장, 11.4절 `adder2` 방향(y+ 4)을 고쳤다.
+- 저장 파일 관문: `RL_WALK_STEPS`가 모든 가산기에 적용되고(전에는 `adder8`만), `RL_STRESS_STEPS=N`이 Stress 걸음 20개(시드 `0x57e55f00deca2026` + 걸음 번호)를 더한다. 균등 걸음의 시드와 뽑는 순서는 11.7.2절과 같다.
+
+### 12.4 다시 잰 결과 (a): 기존 8비트 가산기, 2,767에서
+
+2026-12-13, 같은 머신, 전체 10스레드 이하. `RL_PLATEAU=30`, `RL_FILTER_CASES=64`, 시드 1, 걸음 검사는 12.2절의 기본값. 출발은 채택본 `adder8-2767`(두 계약 디렉터리의 같은 바이트), 계약별 35분, 4스레드. 빌드는 이 절의 커밋 직전 작업 트리이고, 그 뒤의 변경은 `real_lns_margin`(측정 전용), 걸음을 뽑는 코드의 정리(뽑는 순서는 같다), 주석과 서식뿐이다. 곡선과 요약은 손대지 않았다.
+
+| 회로 (태그) | 계약 | 출발 | 1분 | 10분 | 30분 | 끝 | 끝(분) | 마지막 개선(분) | 채택(옆걸음) | 되돌림(버린 걸음) | 깊은 검사 | 걸음 검사 탈락 |
+|---|---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| `adder8` (`walk-fixed`) | 묶음 강체 | 2767 | 2763 | 2633 | 2625 | **2625** | 35 | 14.9 | 190 (156) | 1 (7) | 6 (75초) | 3 |
+| `adder8` (`walk-strict`) | 엄격 | 2767 | 2751 | 2661 | 2597 | **2593** | 35 | 31.4 | 318 (270) | 0 (0) | 10 (127초) | 4 |
+
+상자는 모두 25×180×10 그대로다. "되돌림"과 "버린 걸음"을 뺀 유효 곡선의 값이다(되돌린 구간의 채택은 세지 않았다).
+
+| 회로 (태그) | `shift` | `slice` | `remove` | `cascade` | `run` | `reroute` | `steiner` | `window` | `window_sub` | 옆걸음(`shift`/`fold`) | 채택 걸음의 걸음 검사 / 검증 전체 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `adder8` (`walk-fixed`) | 77 | 10 | 1 | 4 | 0 | 16 | 34 | 0 | 0 | 124/32 | 315초 / 524초 |
+| `adder8` (`walk-strict`) | 80 | 30 | 0 | 2 | 6 | 12 | 44 | 0 | 0 | 231/39 | 548초 / 901초 |
+
+- **두 실행 모두 입출력이 제자리다**(채택 197/197, 318/318이 엄격 계약을 만족). 그래서 엄격 실행의 **2,593**이 두 계약 모두의 새 최선이고, 묶음 강체 실행의 2,625는 같은 문제의 다른 경로다(25.6분에 모든 이동이 말랐다). 2,593은 채택본 2,767보다 174블록(6.3%), 원본 3,433보다 24.5% 작다. 11절의 2,581(탈락)보다는 12블록 크다.
+- 이득의 분포는 11.4절과 같다: `shift`가 절반, 나머지는 `steiner`·`slice`·`reroute`.
+- **걸음 검사가 실제로 한 일.** 원래 절차와 반례 네 쌍을 통과한 후보가 걸음 검사에서 3회(`walk-fixed`), 4회(`walk-strict`) 탈락했다. 강화 전이라면 채택됐을 후보들이다.
+- **되돌림 1회의 해부.** `walk-fixed`는 623.6초에 후보가 전이 (52, 59) → (143, 116)에서 탈락했고, 현직도 같은 전이를 실패해 채택 번호 131의 체크포인트(596.7초의 깊은 검사 통과)로 되돌렸다(132–138의 옆걸음 `shift` 7개를 버림). 저장된 옆걸음 파일로 이분해 보니 **체크포인트 131 자체도 이 전이를 실패한다**(`side-00131-02633.nbt`; `real_lns_walk_diag`에서 105주기 만에 토치 (8, 138, 3)과 (20, 161, 3)이 번아웃). 즉 30,000구동의 깊은 검사도 이 결함을 놓쳤다. 되돌린 뒤에는 이 전이가 기억된 실패 쌍으로 모든 후보에 적용되므로, 이후 채택된 후보(655.5초의 `fold`부터)는 모두 이 전이를 통과한 것, 곧 결함을 고친 것이다. 끝 배치 2,625는 마지막 깊은 검사를 통과했다. 표본 검사가 놓친 결함을 다른 표본이 잡아 탐색이 스스로 고친 예이지만, **깊은 검사 한 번이 드문 결함을 놓칠 수 있다**는 증거이기도 하다(12.6절).
+- 비용: 4스레드에서 채택 한 번의 걸음 검사는 중앙값 1.65초(원래 절차를 포함한 검증 전체 2.74초), 깊은 검사는 12.1초였다. 35분 중 걸음 검사에 쓴 시간은 채택된 걸음만 세어 `walk-fixed` 315초 + 깊은 검사 75초(19%), `walk-strict` 548초 + 127초(32%)다.
+
+### 12.5 다시 잰 결과 (b): exact-chain 가산기
+
+`adder_nbt --exact-chain`의 가산기(`test/alu_display/nbt/alu-display-adder{2,4,8}-exact-chain.nbt`, `docs/carry_tiles.md`)를 회로 `adder2x`, `adder4x`, `adder8x`로 추가했다. 절차는 `adder_nbt`와 같다(2비트: 정적 16 + 순서쌍 256 전부, 4비트: 정적 256 전부 + 같은 256걸음, 8비트: 289 사례 + 289걸음 + 반례 네 쌍, 구동 사이 61주기). 61주기 대기는 번아웃 창(60주기)을 비우는 용도이고, 구동은 사건 대기열이 빌 때까지 돌므로(상한 4,096주기) 8비트의 정적 지연 92틱과 무관하게 매 구동이 정착한 뒤 판정한다. 레버는 고정 파일의 `outputs.json`에서 읽는다. 원본은 모든 레버가 돌 위에 있고(받침 없는 블록 0), `GateAcyclic`이며, 출발 때 원래 절차와 깊은 검사(30,000구동)를 통과했다. `real_lns_walks`의 40,000구동(12.1절의 표)에서도 실패가 없다. 원본의 관문 검증 JSON은 만들지 않았다(`test/alu_display/`는 이 작업의 경로가 아니다).
+
+| 회로 (태그) | 계약 | 스레드 | 출발 | 1분 | 10분 | 30분 | 끝 | 끝(분) | 마지막 개선(분) | 채택(옆걸음) | 되돌림 | 걸음 검사 탈락 |
+|---|---|---:|---|---|---|---|---|---:|---:|---:|---:|---:|
+| `adder2x` (`walk-free`) | 자유 | 1 | 289 | 264 | 264 | 264 | **264** | 30 | 0.4 | 15 (2) | 0 | 0 |
+| `adder2x` (`walk-fixed`) | 묶음 강체 | 1 | 289 | 265 | 265 | 265 | 265 | 35 | 0.4 | 15 (3) | 0 | 0 |
+| `adder2x` (`walk-strict`) | 엄격 | 1 | 289 | 264 | 264 | 264 | **264** | 35 | 0.4 | 14 (2) | 0 | 0 |
+| `adder4x` (`walk-free`) | 자유 | 2 | 621 | 593 | 592 | | 592 | 10 | 1.8 | 23 (5) | 0 | 0 |
+| `adder4x` (`walk-fixed`) | 묶음 강체 | 2 | 621 | 589 | 589 | | **589** | 10 | 0.8 | 26 (3) | 0 | 0 |
+| `adder4x` (`walk-strict`) | 엄격 | 2 | 621 | 593 | 592 | | 592 | 10 | 1.0 | 23 (5) | 0 | 0 |
+| `adder8x` (`walk-free`) | 자유 | 3 | 1285 | 1275 | 1269 | 1269 | 1269 | 30 | 1.7 | 19 (5) | 0 | 0 |
+| `adder8x` (`walk-fixed`) | 묶음 강체 | 3 | 1285 | 1272 | 1248 | 1248 | 1248 | 30 | 2.4 | 40 (9) | 0 | 0 |
+| `adder8x` (`walk-strict`) | 엄격 | 3 | 1285 | 1272 | 1248 | 1248 | 1248 | 30 | 2.6 | 38 (9) | 0 | 0 |
+| `adder8x` (`walk-strict-p100`) | 엄격, 시드 2, `RL_PLATEAU=100` | 3 | 1285 | 1265 | 1245 | | **1245** | 10 | 3.0 | 38 (9) | 0 | 0 |
+
+상자는 모두 그대로다(2비트 5×16×10, 4비트 9×16×10, 8비트 17×16×10; 좌표축 순서는 이 문서의 다른 표와 같다).
+
+| 회로 (태그) | `shift` | `slice` | `remove` | `cascade` | `run` | `reroute` | `steiner` | `window` | `window_sub` | 옆걸음(`shift`/`fold`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `adder2x` (`walk-free`) | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 16 | 5 | 0/2 |
+| `adder2x` (`walk-fixed`) | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 16 | 5 | 1/2 |
+| `adder2x` (`walk-strict`) | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 17 | 5 | 0/2 |
+| `adder4x` (`walk-free`) | 1 | 0 | 6 | 2 | 0 | 0 | 0 | 10 | 10 | 0/5 |
+| `adder4x` (`walk-fixed`) | 0 | 0 | 11 | 12 | 2 | 0 | 0 | 4 | 3 | 0/3 |
+| `adder4x` (`walk-strict`) | 1 | 0 | 7 | 2 | 0 | 0 | 0 | 9 | 10 | 0/5 |
+| `adder8x` (`walk-free`) | 0 | 0 | 8 | 2 | 0 | 0 | 0 | 0 | 6 | 0/5 |
+| `adder8x` (`walk-fixed`) | 1 | 0 | 22 | 6 | 0 | 0 | 0 | 0 | 8 | 2/7 |
+| `adder8x` (`walk-strict`) | 1 | 0 | 19 | 8 | 0 | 0 | 0 | 0 | 9 | 1/8 |
+| `adder8x` (`walk-strict-p100`) | 1 | 0 | 14 | 18 | 0 | 0 | 0 | 0 | 7 | 1/8 |
+
+- **SAT-free LNS가 exact-chain 가산기도 줄인다. 다만 조금이다:** 2비트 289 → **264** (−8.7%), 4비트 621 → **589** (−5.2%), 8비트 1,285 → **1,245** (−3.1%). 모든 실행에서 핀이 움직이지 않았다(자유 실행도 입출력 이동 0, 모든 채택이 엄격 계약을 만족). 그래서 회로마다 가장 작은 배치 하나가 세 계약 모두의 최선이다.
+- **빨리 멈춘다.** 마지막 개선이 2비트 0.4분, 4비트 0.8–1.8분, 8비트 1.7–3.0분이고 그 뒤로는 전수 창 훑기(`window`)만 남는다(8비트 30분 실행마다 창 32만 개를 보고 0개). `shift`와 `slice`는 거의 아무것도 못 한다(8비트에서 `shift` 1블록, `slice` 0): 타일이 이미 촘촘하고 타일 경계에 접을 틈이 없다.
+- **무엇이 줄었나.** 8비트 최선의 블록 종류는 돌 611 → 591, 리피터 200 → 183, 토치 319 → 314, 가루 139 → 141이다. 이득은 `remove`/`cascade`(한 블록과 그 받침·딸린 블록)와 `window_sub`에서 나오고, 그 앞에 `fold`(리피터 줄 → 가루, 블록 수 같음) 옆걸음이 온다. 타일은 고정 자리 **삭제** 모형에서 SAT 최적이라고 보고됐는데(`docs/carry_tiles.md`), LNS의 이득은 그 모형 밖의 편집(리피터를 가루로 **바꾸기**, 타일을 이어 붙인 뒤의 전체 회로에서만 쓸모없어지는 블록)에서 온 것으로 보인다. 타일별 삭제 최적성과 모순되지 않는다.
+- 자유 실행이 고정/엄격 실행보다 나쁜 것(8비트 1,269 대 1,248)은 계약 때문이 아니라 경로 차이다(같은 문제를 더 넓은 이동 집합으로 푼 것인데 먼저 마른 곳이 달랐다). 시드와 옆걸음 예산을 바꾼 `walk-strict-p100`이 1,245로 3블록 더 갔다. 표의 값은 지역 최적점들이고, 시드에 따른 흩어짐이 이득(40블록)의 10% 안팎이다.
+- 걸음 검사 탈락과 되돌림은 한 번도 없었다. 리피터를 17개 뺐는데도 번아웃까지의 거리 지표는 거의 그대로다(12.6절의 표).
+
+### 12.6 관문 결과, 번아웃까지의 거리, 한계
+
+**관문.** 모든 가산기 고정 파일(기존 것 포함)을 저장 파일에서 `RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 RL_STRESS_STEPS=5000`으로 다시 검증했다: 원래 절차, 정적 입력 전수, 균등 걸음 20 × 5,000 = 100,000구동, Stress 걸음 20 × 5,000 = 100,000구동, 디렉터리의 계약, `GateAcyclic`, 받침 없는 블록 증가 0. 시드와 구동 수는 각 `.verification.json`의 `sampled_walks`, `stress_walks`에 있다.
+
+| 고정 파일 | 블록 | 정적 전수 | 균등 걸음 | Stress 걸음 | 디렉터리 계약 | `GateAcyclic` | `passed` | NBT FNV-1a 64 |
+|---|---:|---:|---:|---:|---|---|---|---|
+| `adder2-583` | 583 | 16 통과 | 100,000 통과 | 100,000 통과 | (없음) | 참 | 참 | `64af4f30505dfbb2` |
+| `pins-fixed/adder2-643` | 643 | 16 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `6d6d9a8b76dd8e5d` |
+| `pins-fixed/adder2-599` | 599 | 16 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `6aea444dac32db57` |
+| `pins-strict/adder2-599` | 599 | 16 통과 | 100,000 통과 | 100,000 통과 | 엄격: 참 | 참 | 참 | `6aea444dac32db57` |
+| `adder8-2791` | 2,791 | 65,536 통과 | 100,000 통과 | 100,000 통과 | (없음) | 참 | 참 | `11396ad2230f2ce1` |
+| `pins-fixed/adder8-2909` | 2,909 | 65,536 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `d2332b446500326d` |
+| `pins-fixed/adder8-2767` | 2,767 | 65,536 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `f9b5fbeefed444c5` |
+| `pins-strict/adder8-2767` | 2,767 | 65,536 통과 | 100,000 통과 | 100,000 통과 | 엄격: 참 | 참 | 참 | `f9b5fbeefed444c5` |
+| `pins-fixed/adder8-2593` | 2,593 | 65,536 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `e64d1d5e3588f8cd` |
+| `pins-strict/adder8-2593` | 2,593 | 65,536 통과 | 100,000 통과 | 1,000,000 통과 | 엄격: 참 | 참 | 참 | `e64d1d5e3588f8cd` |
+| `exact-chain/pins-fixed/adder2x-264` | 264 | 16 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `af8314cbb8562e1b` |
+| `exact-chain/pins-strict/adder2x-264` | 264 | 16 통과 | 100,000 통과 | 100,000 통과 | 엄격: 참 | 참 | 참 | `af8314cbb8562e1b` |
+| `exact-chain/pins-fixed/adder4x-589` | 589 | 256 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `a607ab8287ec36cd` |
+| `exact-chain/pins-strict/adder4x-589` | 589 | 256 통과 | 100,000 통과 | 100,000 통과 | 엄격: 참 | 참 | 참 | `a607ab8287ec36cd` |
+| `exact-chain/pins-fixed/adder8x-1245` | 1,245 | 65,536 통과 | 100,000 통과 | 100,000 통과 | 묶음 강체: 참 | 참 | 참 | `95a1b95e97d06111` |
+| `exact-chain/pins-strict/adder8x-1245` | 1,245 | 65,536 통과 | 100,000 통과 | 1,000,000 통과 | 엄격: 참 | 참 | 참 | `95a1b95e97d06111` |
+
+
+`adder8-2593`의 관문은 10스레드에서 90초(정적 65,536개가 대부분), `adder8x-1245`는 60초다. `pins-strict/`의 `adder8-2593`과 `exact-chain/pins-strict/`의 `adder8x-1245`는 Stress 걸음을 20 × 50,000 = **1,000,000구동**으로 늘려 한 번 더 돌렸고(둘이 합쳐 362초) 실패가 없었다. 표의 그 두 줄이 그 결과다(같은 바이트인 `pins-fixed/` 쪽은 100,000구동).
+
+**새 고정 파일.**
+
+- `test/real_lns/pins-fixed/adder8-2593.*`, `test/real_lns/pins-strict/adder8-2593.*`(같은 바이트, `walk-strict`의 끝 배치). 채택본 `adder8-2767.*`은 그대로 두었다. 2,593은 같은 계약에서 더 작고 더 큰 표본(걸음마다 다른 4,000구동 × 318걸음, 깊은 검사 10회, 관문 200,000구동)을 통과했다. `tools/wire_bound/`의 파이프라인과 생성된 Lean 파일은 다른 작업자의 것이라 건드리지 않았다(12.8절).
+- `test/real_lns/exact-chain/pins-fixed/`와 `pins-strict/`의 `adder2x-264.*`, `adder4x-589.*`, `adder8x-1245.*`(디렉터리마다 같은 바이트; 출처는 `walk-strict`, `walk-fixed`, `walk-strict-p100`). `tools/wire_bound/run.py`가 `test/real_lns/`의 세 디렉터리를 훑으며 모르는 회로 이름에서 멈추기 때문에 하위 디렉터리 `exact-chain/`에 두었다.
+
+**번아웃까지의 거리(지표).** 통과/실패만으로는 "얼마나 가까운가"를 알 수 없어서, 같은 걸음의 매 구동에서 "한 토치의 켜짐 상태가 60주기 창 안에 바뀐 최대 횟수"를 시뮬레이터 추적 기록으로 셌다(`real_lns_margin`; 번아웃 규칙은 8). 걸음 20개 × Stress 2,000구동 = 40,000구동(시드 1)의 분포이고, 열은 통과한 구동의 그 최대 횟수다. 추적 때문에 구동당 비용은 2.6배다.
+
+| 배치 | ≤ 4 | 5 | 6 | 7 | ≥ 8 (통과한 구동) | 실패한 구동 | 6 이상의 비율 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 원본 3,433 | 38,475 | 1,525 | 0 | 0 | 0 | 0 | 0.00% |
+| 10절 `pins-fixed/adder8-2909` | 37,812 | 2,045 | 143 | 0 | 0 | 0 | 0.36% |
+| 핀 자유 `adder8-2791` | 35,301 | 2,676 | 2,016 | 7 | 0 | 0 | 5.06% |
+| 채택본 `adder8-2767` | 37,193 | 2,163 | 641 | 3 | 0 | 0 | 1.61% |
+| 새 `adder8-2593` (12.4절) | 34,302 | 3,724 | 1,287 | 665 | 22 | 0 | 4.93% |
+| `walk-fixed` 끝 2,625 (12.4절) | 35,062 | 2,867 | 1,644 | 427 | 0 | 0 | 5.18% |
+| `walk-fixed` 체크포인트 131 (2,633, 12.4절) | 36,174 | 2,358 | 1,441 | 27 | 0 | 0 | 3.67% |
+| `fixed2/step-02765` (탈락) | 35,922 | 2,669 | 1,237 | 0 | 0 | 172 | 3.52% |
+| `fixed2` 끝 2,581 (탈락) | 34,250 | 3,838 | 1,174 | 371 | 0 | 367 | 4.78% |
+| `strict2/step-02805` (탈락) | 36,774 | 2,656 | 532 | 10 | 0 | 28 | 1.43% |
+| `strict2` 끝 2,643 (탈락) | 36,026 | 3,234 | 514 | 54 | 0 | 172 | 1.85% |
+| exact-chain 8비트 원본 1,285 | 39,617 | 294 | 72 | 17 | 0 | 0 | 0.22% |
+| 새 `adder8x-1245` | 39,277 | 618 | 89 | 16 | 0 | 0 | 0.26% |
+| exact-chain 4비트 원본 621 | 39,810 | 164 | 16 | 10 | 0 | 0 | 0.07% |
+| 새 `adder4x-589` | 39,913 | 63 | 24 | 0 | 0 | 0 | 0.06% |
+| exact-chain 2비트 원본 289 | 40,000 | 0 | 0 | 0 | 0 | 0 | 0.00% |
+| 새 `adder2x-264` | 40,000 | 0 | 0 | 0 | 0 | 0 | 0.00% |
+
+
+- 이 지표는 **시뮬레이터의 번아웃 계수가 아니다.** 토치별 기록(`torch_toggle_cycles`)이 비공개라 추적 기록의 상태 변화를 셌는데, `adder8-2593`에서는 통과한 구동 22개가 8회 이상으로 보인다. 추적이 번아웃 규칙이 세지 않는 변화도 본다는 뜻이다. 그래서 채택 조건으로 쓰지 않았고 숫자도 지표로만 읽어야 한다.
+- 지표는 결함 여부를 가르지도 못한다. 탈락한 `strict2/step-02805`는 6 이상이 1.4%인데 통과한 `adder8-2791`은 5.1%다.
+- 그래도 방향은 분명하다. 글리치는 켜짐→꺼짐→켜짐 한 쌍(변화 2회)으로 오므로 6–7회인 구동은 글리치 하나만 더 있으면 8에 닿는다. **원본 3,433은 40,000구동에서 6회 이상이 한 번도 없고, 10절의 2,909는 0.36%, LNS가 더 줄인 배치(2,791, 2,767, 2,625, 2,593)는 1.6–5.2%다.** 새 2,593은 채택본 2,767보다 세 배 자주 한계 근처에 간다. 표본 검사는 통과했지만 여유는 얇다.
+- exact-chain 가산기는 다르다. 8비트 원본 0.22% → 결과 0.26%, 4비트 0.07% → 0.06%, 2비트는 4회를 넘지 않는다. 이 배치들은 LNS 뒤에도 원래의 거리를 유지한다.
+
+**한계.**
+
+- 걸음 검사는 표본이다. Stress 100,000구동에서 실패 0은 "Stress 분포에서의 실패 밀도가 95% 신뢰로 3×10⁻⁵ 미만", 1,000,000구동에서 실패 0은 3×10⁻⁶ 미만이라는 뜻이지 실패하는 전이가 없다는 뜻이 아니다. 12.4절의 체크포인트 131처럼 30,000구동이 놓치는 결함이 실제로 있었다(그 배치는 `real_lns_walks`의 Stress 20,000구동도 실패 0이다). 그래서 `adder8-2593`을 "전이에 견고하다"고 부르지 않는다. "정적 전수와 표본 110만 구동을 통과했다"가 정확한 말이다.
+- Stress 분포는 지금까지 본 실패(전파 사슬)에 맞춘 것이다. 다른 구조의 실패가 있다면 균등 걸음만이 그것을 본다.
+- 판정은 이 저장소의 Rust 시뮬레이터(번아웃 규칙 포함)에 대한 것이다. Lean S0 정적 검사는 구동 이력을 다루지 않는다(11.7.1절).
+- 더 나은 길은 번아웃까지의 거리를 채택 조건으로 쓰는 것이다(예: 표본에서 한 토치가 창 안에 6번 넘게 바뀌는 후보를 거부). 그러려면 시뮬레이터가 토치별 창 안 토글 수를 공개해야 한다(`world/simulator.rs`의 `torch_toggle_cycles`는 비공개이고 이 작업의 범위 밖이다; 지금의 `real_lns_margin`은 추적 문자열을 읽어 느리고 정확하지 않다). 이번에는 측정만 했다.
+- 디코더, 전가산기, 2비트 가산기의 원래 절차는 순서쌍 전부(또는 새 시뮬레이터 쌍 전부)를 보므로 이 문제가 없다. 4비트 exact-chain은 256걸음뿐이라 8비트와 같은 표본 검사에 의존한다.
+
+### 12.7 재현
+
+```sh
+# 4a: 채택본 2,767에서 출발, 계약별 35분 (adder2x는 같은 프로세스에서 1스레드)
+RL_PLATEAU=30 RL_PINS=fixed RL_SECS=2100 RL_TAG=walk-fixed \
+  RL_CIRCUITS=adder8:4:test/real_lns/pins-fixed/adder8-2767.nbt,adder2x:1 \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+RL_PLATEAU=30 RL_PINS=strict RL_SECS=2100 RL_TAG=walk-strict \
+  RL_CIRCUITS=adder8:4:test/real_lns/pins-strict/adder8-2767.nbt,adder2x:1 \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# 4b: exact-chain 8비트 30분(자유는 RL_PINS 없이 RL_TAG=walk-free RL_CIRCUITS=adder8x:3,adder2x:1,
+#     엄격은 RL_PINS=strict RL_TAG=walk-strict), 4비트는 같은 세 계약으로 10분(RL_SECS=600 RL_CIRCUITS=adder4x:2)
+RL_PLATEAU=30 RL_PINS=fixed RL_SECS=1800 RL_TAG=walk-fixed RL_CIRCUITS=adder8x:3 \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+RL_PLATEAU=30 RL_PINS=strict RL_SECS=600 RL_TAG=walk-strict RL_CIRCUITS=adder4x:2 \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# 4b: exact-chain 8비트, 시드 2와 옆걸음 예산 100, 10분 (1,245)
+RL_PLATEAU=100 RL_SEED=2 RL_PINS=strict RL_SECS=600 RL_TAG=walk-strict-p100 RL_CIRCUITS=adder8x:3 \
+  cargo test --release --lib real_lns_run -- --ignored --nocapture
+# 걸음 검사의 크기 바꾸기(기본: 채택 Stress 3000 + 균등 1000, 깊은 검사 20000 + 10000, 180초마다)
+RL_ACC_STRESS=3000 RL_ACC_UNIFORM=1000 RL_DEEP_STRESS=20000 RL_DEEP_UNIFORM=10000 RL_DEEP_SECS=180 ...
+# 관문: 정적 전수 + 균등 20×5,000 + Stress 20×5,000
+RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 RL_STRESS_STEPS=5000 \
+  RL_VERIFY=adder8:test/real_lns/pins-fixed/adder8-2593.nbt,adder8:test/real_lns/pins-strict/adder8-2593.nbt,adder8x:test/real_lns/exact-chain/pins-fixed/adder8x-1245.nbt,adder8x:test/real_lns/exact-chain/pins-strict/adder8x-1245.nbt \
+  cargo test --release --lib real_lns_verify -- --ignored --nocapture
+# 저장 파일들의 걸음 실패 수(이분): 걸음 20개 × (균등 250 + Stress 1500)
+RL_WALK_STEPS=250 RL_STRESS_STEPS=1500 \
+  RL_WALKS=adder8:target/real-lns/adder8/fixed2/step-02767.nbt,adder8:target/real-lns/adder8/fixed2/step-02765.nbt \
+  cargo test --release --lib real_lns_walks -- --ignored --nocapture
+# 번아웃까지의 거리 지표: 걸음 20개 × (균등 500 + Stress 2000), target/real-lns/margins.jsonl
+RL_WALK_STEPS=500 RL_STRESS_STEPS=2000 \
+  RL_MARGIN=adder8:test/real_lns/pins-fixed/adder8-2767.nbt,adder8:test/real_lns/pins-fixed/adder8-2593.nbt \
+  cargo test --release --lib real_lns_margin -- --ignored --nocapture
+# 한 전이의 토치 글리치 열
+RL_PAIR=63,60,93,162 RL_DIAG=adder8:test/real_lns/pins-fixed/adder8-2767.nbt,adder8:target/real-lns/adder8/fixed2/step-02765.nbt \
+  cargo test --release --lib real_lns_walk_diag -- --ignored --nocapture
+# 걸음 검사 자체의 빠른 확인(exact-chain 2/4비트: 원본 통과, 토치 하나 뺀 배치 탈락, 스레드 배치와 무관)
+cargo test --release --lib real_lns_walks_smoke
+```
+
+같은 시드와 스레드 수로 다시 돌려도 벽시계 시간에 따라 깊은 검사의 시점과 창 훑기의 진행이 달라지므로 곡선이 똑같이 재현되지는 않는다. 저장 파일의 검사(`real_lns_verify`, `real_lns_walks`, `real_lns_margin`, `real_lns_walk_diag`)는 결정적이다.
+
+### 12.8 다른 작업자의 구간 파이프라인에 미치는 영향
+
+`tools/wire_bound/`와 생성된 Lean 파일, `docs/real_circuit_intervals.json`은 이 절의 작업 범위가 아니어서 고치지 않았다. 확인만 했다.
+
+- `python3 tools/wire_bound/intervals.py --check`는 새 고정 파일이 있는 상태에서 **`DRIFT: formal/RedstoneFormal/SpecWireInst.lean, formal/RedstoneFormal/SpecAtCheck.lean, formal/RedstoneFormal/Audit.lean`으로 끝난다(종료 코드 1).** 그 도구가 `test/real_lns/pins-{fixed,strict}/`의 모든 `.nbt`를 훑어 대상 목록을 만들기 때문에, `adder8-2593`이 들어오면 생성 파일이 다시 만들어져야 한다.
+- `adder8-2593.*` 여덟 파일을 잠시 빼고 같은 명령을 돌리면 종료 코드 0이다(35행). 즉 드리프트의 원인은 `adder8-2593` 하나이고, `exact-chain/` 아래의 파일과 이 절에서 다시 쓴 기존 가산기의 `.verification.json`(`sampled_walks`의 형식 변경, `stress_walks` 추가)은 영향을 주지 않는다.
+- 해소하려면 그 파이프라인의 소유자가 `intervals.py`를 `--check` 없이 다시 돌려 생성 파일을 갱신하거나(2,593이 엄격 계약의 가장 작은 `adder8` 배치가 된다), `adder8-2593.*`을 훑지 않는 곳으로 옮기면 된다. 2,593은 레버 16개가 가루 위에 있는 기존 8비트 배치의 성질을 그대로 갖고 있다(`unmounted_levers` 16).

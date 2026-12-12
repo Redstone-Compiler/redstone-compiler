@@ -1,0 +1,158 @@
+{
+  "blocks": 1245,
+  "box": [
+    17,
+    16,
+    10
+  ],
+  "circuit": "adder8x",
+  "contract": {
+    "faces": true,
+    "groups": true,
+    "input_shift": [
+      0,
+      0,
+      0
+    ],
+    "levers_now": [
+      16,
+      16
+    ],
+    "levers_start": [
+      16,
+      16
+    ],
+    "output_shift": [
+      0,
+      0,
+      0
+    ],
+    "phi_levers": true,
+    "strict": true,
+    "violations": []
+  },
+  "contract_fixed": true,
+  "contract_required": "pins-strict",
+  "contract_required_ok": true,
+  "contract_start": "test/alu_display/nbt/alu-display-adder8-exact-chain.nbt",
+  "exhaustive_static": {
+    "first_failure": null,
+    "passed": true,
+    "static_cases": 65536
+  },
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "gate_acyclic_required": true,
+  "inputs": [
+    "a_0",
+    "b_0",
+    "a_1",
+    "b_1",
+    "a_2",
+    "b_2",
+    "a_3",
+    "b_3",
+    "a_4",
+    "b_4",
+    "a_5",
+    "b_5",
+    "a_6",
+    "b_6",
+    "a_7",
+    "b_7"
+  ],
+  "isolated_adder_pairs": [
+    [
+      [
+        63,
+        60
+      ],
+      [
+        93,
+        162
+      ]
+    ],
+    [
+      [
+        187,
+        59
+      ],
+      [
+        75,
+        191
+      ]
+    ],
+    [
+      [
+        244,
+        255
+      ],
+      [
+        222,
+        175
+      ]
+    ],
+    [
+      [
+        252,
+        248
+      ],
+      [
+        139,
+        127
+      ]
+    ]
+  ],
+  "nbt": "test/real_lns/exact-chain/pins-strict/adder8x-1245.nbt",
+  "nbt_fnv1a64": "95a1b95e97d06111",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "sum_0",
+    "sum_1",
+    "sum_2",
+    "sum_3",
+    "sum_4",
+    "sum_5",
+    "sum_6",
+    "sum_7",
+    "sum_8"
+  ],
+  "passed": true,
+  "protocol": "adder_nbt verify (8 bit): 289 fresh static cases (33 directed + 256 seeded random) + the same 289 as one continuous walk (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "sampled_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Uniform",
+    "passed": true,
+    "secs": 8.324016708,
+    "seed_hex": "adda8f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
+  "source": "test/alu_display/nbt/alu-display-adder8-exact-chain.nbt",
+  "spec_facts": {
+    "blocks": 1245,
+    "gate_acyclic": true,
+    "unmounted_levers": 0,
+    "unsupported_signal": 0
+  },
+  "static_cases": 289,
+  "stress_walks": {
+    "drives": 1000000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Stress",
+    "passed": true,
+    "secs": 82.890941709,
+    "seed_hex": "57e55f00deca2026",
+    "steps_per_walk": 50000,
+    "walks": 20
+  },
+  "transition_checks": 289,
+  "transitions": "Walk",
+  "unsupported_blocks": 0,
+  "unsupported_blocks_in_source": 0,
+  "verification_ms": 131066
+}

@@ -32,6 +32,8 @@
     "violations": []
   },
   "contract_fixed": true,
+  "contract_required": "pins-strict",
+  "contract_required_ok": true,
   "contract_start": "test/alu_display/nbt/alu-display-adder2-verified-73x10x9.nbt",
   "exhaustive_static": {
     "first_failure": null,
@@ -40,12 +42,14 @@
   },
   "failure": null,
   "format": "redstone-compiler.real-lns-verification.v1",
+  "gate_acyclic_required": true,
   "inputs": [
     "a_0",
     "a_1",
     "b_0",
     "b_1"
   ],
+  "isolated_adder_pairs": null,
   "nbt": "test/real_lns/pins-strict/adder2-599.nbt",
   "nbt_fnv1a64": "6aea444dac32db57",
   "nbt_roundtrip": true,
@@ -57,6 +61,17 @@
   ],
   "passed": true,
   "protocol": "adder_nbt verify (2 bit): 16 fresh static cases + all 256 ordered transitions (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "sampled_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Uniform",
+    "passed": true,
+    "secs": 2.9018995,
+    "seed_hex": "adda8f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
   "source": "test/alu_display/nbt/alu-display-adder2-verified-73x10x9.nbt",
   "spec_facts": {
     "blocks": 599,
@@ -65,9 +80,20 @@
     "unsupported_signal": 0
   },
   "static_cases": 16,
+  "stress_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Stress",
+    "passed": true,
+    "secs": 2.9066745000000003,
+    "seed_hex": "57e55f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
   "transition_checks": 256,
   "transitions": "PairsContinuous",
   "unsupported_blocks": 4,
   "unsupported_blocks_in_source": 4,
-  "verification_ms": 122
+  "verification_ms": 5932
 }

@@ -1,0 +1,99 @@
+{
+  "blocks": 264,
+  "box": [
+    5,
+    16,
+    10
+  ],
+  "circuit": "adder2x",
+  "contract": {
+    "faces": true,
+    "groups": true,
+    "input_shift": [
+      0,
+      0,
+      0
+    ],
+    "levers_now": [
+      4,
+      4
+    ],
+    "levers_start": [
+      4,
+      4
+    ],
+    "output_shift": [
+      0,
+      0,
+      0
+    ],
+    "phi_levers": true,
+    "strict": true,
+    "violations": []
+  },
+  "contract_fixed": true,
+  "contract_required": "pins-fixed",
+  "contract_required_ok": true,
+  "contract_start": "test/alu_display/nbt/alu-display-adder2-exact-chain.nbt",
+  "exhaustive_static": {
+    "first_failure": null,
+    "passed": true,
+    "static_cases": 16
+  },
+  "failure": null,
+  "format": "redstone-compiler.real-lns-verification.v1",
+  "gate_acyclic_required": true,
+  "inputs": [
+    "a_0",
+    "b_0",
+    "a_1",
+    "b_1"
+  ],
+  "isolated_adder_pairs": null,
+  "nbt": "test/real_lns/exact-chain/pins-fixed/adder2x-264.nbt",
+  "nbt_fnv1a64": "af8314cbb8562e1b",
+  "nbt_roundtrip": true,
+  "new_unsupported_blocks": 0,
+  "outputs": [
+    "sum_0",
+    "sum_1",
+    "sum_2"
+  ],
+  "passed": true,
+  "protocol": "adder_nbt verify (2 bit): 16 fresh static cases + all 256 ordered transitions (61 idle cycles), integer oracle a+b, torch burnout after every drive",
+  "sampled_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Uniform",
+    "passed": true,
+    "secs": 1.645369291,
+    "seed_hex": "adda8f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
+  "source": "test/alu_display/nbt/alu-display-adder2-exact-chain.nbt",
+  "spec_facts": {
+    "blocks": 264,
+    "gate_acyclic": true,
+    "unmounted_levers": 0,
+    "unsupported_signal": 0
+  },
+  "static_cases": 16,
+  "stress_walks": {
+    "drives": 100000,
+    "first_failure": null,
+    "idle_cycles": 61,
+    "kind": "Stress",
+    "passed": true,
+    "secs": 1.547239083,
+    "seed_hex": "57e55f00deca2026",
+    "steps_per_walk": 5000,
+    "walks": 20
+  },
+  "transition_checks": 256,
+  "transitions": "PairsContinuous",
+  "unsupported_blocks": 0,
+  "unsupported_blocks_in_source": 0,
+  "verification_ms": 3257
+}
