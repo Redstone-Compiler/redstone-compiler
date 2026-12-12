@@ -81,11 +81,12 @@ def validate(layout, workers, lower):
                 domain=domain, measurement=metrics)
 
 
-def assess(r, path, workers, changes=None):
+def assess(r, path, workers, changes=None, variant=None):
     key = r["key"]
+    variant = variant or ("mounted" if changes else "original")
     result = dict(key=key, circuit=Path(key).name.rsplit("-", 1)[0],
                   source_contract=key.split("/")[0] if "/" in key else "free",
-                  instance=r["lean_name"], L=r["hpwl_sup"], variant="mounted" if changes else "original",
+                  instance=r["lean_name"], L=r["hpwl_sup"], variant=variant,
                   nbt=str(path.relative_to(ROOT)), sha256=digest(path),
                   interface_sha256=digest(path.with_suffix(".interface.json")))
     if changes:
@@ -106,7 +107,7 @@ def assess(r, path, workers, changes=None):
     world = nbt.load(path)
     faces = [set((min(v), max(v))) for v in zip(*world)]
     result["phiPins_occupied_box"] = all(x in faces[0] or y in faces[1] for x, y, _ in layout["inputs"])
-    dest = OUT / ("mounted" if changes else "original") / (key + ".layout.json")
+    dest = OUT / variant / (key + ".layout.json")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(layout))
     result.update(validate(layout, workers, result["L"]))

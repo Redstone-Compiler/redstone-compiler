@@ -27,7 +27,7 @@ def encode(value):
     raise ValueError(f"unexpected structure tag: {type(value)}")
 
 
-def repair(src, dest):
+def repair(src, dest, *, shared=False):
     """Keep every pin. Prefer existing solids, then try -x first (away from the wire)."""
     reader = nbt._Reader(nbt._decompress(src.read_bytes()))
     tag = reader.take(">b")
@@ -60,6 +60,11 @@ def repair(src, dest):
             if not (0 <= q[0] < sx and 0 <= q[1] < sy):
                 continue
             k = w.get(q, ("air",))[0]
+            if shared:
+                # A lever on the opposite face can share this support.
+                other = tuple(a + b for a, b in zip(q, delta))
+                if w.get(other, ("air",))[0] != "switch":
+                    continue
             if k in ("solid", "air"):
                 choices.append((k == "air", facing != "south", j, facing, q))
         if not choices:
