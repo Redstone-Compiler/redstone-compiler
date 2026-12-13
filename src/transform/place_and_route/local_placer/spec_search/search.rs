@@ -294,6 +294,18 @@ pub fn search_with_config(
     config: &SearchConfig,
     certificate: &Path,
 ) -> Result<SearchResult> {
+    let (result, proof) = search_certified(netlist, dim, config)?;
+    std::fs::write(certificate, proof)?;
+    Ok(result)
+}
+
+/// Return the same search tree in memory so a composing mapper can check
+/// or publish its witnesses without writing a temporary certificate.
+pub fn search_certified(
+    netlist: &NorNetlist,
+    dim: DimSize,
+    config: &SearchConfig,
+) -> Result<(SearchResult, String)> {
     let limit = Duration::from_millis(config.time_ms);
     let max_nodes = config.max_nodes;
     ensure!(
@@ -357,12 +369,12 @@ pub fn search_with_config(
     // Restore the bound available to the tree itself. Spec requirements
     // and the optional geometry proof apply only at the root.
     p.static_lb = original;
-    anytime::try_emit(&p, &r, certificate, depth)?;
+    let (proof, _) = anytime::certificate(&p, &r, depth);
     let settings = serde_json::json!({
         "config": config, "tree": opts, "depth": depth,
         "fuel": anytime::emit_fuel(&p), "cover_ms": (limit / 2).as_millis(),
     });
-    Ok(SearchResult {
+    let result = SearchResult {
         layout,
         blocks: r.u,
         outputs: p.sw.outputs,
@@ -372,5 +384,6 @@ pub fn search_with_config(
         cover_blocks,
         settings,
         geo_replay,
-    })
+    };
+    Ok((result, proof))
 }

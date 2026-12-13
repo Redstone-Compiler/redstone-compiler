@@ -1,5 +1,9 @@
-//! Synthesize directly from combinational Verilog. No design registry,
-//! port-specific geometry, input NBT, stored routes or solver.
+//! Synthesize combinational Verilog without invoking SAT. Recognized unsigned
+//! sums can reuse carry tiles. Other graphs use the general NOR mapper.
+#[path = "support/adder_oracle.rs"]
+mod adder_oracle;
+#[path = "support/carry_map.rs"]
+mod carry_map;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -281,6 +285,12 @@ fn choose(
 fn run(source: &str, dir: &Path, replay: bool, custom: Option<&Path>) -> eyre::Result<()> {
     ensure!(replay || !dir.exists(), "expected a fresh output directory");
     let design = LogicalDesign::from_verilog_source(source)?;
+    // Keep old NOR bundles replayable, even for newly recognized designs.
+    if let Ok(width) = design.unsigned_adder_width() {
+        if !replay || !dir.join("mapped.json").exists() || dir.join("carry.json").exists() {
+            return carry_map::run(source, &design.top, width, dir, replay, custom);
+        }
+    }
     let plans = plans(&design)?;
     let reference = &plans[0];
     let n = reference.inputs.len();

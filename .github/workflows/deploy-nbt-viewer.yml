@@ -18,6 +18,12 @@ on:
       - 'test/compact/**'
       - 'test/auto/**'
       - 'tools/auto_rtl/**'
+      - 'tools/carry/**'
+      - 'test/adder-carry-tile-2x16x10.rcell'
+      - 'test/full-adder-exact-optimized-2x8x8.rcell'
+      - 'examples/adder_nbt.rs'
+      - 'examples/support/adder_oracle.rs'
+      - 'examples/support/carry_map.rs'
       - 'examples/auto_*.rs'
       - 'examples/support/auto_*.rs'
       - 'examples/support/nor_*.rs'
@@ -57,6 +63,12 @@ on:
       - 'test/compact/**'
       - 'test/auto/**'
       - 'tools/auto_rtl/**'
+      - 'tools/carry/**'
+      - 'test/adder-carry-tile-2x16x10.rcell'
+      - 'test/full-adder-exact-optimized-2x8x8.rcell'
+      - 'examples/adder_nbt.rs'
+      - 'examples/support/adder_oracle.rs'
+      - 'examples/support/carry_map.rs'
       - 'examples/auto_*.rs'
       - 'examples/support/auto_*.rs'
       - 'examples/support/nor_*.rs'
@@ -111,14 +123,14 @@ jobs:
             curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
               | sh -s -- -y --default-toolchain none
           fi
-          ~/.elan/bin/lake build anytime-check nor-check
+          ~/.elan/bin/lake build anytime-check nor-check carry-check spec-at-check
       - name: Check backend isolation, synthesis and NBT replay
         run: tools/spec_search/check.sh
-      - name: Regenerate RTL fixtures and check NOR equivalence
+      - name: Regenerate RTL fixtures and check NOR and pinned carry circuits
         run: |
           cargo test --locked --release --no-default-features --lib ir::logical_lowering::bit_mapping::tests
           cargo test --locked --release --no-default-features --example auto_rtl --example auto_storage
-          cargo build --locked --release --no-default-features --example auto_rtl --example auto_storage
+          cargo build --locked --release --no-default-features --example auto_rtl --example auto_storage --example adder_nbt --example spec_search
           python3 tools/auto_rtl/check.py
       - name: Replay 27 cold searches and the three large circuits
         run: |

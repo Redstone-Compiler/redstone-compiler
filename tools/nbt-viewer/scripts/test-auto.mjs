@@ -3,8 +3,10 @@ import { bus, drive, driveAlu, names } from './switch-probes.mjs';
 
 test('RTL adder propagates carry across the byte', () => {
   const inputs = [...names('a', 8), ...names('b', 8)];
-  drive('auto-adder8', inputs, [0, 0xffff, 0x01ff, 0xff01, 0x55aa, 0x7f01, 0],
-    q => bus('sum', 9, (q & 255) + (q >> 8)), { blocks: 3540 });
+  drive('auto-adder8', inputs, [0, 0xffff, 0x01ff, 0xff01, 0x55aa, 0x7f01,
+    // Carry transitions from the saved adder regression suite.
+    0x3c3f, 0xa25d, 0x3bbb, 0xbf4b, 0xfff4, 0xafde, 0xf8fc, 0x7f8b, 0],
+    q => bus('sum', 9, (q & 255) + (q >> 8)), { blocks: 1078 });
 });
 
 test('RTL decoder blanks all six invalid inputs', () => {

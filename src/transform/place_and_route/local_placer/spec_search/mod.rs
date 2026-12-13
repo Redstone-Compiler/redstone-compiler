@@ -9,7 +9,7 @@
 //! that invoke a solver live on the other side of the feature boundary.
 
 pub use config::{Profile, SearchConfig};
-pub use search::{search, search_with_config, SearchResult};
+pub use search::{search, search_certified, search_with_config, SearchResult};
 
 use super::shared::{block_bound, class_bound, encode, netlist, verify};
 pub use super::shared::{
@@ -24,6 +24,7 @@ pub(super) mod s3_sem;
 mod s4_comp;
 mod search;
 mod survivor_embed;
+pub mod tiles;
 
 // Research drivers. The mixed library builder in the SAT backend can
 // consume S2 certificates in tests. No reverse imports are allowed.
