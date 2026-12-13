@@ -98,13 +98,14 @@ jobs:
         run: |
           cargo build --locked --release --no-default-features --example spec_search --example spec_large
           python3 -B tools/spec_search/test_bench.py
-          python3 tools/spec_search/bench.py --repeat 2 --output target/spec-bench-ci
+          # The Rust cache can restore old benchmark directories under target/.
+          python3 tools/spec_search/bench.py --repeat 2 --output "$RUNNER_TEMP/spec-bench-ci"
           python3 tools/spec_large/check.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: spec-bench
-          path: target/spec-bench-ci/
+          path: ${{ runner.temp }}/spec-bench-ci/
           if-no-files-found: ignore
 
   # Lean build + `lake exe site-export`: the data of the /formal page
