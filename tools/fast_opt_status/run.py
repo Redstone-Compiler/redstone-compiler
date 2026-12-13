@@ -94,7 +94,7 @@ BACKING = {
 
 
 def run_bench(raw: pathlib.Path) -> None:
-    cmd = ["cargo", "test", "--release", "--lib", "fast_opt_status_bench", "--", "--ignored", "--nocapture"]
+    cmd = ["cargo", "test", "--release", "--no-default-features", "--lib", "fast_opt_status_bench", "--", "--ignored", "--nocapture"]
     lock = os.environ.get("FS_LOCK")
     if lock:
         flock = os.environ.get("FS_FLOCK") or str(pathlib.Path(lock).with_name("flock.py"))
@@ -107,8 +107,6 @@ def run_bench(raw: pathlib.Path) -> None:
         sys.stderr.write(p.stdout[-4000:] + p.stderr[-4000:])
         sys.exit(f"bench failed (exit {p.returncode})")
     raw.write_text("\n".join(lines) + "\n")
-    # cargo test may rewrite fixtures under test/; never keep them.
-    subprocess.run(["git", "checkout", "--", "test/"], cwd=ROOT, capture_output=True)
 
 
 def load(raw: pathlib.Path):

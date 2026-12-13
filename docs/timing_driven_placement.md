@@ -9,7 +9,7 @@ pairs that cancel out.
 
 Code:
 
-- `exact/timing.rs`: static timing analysis and the logic-depth bound.
+- `shared/timing.rs`: static timing analysis and the logic-depth bound.
 - The rules "타이밍" in `exact_placer.rsdsl`.
 - `ExactPlacerConfig::{timing, output_delays}` and
   `ExactLocalPlacer::place_minimizing_delay` in `exact/mod.rs`.

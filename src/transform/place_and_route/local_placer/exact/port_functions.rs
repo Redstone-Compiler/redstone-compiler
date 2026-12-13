@@ -288,6 +288,7 @@ pub(super) fn choose_simulated_sites(
 ) -> super::port_replay::PortReplay {
     let mut replay = super::port_replay::PortReplay::new(enc, netlist, decoded, world, tuning);
     let valid = replay.valid;
+    let decoded = &mut decoded.physical;
     if !enc.port_waveforms.is_empty() {
         let constrained = tuning.distinct_port_functions
             || tuning.project_port_support

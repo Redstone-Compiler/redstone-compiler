@@ -7,7 +7,7 @@ SAT은 어디에도 쓰지 않는다(CaDiCaL도, Exact 배치기의 SAT 경로�
 **8비트 가산기 정정.** 11절의 2,581블록과 2,643블록 배치에서 연속 구동 중 오답 또는 토치 번아웃이 발생했다.
 두 핀 계약 모두 **2,767블록**을 채택했다. 11.7절에서 반례와 검사 범위를 설명한다.
 
-- 코드: `src/transform/place_and_route/local_placer/exact/real_lns.rs` (시험 전용 모듈, `#[cfg(test)]`).
+- 코드: `src/transform/place_and_route/local_placer/spec_search/real_lns.rs` (시험 전용 모듈, `#[cfg(test)]`).
 - 산출물: `target/real-lns/<회로>/<태그>/` (`curve.jsonl`, 개선마다 `step-<블록>.nbt`, `best.nbt`, `best.interface.json`, `best.outputs.json`, `summary*.json`).
 - 고정 파일과 검증 JSON은 `test/real_lns/`에 있다. 핀 계약별 파일은 `pins-fixed/`와 `pins-strict/`에 둔다.
 - 블록 역할 조사(트랙 1)는 `docs/real_circuit_census.md`다. 이 문서의 분석 절은 그 요약 수치를 인용한다.
@@ -321,17 +321,17 @@ CPU 잠금 아래에서 한 프로세스가 여러 회로를 동시에 돌렸고
 ```sh
 # 실행(60분 = 900초 묶음 4개). RL_CIRCUITS 항목은 `키` 또는 `키:스레드`, `키@pruned`는 트랙 1의 가지친 시작점.
 RL_SECS=900 RL_TAG=main RL_CIRCUITS=adder8:4,dec-native:2 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 RL_SECS=900 RL_TAG=main RL_RESUME=1 RL_CIRCUITS=adder8:4,dec-native:2 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture   # 이어서
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture   # 이어서
 # 저장 파일 독립 재검증
 RL_VERIFY=dec-native:test/real_lns/dec-native-350.nbt \
-  cargo test --release --lib real_lns_verify -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_verify -- --ignored --nocapture
 # Spec 조건과 레버 부착 수리
 RL_SPEC=adder2,adder2:target/real-lns/adder2/main/best.nbt \
-  cargo test --release --lib real_lns_spec -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_spec -- --ignored --nocapture
 # 절차 자체의 빠른 시험(무시 아님)
-cargo test --release --lib real_lns_protocol_smoke
+cargo test --release --no-default-features --lib real_lns_protocol_smoke
 ```
 
 곡선 시간축 주의: `RL_RESUME`은 시간 오프셋을 900초가 아니라 마지막 곡선 줄에서 가져왔다. 그래서 `adder2`, `dec-native`, `dec-matrix`, `dec-whole-exact`, `fa-baseline`의 `curve.jsonl`은 실제 벽시계 4×900초인데도 2,737–2,966초에서 끝난다. 5절의 "60분" 값은 최종 최선과 같으므로 수치는 맞다. 10절 코드에서 고쳤다(오프셋 = max(이전 묶음 수 × 묶음 길이, 곡선 최대 `t`, 이전 `t_end`)); 10절 실행의 곡선은 900/1800/2700초에서 이어진다.
@@ -459,19 +459,19 @@ Rust 검사기와 LNS가 쓴 인터페이스 JSON을 쓰지 않는 Python NBT �
 # 핀 고정(계약 1–3항), 첫 15분 묶음
 RL_PINS=fixed RL_SECS=900 RL_TAG=pins-fixed \
   RL_CIRCUITS=adder8:4,dec-voxel:2,dec-voxel@pruned:2,dec-whole-exact:2,dec-matrix:1,adder2:1,fa-baseline:1,dec-native:1,fa-ex13x7:1 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 이어서(2·3번째 묶음)
 RL_PINS=fixed RL_SECS=900 RL_TAG=pins-fixed RL_RESUME=1 RL_CIRCUITS=adder8:7,dec-voxel:4,dec-voxel@pruned:4 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 엄격 계약
 RL_PINS=strict RL_SECS=900 RL_TAG=pins-strict RL_CIRCUITS=dec-voxel@pruned:5,dec-voxel:5,dec-whole-exact:2,dec-matrix:2,fa-baseline:1 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 저장 파일 재검증(결과 JSON에 계약 항목 포함)
 RL_VERIFY=dec-voxel:test/real_lns/pins-fixed/dec-voxel-2254.nbt \
-  cargo test --release --lib real_lns_verify -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_verify -- --ignored --nocapture
 # 계약만(시뮬레이션 없음), 핀 자유 고정 파일에도
 RL_CONTRACT=dec-matrix:test/real_lns/dec-matrix-2413.nbt,dec-matrix:test/real_lns/pins-fixed/dec-matrix-2627.nbt \
-  cargo test --release --lib real_lns_contract -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_contract -- --ignored --nocapture
 ```
 
 `real_lns_protocol_smoke`는 이제 고정 모드 절단이 모두 1항을 지키는지와 시작 배치가 자기 자신에 대해 계약·엄격을 만족하는지도 본다.
@@ -762,33 +762,33 @@ RL_CONTRACT=dec-matrix:test/real_lns/dec-matrix-2413.nbt,dec-matrix:test/real_ln
 # 묶음 강체 계약, 이전 고정 파일에서 출발(큰 회로 30분)
 RL_PLATEAU=30 RL_PINS=fixed RL_SECS=1800 RL_TAG=fixed2 \
   RL_CIRCUITS=adder8:4:test/real_lns/pins-fixed/adder8-2909.nbt,dec-voxel:2:test/real_lns/pins-fixed/dec-voxel-2254.nbt,dec-whole-exact:2:test/real_lns/pins-fixed/dec-whole-exact-4060.nbt \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 작은 회로 12분
 RL_PLATEAU=30 RL_PINS=fixed RL_SECS=720 RL_TAG=fixed2 \
   RL_CIRCUITS=dec-matrix:1:test/real_lns/pins-fixed/dec-matrix-2627.nbt,fa-baseline:1:test/real_lns/pins-fixed/fa-baseline-412.nbt,adder2:1:test/real_lns/pins-fixed/adder2-643.nbt,dec-native:1:test/real_lns/dec-native-350.nbt \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 이어서(같은 태그)
 RL_PLATEAU=30 RL_PINS=fixed RL_SECS=1200 RL_TAG=fixed2 RL_RESUME=1 RL_CIRCUITS=adder8:4,dec-whole-exact:2 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 엄격 계약(원본에서 출발). strict2의 `fa-baseline`, `dec-voxel`, `dec-whole-exact`는 10절의 엄격 최선
 # (`target/real-lns/<키>/pins-strict/best.nbt`, 커밋되지 않음; 10.7절의 엄격 실행이 만든다)에서 출발했다:
 #   RL_CIRCUITS=dec-voxel:2:target/real-lns/dec-voxel/pins-strict/best.nbt,...
 RL_PLATEAU=30 RL_PINS=strict RL_SECS=720 RL_TAG=strict2 RL_CIRCUITS=dec-matrix:1,fa-baseline:1,adder2:1 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 이동 고르기, 내다보기 끄기, 필터 사례 수
 RL_MOVES=shift RL_LOOKAHEAD=0 RL_FILTER_CASES=289 RL_PINS=fixed RL_SECS=60 RL_TAG=t RL_CIRCUITS=fa-baseline:1 \
-  cargo test --release --lib real_lns_run -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_run -- --ignored --nocapture
 # 모든 고정 파일의 8비트 반례 네 쌍만 빠르게 확인
 cargo test --release --lib adder8_saved_transition_regressions
 # 저장 파일 재검증. 8비트는 정적 전수와 20개 연속 입력열 추가
 RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 \
   RL_VERIFY=adder8:test/real_lns/pins-fixed/adder8-2767.nbt,adder8:test/real_lns/pins-strict/adder8-2767.nbt,dec-matrix:test/real_lns/pins-strict/dec-matrix-2739.nbt \
-  cargo test --release --lib real_lns_verify -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_verify -- --ignored --nocapture
 RL_CONTRACT=adder8:test/real_lns/pins-fixed/adder8-2767.nbt,adder8:test/real_lns/pins-strict/adder8-2767.nbt,dec-matrix:test/real_lns/pins-strict/dec-matrix-2739.nbt \
-  cargo test --release --lib real_lns_contract -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_contract -- --ignored --nocapture
 # 층별 그림
 RL_DUMP=dec-matrix:test/real_lns/pins-fixed/dec-matrix-2467.nbt RL_DUMP_DIR=target/real-lns/dump \
-  cargo test --release --lib real_lns_dump -- --ignored --nocapture
+  cargo test --release --no-default-features --lib real_lns_dump -- --ignored --nocapture
 ```
 
 `real_lns_protocol_smoke`는 이제 `shift`도 본다: 엄격 핀에서 핀과 레버 받침이 제자리인지, 편집의 블록 수 계산이 실제와 맞는지, 전체 배치 `shift` 하나가 전체 절차를 통과하는지, 묶음 강체 핀에서 1항이 유지되는지.

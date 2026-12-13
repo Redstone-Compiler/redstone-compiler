@@ -150,7 +150,7 @@ cargo는 이 설정을 지문에 넣지 않으므로, 측정 전에는 `touch sr
 ### 에이전트(편집 루프)
 
 ```sh
-# 빠른 검사: Lean 빌드 + site-export + 빠른 cargo 부분집합(느린 전수 검사 8개 제외)
+# 빠른 검사: Lean 빌드 + site-export + 빠른 Spec 부분집합(느린 A-tier 검사 제외)
 CPU_LOCK="$NOTES/cpu.lock" tools/dev/quick_check.sh
 # 커밋 직전 한 번: 전체 필터
 CPU_LOCK="$NOTES/cpu.lock" tools/dev/quick_check.sh --full
@@ -161,8 +161,8 @@ CPU_LOCK="$NOTES/cpu.lock" QUICK_FILTER=fast_opt_s2 tools/dev/quick_check.sh --n
 - `CPU_LOCK`을 주면 무거운 단계(lake build, site-export, cargo test)마다 잠금을 잡는다. 바깥에서 이미 잠금을 쥔 채 이 스크립트를 부를 때는 `CPU_LOCK`을 주지 않는다. 같은 파일에 flock을 다시 걸면 교착된다.
 - 편집이 잦은 루프에서는 `CARGO_INCREMENTAL=1`을 함께 주면 재빌드가 29 s에서 3.5 s가 된다(4절의 측정 주의 참고).
 - 새 worktree는 `LAKE_SEED=<이미 빌드된 formal 디렉터리>`를 주면 `.lake`를 APFS 복제로 시작한다.
-- 스크립트는 끝에서 `git checkout -- test/`로 테스트가 다시 쓴 픽스처를 되돌린다.
-- 빠른 모드가 건너뛰는 8개(모두 정확성 검사, 각 14 s 이상)는 스크립트의 `slow_skips`에 있고 `--full`과 병합 게이트에서 돈다.
+- 기본과 `--full` 모두 `--no-default-features`로 `local_placer::spec_search`를 검사한다. SAT 비교가 명시적으로 필요할 때만 `--sat`로 기존 `local_placer::exact`를 선택한다.
+- 스크립트는 로컬 픽스처를 되돌리지 않는다. 빠른 모드의 `slow_skips`는 엔진마다 다르며 `--full`에서는 제외하지 않는다.
 - 잠금은 CPU를 쓰는 단계에만 쥔다. 대화형 Lean 세션(`lake env lean Scratch.lean`)이나 오래 도는 측정을 잠금 안에 두면 다른 에이전트가 모두 멈춘다.
 
 ### 부모(병합)

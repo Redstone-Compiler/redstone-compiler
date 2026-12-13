@@ -14,7 +14,11 @@ on:
       - 'tests/**'
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
-      - 'examples/native_exact.rs'
+      - 'examples/spec_search.rs'
+      - 'crates/exact-core/**'
+      - 'crates/stage-relax/**'
+      - '.cargo/config.toml'
+      - 'tools/spec_search/**'
       - 'examples/support/native_verify.rs'
       - 'tools/nbt-viewer/**'
   push:
@@ -31,7 +35,11 @@ on:
       - 'tests/**'
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
-      - 'examples/native_exact.rs'
+      - 'examples/spec_search.rs'
+      - 'crates/exact-core/**'
+      - 'crates/stage-relax/**'
+      - '.cargo/config.toml'
+      - 'tools/spec_search/**'
       - 'examples/support/native_verify.rs'
       - 'tools/nbt-viewer/**'
 
@@ -45,6 +53,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Compile both backends. Only exercise the solver-free build.
+  spec-search:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-02-08
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: spec-search
+      - name: Check backend isolation, synthesis and NBT replay
+        run: tools/spec_search/check.sh
+
   # Lean build + `lake exe site-export`: the data of the /formal page
   # (docs/formal_site_design.md). A failed Lean build, Audit drift, a catalog name that
   # does not exist, or a Lean name in the /status claims catalog (formal/site/claims.json)
@@ -85,7 +107,7 @@ jobs:
           path: formal/site-data/
 
   build:
-    needs: formal-data
+    needs: [formal-data, spec-search]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -109,10 +131,6 @@ jobs:
         with:
           workspaces: |
             . -> target
-
-      - name: Test native synthesis and exported NBT
-        run: cargo test --locked --release --example native_exact
-        working-directory: .
 
       - name: Setup Node
         uses: actions/setup-node@v4

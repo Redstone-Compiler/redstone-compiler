@@ -7,8 +7,8 @@ use std::time::Instant;
 use eyre::{ensure, ContextCompat};
 use redstone_compiler::ir::LogicalDesign;
 use redstone_compiler::output::{OutputEndpoint, PlacedWorld};
-use redstone_compiler::transform::place_and_route::local_placer::exact::{
-    CellKind, ExactLayout, ExactLocalPlacer,
+use redstone_compiler::transform::place_and_route::local_placer::shared::{
+    CellKind, ExactLayout, NorNetlist,
 };
 use redstone_compiler::world::block::Direction;
 use redstone_compiler::world::position::{DimSize, Position};
@@ -42,8 +42,7 @@ fn main() -> eyre::Result<()> {
         include_str!("../test/alu_display/bcd_digit_to_7seg.v")
     );
     let graph = LogicalDesign::from_verilog_source(&source)?.lower_flat_logic_graph()?;
-    let original = ExactLocalPlacer::new(&graph)?;
-    let netlist = original.netlist().flatten_positive_logic()?;
+    let netlist = NorNetlist::from_logic_graph(&graph)?.flatten_positive_logic()?;
     let values = netlist.net_values();
     let functions = values
         .iter()

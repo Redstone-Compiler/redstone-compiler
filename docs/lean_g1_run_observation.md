@@ -80,7 +80,7 @@ Lean `v4.36.0`이다.
 | `arrives_dust` | 가루 `o`가 `arr ≤ T`인 게이트만 읽으면(`DustTimed`) tick `T`부터 `ref`의 레벨 |
 | `converges_timed` | 유한 세계에서 모든 `arr ≤ A`면 tick `A`부터 정착(기준 상태는 `settled_exists`가 준다) |
 | `s2_arrives` | S2 run에서 게이트 출력은 `arr o`부터, `DustTimed` 가루 출력은 `T`부터 정착 값 |
-| `s2_by_delay` | static timing 단위(`exact/timing.rs`: 레버 0, 토치·리피터는 지연만큼, 가루·블록 0)의 도착 `tarr`가 같은 의존 조건을 만족하고 `tarr o ≤ d`면 S2 run은 tick `d + 2`부터 정착 값을 읽는다 |
+| `s2_by_delay` | static timing 단위(`shared/timing.rs`: 레버 0, 토치·리피터는 지연만큼, 가루·블록 0)의 도착 `tarr`가 같은 의존 조건을 만족하고 `tarr o ≤ d`면 S2 run은 tick `d + 2`부터 정착 값을 읽는다 |
 | `inverter_timed`, `invRun_torch_arrives`, `invRun_torch_late_2` | 인버터: 레버 2, 토치 3. `invRun`에서 토치는 tick 3부터 맞고 tick 2에는 틀리다. 상한이 정확히 달성된다 |
 
 `converges`의 상한은 stage마다 1 tick을 더 잡았다(시작 상태에서 불안정한 게이트가 예약되지

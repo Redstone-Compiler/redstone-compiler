@@ -24,8 +24,13 @@ use crate::world::World3D;
 
 mod config;
 mod debug;
-#[cfg(not(target_arch = "wasm32"))]
+/// The legacy SAT backend. Use [`spec_search`] for direct, certificate-producing search.
+#[cfg(all(not(target_arch = "wasm32"), feature = "sat"))]
 pub mod exact;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod shared;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod spec_search;
 mod isolation;
 mod scheduler;
 mod state;

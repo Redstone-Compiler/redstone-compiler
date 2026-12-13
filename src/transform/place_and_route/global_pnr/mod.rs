@@ -1629,6 +1629,8 @@ fn prepare_routable_child_candidate_sets(
         }
         let base_config = config.candidate.effective_for_definition(&child.name);
         let child_config = candidate_config_for_routable_child(child, &base_config);
+        // A persistent cache hit would otherwise bypass the candidate generator.
+        child_config.check_exact_support()?;
         let persistent_key = routable_candidate_shape_fingerprint(child, &child_config);
         let persistent_hit = std::cell::Cell::new(false);
         let candidate_started = Instant::now();
@@ -1978,6 +1980,27 @@ mod tests {
             .module(name)
             .cloned()
             .with_context(|| format!("missing test D latch module `{name}`"))
+    }
+
+    #[cfg(all(not(feature = "sat"), not(target_arch = "wasm32")))]
+    #[test]
+    fn exact_candidates_require_sat_even_with_verified_recipes() -> eyre::Result<()> {
+        let design = LogicalDesign::from_verilog_source(
+            "module and2(a, b, y); input a, b; output y; assign y = a & b; endmodule",
+        )?
+        .lower_to_routable()?;
+        let config = UnitCandidateConfig {
+            exact: Some(crate::ir::ExactCandidateSpec::default()),
+            verified_nary_cells: true,
+            ..Default::default()
+        };
+        let module = design.module(&design.top).context("missing AND module")?;
+        let error = candidate::generate_routable_module_candidates_with_progress_label(
+            module, &config, None,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("--features sat"));
+        Ok(())
     }
 
     #[test]

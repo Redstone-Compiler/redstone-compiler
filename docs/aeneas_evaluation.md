@@ -244,10 +244,10 @@ formal-aeneas/extract.sh --check
 cd formal-aeneas && ~/.elan/bin/lake build
 ```
 
-CI 메모: `formal/`의 빌드와 CI는 그대로다. `formal-aeneas/`는 Mathlib 캐시 때문에 무겁고
-Charon이 nightly rustc를 요구하므로 기본 CI에 넣지 않았다. 넣는다면 (1) `extract.sh --check`
-(Rust와 생성 파일 드리프트), (2) `lake build`(증명과 공리 가드)의 두 단계이고, `.lake` 캐시를
-보존해야 한다. `crates/stage-relax`를 바꾸면 두 단계를 손으로 돌린다.
+[Aeneas bridge CI](../.github/workflows/aeneas.yml)는 관련 소스 변경 시 두 검사를 병렬로 실행한다.
+`extract`는 고정된 Charon과 Aeneas로 두 Rust 크레이트의 Lean 번역을 다시 만들어 비교한다.
+`bridge`는 필요한 Mathlib 모듈을 받아 `lake build AeneasBridge`로 증명과 공리 가드를 확인한다.
+`spec_search`도 후보의 단계 계산에 같은 `stage_relax::stages`를 쓴다. 물리적 간선 추출은 별도 검증 대상이다.
 
 ## 6. 파일
 

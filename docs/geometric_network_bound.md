@@ -7,7 +7,7 @@ G0(`docs/class_network_projection.md`)의 사영 정리 위에 받침 블록 계
 
 - Lean: `formal/RedstoneFormal/Domain/GeoSupport.lean`(G1), `formal/RedstoneFormal/Domain/GeoLocal.lean`(G2 국소 사실)
 - 공리 가드: `formal/RedstoneFormal/Audit.lean` 끝의 두 절(11개, 표준 공리만). `sorry`, `native_decide` 없음
-- 평가기: `src/transform/place_and_route/local_placer/exact/geo_bound.rs`(테스트 전용, SAT 없음)
+- 평가기: `src/transform/place_and_route/local_placer/spec_search/geo_bound.rs`(테스트 전용, SAT 없음)
 
 ## 0. 요약
 
@@ -118,8 +118,8 @@ G0과 같다. 물리 밖의 가정은 `DustUniform`과 `WireRanked` 두 개다(`
 
 ## 3. 측정
 
-명령: `cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
-(`GEO_SAT=1`로 SAT 하한 시간도 잰다, `GEO_MAX_VISITS`로 방문 한도). 단일 스레드. 반가산기 기본과 MUX 병합은 한도 없이 다시 돌렸다(`GEO_ONLY`, `GEO_MERGED`). 측정 중 load average는 9–21이었다
+명령: `cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
+(SAT 비교는 별도 `exact::geo_compare::geo_bound_values_with_sat`에서만 실행한다. `GEO_MAX_VISITS`로 방문 한도). 단일 스레드. 반가산기 기본과 MUX 병합은 한도 없이 다시 돌렸다(`GEO_ONLY`, `GEO_MERGED`). 측정 중 load average는 9–21이었다
 (다른 세션의 L0 작업). "한도"는 3천만 방문에서 멈춘 것이고, 그때까지 빈 것으로 확인한 예산 + 1이 하한이다.
 
 | 인스턴스 | 모드 | SAT 클래스 하한 (시간) | 열거, 받침 없음 (시간) | 열거, 받침 계수 (시간) | 알려진 최적 |
@@ -243,15 +243,15 @@ cd formal && ~/.elan/bin/lake exe site-export
 ```
 
 ```bash
-cargo test --release --lib geo_bound::tests::enumeration_matches_sat_class_bound_small
+cargo test --release --features sat --lib exact::geo_compare::enumeration_matches_sat_class_bound_small
 ```
 
 ```bash
-GEO_SAT=1 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+GEO_MAX_VISITS=30000000 cargo test --release --features sat --lib exact::geo_compare::geo_bound_values_with_sat -- --ignored --nocapture
 ```
 
 ```bash
-GEO_ONLY=xor2 GEO_BUDGET=15 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_ONLY=xor2 GEO_BUDGET=15 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
 
 `GEO_ONLY=이름,이름`, `GEO_MERGED=0|1`, `GEO_TRACE=1`(예산별 방문 수)도 받는다. CPU 잠금이 필요한 측정은 없다(단일 스레드).
@@ -310,7 +310,7 @@ G1의 표준 받침 계획 `supOf`와 물리 토치 계획 `tsOf`(블록 밑 토
 
 ### 8.3 측정
 
-명령: `GEO_CONFIGS=parts GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
+명령: `GEO_CONFIGS=parts GEO_MAX_VISITS=30000000 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
 (단일 스레드, CPU 잠금 안). "기여"는 `interference`만, "토치"는 `torch_support`만, "둘 다"는 모두 켠 것이다(셋 다 받침 계수 포함).
 
 | 인스턴스 | 모드 | G1 (받침만, 3절) | 기여만 | 토치만 | 둘 다 (시간) | 알려진 최적 |
@@ -376,11 +376,11 @@ G1의 표준 받침 계획 `supOf`와 물리 토치 계획 `tsOf`(블록 밑 토
 ### 8.6 재현
 
 ```bash
-GEO_CONFIGS=parts GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+GEO_CONFIGS=parts GEO_MAX_VISITS=30000000 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
 ```
 
 ```bash
-GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=15 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=15 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
 
 ```bash
@@ -444,13 +444,13 @@ python3 tools/geo_bound/xor_tight.py
 | MUX 3x6x4 | 18 | 18 (6.2 s) | 18 |
 | 반가산기 3x6x4 | 18 | 18 (항이 걸리지 않음: 출력 `0x8`이 `XOR_NODES` 밖) | [18, 37] |
 
-명령: `GEO_CONFIGS=t GEO_MERGED=0 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
+명령: `GEO_CONFIGS=t GEO_MERGED=0 GEO_MAX_VISITS=30000000 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
 (단일 스레드, CPU 잠금 안). A 등급은 알려진 최적을 넘지 않는다(`interference_bound_within_known_optima_small`이 새 플래그를 켜고 돈다).
 XNOR2·MUX·반가산기는 출력 클래스가 `XOR_NODES` 밖이라 항이 원리상 0이다. 반가산기는 그래서 다시 돌리지 않았다(8.3절 값 그대로).
 
 ### 9.4 16 너머: 어디서 막히나 (측정, 부정적)
 
-`GEO_INTERFERE=1 GEO_XOR_TIGHT=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
+`GEO_INTERFERE=1 GEO_XOR_TIGHT=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
 (21.2 s): 예산 16에서 값 16인 노드 집합이 **32개** 남는다.
 
 | 무리 | 수 | 모양 | 칸 사정 | 필요한 다음 논증 |
@@ -486,11 +486,11 @@ cd formal && ~/.elan/bin/lake build
 ```
 
 ```bash
-GEO_CONFIGS=t GEO_ONLY=xor2 GEO_MERGED=0 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+GEO_CONFIGS=t GEO_ONLY=xor2 GEO_MERGED=0 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
 ```
 
 ```bash
-GEO_INTERFERE=1 GEO_XOR_TIGHT=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_INTERFERE=1 GEO_XOR_TIGHT=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
 
 ```bash
@@ -509,7 +509,7 @@ SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). Lean `f
 
 ### 10.1 예산 14의 생존 네트워크 (측정)
 
-`GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
+`GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
 (CPU 잠금 안, 142.8 s, 1억 359만 방문): 값 14인 노드 집합 **23개**. 모두 노드 12개라서 14블록 배치는 빡빡하다
 (`tight_unique`). 클래스는 16진 마스크다(레버 a = `0xa`, 레버 b = `0xc`). 공통 노드는
 `T(2) T(3) T(4) T(5) S(6,·) S(0xa,·) S(0xb,·) S(0xc,·) S(0xd,·) D(6)`(출력 `D(6) = T(2) | T(4)`)이고,
@@ -548,7 +548,7 @@ z = 0:  S6   .    .          .    .    .
 | `GateAcyclic`(단계: 레버·`S10`·`S12` 0, `T5 T3 D13 D11 S13 S11` 1, `T2 T4 D6 S6` 2) | **증명됨** | `mx_gateAcyclic` |
 | 병합 Φ 해: eager 병합 Φ, `lazy_dust_merge`의 경우별 가루 절, 모든 경우 founded(모든 lazy 루프 절) | **증명됨** | `mx_merged_phi` (`Geo.physical_merged`의 적용) |
 | 비공기 칸 14개 | **증명됨** | `mx_blocks` |
-| Rust 시뮬레이터: 모든 칸이 제 클래스, 모든 전이(4x4) 뒤 출력, 토치 번아웃 없음, 2x3x4와 2x6x4 | **측정** | `exact::merged_xor14::merged_xor2_14_blocks_simulates` (`verify::verify`) |
+| Rust 시뮬레이터: 모든 칸이 제 클래스, 모든 전이(4x4) 뒤 출력, 토치 번아웃 없음, 2x3x4와 2x6x4 | **측정** | `spec_search::merged_xor14::merged_xor2_14_blocks_simulates` (`verify::verify`) |
 | Lean이 옮기지 않은 Φ 제한(신호 클래스 어휘, 늘 꺼진 선 금지, 늘 꺼진 토치 금지, 대칭 규칙) | **논증** | 클래스 9개(`2 3 4 5 6 a b c d`)는 XOR NOR 넷리스트의 어휘 `{a, b, ~a, ~b, g7, g11, XOR, ~g7, ~g11}` 안이다. 죽은 칸이 없다. 입출력 위치는 자유(`input_sites` 비어 있음). Rust 모델에 고정 kind로 넣어 보는 확인은 SAT 실행이라 하지 않았다 |
 
 결론: **병합 Φ XOR2 2x6x4 = 14**(하한 14: `phi_interference_bound_merged` + 평가기 열거 **논증**, 상한 14: 위 증인).
@@ -574,8 +574,8 @@ a 쪽 묶음(`S11 D11 la S10`)과 b 쪽 묶음(`S13 D13 lb S12`)이 서로의 �
 
 ```bash
 cd formal && ~/.elan/bin/lake build
-cargo test --release --lib merged_xor14
-GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+cargo test --release --no-default-features --lib merged_xor14
+GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
 
 ## 11. G4: 노드 14개 집합 (`GeoTight4.lean`)
@@ -624,11 +624,11 @@ GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo 
 (반가산기·maj3는 방문 한도 3,000만에서 멈춰 부분 하한 17, 21만 나왔다. 항이 걸리지 않는 인스턴스라 값이 바뀔 이유가 없다.)
 `interference_bound_within_known_optima_small`은 새 플래그를 켠 채 통과한다(측정).
 
-명령: `GEO_CONFIGS=t4 GEO_MERGED=0 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
+명령: `GEO_CONFIGS=t4 GEO_MERGED=0 GEO_MAX_VISITS=30000000 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
 
 ### 11.4 남은 20개와 막힌 곳 (측정 + 논증)
 
-`GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
+`GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
 (20.5 s): 32개 → **20개**.
 
 | 무리 | 수 | 모양 | 막힌 곳 |
@@ -699,11 +699,11 @@ python3 tools/geo_bound/abs_xor_g4.py
 | XNOR2 | 15 | 15 (0.70 s) | |
 | MUX 3x6x4 | 18 | 18 (6.3 s) | 18 |
 
-명령: `GEO_CONFIGS=t5r GEO_MERGED=0 GEO_ONLY=not,nor2,or2,and2,nand2,xor2,xnor2,mux cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
+명령: `GEO_CONFIGS=t5r GEO_MERGED=0 GEO_ONLY=not,nor2,or2,and2,nand2,xor2,xnor2,mux cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
 
 ### 12.4 남은 12개 (측정)
 
-`GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
+`GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture`
 (20.7 s): 20개 → **12개**. 노드 14개 집합은 하나도 남지 않는다. 남은 것은 모두 노드 13개(여유 칸 1)다.
 
 | 무리 | 수 | 막힌 곳 |
@@ -719,8 +719,8 @@ XOR2를 17로 올리려면 A와 B가 남는다. 13절(G5b)에서 둘 다 없앴�
 cd formal && ~/.elan/bin/lake build
 python3 tools/geo_bound/g5a_rt_geom.py > /tmp/rt.lean   # 6 s, GeoTight5R.lean의 생성 부분과 같은 내용
 python3 tools/geo_bound/abs_xor_g4.py
-cargo test --release --lib merged_xor14
-GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+cargo test --release --no-default-features --lib merged_xor14
+GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ```
 
 ## 13. G5b: 여유 칸 하나 (`GeoTight5AB.lean`)
@@ -776,7 +776,7 @@ GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo 
 | XNOR2 | 15 | 15 (0.72 s) | |
 | MUX 3x6x4 | 18 | 18 (6.3 s) | 18 |
 
-명령: `GEO_CONFIGS=t5r GEO_MERGED=0 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=not,nor2,or2,and2,nand2,xor2,xnor2,mux cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
+명령: `GEO_CONFIGS=t5r GEO_MERGED=0 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=not,nor2,or2,and2,nand2,xor2,xnor2,mux cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`.
 
 ### 13.4 남은 집합 (측정)
 
@@ -795,14 +795,14 @@ GEO_MERGED=1 GEO_MERGED_REP=1 GEO_INTERFERE=1 GEO_ONLY=xor2 GEO_BUDGET=14 cargo 
 
 ```bash
 cd formal && ~/.elan/bin/lake build
-GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=16 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
 ## 14. G-cert: 열거기 완전성을 확인 가능한 증명서로 (`GeoCert.lean`)
 
 2026-12-06 추가(트랙 G-cert). 지금까지 `geo_bound.rs` 열거기의 값("레버 + 비용이 `b`보다 작은 클래스 네트워크는 없다")은
 열거가 빠짐없다는 **논증**이었다. 이 절은 그 부분을 Lean 검사기와 건전성 정리로 바꾼다. SAT은 쓰지 않는다.
 Lean `formal/RedstoneFormal/Domain/{GeoCert,GeoCertBound,GeoCertExamples}.lean`(네임스페이스
 `RedstoneFormal.Domain.GeoCert`), 실행 파일 `lake exe geo-cert-check`(`formal/GeoCertCheck.lean`), Rust 방출기
-`exact/geo_cert.rs`(`#[cfg(test)]`), 변환기 `tools/geo_cert/to_lean.py`. `sorry`·`native_decide` 없음, 공리 가드는
+`spec_search/geo_cert.rs`(`#[cfg(test)]`), 변환기 `tools/geo_cert/to_lean.py`. `sorry`·`native_decide` 없음, 공리 가드는
 `Audit.lean` 끝 "Track G-cert" 절(표준 공리 `propext`, `Classical.choice`, `Quot.sound`만).
 
 ### 14.1 설계 선택: (a) 증명서 트리 (논증)
@@ -917,9 +917,9 @@ XOR2 2x6x4(입력 `0xa`, `0xc`), 트리 크기(분기 ≈ 잎, **측정**):
 ### 14.6 재현
 
 ```bash
-cargo test --release --lib geo_cert::tests::geo_cert_a_tier_matches_enumerator
-GEO_CERT_OUT=target/geo-cert GEO_CERT_ONLY=not,nor2,or2,and2,nand2 cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
-GEO_CERT_OUT=target/geo-cert-xor GEO_CERT_ONLY=xor2 GEO_CERT_MERGED=0 GEO_CERT_BOUND=15 cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
+cargo test --release --no-default-features --lib geo_cert::tests::geo_cert_a_tier_matches_enumerator
+GEO_CERT_OUT=target/geo-cert GEO_CERT_ONLY=not,nor2,or2,and2,nand2 cargo test --release --no-default-features --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
+GEO_CERT_OUT=target/geo-cert-xor GEO_CERT_ONLY=xor2 GEO_CERT_MERGED=0 GEO_CERT_BOUND=15 cargo test --release --no-default-features --lib geo_cert::tests::geo_cert_emit -- --ignored --nocapture
 python3 tools/geo_cert/to_lean.py target/geo-cert/*.json   # GeoCertExamples.lean 본문
 cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert-check ../target/geo-cert ../target/geo-cert-xor
 ```
@@ -928,7 +928,7 @@ cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert-check ../ta
 
 2026-12-08 추가(트랙 G-cert2). 14.5의 첫 틈(XOR2 16이 증명서 사슬 밖)을 닫는다. SAT은 쓰지 않는다.
 Lean `formal/RedstoneFormal/Domain/{GeoCert2,GeoCert2Tight}.lean`(네임스페이스 `…Domain.GeoCert2`, `…Domain.TightBB`),
-실행 파일 `lake exe geo-cert2-check`(`formal/GeoCert2Check.lean`), Rust 방출기 `exact/geo_cert.rs`의 `geo_cert2_emit`
+실행 파일 `lake exe geo-cert2-check`(`formal/GeoCert2Check.lean`), Rust 방출기 `spec_search/geo_cert.rs`의 `geo_cert2_emit`
 (`#[cfg(test)]`, `#[ignore]`). `sorry`·`native_decide` 없음. 공리 가드는 `Audit.lean` 끝 "Track G-cert2" 절(16개, 표준 공리만;
 `classNet_widen`은 `propext`만).
 
@@ -1034,9 +1034,9 @@ b17 실패 집합은 73개다(탐색 321 s, RSS 9.5 GB, **측정**).
 #### 14.7.5 재현
 
 ```bash
-GEO_CERT2_BOUND=16 GEO_CERT2_FAILS=1 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --lib geo_cert2_emit -- --ignored --nocapture  # 실패 집합만
-GEO_CERT2_BOUND=16 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
-GEO_CERT2_MERGED=1 GEO_CERT2_BOUND=14 GEO_CERT2_OUT=target/geo-cert2-m cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
+GEO_CERT2_BOUND=16 GEO_CERT2_FAILS=1 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --no-default-features --lib geo_cert2_emit -- --ignored --nocapture  # 실패 집합만
+GEO_CERT2_BOUND=16 GEO_CERT2_OUT=target/geo-cert2 cargo test --release --no-default-features --lib geo_cert2_emit -- --ignored --nocapture
+GEO_CERT2_MERGED=1 GEO_CERT2_BOUND=14 GEO_CERT2_OUT=target/geo-cert2-m cargo test --release --no-default-features --lib geo_cert2_emit -- --ignored --nocapture
 cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe geo-cert2-check ../target/geo-cert2 ../target/geo-cert2-m
 ```
 (`GEO_CERT2_CONTRIB=0`은 기여 절을 끄고, `GEO_CERT2_RULES=0`은 규칙을 끈다.)
@@ -1135,8 +1135,8 @@ B + `R(4)` 2개, Bc + `R(2)` 2개)이다.
 
 ```bash
 cd formal && ~/.elan/bin/lake build
-GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture > sets17.txt
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture > sets17.txt
 python3 tools/geo_bound/g6_classify.py sets17.txt
-GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
-GEO_CONFIGS=t5r GEO_MERGED=0 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=not,nor2,or2,and2,nand2,xnor2,mux,and3 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+GEO_INTERFERE=1 GEO_XOR_TIGHT4=1 GEO_XOR_TIGHT5R=1 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=xor2 GEO_BUDGET=17 cargo test --release --no-default-features --lib geo_bound::tests::geo_node_sets -- --ignored --nocapture
+GEO_CONFIGS=t5r GEO_MERGED=0 GEO_XOR_SLACK_B=1 GEO_XOR_SLACK_A=1 GEO_XOR_SLACK_GEN=1 GEO_ONLY=not,nor2,or2,and2,nand2,xnor2,mux,and3 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
 ```

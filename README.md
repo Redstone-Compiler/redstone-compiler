@@ -1,10 +1,21 @@
 # Redstone Compiler Project
 
-A constraint-based compiler for Minecraft Redstone circuits, combining logic synthesis, physical design, SAT-based search, and formal verification in Lean 4.
+A constraint-based compiler for Minecraft Redstone circuits, combining logic synthesis, physical design, direct search, SAT-based search, and formal verification in Lean 4.
 
 This project explores Minecraft Redstone as a computational substrate for compiler optimization, circuit synthesis, and formally grounded physical design.
 
 [Explore the Formalization](https://redstone-compiler.github.io/redstone-compiler/formal/)
+
+## Direct synthesis with Lean certificates
+
+From the repository root, use a new output directory for each run.
+
+```sh
+(cd formal && lake build anytime-check)
+cargo spec-search half_adder target/ha --nodes 1000 --check
+```
+
+[Spec search](docs/spec_search.md) synthesizes small circuits from truth tables, checks the resulting NBT by simulation and emits a certificate for Lean. The alias disables default features, excluding CaDiCaL and rsdsl. Use `cargo test-spec` for this engine's tests. The legacy `exact` placer is the Φ SAT backend and remains enabled in default builds for existing callers.
 
 ## Compiler Architecture
 

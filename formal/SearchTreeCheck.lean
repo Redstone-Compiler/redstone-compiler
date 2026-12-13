@@ -10,7 +10,7 @@ import RedstoneFormal.SearchCheckS5
 # `lake exe search-check`: judge S0 search proof trees
 
 Reads proof trees written by the Rust emitter
-(`cargo test --release --lib local_placer::exact::fast_opt_s0`, into
+(`cargo test --release --no-default-features --lib local_placer::spec_search::fast_opt_s0`, into
 `target/search-trees/*.json`; format in `docs/search_proof_trees.md`), builds a
 `RedstoneFormal.Search.Tree` and an `Instance` from each and runs
 `Search.check` (format `s0-search-tree/1`) or `Search.Core.checkS1` (format
@@ -311,7 +311,7 @@ def main (args : List String) : IO UInt32 := do
     else files := files.push path
   files := files.qsort (·.toString < ·.toString)
   if files.isEmpty then
-    IO.eprintln "no trees; run `cargo test --release --lib local_placer::exact::fast_opt_s0` first"
+    IO.eprintln "no trees; run `cargo test --release --no-default-features --lib local_placer::spec_search::fast_opt_s0` first"
     return 2
   let mut bad := 0
   for f in files do

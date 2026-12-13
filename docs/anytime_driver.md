@@ -4,7 +4,7 @@
 SAT은 어디에도 쓰지 않았다(CaDiCaL도, Exact 배치기의 SAT 경로도 없음). 목적은 좋은 배치를 빨리 찾고 최적까지의 틈을
 아무 때나 줄이는 것이다. 하한은 그 수단이다.
 
-- 코드: `src/transform/place_and_route/local_placer/exact/anytime.rs` (벤치마크와 저장 배치 시드는 시험 전용).
+- 코드: `src/transform/place_and_route/local_placer/spec_search/anytime.rs` (벤치마크와 저장 배치 시드는 시험 전용).
 - 보조 변경: `geo_bound.rs`에 스트리밍 열거 `node_sets_stream`(새 노드 집합마다 콜백, 정지 깃발),
   `s3_sem.rs`에 `World::powered_rows`(레버 벡터별 시뮬레이션 상태), `survivor_embed.rs`의 시험 모듈 공개 범위.
 - 인증서 형식과 Lean 검사기는 트랙 A다: `anytime-search-tree/1`, `formal/RedstoneFormal/SearchAnytime.lean`
@@ -15,7 +15,7 @@ SAT은 어디에도 쓰지 않았다(CaDiCaL도, Exact 배치기의 SAT 경로�
 
 ## 2026-12-13 업데이트
 
-[직접 합성 CLI](native_exact.md)는 진리표에서 논리식을 만들고 빈 상자에서 배치를 찾는다.
+[직접 합성 CLI](spec_search.md)는 진리표에서 논리식을 만들고 빈 상자에서 배치를 찾는다.
 아래 실험 이후 추가한 경로로, 3×6×4 반가산기에서 두 핀 규칙의 구간을 모두 [11, 15]로 줄였다.
 이전 실험 표는 당시 설정 그대로 남겨 둔다.
 
@@ -72,9 +72,9 @@ S0+`GateAcyclic`은 통과했지만 5에서 떨어진 세계는 `U`에 넣지 �
 ## 2. 실행
 
 ```bash
-cargo test --release --lib anytime::                       # 단위 시험 (변환 왕복, 라이브러리 증인, NAND2 1.5 s + 인증서)
+cargo test --release --no-default-features --lib anytime::                       # 단위 시험 (변환 왕복, 라이브러리 증인, NAND2 1.5 s + 인증서)
 ANY_INST=nand2,and2,xor2,mux,half_adder ANY_SECS=60 ANY_TAG=main60 \
-  cargo test --release --lib anytime_bench -- --ignored --nocapture
+  cargo test --release --no-default-features --lib anytime_bench -- --ignored --nocapture
 #   ANY_S4=1 (도달·성분 잎), ANY_SUPP=1 (받침 분할, 측정 전용), ANY_NO_STATIC=1, ANY_NO_SEM=1, ANY_NO_EMBED=1,
 #   ANY_NO_LNS=1, ANY_LNS_THREADS=k, ANY_NO_TREE=1, ANY_LIB=1, ANY_THREADS=8,
 #   ANY_EMIT=1 [ANY_EMIT_DEPTH=d] ANY_CHECK=1 (인증서를 쓰고 anytime-check로 검사)

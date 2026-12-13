@@ -682,7 +682,7 @@ theorem phys_projects_interference (hfin : FiniteWorld w cells) (hS : Support w)
 **The interference bound is a block lower bound.** If every `ClassNet` of the projected
 instance with `ContribStrong`, ranks in `1..cost`, a support plan and a torch plan gives
 `levers + cost + overload + clash ≥ L`, the layout has at least `L` blocks. This is the
-claim `exact/geo_bound.rs` checks with `interference` and `torch_support`.
+claim `spec_search/geo_bound.rs` checks with `interference` and `torch_support`.
 -/
 theorem class_interference_bound_sound (hfin : FiniteWorld w cells) (hS : Support w)
     (hga : GateAcyclic w stage) (hsel : ∀ k, k < N → Settled w (sel k) (enc k))

@@ -18,7 +18,7 @@ SAT는 이 트랙에서 쓰지 않는다.
 | `formal/RedstoneFormal/SearchCheckS1.lean` | 칸 목록 검사기 `checkL`/`checkS1`, `checkS1_sound`, 커널 예제 |
 | `formal/RedstoneFormal/SearchCheck.lean` | `Tree`에 `fix t`, `dead` 생성자 추가(S0 검사기는 이 둘을 거부) |
 | `formal/SearchTreeCheck.lean` | `format: "s1-search-tree/1"`이면 `checkS1`로 검사 |
-| `src/.../exact/fast_opt_s1.rs` | 시험 전용 방출기(S0 탐색을 `exact-core` 위로 옮김), 하한 차분 시험 |
+| `src/.../spec_search/fast_opt_s1.rs` | 시험 전용 방출기(S0 탐색을 `exact-core` 위로 옮김), 하한 차분 시험 |
 
 ## 1. 구조: 쌍둥이와 다리
 
@@ -245,7 +245,7 @@ NOR2 2x5x3 S1 트리 구성: split 249,027, fix 247,073, budget 238,556, levers 
 
 ```bash
 cargo test --release -p exact-core
-cargo test --release --lib local_placer::exact::fast_opt_s1 -- --nocapture   # target/search-trees/s1-*.json
+cargo test --release --no-default-features --lib local_placer::spec_search::fast_opt_s1 -- --nocapture   # target/search-trees/s1-*.json
 cd formal && ~/.elan/bin/lake build && ~/.elan/bin/lake exe search-check ../target/search-trees/s1-nor2-2x5x3-search-b3.json
 cd formal-aeneas && ./extract.sh --check && ~/.elan/bin/lake build
 ```

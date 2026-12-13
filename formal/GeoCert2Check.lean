@@ -178,7 +178,7 @@ def main (args : List String) : IO UInt32 := do
     else files := files.push path
   files := files.qsort (·.toString < ·.toString)
   if files.isEmpty then
-    IO.eprintln "no certificates; run `cargo test --release --lib geo_cert::tests::geo_cert2_emit -- --ignored` first"
+    IO.eprintln "no certificates; run `cargo test --release --no-default-features --lib geo_cert::tests::geo_cert2_emit -- --ignored` first"
     return 2
   let mut bad := 0
   for f in files do
