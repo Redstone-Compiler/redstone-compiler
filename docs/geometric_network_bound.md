@@ -1,5 +1,9 @@
 # 기하 네트워크 하한: 받침 계수(G1)와 국소 간섭(G2 시작)
 
+> 과거 실험의 환경변수 명령은 [설정 변환 도구](../tools/spec_search/README.md#실험-설정)로 JSON으로 옮긴 뒤 실행한다.
+> 최신 프로필과 하한은 [Spec 탐색](spec_search.md)에서 확인할 수 있다.
+
+
 2026-12-06 작성. `docs/fast_optimal_roadmap.md` 1.2절의 G1과 G2의 첫 단계다.
 G0(`docs/class_network_projection.md`)의 사영 정리 위에 받침 블록 계수를 얹어 Lean으로 증명했다.
 그리고 하한을 SAT 없이 계산하는 열거 평가기를 만들어 알려진 최적과 비교했다.

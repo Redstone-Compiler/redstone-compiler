@@ -6,13 +6,14 @@ mod native_verify;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[cfg(test)]
 use std::time::Duration;
 
 use eyre::{ensure, eyre, Result, WrapErr};
 use redstone_compiler::ir::LogicalDesign;
 use redstone_compiler::nbt::ToNBT;
 use redstone_compiler::transform::place_and_route::local_placer::spec_search::{
-    self, ExactLayout, NorNetlist,
+    self, ExactLayout, NorNetlist, Profile, SearchConfig,
 };
 use redstone_compiler::world::position::DimSize;
 use redstone_compiler::world::simulator::Simulator;
@@ -23,12 +24,6 @@ fn source(arg: &str) -> Result<(String, DimSize)> {
     let gate = |args: &str, expr: &str| {
         format!("module cell_top({args}, y); input {args}; output y; assign y = {expr}; endmodule")
     };
-    const HALF_ADDER: &str = "module half_adder(a, b, sum, carry);
-        input a, b;
-        output sum, carry;
-        assign sum = a ^ b;
-        assign carry = a & b;
-        endmodule";
     let two = "a,b";
     let default = DimSize(2, 4, 3);
     Ok(match arg {
@@ -36,9 +31,12 @@ fn source(arg: &str) -> Result<(String, DimSize)> {
         "and2" => (gate(two, "a & b"), default),
         "nand2" => (gate(two, "~(a & b)"), default),
         "nor2" => (gate(two, "~(a | b)"), default),
-        "or2" => (gate(two, "a | b"), default),
+        "or2" => (include_str!("support/rtl/or2.v").into(), default),
         "xor2" => (gate(two, "a ^ b"), DimSize(2, 6, 4)),
-        "half_adder" => (HALF_ADDER.into(), DimSize(3, 6, 4)),
+        "half_adder" => (
+            include_str!("support/rtl/half_adder.v").into(),
+            DimSize(3, 6, 4),
+        ),
         "mux" => (gate("a,b,s", "(a & ~s) | (b & s)"), DimSize(3, 6, 4)),
         path => (
             fs::read_to_string(path).wrap_err("expected a built-in example or a Verilog file")?,
@@ -107,23 +105,51 @@ fn export(
     Ok((bytes, pins, doc.to_string()))
 }
 
+fn time_ms(value: &str) -> Result<u64> {
+    if let Some(ms) = value.strip_suffix("ms") {
+        return Ok(ms.parse()?);
+    }
+    let seconds: u64 = value
+        .strip_suffix('s')
+        .ok_or_else(|| eyre!("use --time 500ms or --time 60s"))?
+        .parse()?;
+    seconds
+        .checked_mul(1000)
+        .ok_or_else(|| eyre!("time overflow"))
+}
+
+const USAGE: &str = "cargo spec-search EXAMPLE_OR_FILE [NEW_DIR] [--profile default|fast|prove|benchmark] [--box XxYxZ] [--time 60s | --ms N] [--nodes N] [--check] [--geo-certificate FILE]";
+
 fn main() -> Result<()> {
-    let mut args = std::env::args().skip(1);
-    const USAGE: &str =
-        "spec_search EXAMPLE_OR_FILE NEW_DIR [--box XxYxZ] [--ms N] [--nodes N] [--check]";
+    let mut args = std::env::args().skip(1).peekable();
     let name = args.next().ok_or_else(|| eyre!("usage: {USAGE}"))?;
-    let dir = PathBuf::from(
-        args.next()
-            .ok_or_else(|| eyre!("expected output directory"))?,
-    );
+    if name == "--help" || name == "-h" {
+        println!(
+            "{USAGE}\nprove and benchmark enable Lean replay. Checker time is outside --time."
+        );
+        return Ok(());
+    }
+    let dir = args
+        .next_if(|arg| !arg.starts_with("--"))
+        .map(PathBuf::from);
     let (rtl, mut dim) = source(&name)?;
-    let (mut ms, mut nodes, mut check) = (2500u64, 50000usize, false);
+    let mut profile = Profile::Default;
+    let (mut ms, mut nodes, mut check, mut geo) = (None, None, false, None);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| eyre!("missing value for {arg}"));
         match arg.as_str() {
+            "--profile" => profile = value()?.parse()?,
+            "--geo-certificate" => geo = Some(PathBuf::from(value()?)),
             "--check" => check = true,
-            "--nodes" => nodes = value()?.parse()?,
-            "--ms" => ms = value()?.parse()?,
+            "--nodes" => nodes = Some(value()?.parse()?),
+            "--time" | "--ms" => {
+                ensure!(ms.is_none(), "choose one time limit");
+                ms = Some(if arg == "--ms" {
+                    value()?.parse()?
+                } else {
+                    time_ms(&value()?)?
+                });
+            }
             "--box" => {
                 let fields = value()?
                     .split('x')
@@ -135,7 +161,27 @@ fn main() -> Result<()> {
             _ => eyre::bail!("unknown argument {arg}"),
         }
     }
+    let mut config = SearchConfig::new(profile);
+    if let Some(ms) = ms {
+        config.time_ms = ms;
+    }
+    if let Some(nodes) = nodes {
+        config.max_nodes = nodes;
+    }
+    config.geo_certificate = geo;
+    check |=
+        matches!(profile, Profile::Prove | Profile::Benchmark) || config.geo_certificate.is_some();
     let netlist = lower(&rtl, &name)?;
+    let dir = if let Some(dir) = dir {
+        dir
+    } else {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let dir = PathBuf::from(format!("target/spec-search/{stamp}-{}", std::process::id()));
+        eprintln!("output directory {}", dir.display());
+        dir
+    };
     let inputs = netlist.input_names();
     fs::create_dir_all(&dir)?;
     ensure!(
@@ -143,7 +189,7 @@ fn main() -> Result<()> {
         "use an empty output directory"
     );
     let cert = dir.canonicalize()?.join("certificate.json");
-    let r = spec_search::search(&netlist, dim, Duration::from_millis(ms), nodes, &cert)?;
+    let r = spec_search::search_with_config(&netlist, dim, &config, &cert)?;
     if let Some(layout) = &r.layout {
         let (bytes, pins, rcell) = export(layout, &inputs, &r.outputs)?;
         fs::write(dir.join("layout.nbt"), bytes)?;
@@ -153,7 +199,17 @@ fn main() -> Result<()> {
         )?;
         fs::write(dir.join("layout.rcell"), rcell)?;
     }
-    let lower = if check {
+    let geo = if let Some((bound, log)) = &r.geo_replay {
+        fs::write(dir.join("geo-checker.log"), log)?;
+        ensure!(
+            r.blocks.is_none_or(|b| *bound as usize <= b),
+            "geometric bound exceeds witness"
+        );
+        Some(*bound)
+    } else {
+        None
+    };
+    let tree_lower = if check {
         let out = Command::new(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/anytime-check"),
         )
@@ -171,6 +227,10 @@ fn main() -> Result<()> {
     } else {
         None
     };
+    let lower = match (tree_lower.as_deref(), geo) {
+        (Some(l), Some(g)) if l != "inf" => Some(l.parse::<u32>()?.max(g).to_string()),
+        _ => tree_lower.clone(),
+    };
     let status = match (lower.as_deref(), r.blocks) {
         (Some("inf"), None) => "infeasible",
         (Some(l), Some(b)) if l.parse::<usize>()? == b => "optimal",
@@ -179,6 +239,10 @@ fn main() -> Result<()> {
     };
     let report = json!({
         "engine": "spec_search",
+        "settings": r.settings,
+        "check": check,
+        "tree_lower": tree_lower,
+        "geo_lower": geo,
         "model": "Spec",
         "seeded": false,
         "status": status,
@@ -201,6 +265,24 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn presets_limits_and_unsupported_floor() -> Result<()> {
+        assert_eq!(time_ms("60s")?, 60_000);
+        assert_eq!(time_ms("31ms")?, 31);
+        for bad in ["2", "0.1s", "-1ms", "18446744073709551615s"] {
+            assert!(time_ms(bad).is_err());
+        }
+        assert!("proof".parse::<Profile>().is_err());
+        let mut cfg = SearchConfig::new(Profile::Benchmark);
+        assert_eq!((cfg.time_ms, cfg.max_nodes), (10000, 1000));
+        let (rtl, dim) = source("half_adder")?;
+        cfg.geo_certificate = Some("irrelevant.txt".into());
+        let err = spec_search::search_with_config(&lower(&rtl, "half_adder")?, dim, &cfg, Path::new(""))
+            .err().expect("reject non-XOR instance");
+        assert!(err.to_string().contains("requires exactly XOR2"));
+        Ok(())
+    }
 
     #[test]
     fn reject_partial_or_inconsistent_checks() {

@@ -1,4 +1,5 @@
 import RedstoneFormal.SearchCheckFast
+import RedstoneFormal.SearchXorBound
 
 /-!
 # Anytime lower bounds: budget-free search trees (`docs/anytime_bounds.md`)
@@ -14,9 +15,9 @@ of partial kind assignments, `fix` propagation, lemma references `ref`/`mref`) c
   assignment (S3's `worldRefuted`);
 * **open** leaves, a number: `bound v` claims `v ≤ lb d`, and `lb` takes `v := lb d`, where
   `lb d` (`lbA`) is the largest of the forced-cell count (S0 `budget`), the two quota
-  alternatives of S2 (`quotaVal`, `quota_sound`) and the static bound `blockBoundSupp`
-  (S0 `bound`). A `sem` leaf whose undecided cells all allow air gives
-  `max (F + 1) (lb d)` (`F` forced cells).
+  alternatives of S2 (`quotaVal`, `quota_sound`) and the static bounds `blockBoundSupp`
+  (S0 `bound`) and `xorFloor` (two-input XOR, with or without carry). A `sem` leaf whose
+  undecided cells all allow air gives `max (F + 1) (lb d)` (`F` forced cells).
 
 The checker `mn` returns `some v`, the minimum leaf value, or `none` when some split is not
 in the box or some leaf claim fails. Lemmas carry a claimed value, accepted when it is at
@@ -207,19 +208,23 @@ structure Ctx where
   cells : List Pos
   N : Nat
 
+/-- Compute both instance-wide bounds once, independent of the tree size. -/
+def staticFloor (I : Instance) (fuel : Nat) : Nat :=
+  max (blockBoundSupp I.n (outMasks I) fuel) (xorFloor I)
+
 def mkCtx (I : Instance) (fuel : Nat) : Ctx :=
-  ⟨fuel, quotaPre I fuel, blockBoundSupp I.n (outMasks I) fuel, I.box.cells, 2 ^ I.n⟩
+  ⟨fuel, quotaPre I fuel, staticFloor I fuel, I.box.cells, 2 ^ I.n⟩
 
 /-- The context belongs to `I`. -/
 def Ctx.Ok (I : Instance) (c : Ctx) : Prop :=
-  c.pre = quotaPre I c.fuel ∧ c.sb = blockBoundSupp I.n (outMasks I) c.fuel ∧
+  c.pre = quotaPre I c.fuel ∧ c.sb = staticFloor I c.fuel ∧
     c.cells = I.box.cells ∧ c.N = 2 ^ I.n
 
 theorem mkCtx_ok (I : Instance) (fuel : Nat) : (mkCtx I fuel).Ok I := ⟨rfl, rfl, rfl, rfl⟩
 
 /--
 **The lower bound of an assignment.** Forced cells; with at least one input also the
-smaller of the two quota alternatives (`quota_alt`) and the static bound `blockBoundSupp`.
+smaller of the two quota alternatives (`quota_alt`) and the static bound `staticFloor`.
 -/
 def lbA (I : @& Instance) (c : @& Ctx) (a : @& Array Nat) : Nat :=
   if 1 ≤ I.n then
@@ -254,7 +259,9 @@ theorem lbA_sound {c : Ctx} (hc : c.Ok I) (hreal : Realizes I w) {a : Array Nat}
   split
   · rename_i hn
     obtain ⟨hpre, hsb, -, -⟩ := hc
-    have hS : c.sb ≤ blocks w I.box.cells := by rw [hsb]; exact bound_sound hreal hn c.fuel
+    have hS : c.sb ≤ blocks w I.box.cells := by
+      rw [hsb, staticFloor]
+      exact Nat.max_le.2 ⟨bound_sound hreal hn c.fuel, xorFloor_sound hreal⟩
     have hQ : min (quotaValA a I.n c.pre.1 (max 1 c.pre.1) c.pre.2)
         (quotaValA a I.n (c.pre.1 + 1) (c.pre.1 + 1) 0) ≤ blocks w I.box.cells := by
       apply Classical.byContradiction

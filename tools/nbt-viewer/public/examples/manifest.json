@@ -431,6 +431,30 @@
   },
   {
     "kind": "nbt",
+    "name": "matrix-adder8.nbt",
+    "file": "matrix-adder8.nbt",
+    "path": "examples/matrix-adder8.nbt",
+    "size": 28945,
+    "outputsPath": "examples/matrix-adder8.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "matrix-alu8.nbt",
+    "file": "matrix-alu8.nbt",
+    "path": "examples/matrix-alu8.nbt",
+    "size": 355588,
+    "outputsPath": "examples/matrix-alu8.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "matrix-decoder.nbt",
+    "file": "matrix-decoder.nbt",
+    "path": "examples/matrix-decoder.nbt",
+    "size": 10520,
+    "outputsPath": "examples/matrix-decoder.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "mux4-synth-exact-2x16x10.nbt",
     "file": "mux4-synth-exact-2x16x10.nbt",
     "path": "examples/mux4-synth-exact-2x16x10.nbt",

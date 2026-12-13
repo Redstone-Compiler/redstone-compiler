@@ -7,6 +7,8 @@
 - Use `tools/dev/quick_check.sh`, `cargo test-spec` or `tools/spec_search/check.sh`. The last script checks the dependency tree and compiles both configurations, running tests only without a solver. For custom runs use `--release --no-default-features` on the root package.
 - Keep shared types and replay in `local_placer::shared` independent of both engines. Never import SAT from `spec_search`. The Aeneas targets `exact-core` and `stage-relax` are pure Rust. After changing them run `formal-aeneas/extract.sh --check` and `(cd formal-aeneas && lake build AeneasBridge)`.
 - Report the model, box, pin rules, cold vs seeded search, checked lower bound and replayed upper bound separately. Template construction, SAT incumbents and measured bounds must be identified. A valid NBT alone does not establish optimality.
+- Choose `cargo spec-search <example> --profile prove --time 60s` for checked direct runs. For comparisons run `python3 tools/spec_search/bench.py --repeat 2` after building the release example and checker. Use `cargo spec-large` for deterministic matrix construction and report physical coverage separately.
+- Research-only settings come from one typed `SPEC_EXPERIMENT` JSON file. Convert historical experiment commands using [the migration guide](tools/spec_search/README.md). Keep new CLI settings out of the environment.
 
 ## Documentation
 

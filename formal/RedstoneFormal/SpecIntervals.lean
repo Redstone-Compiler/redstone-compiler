@@ -1,22 +1,23 @@
 import RedstoneFormal.SpecWitness
 import RedstoneFormal.SpecNetwork
 import RedstoneFormal.SearchCheckFastS5
+import RedstoneFormal.SearchXorBound
 
 /-!
 # `Spec` intervals of the benchmark instances (`docs/spec_relations.md` 3절)
 
-Lower bounds use `Spec`-level theorems only (`spec_static_bound`, `spec_none_of_noLayout`);
-upper bounds use witnesses proved to be `Spec` members (`SpecWitness.lean`). Every lower
+Lower bounds use `spec_static_bound`, `xorFloor_sound` and `spec_none_of_noLayout`.
+Upper bounds use witnesses proved to be `Spec` members (`SpecWitness.lean`). Every lower
 bound holds for every pin rule (it is proved through `Spec.realizes`).
 
 | instance | box | `Spec phiPins` (Lean) | `Spec anyPins` (Lean) | merged Φ upper (Lean) |
 |---|---|---|---|---|
 | NOT | 1x3x2 | **= 3** | = 3 | 3 |
 | NAND2 | 2x4x3 | **= 8** | = 8 | 8 (`= 8`) |
-| XOR2 | 2x6x4 | [9, 14] | [9, 14] | 14 (`xor14_phiAdm_merged`) |
+| XOR2 | 2x6x4 | [10, 14] | [10, 14] | 14 (`xor14_phiAdm_merged`) |
 | XNOR2 | 2x6x4 | [11, 15] | [11, 15] | — (`xnor15` breaks a Φ ban) |
 | MUX | 3x6x4 | [10, 14] | [10, 14] | 14 (`mux14_phiAdm_merged`) |
-| half adder | 3x6x4 | [11, 15] | [11, 15] | — |
+| half adder | 3x6x4 | [12, 15] | [12, 15] | — |
 | AND3 | 3x6x4 | [—, 12] | [—, 12] | — (`and3_12` breaks a Φ ban) |
 
 **MUX and the netlist vocabulary.** The 14-block MUX (`mux14_spec`, `mux14_phiAdm_merged`)
@@ -44,11 +45,10 @@ theorem bound_xnor2 : blockBoundSupp 2 (outMasks (ttInst box264 2 [9])) 6 = 11 :
 theorem bound_ha : blockBoundSupp 2 (outMasks (ttInst box364 2 [6, 8])) 5 = 11 := by decide +kernel
 theorem bound_mux : blockBoundSupp 3 (outMasks (ttInst box364 3 [202])) 2 = 10 := by decide +kernel
 
-/-- **XOR2 2x6x4: every `Spec` member has at least 9 blocks** (any pin rule). -/
+/-- **XOR2 2x6x4: every `Spec` member has at least 10 blocks** (any pin rule). -/
 theorem xor2_spec_lower {P : PinRule} {w : World} (h : Spec P (ttInst box264 2 [6]) w) :
-    9 ≤ blocks w box264.cells := by
-  have := spec_static_bound h (by decide) 6
-  exact Nat.le_trans (Nat.le_of_eq bound_xor2.symm) this
+    10 ≤ blocks w box264.cells :=
+  xorFloor_sound h.realizes
 
 theorem xnor2_spec_lower {P : PinRule} {w : World} (h : Spec P (ttInst box264 2 [9]) w) :
     11 ≤ blocks w box264.cells := by
@@ -56,9 +56,8 @@ theorem xnor2_spec_lower {P : PinRule} {w : World} (h : Spec P (ttInst box264 2 
   exact Nat.le_trans (Nat.le_of_eq bound_xnor2.symm) this
 
 theorem ha_spec_lower {P : PinRule} {w : World} (h : Spec P (ttInst box364 2 [6, 8]) w) :
-    11 ≤ blocks w box364.cells := by
-  have := spec_static_bound h (by decide) 5
-  exact Nat.le_trans (Nat.le_of_eq bound_ha.symm) this
+    12 ≤ blocks w box364.cells :=
+  xorFloor_sound h.realizes
 
 /-- MUX 3x6x4 (fuel 2; fuel 6 would give the Rust value 12 but times out in the kernel). -/
 theorem mux_spec_lower {P : PinRule} {w : World} (h : Spec P (ttInst box364 3 [202]) w) :
@@ -68,9 +67,9 @@ theorem mux_spec_lower {P : PinRule} {w : World} (h : Spec P (ttInst box364 3 [2
 
 /-! ## Intervals -/
 
-/-- **XOR2 2x6x4: `Spec` ∈ [9, 14]** (`phiPins`). -/
+/-- **XOR2 2x6x4: `Spec` ∈ [10, 14]** (`phiPins`). -/
 theorem xor2_spec_interval :
-    (∀ w, Spec phiPins (ttInst box264 2 [6]) w → 9 ≤ blocks w box264.cells) ∧
+    (∀ w, Spec phiPins (ttInst box264 2 [6]) w → 10 ≤ blocks w box264.cells) ∧
       ∃ w, Spec phiPins (ttInst box264 2 [6]) w ∧ blocks w box264.cells = 14 :=
   ⟨fun _ h => xor2_spec_lower h, _, xorAuto14_spec⟩
 
@@ -95,7 +94,7 @@ theorem mux_spec_any_interval :
 /-- Earlier 18-block half adder with an interior lever (`haM18_not_spec`).
 The boundary-pin witness below improves the upper bound to 15. -/
 theorem ha_spec_any_interval :
-    (∀ w, Spec anyPins (ttInst box364 2 [6, 8]) w → 11 ≤ blocks w box364.cells) ∧
+    (∀ w, Spec anyPins (ttInst box364 2 [6, 8]) w → 12 ≤ blocks w box364.cells) ∧
       ∃ w, Spec anyPins (ttInst box364 2 [6, 8]) w ∧ blocks w box364.cells = 18 :=
   ⟨fun _ h => ha_spec_lower h, _, haM18_spec_any⟩
 
@@ -116,15 +115,15 @@ theorem ha15_spec :
       blocks (witWorld box364 ha15Cells) box364.cells = 15 :=
   specWitOk_sound (ttInst_periodic _ _ _) ha15_specWit
 
-/-- **Half adder 3x6x4, `Spec phiPins` ∈ [11, 15].** -/
+/-- **Half adder 3x6x4, `Spec phiPins` ∈ [12, 15].** -/
 theorem ha_spec_interval15 :
-    (∀ w, Spec phiPins (ttInst box364 2 [6, 8]) w → 11 ≤ blocks w box364.cells) ∧
+    (∀ w, Spec phiPins (ttInst box364 2 [6, 8]) w → 12 ≤ blocks w box364.cells) ∧
       ∃ w, Spec phiPins (ttInst box364 2 [6, 8]) w ∧ blocks w box364.cells = 15 :=
   ⟨fun _ h => ha_spec_lower h, _, ha15_spec⟩
 
-/-- **Half adder 3x6x4, `Spec anyPins` ∈ [11, 15].** -/
+/-- **Half adder 3x6x4, `Spec anyPins` ∈ [12, 15].** -/
 theorem ha_spec_any_interval15 :
-    (∀ w, Spec anyPins (ttInst box364 2 [6, 8]) w → 11 ≤ blocks w box364.cells) ∧
+    (∀ w, Spec anyPins (ttInst box364 2 [6, 8]) w → 12 ≤ blocks w box364.cells) ∧
       ∃ w, Spec anyPins (ttInst box364 2 [6, 8]) w ∧ blocks w box364.cells = 15 :=
   ⟨fun _ h => ha_spec_lower h, _, Spec.mono (le_anyPins _) ha15_spec.1, ha15_spec.2⟩
 
@@ -247,13 +246,13 @@ theorem survivor_switchSide_fails :
   decide +kernel
 
 /-- XOR2 2x6x4: the merged-Φ optimum is at most 14 (proved), every Φ optimum at least the
-`Spec` bound 9. -/
+`Spec` bound 10. -/
 theorem xor2_phi_merged_upper (fl : PhiMirror.Flags) :
     ∃ κ, PhiAdm Mode.mergedDust cfgMerged fl box264 2 [6] κ ∧ phiBlocks box264 κ = 14 :=
   ⟨_, xor14_phiAdm_merged fl⟩
 
 theorem xor2_phi_lower {m : Mode} (hm : ModeOK m) {cfg : OrderConfig} {fl : PhiMirror.Flags}
-    {κ : Pos → Kind Nat} (h : PhiAdm m cfg fl box264 2 [6] κ) : 9 ≤ phiBlocks box264 κ :=
+    {κ : Pos → Kind Nat} (h : PhiAdm m cfg fl box264 2 [6] κ) : 10 ≤ phiBlocks box264 κ :=
   phi_lower_of_spec hm (fun _ hw => xor2_spec_lower hw) h
 
 end RedstoneFormal.Spec

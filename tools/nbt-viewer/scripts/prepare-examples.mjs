@@ -2,7 +2,11 @@ import { copyFile, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const repoRoot = join(process.cwd(), '..', '..');
-const sourceRoots = [join(repoRoot, 'test'), join(repoRoot, 'test', 'alu_display', 'nbt')];
+const sourceRoots = [
+  join(repoRoot, 'test'),
+  join(repoRoot, 'test', 'alu_display', 'nbt'),
+  join(repoRoot, 'test', 'spec_large'),
+];
 const targetRoot = join(process.cwd(), 'public', 'examples');
 
 await mkdir(targetRoot, { recursive: true });

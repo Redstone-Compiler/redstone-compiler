@@ -73,6 +73,27 @@ def expand (n S : Nat) : List Nat :=
 def expandWF (n S : Nat) : List Nat :=
   ((List.range (numMasks n)).filter (wfStepOk n S)).map fun g => S ||| 2 ^ g
 
+/-- Cache the OR closure once per parent set instead of recomputing it for each
+of the `numMasks n` candidate masks. -/
+def expandCached (n S : Nat) : List Nat :=
+  let C := closure n S
+  ((List.range (numMasks n)).filter fun g =>
+    g < numMasks n && !S.testBit g && C.testBit (fullMask n ^^^ g)).map fun g => S ||| 2 ^ g
+
+/-- Likewise, each choice of at most one prior torch gives one reusable closure. -/
+def expandWFCached (n S : Nat) : List Nat :=
+  let Cs := (0 :: members n S).map fun h => cloOf n (inputMasks n ++ [h])
+  ((List.range (numMasks n)).filter fun g =>
+    g < numMasks n && !S.testBit g &&
+      Cs.any fun C => C.testBit (fullMask n ^^^ g)).map fun g => S ||| 2 ^ g
+
+@[csimp] theorem expand_eq_cached : expand = expandCached := rfl
+
+@[csimp] theorem expandWF_eq_cached : expandWF = expandWFCached := by
+  funext n S
+  simp only [expandWF, expandWFCached, List.any_map]
+  rfl
+
 /-- Sets reachable in exactly `d` strict steps. -/
 def lvl (n : Nat) : Nat → List Nat
   | 0 => [0]

@@ -13,6 +13,9 @@
 //! (`docs/geometric_network_bound.md` 3절), checked by comparing the
 //! support-free value with the SAT class bound (`class_bound.rs`).
 
+#[cfg(test)]
+use super::experiment::settings;
+
 /// Node kinds of `Net.Node`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub(super) enum Kind {
@@ -466,7 +469,7 @@ impl<'a> Search<'a> {
             let t = std::time::Instant::now();
             let v0 = self.stats.visits;
             self.dfs(st.clone());
-            if std::env::var("GEO_TRACE").is_ok() {
+            if settings().geo.trace {
                 eprintln!(
                     "GEOTRACE budget={budget} visits={} {:.3}s",
                     self.stats.visits - v0,
@@ -1376,29 +1379,27 @@ pub(in super::super) mod tests {
         }
     }
 
-    /// Distinct node sets at a budget (measurement): `GEO_ONLY=xor2 GEO_BUDGET=15`.
+    /// Distinct node sets at a budget (measurement): `geo.only=xor2 geo.budget=15`.
     #[test]
     #[ignore = "measurement"]
     fn geo_node_sets() {
-        let name = std::env::var("GEO_ONLY").unwrap_or_else(|_| "xor2".into());
-        let budget: usize = std::env::var("GEO_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(15);
-        let merged = std::env::var("GEO_MERGED").map(|v| v == "1").unwrap_or(false);
+        let name = settings().geo.only.clone().unwrap_or_else(|| "xor2".into());
+        let budget: usize = settings().geo.budget;
+        let merged = settings().geo.merged.unwrap_or(false);
         let a = instances().into_iter().find(|(n, _)| *n == name).unwrap().1;
         let p = of_class_problem(&problem(&a, merged));
         let t = std::time::Instant::now();
-        let flag = |n: &str| std::env::var(n).map(|v| v == "1").unwrap_or(false);
-        let both = flag("GEO_INTERFERE");
         let opt = Options {
             support: true,
-            interference: both || flag("GEO_CONTRIB"),
-            torch_support: both || flag("GEO_TORCH"),
-            xor_tight: flag("GEO_XOR_TIGHT"),
-            xor_tight4: flag("GEO_XOR_TIGHT4"),
-            xor_slack_b: flag("GEO_XOR_SLACK_B"),
-            xor_slack_a: flag("GEO_XOR_SLACK_A"),
-            xor_tight5r: flag("GEO_XOR_TIGHT5R"),
-            xor_slack_gen: flag("GEO_XOR_SLACK_GEN"),
-            merged_rep_src: flag("GEO_MERGED_REP"),
+            interference: settings().geo.contrib,
+            torch_support: settings().geo.torch,
+            xor_tight: settings().geo.xor_tight,
+            xor_tight4: settings().geo.xor_tight4,
+            xor_slack_b: settings().geo.xor_slack_b,
+            xor_slack_a: settings().geo.xor_slack_a,
+            xor_tight5r: settings().geo.xor_tight5r,
+            xor_slack_gen: settings().geo.xor_slack_gen,
+            merged_rep_src: settings().geo.merged_rep,
             ..Options::default()
         };
         let (sets, stats) = node_sets_within(&p, opt, budget);
@@ -1411,12 +1412,12 @@ pub(in super::super) mod tests {
     /// Merged bound with the **full vocabulary** (every mask `0 ..= full`), the problem shape
     /// of `Spec.spec_merged_interference_bound` (`docs/spec_relations.md`): a physical layout
     /// may use classes outside the netlist vocabulary. Measurement:
-    /// `GEO_ONLY=xor2 GEO_MAX_VISITS=... cargo test --release geo_bound_full_vocab -- --ignored --nocapture`.
+    /// `geo.only=xor2 geo.max_visits=... (geo_bound_full_vocab)`.
     #[test]
     #[ignore = "measurement"]
     fn geo_bound_full_vocab() {
-        let only = std::env::var("GEO_ONLY").unwrap_or_else(|_| "xor2".into());
-        let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let only = settings().geo.only.clone().unwrap_or_else(|| "xor2".into());
+        let cap: u64 = settings().geo.max_visits;
         for (name, a) in instances() {
             if !only.split(',').any(|x| x == name) {
                 continue;
@@ -1455,13 +1456,12 @@ pub(in super::super) mod tests {
     }
 
     pub(in super::super::super) fn measure(reference: impl Fn(&class_bound::ClassProblem) -> String) {
-        let only = std::env::var("GEO_ONLY").ok();
-        let modes: Vec<bool> = match std::env::var("GEO_MERGED").ok().as_deref() {
-            Some("0") => vec![false],
-            Some("1") => vec![true],
-            _ => vec![false, true],
+        let only = settings().geo.only.clone();
+        let modes: Vec<bool> = match settings().geo.merged {
+            Some(m) => vec![m],
+            None => vec![false, true],
         };
-        let merged_rep_src = std::env::var("GEO_MERGED_REP").map(|v| v == "1").unwrap_or(false);
+        let merged_rep_src = settings().geo.merged_rep;
         for (name, a) in instances() {
             if only.as_deref().is_some_and(|o| !o.split(',').any(|x| x == name)) {
                 continue;
@@ -1470,10 +1470,10 @@ pub(in super::super) mod tests {
                 let cp = problem(&a, merged);
                 let p = of_class_problem(&cp);
                 let reference = reference(&cp);
-                let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+                let cap: u64 = settings().geo.max_visits;
                 // (support, contributor interference, torch support interference)
                 // (support, contributor interference, torch support interference, xor tight)
-                let configs: Vec<(bool, bool, bool, bool)> = match std::env::var("GEO_CONFIGS").ok().as_deref() {
+                let configs: Vec<(bool, bool, bool, bool)> = match settings().geo.configs.clone().as_deref() {
                     Some("i") => vec![(true, true, true, false)],
                     Some("t") => vec![(true, true, true, true)],
                     Some("t4") => vec![(true, true, true, true)],
@@ -1483,16 +1483,15 @@ pub(in super::super) mod tests {
                 };
                 for (support, interference, torch_support, xor_tight) in configs {
                     let t = std::time::Instant::now();
-                    let cfg = std::env::var("GEO_CONFIGS").ok();
+                    let cfg = settings().geo.configs.clone();
                     let xor_tight4 = matches!(cfg.as_deref(), Some("t4") | Some("t5r"));
                     let xor_tight5r = cfg.as_deref() == Some("t5r");
-                    let flag = |n: &str| std::env::var(n).map(|v| v == "1").unwrap_or(false);
-                    let (xor_slack_b, xor_slack_a) = (flag("GEO_XOR_SLACK_B"), flag("GEO_XOR_SLACK_A"));
-                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap, xor_slack_gen: flag("GEO_XOR_SLACK_GEN"), ..Options::default() }, 41);
+                    let (xor_slack_b, xor_slack_a) = (settings().geo.xor_slack_b, settings().geo.xor_slack_a);
+                    let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap, xor_slack_gen: settings().geo.xor_slack_gen, ..Options::default() }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
                         "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} slack_b={xor_slack_b} slack_a={xor_slack_a} slack_gen={} exact={:?} lower={} sat={reference} time={secs:.3}s visits={} [{}]",
-                        flag("GEO_XOR_SLACK_GEN"),
+                        settings().geo.xor_slack_gen,
                         r.exact,
                         r.lower,
                         r.stats.visits,

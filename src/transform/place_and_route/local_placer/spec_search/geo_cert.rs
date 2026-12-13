@@ -23,6 +23,8 @@
 //! grounding; lever exclusivity and torch/repeater multiplicities are dropped),
 //! and the measurements in the doc compare both values.
 
+#[cfg(test)]
+use super::experiment::settings;
 use super::geo_bound::{GeoProblem, Kind, Nd};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -1173,43 +1175,37 @@ mod tests {
     }
 
     /// Track G-cert2: XOR2 certificates with survivor leaves (`GeoCert2`), measurement:
-    /// `GEO_CERT2_BOUND=16 GEO_CERT2_MERGED=0 GEO_CERT2_OUT=target/geo-cert2`.
-    /// `GEO_CERT2_RULES=0` drops the rules, `GEO_CERT2_FAILS=1` lists every failing node set.
+    /// `cert2.bound=16 cert2.merged=0 cert2.out=target/geo-cert2`.
+    /// `cert2.rules=0` drops the rules, `cert2.fails=1` lists every failing node set.
     #[test]
     #[ignore = "measurement"]
     fn geo_cert2_emit() {
-        let b: usize = std::env::var("GEO_CERT2_BOUND").ok().and_then(|v| v.parse().ok()).unwrap_or(16);
-        let merged = std::env::var("GEO_CERT2_MERGED").ok().as_deref() == Some("1");
-        let rules_on = std::env::var("GEO_CERT2_RULES").ok().as_deref() != Some("0");
-        let fails = std::env::var("GEO_CERT2_FAILS").ok().as_deref() == Some("1");
-        let out = std::env::var("GEO_CERT2_OUT").ok();
-        // `GEO_CERT2_FULL=1`: full class vocabulary `0..2^N` (the `Spec` chain
-        // `Spec.spec_certIv_bound`; the netlist vocabulary only bounds Φ).
-        let full = std::env::var("GEO_CERT2_FULL").ok().as_deref() == Some("1");
-        let func = std::env::var("GEO_CERT2_FUNC").unwrap_or_else(|_| "a^b".into());
+        let cfg = &settings().cert2;
+        let b = cfg.bound;
+        let merged = cfg.merged;
+        let rules_on = cfg.rules;
+        let fails = cfg.fails;
+        let out = cfg.out.clone();
+        let full = cfg.full;
+        let func = &cfg.func;
         let p = problem(&[("out", func.as_str())], merged);
         let mut inst = Inst::of_geo(&p);
         if full {
             inst.vocab = (0..(1u64 << inst.n)).collect();
         }
         // `geo-cert-text/2` always has ranked block clauses (`GeoCert2.rkX`); contributor
-        // clauses are on by default (`GEO_CERT2_CONTRIB=0` drops them). In merged mode they
+        // clauses are on by default (`cert2.contrib=0` drops them). In merged mode they
         // are sound too: `MergedNet.proj_contribStrong_m` gives `ContribStrong` without
         // `WireRanked`.
         inst.ranked_block = true;
-        inst.dust_fit = std::env::var("GEO_CERT2_FIT").ok().as_deref() == Some("1");
-        let contrib_default = !merged || full;
-        inst.contrib_strong = match std::env::var("GEO_CERT2_CONTRIB").ok().as_deref() {
-            Some("0") => false,
-            Some("1") => true,
-            _ => contrib_default,
-        };
+        inst.dust_fit = cfg.fit;
+        inst.contrib_strong = cfg.contrib.unwrap_or(!merged || full);
         assert_eq!((inst.n, inst.inputs.clone()), (4, vec![0xa, 0xc]), "the 2-input instance of the rules");
         let rules_on = rules_on && func == "a^b";
         let t0 = std::time::Instant::now();
         let mut s = CertSearch::new(&inst, b);
-        // `GEO_CERT2_IV=1`: interference leaves (needs `GEO_CERT2_FIT=1`, `GeoCertIv`).
-        s.iv = std::env::var("GEO_CERT2_IV").ok().as_deref() == Some("1");
+        // `cert2.iv=1`: interference leaves (needs `cert2.fit=1`, `GeoCertIv`).
+        s.iv = cfg.iv;
         assert!(!s.iv || inst.dust_fit, "interference leaves need the fit clauses");
         if rules_on && !merged {
             s.set_rules("xor2", &xor_rules());
@@ -1233,7 +1229,7 @@ mod tests {
         let mut bytes = 0;
         if let Some(dir) = &out {
             std::fs::create_dir_all(dir).unwrap();
-            let fname = if func == "a^b" { "xor2".to_string() } else { std::env::var("GEO_CERT2_NAME").unwrap_or_else(|_| "f2".into()) };
+            let fname = if func == "a^b" { "xor2".to_string() } else { cfg.name.clone() };
             let tag = format!("{fname}-{}{}-b{b}", if merged { "merged" } else { "default" }, if full { "-full" } else { "" });
             let t1 = std::time::Instant::now();
             let path = format!("{dir}/{tag}.txt");
@@ -1254,19 +1250,19 @@ mod tests {
     }
 
     /// Certified values, tree sizes and emission (measurement):
-    /// `GEO_CERT_ONLY=xor2 GEO_CERT_MERGED=0 GEO_CERT_OUT=target/geo-cert`.
+    /// `cert.only=xor2 cert.merged=0 cert.out=target/geo-cert`.
     #[test]
     #[ignore = "measurement"]
     fn geo_cert_emit() {
-        let only = std::env::var("GEO_CERT_ONLY").ok();
-        let modes: Vec<bool> = match std::env::var("GEO_CERT_MERGED").ok().as_deref() {
-            Some("0") => vec![false],
-            Some("1") => vec![true],
-            _ => vec![false, true],
+        let cfg = &settings().cert;
+        let only = &cfg.only;
+        let modes = match cfg.merged {
+            Some(m) => vec![m],
+            None => vec![false, true],
         };
-        let out = std::env::var("GEO_CERT_OUT").ok();
-        let cap: u64 = std::env::var("GEO_CERT_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-        let fixed: Option<usize> = std::env::var("GEO_CERT_BOUND").ok().and_then(|v| v.parse().ok());
+        let out = cfg.out.clone();
+        let cap = cfg.cap;
+        let fixed = cfg.bound;
         for (name, a) in instances() {
             if only.as_deref().is_some_and(|o| !o.split(',').any(|x| x == name)) {
                 continue;

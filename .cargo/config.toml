@@ -2,3 +2,4 @@
 # Keep the direct Spec research loop independent of the default SAT build.
 spec-search = "run --release --no-default-features --example spec_search --"
 test-spec = "test --release --no-default-features --lib spec_search::"
+spec-large = "run --release --no-default-features --example spec_large --"

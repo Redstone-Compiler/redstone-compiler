@@ -32,6 +32,8 @@
 //!
 //! No SAT solver is used anywhere.
 
+#[cfg(test)]
+use super::experiment::settings;
 use std::cmp::Ordering as COrd;
 use std::collections::{BTreeSet, BinaryHeap, HashMap};
 use std::fmt::Write as _;
@@ -165,7 +167,7 @@ impl Eval {
 }
 
 /// Which bounds and upper-bound sources to use.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize)]
 pub(super) struct Opts {
     /// The static bound `blockBoundSupp` (off: an ablation; the checker still uses it).
     pub static_: bool,
@@ -236,6 +238,7 @@ pub(super) struct Prob {
     pub outs: Vec<u64>,
     pub sw: survivor_embed::Instance,
     pub static_lb: u32,
+    pub three_input_fuel: u32,
     /// Whether `static_lb` is the Aeneas-checked `block_bound_supp` (`n <= 2`); else
     /// the Rust 3-input value (`A-static-3input`).
     pub static_lean: bool,
@@ -292,6 +295,11 @@ impl Prob {
             let b = super::block_bound::block_bound(n, &outs, 8, 200_000);
             (b.value as u32, false, b.complete.then_some((b.gates, usize::from(b.wire))), b.support)
         };
+        // Mirrors Lean SearchXorBound.xorFloor. The checker recomputes this
+        // independently, including the carry condition, for all pin rules.
+        let static_lb = if n == 2 && outs.contains(&6) {
+            static_lb.max(if outs.contains(&8) { 12 } else { 10 })
+        } else { static_lb };
         let need = outs.iter().map(|&f| s4_comp::dep(n, f)).max().unwrap_or(0);
         let mut p = Prob {
             #[cfg(test)]
@@ -301,6 +309,7 @@ impl Prob {
             outs,
             sw,
             static_lb,
+            three_input_fuel: 2,
             static_lean,
             quota,
             supp,
@@ -1206,28 +1215,20 @@ fn fmt_b(x: u32) -> String {
 
 // ---------------------------------------------------------------- upper bounds
 
-#[cfg(test)]
-fn env_or<T: std::str::FromStr>(k: &str, d: T) -> T {
-    std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
-}
-
 /// The survivor embedder on a streaming merged class-network enumeration. Without
 /// an incumbent, node sets with value `<= B` are embedded within `B + slack` blocks
-/// as they are found, for `B = static + ANY_EMBED_UP` (default 0), then `B + 1`, ...
+/// as they are found, for `B = static + anytime.embed_up` (default 0), then `B + 1`, ...
 /// (an ascending start finds XOR2's first set sooner than a high one: measured); with
 /// an incumbent, the enumeration restarts at `B = U - 1` and embeds within `U - 1`.
 /// An exhausted enumeration at `U - 1` ends the thread.
 fn embed_thread(p: &Prob, inc: &Inc) {
     let Some(cp) = ClassProblem::of_netlist(&p.sw.netlist, true) else { return };
     let gp = geo_bound::of_class_problem(&cp);
-    // `ANY_EMBED_OPT=plain`: the plain merged network (more sets); default: the
-    // support and interference counts of the lower-bound runs (fewer sets).
     #[cfg(test)]
-    let (full, slack, mut up) = (
-        !std::env::var("ANY_EMBED_OPT").is_ok_and(|v| v == "plain"),
-        env_or("ANY_EMBED_SLACK", 2usize),
-        env_or("ANY_EMBED_UP", 0usize),
-    );
+    let (full, slack, mut up) = {
+        let c = &settings().anytime;
+        (c.embed_support, c.embed_slack, c.embed_up)
+    };
     #[cfg(not(test))]
     let (full, slack, mut up) = (true, 2usize, 0usize);
     let opt = geo_bound::Options {
@@ -1295,9 +1296,8 @@ fn lns_thread(p: &Prob, o: &Opts, inc: &Inc) {
     let mut rng = StdRng::seed_from_u64(o.seed);
     let (_, sy, sz) = p.size;
     let mut dive_budget = p.static_lb as usize + 4;
-    // `ANY_LNS_R2`: share of radius-2 windows (default 0.3); `ANY_LNS_CAP`: nodes per window.
     #[cfg(test)]
-    let (lns_r2, lns_cap) = (env_or("ANY_LNS_R2", 0.3), env_or("ANY_LNS_CAP", 20_000usize));
+    let (lns_r2, lns_cap) = (settings().anytime.lns_r2, settings().anytime.lns_cap);
     #[cfg(not(test))]
     let (lns_r2, lns_cap) = (0.3, 20_000usize);
     while !inc.stop.load(Ordering::Relaxed) {
@@ -1383,9 +1383,10 @@ fn library_seeds(p: &Prob) -> Vec<Vec<u8>> {
         let g = survivor_embed::tests::grid_of(dim, &rows);
         out.push(kinds_of_grid(p.size, &g));
     }
-    // `ANY_SEED_FILE`: one witness per line, `{"cells": [[x, y, z, kind], ...], ...}`
+    // `anytime.seed_file`: one witness per line, `{"cells": [[x, y, z, kind], ...], ...}`
     // (the bench's `WITNESS` lines), for this instance's box.
-    if let Ok(text) = std::env::var("ANY_SEED_FILE").and_then(|f| std::fs::read_to_string(f).map_err(|_| std::env::VarError::NotPresent)) {
+    if let Some(f) = &settings().anytime.seed_file {
+        let text = std::fs::read_to_string(f).expect("cannot read configured seed file");
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim_start_matches("WITNESS ")) else { continue };
             let mut k = vec![0u8; p.cells()];
@@ -1505,20 +1506,16 @@ pub(super) fn try_emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> s
     Ok((p.n <= 2).then_some(value))
 }
 
-/// The checker's `minGatesUpTo` fuel: 6 (S3's) for `n <= 2`. For 3 inputs the checker
-/// computes `quotaPre`/`blockBoundSupp` once per certificate (`mkCtx`), and that cost
-/// grows fast with the fuel (measured on MUX 3x6x4, compiled `anytime-check`: fuel 2
-/// gives `lb` 10 in 7.9 s, fuel 3 gives 12, the Rust 3-input value, in 180 s; fuel 4 and 6 also 12, 257 s and
-/// 260 s). Default 2;
-/// `ANY_EMIT_FUEL=3` buys the Rust value at three minutes per check.
-fn emit_fuel(p: &Prob) -> u32 {
+/// Two inputs use the Aeneas-backed depth. For three inputs the checker
+/// computes its own closure, independent of the Rust heuristic.
+pub(super) fn emit_fuel(p: &Prob) -> u32 {
     if p.n <= 2 {
         return FUEL;
     }
     #[cfg(test)]
-    let fuel = env_or("ANY_EMIT_FUEL", 2);
+    let fuel = settings().anytime.three_input_fuel.unwrap_or(p.three_input_fuel);
     #[cfg(not(test))]
-    let fuel = 2;
+    let fuel = p.three_input_fuel;
     fuel
 }
 
@@ -1656,9 +1653,7 @@ fn emit_leaf(p: &Prob, a: &ANode, m: &[u32], out: &mut Vec<String>) -> (usize, u
 /// Run `lake exe anytime-check` on a certificate: `(accepted, L line, U line, output)`.
 #[cfg(test)]
 pub(super) fn check(path: &Path) -> Option<(bool, String, String, String)> {
-    let lean = std::env::var("ANYTIME_CHECK").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/anytime-check")
-    });
+    let lean = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/anytime-check");
     if !lean.exists() {
         return None;
     }
@@ -1729,40 +1724,34 @@ mod tests {
         assert_eq!(v.min(r.u.map_or(INF, |u| u as u32)), r.l_cert);
     }
 
-    /// Measurement: `ANY_INST=xor2[,mux] ANY_SECS=60 [ANY_TAG=..] [ANY_S4=1 (or ANY_REACH=1,
-    /// ANY_COMP=1) ANY_NO_SEM=1 ANY_NO_QUOTA=1 ANY_NO_STATIC=1 ANY_SUPP=1 ANY_NO_EMBED=1 ANY_NO_LNS=1
-    /// ANY_LIB=1 ANY_MINDOM=1 ANY_THREADS=8 ANY_EMIT=1 ANY_CHECK=1]` writes
-    /// `target/anytime/<inst>-<tag>.jsonl` (the curve) and a summary line `ANYTIME ...`;
-    /// with `ANY_EMIT=1` also the certificate `<inst>-<tag>.json`, checked with
-    /// `anytime-check` when `ANY_CHECK=1`.
+    /// See tools/spec_search for typed experiments and reproducible benchmarks.
     #[test]
     #[ignore = "measurement"]
     fn anytime_bench() {
-        let flag = |k: &str| std::env::var(k).is_ok_and(|v| v == "1");
-        let names: String = env_or("ANY_INST", "nand2".to_string());
-        for name in names.split(',') {
+        let cfg = &settings().anytime;
+        for name in &cfg.instances {
             let p = instance(name);
             let o = Opts {
-                static_: !flag("ANY_NO_STATIC"),
-                quota: !flag("ANY_NO_QUOTA"),
-                reach: flag("ANY_S4") || flag("ANY_REACH"),
-                sem: !flag("ANY_NO_SEM"),
-                comp: flag("ANY_S4") || flag("ANY_COMP"),
-                quota_supp: flag("ANY_SUPP"),
-                look: !flag("ANY_MINDOM"),
-                threads: env_or("ANY_THREADS", 8),
-                batch: env_or("ANY_BATCH", 64),
-                limit: Duration::from_secs_f64(env_or("ANY_SECS", 10.0)),
-                log_every: Duration::from_millis(env_or("ANY_LOG_MS", 100)),
-                embed: !flag("ANY_NO_EMBED"),
-                lns: !flag("ANY_NO_LNS"),
-                seed_lib: flag("ANY_LIB"),
-                seed: env_or("ANY_SEED", 1),
-                max_cached: env_or("ANY_MAX_CACHED", 2_000_000),
-                lns_threads: env_or("ANY_LNS_THREADS", 1),
-                tree: !flag("ANY_NO_TREE"),
+                static_: cfg.static_bound,
+                quota: cfg.quota,
+                reach: cfg.reach,
+                sem: cfg.sem,
+                comp: cfg.comp,
+                quota_supp: cfg.support_split,
+                look: cfg.lookahead,
+                threads: cfg.threads,
+                batch: cfg.batch,
+                limit: Duration::from_secs_f64(cfg.secs),
+                log_every: Duration::from_millis(cfg.log_ms),
+                embed: cfg.embed,
+                lns: cfg.lns,
+                seed_lib: cfg.library,
+                seed: cfg.seed,
+                max_cached: cfg.max_cached,
+                lns_threads: cfg.lns_threads,
+                tree: cfg.tree,
             };
-            let tag: String = env_or("ANY_TAG", "run".to_string());
+            let tag = &cfg.tag;
             std::fs::create_dir_all(out_dir()).unwrap();
             let path = out_dir().join(format!("{name}-{tag}.jsonl"));
             let mut f = std::io::BufWriter::new(std::fs::File::create(&path).unwrap());
@@ -1821,10 +1810,10 @@ mod tests {
                 println!("WITNESS {{\"cells\":[{}],\"sigma\":{:?},\"blocks\":{}}}", cells.join(","), b.sigma, b.blocks);
                 println!("BEST {} blocks phiPins={} sigma={:?}\n{}", b.blocks, b.phi_pins, b.sigma, picture(&p, &b.kinds));
             }
-            if flag("ANY_EMIT") {
+            if cfg.emit || cfg.check {
                 let path = out_dir().join(format!("{name}-{tag}.json"));
                 let t = Instant::now();
-                let v = emit(&p, &r, &path, env_or("ANY_EMIT_DEPTH", usize::MAX));
+                let v = emit(&p, &r, &path, cfg.emit_depth);
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 println!(
                     "EMITTED {} root={} L_expected={} bytes={size} write={:.2}s",
@@ -1833,15 +1822,16 @@ mod tests {
                     v.map_or("unknown (3 inputs)".into(), |v| fmt_b(v.min(r.u.map_or(INF, |u| u as u32)))),
                     t.elapsed().as_secs_f64()
                 );
-                if flag("ANY_CHECK") {
+                if cfg.check {
                     let t = Instant::now();
                     match check(&path) {
-                        Some((ok, l, u, text)) => println!(
-                            "CHECKED accepted={ok} {l} {u} wall={:.2}s\n{}",
+                        Some((true, l, u, text)) => println!(
+                            "CHECKED accepted=true {l} {u} wall={:.2}s\n{}",
                             t.elapsed().as_secs_f64(),
                             text.lines().filter(|x| x.contains("anytime-check") || x.contains("REJECTED")).collect::<Vec<_>>().join("\n")
                         ),
-                        None => println!("CHECKED no checker"),
+                        Some((false, _, _, text)) => panic!("Lean rejected certificate: {text}"),
+                        None => panic!("requested Lean replay is unavailable"),
                     }
                 }
             }

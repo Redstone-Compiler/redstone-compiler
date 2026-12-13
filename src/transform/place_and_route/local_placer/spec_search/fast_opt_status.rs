@@ -16,25 +16,20 @@
 //!   driver (`fast_opt_s2.rs`, semantic leaves) at budget `static − 1` (closed
 //!   by the root `bound` leaf) and at budget `static` (the first budget a
 //!   search has to refute), with a node cap. Certificates are checked by
-//!   `search-check` when `FS_CHECKER` (or `formal/.lake/build/bin/search-check`)
+//!   `search-check` when `formal/.lake/build/bin/search-check`
 //!   exists.
 //!
 //! Every result is one `FS_JSON {...}` line; `tools/fast_opt_status/run.py`
 //! joins them with the documented optima and writes the status table.
 //!
-//! Environment: `FS_ONLY` (comma list of instance names), `FS_MODES`
-//! (`default,merged`), `FS_MAX_VISITS` (geo visit cap, default 30 M, 0 = none),
-//! `FS_UNCAPPED` (`case:mode` list run without the visit cap, default
-//! `half_adder:default,mux:merged`, the two cases whose documented value needs
-//! more than 30 M visits; empty to cap everything),
-//! `FS_THREADS` (parallel geo cases, default 4), `FS_S_CAP` (S3 node cap,
-//! default 2 M), `FS_S_THREADS` (rayon threads inside one S3 search, default 4),
-//! `FS_SKIP_GEO`, `FS_SKIP_S`.
+//! See the `status` group in `experiment.rs` for caps and case filters.
 //!
 //! ```bash
 //! cargo test --release --no-default-features --lib fast_opt_status_bench -- --ignored --nocapture
 //! ```
 
+#[cfg(test)]
+use super::experiment::settings;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -72,14 +67,6 @@ fn netlist(assignments: &[(&str, &str)]) -> NorNetlist {
         .prepare_place()
         .unwrap();
     NorNetlist::from_logic_graph(&logic).unwrap()
-}
-
-fn env_usize(k: &str, d: usize) -> usize {
-    std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d)
-}
-
-fn env_list(k: &str) -> Option<Vec<String>> {
-    std::env::var(k).ok().map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
 }
 
 /// The geo options the Lean Φ theorems back in each mode.
@@ -128,9 +115,7 @@ fn mode(merged: bool) -> &'static str {
 }
 
 fn checker() -> Option<PathBuf> {
-    let p = std::env::var_os("FS_CHECKER")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/search-check"));
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("formal/.lake/build/bin/search-check");
     p.exists().then_some(p)
 }
 
@@ -177,15 +162,11 @@ fn s_case(name: &str, inst: &Instance, budget: usize, cap: usize) -> serde_json:
 #[test]
 #[ignore]
 fn fast_opt_status_bench() {
-    let only = env_list("FS_ONLY");
-    let modes: Vec<bool> = env_list("FS_MODES")
-        .unwrap_or_else(|| vec!["default".into(), "merged".into()])
-        .iter()
-        .map(|m| m == "merged")
-        .collect();
-    let max_visits = env_usize("FS_MAX_VISITS", 30_000_000) as u64;
-    let uncapped = env_list("FS_UNCAPPED")
-        .unwrap_or_else(|| vec!["half_adder:default".into(), "mux:merged".into()]);
+    let cfg = &settings().status;
+    let only = &cfg.only;
+    let modes: Vec<bool> = cfg.modes.iter().map(|m| m == "merged").collect();
+    let max_visits = cfg.max_visits;
+    let uncapped = &cfg.uncapped;
     let cases: Vec<_> = instances()
         .into_iter()
         .filter(|(n, _, _)| only.as_ref().map_or(true, |o| o.iter().any(|x| x == n)))
@@ -208,10 +189,10 @@ fn fast_opt_status_bench() {
         );
     }
 
-    if std::env::var_os("FS_SKIP_GEO").is_none() {
+    if cfg.geo {
         let jobs: Vec<(&str, &Vec<(&str, &str)>, bool)> =
             cases.iter().flat_map(|(n, a, _)| modes.iter().map(move |&m| (*n, a, m))).collect();
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(env_usize("FS_THREADS", 4)).build().unwrap();
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(cfg.threads).build().unwrap();
         pool.install(|| {
             jobs.par_iter().for_each(|(name, a, merged)| {
                 let key = format!("{name}:{}", mode(*merged));
@@ -221,9 +202,9 @@ fn fast_opt_status_bench() {
         });
     }
 
-    if std::env::var_os("FS_SKIP_S").is_none() {
-        let cap = env_usize("FS_S_CAP", 2_000_000);
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(env_usize("FS_S_THREADS", 4)).build().unwrap();
+    if cfg.tree {
+        let cap = cfg.s_cap;
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(cfg.s_threads).build().unwrap();
         pool.install(|| {
             for (name, a, size) in &cases {
                 let Some(size) = *size else { continue };

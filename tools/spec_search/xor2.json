@@ -1,0 +1,10 @@
+{
+  "cert2": {
+    "iv": true,
+    "fit": true,
+    "full": true,
+    "merged": true,
+    "bound": 12,
+    "out": "target/geo-cert-spec"
+  }
+}

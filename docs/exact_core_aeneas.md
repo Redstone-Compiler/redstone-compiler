@@ -1,5 +1,9 @@
 # `exact-core`: Aeneas로 검증한 Rust 전파와 S1 검사기 (트랙 S1)
 
+> 과거 실험의 환경변수 명령은 [설정 변환 도구](../tools/spec_search/README.md#실험-설정)로 JSON으로 옮긴 뒤 실행한다.
+> 최신 프로필과 하한은 [Spec 탐색](spec_search.md)에서 확인할 수 있다.
+
+
 `docs/fast_optimal_roadmap.md` 3.2–3.4절 트랙 S의 두 번째 단계다. S0(`docs/search_proof_trees.md`)의 증명 트리 검사기 위에
 
 1. 탐색 핵심(칸 마스크, 받침·부착 전파, 하한 잎)을 Aeneas 부분집합만 쓰는 순수 Rust crate `crates/exact-core`로 옮기고,

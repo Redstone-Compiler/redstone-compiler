@@ -1,5 +1,9 @@
 # 언제 멈춰도 남는 하한: 예산 없는 탐색 트리 (anytime lower bounds)
 
+> 현재 `anytime-check`의 L은 `Spec.checkSpecMinPar`의 값이다. 아래 `Realizes` 트리 하한에 입력 레버의 단사성을 쓰는
+> `Spec.pairFloor`를 루트에서 결합한다. 개별 잎에는 이 하한을 쓰지 않는다. [실행과 최신 결과](spec_search.md)
+
+
 S0–S4 탐색 증명 트리(`docs/search_proof_trees.md`, `docs/search_driver.md`)는 예산 하나 `b`에 대해
 `NoLayoutWithin I b`를 증명한다. 잎은 모두 `b`에 상대적으로 닫히므로(`budget`, `quota`, `bound`, `sem`의 `detOk`),
 탐색이 중간에 멈추면 아무것도 증명되지 않는다. 이 트랙은 같은 분기 구조에 **값을 가진 잎**을 붙여, 트리를 어디서

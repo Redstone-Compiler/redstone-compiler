@@ -15,21 +15,23 @@
 //! order, known killer transitions) only decide which candidates reach that
 //! full check; they never accept anything.
 //!
-//! Entry points (all `#[ignore]`, gated by env vars):
+//! Entry points (all `#[ignore]`, configured by the `lns` JSON section):
 //! * `real_lns_probe`: loads every circuit, verifies the stored layout with the
 //!   full protocol and prints block counts and timings.
-//! * `real_lns_run`: the anytime loop; `RL_CIRCUITS`, `RL_SECS`, `RL_TAG`,
-//!   `RL_THREADS`, `RL_RESUME`, `RL_SEED`, `RL_PINS=fixed|strict` (keep the
-//!   start's interface contract, `check_contract`), `RL_PLATEAU` (sideways
-//!   steps), `RL_LOOKAHEAD`, `RL_MOVES`, `RL_FILTER_CASES`; a circuit entry
+//! * `real_lns_run`: the anytime loop; `lns.circuits`, `lns.secs`, `lns.tag`,
+//!   `lns.threads`, `lns.resume`, `lns.seed`, `lns.pins=fixed|strict` (keep the
+//!   start's interface contract, `check_contract`), `lns.plateau` (sideways
+//!   steps), `lns.lookahead`, `lns.moves`, `lns.filter_cases`; a circuit entry
 //!   `key:threads:start.nbt` starts from a saved layout. Output under
 //!   `target/real-lns/`.
 //! * `real_lns_verify` / `real_lns_contract`: re-verify a saved NBT (with the
-//!   contract clauses; `RL_EXHAUSTIVE=1` adds every input pair of the adders)
-//!   / check only the contract. RL_WALK_STEPS=N adds 20 seeded walks of N
+//!   contract clauses; `lns.exhaustive=1` adds every input pair of the adders)
+//!   / check only the contract. lns.walk_steps=N adds 20 seeded walks of N
 //!   drives to the saved 8-bit adder verification.
-//! * `real_lns_dump`: ASCII layers of a layout (`RL_DUMP`).
+//! * `real_lns_dump`: ASCII layers of a layout (`lns.dump`).
 
+#[cfg(test)]
+use super::experiment::settings;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -327,7 +329,7 @@ fn adder(width: usize) -> eyre::Result<Circuit> {
 }
 
 /// The adder with every input pair as a static case (a check beyond the
-/// original protocol, for `RL_EXHAUSTIVE`).
+/// original protocol, for `lns.exhaustive`).
 fn adder_all_cases(c: &Circuit) -> Option<Circuit> {
     let width = c.input_names.len() / 2;
     if !c.name.starts_with("adder") || width == 0 || width > 8 {
@@ -2042,7 +2044,7 @@ fn unsupported_set(w: &World3D) -> HashSet<Position> {
 }
 
 // ---------------------------------------------------------------------------
-// Interface contract (`RL_PINS=fixed`, docs/real_circuit_lns.md section 10)
+// Interface contract (`lns.pins=fixed`, docs/real_circuit_lns.md section 10)
 // ---------------------------------------------------------------------------
 
 /// Lowest and highest occupied coordinate per axis.
@@ -2992,24 +2994,24 @@ pub(crate) struct RunOptions {
     pub seed: u64,
     pub tag: String,
     pub resume: bool,
-    /// `RL_PINS=fixed`: every accepted candidate keeps the start's interface
+    /// `lns.pins=fixed`: every accepted candidate keeps the start's interface
     /// contract (`check_contract`, docs section 10).
     pub pins_fixed: bool,
-    /// `RL_PINS=strict`: as `fixed`, and all pins move together (one group).
+    /// `lns.pins=strict`: as `fixed`, and all pins move together (one group).
     pub pins_strict: bool,
     /// Start from this saved layout (with its `.interface.json`) instead of
     /// the stored one; the contract is still against the stored layout.
     pub from: Option<PathBuf>,
-    /// `RL_PLATEAU=n`: up to `n` consecutive equal-count (`sideways`)
+    /// `lns.plateau=n`: up to `n` consecutive equal-count (`sideways`)
     /// acceptances of `shift`/`fold` moves since the last improvement; a
     /// layout already visited is never accepted again.
     pub plateau: usize,
-    /// `RL_FILTER_CASES=n`: static cases the filter runs (the full check
+    /// `lns.filter_cases=n`: static cases the filter runs (the full check
     /// always runs all of them).
     pub filter_cases: usize,
-    /// `RL_MOVES=a,b`: restrict the search to these kinds (empty: all).
+    /// `lns.moves=a,b`: restrict the search to these kinds (empty: all).
     pub moves: Vec<String>,
-    /// `RL_LOOKAHEAD=0` turns the 2-step shift off (default on; it only
+    /// `lns.lookahead=0` turns the 2-step shift off (default on; it only
     /// runs while a sideways budget is granted).
     pub lookahead: bool,
 }
@@ -3214,7 +3216,7 @@ fn run_in(c0: &Circuit, o: &RunOptions, dir: &Path) -> eyre::Result<Outcome> {
     let ok = move |r: &ContractCheck| r.fixed_ok() && (!strict_mode || r.strict);
     let mut strict_accepted = 0usize;
     let mut no_shrink = 0usize;
-    // `RL_MOVES=a,b` keeps only those kinds; `RL_MOVES=-a,-b` drops them.
+    // `lns.moves=a,b` keeps only those kinds; `lns.moves=-a,-b` drops them.
     let enabled = |k: usize| {
         let listed = |name: &str| o.moves.iter().any(|m| m == name);
         let by_list = if o.moves.iter().all(|m| m.starts_with('-')) {
@@ -3909,9 +3911,9 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
     let unsupported_now = unsupported_set(&w3).len();
     let new_unsupported = unsupported_now.saturating_sub(base.len());
     let verdict = c.full(&world);
-    // `RL_EXHAUSTIVE=1`: for the adders, every input pair as a fresh static
+    // `lns.exhaustive=1`: for the adders, every input pair as a fresh static
     // case (65,536 for 8 bits), beyond the original 289-case protocol.
-    let exhaustive = if std::env::var("RL_EXHAUSTIVE").is_ok_and(|v| v == "1") {
+    let exhaustive = if settings().lns.exhaustive {
         adder_all_cases(c).map(|all| {
             let torches = torch_positions(&world);
             let bad = (0..all.cases.len())
@@ -3926,15 +3928,10 @@ pub(crate) fn verify_saved(c: &Circuit, path: &Path) -> eyre::Result<serde_json:
         .as_ref()
         .is_none_or(|v| v["passed"] == json!(true));
     let walks = if c.name == "adder8" {
-        match std::env::var("RL_WALK_STEPS") {
-            Ok(s) => {
-                let steps = s.parse::<usize>()?;
-                eyre::ensure!(steps > 0, "RL_WALK_STEPS must be positive");
-                Some(sampled_walks(c, &world, steps))
-            }
-            Err(std::env::VarError::NotPresent) => None,
-            Err(e) => return Err(e.into()),
-        }
+        if let Some(steps) = settings().lns.walk_steps {
+            eyre::ensure!(steps > 0, "lns.walk_steps must be positive");
+            Some(sampled_walks(c, &world, steps))
+        } else { None }
     } else {
         None
     };
@@ -3986,20 +3983,8 @@ fn fxhash_bytes(b: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
-    fn env_list(key: &str, default: &str) -> Vec<String> {
-        std::env::var(key)
-            .unwrap_or_else(|_| default.into())
-            .split(',')
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect()
-    }
-
-    fn env_num<T: std::str::FromStr>(key: &str, default: T) -> T {
-        std::env::var(key)
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
+    fn circuits(default: &str) -> Vec<String> {
+        settings().lns.circuits.clone().unwrap_or_else(|| default.split(',').map(str::to_owned).collect())
     }
 
     #[test]
@@ -4134,11 +4119,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "loads and fully verifies every real circuit; RL_CIRCUITS"]
+    #[ignore = "loads and fully verifies every real circuit; lns.circuits"]
     fn real_lns_probe() -> eyre::Result<()> {
-        let names = env_list(
-            "RL_CIRCUITS",
-            "fa13x9,fa-baseline,fa-right,adder2,adder8,dec-native,dec-matrix",
+        let names = circuits("fa13x9,fa-baseline,fa-right,adder2,adder8,dec-native,dec-matrix",
         );
         for name in names {
             let c = circuit(&name)?;
@@ -4169,29 +4152,29 @@ mod tests {
         Ok(())
     }
 
-    /// `RL_CIRCUITS=a,b RL_SECS=600 RL_TAG=t RL_THREADS=4 [RL_RESUME=1]`.
-    /// Circuits run concurrently, each on its own pool of `RL_THREADS`.
+    /// `lns.circuits=a,b lns.secs=600 lns.tag=t lns.threads=4 [lns.resume=1]`.
+    /// Circuits run concurrently, each on its own pool of `lns.threads`.
     #[test]
-    #[ignore = "anytime LNS on real layouts; gated by RL_SECS"]
+    #[ignore = "anytime LNS on real layouts; gated by lns.secs"]
     fn real_lns_run() -> eyre::Result<()> {
-        let secs: f64 = env_num("RL_SECS", 0.0);
+        let secs: f64 = settings().lns.secs;
         if secs <= 0.0 {
             return Ok(());
         }
-        let names = env_list("RL_CIRCUITS", "fa13x9,adder2,adder8,dec-native");
+        let names = circuits("fa13x9,adder2,adder8,dec-native");
         let opts = RunOptions {
             secs,
-            threads: env_num("RL_THREADS", 4usize),
-            seed: env_num("RL_SEED", 1u64),
-            tag: std::env::var("RL_TAG").unwrap_or_else(|_| "run".into()),
-            resume: std::env::var("RL_RESUME").is_ok_and(|v| v == "1"),
-            pins_fixed: std::env::var("RL_PINS").is_ok_and(|v| v == "fixed"),
-            pins_strict: std::env::var("RL_PINS").is_ok_and(|v| v == "strict"),
+            threads: settings().lns.threads,
+            seed: settings().lns.seed,
+            tag: settings().lns.tag.clone(),
+            resume: settings().lns.resume,
+            pins_fixed: settings().lns.pins == "fixed",
+            pins_strict: settings().lns.pins == "strict",
             from: None,
-            plateau: env_num("RL_PLATEAU", 0usize),
-            filter_cases: env_num("RL_FILTER_CASES", 64usize),
-            moves: env_list("RL_MOVES", ""),
-            lookahead: env_num("RL_LOOKAHEAD", 1usize) != 0,
+            plateau: settings().lns.plateau,
+            filter_cases: settings().lns.filter_cases,
+            moves: settings().lns.moves.clone(),
+            lookahead: settings().lns.lookahead,
         };
         // `name`, `name:threads` or `name:threads:start.nbt` (a saved layout
         // with its `.interface.json`, relative to the repository).
@@ -4262,15 +4245,15 @@ mod tests {
         Ok(())
     }
 
-    /// `RL_SPEC=circuit[:path],...`: `Spec` membership facts of the stored
+    /// `lns.spec=circuit[:path],...`: `Spec` membership facts of the stored
     /// layout or a saved one (with its `.interface.json`), and the lever-mount
     /// repair when levers hang on non-solid blocks; writes the repaired layout
     /// next to `path` as `<stem>-mounted.nbt` with its verification.
     #[test]
-    #[ignore = "Spec facts and lever mounts; RL_SPEC"]
+    #[ignore = "Spec facts and lever mounts; lns.spec"]
     fn real_lns_spec() -> eyre::Result<()> {
         let mut rows = Vec::new();
-        for item in env_list("RL_SPEC", "") {
+        for item in settings().lns.spec.clone() {
             let (name, path) = match item.split_once(':') {
                 Some((n, p)) => (n.to_owned(), Some(root().join(p))),
                 None => (item.clone(), None),
@@ -4332,16 +4315,16 @@ mod tests {
         Ok(())
     }
 
-    /// `RL_CONTRACT=circuit:path[,circuit:path]`: the interface contract of a
+    /// `lns.contract=circuit:path[,circuit:path]`: the interface contract of a
     /// saved layout (with its `.interface.json`) against the circuit's start
     /// layout, clause by clause, without simulation. Appends to
     /// `target/real-lns/contract.jsonl`.
     #[test]
-    #[ignore = "interface contract of saved NBTs; RL_CONTRACT"]
+    #[ignore = "interface contract of saved NBTs; lns.contract"]
     fn real_lns_contract() -> eyre::Result<()> {
         let out = root().join("target/real-lns/contract.jsonl");
         std::fs::create_dir_all(out.parent().unwrap())?;
-        for item in env_list("RL_CONTRACT", "") {
+        for item in settings().lns.contract.clone() {
             let (name, path) = item.split_once(':').unwrap();
             let c0 = circuit(name)?;
             let path = root().join(path);
@@ -4379,15 +4362,15 @@ mod tests {
         Ok(())
     }
 
-    /// `RL_DUMP=circuit[:path],... RL_DUMP_DIR=dir`: ASCII layers of a layout
+    /// `lns.dump=circuit[:path],... lns.dump_dir=dir`: ASCII layers of a layout
     /// (one file per circuit; rows are y, columns x) with its pins, for
     /// reading a layout by eye.
     #[test]
-    #[ignore = "ASCII dump of layouts; RL_DUMP"]
+    #[ignore = "ASCII dump of layouts; lns.dump"]
     fn real_lns_dump() -> eyre::Result<()> {
-        let dir = PathBuf::from(std::env::var("RL_DUMP_DIR").unwrap_or_else(|_| ".".into()));
+        let dir = PathBuf::from(&settings().lns.dump_dir);
         std::fs::create_dir_all(&dir)?;
-        for item in env_list("RL_DUMP", "") {
+        for item in settings().lns.dump.clone() {
             let (name, path) = match item.split_once(':') {
                 Some((n, p)) => (n.to_owned(), Some(root().join(p))),
                 None => (item.clone(), None),
@@ -4451,12 +4434,12 @@ mod tests {
         Ok(())
     }
 
-    /// `RL_VERIFY=circuit:path[,circuit:path]`: independent re-verification of
+    /// `lns.verify=circuit:path[,circuit:path]`: independent re-verification of
     /// saved NBTs; writes `<path>.verification.json`.
     #[test]
-    #[ignore = "re-verifies saved NBTs; RL_VERIFY"]
+    #[ignore = "re-verifies saved NBTs; lns.verify"]
     fn real_lns_verify() -> eyre::Result<()> {
-        for item in env_list("RL_VERIFY", "") {
+        for item in settings().lns.verify.clone() {
             let (name, path) = item.split_once(':').unwrap();
             let c = circuit(name)?;
             let path = root().join(path);

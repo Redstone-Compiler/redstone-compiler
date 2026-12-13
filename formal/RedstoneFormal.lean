@@ -101,7 +101,9 @@ import RedstoneFormal.SpecNetwork
 import RedstoneFormal.SpecIntervals
 import RedstoneFormal.IR.Registry
 import RedstoneFormal.SpecCert
+import RedstoneFormal.SearchXorBound
 import RedstoneFormal.SearchAnytime
+import RedstoneFormal.SpecPairFloor
 import RedstoneFormal.SpecAnytime
 import RedstoneFormal.Domain.WireBound
 import RedstoneFormal.SpecWire

@@ -1,5 +1,9 @@
 # 탐색 드라이버 S2: 할당량 잎, 보조정리 인증서, 병렬 탐색
 
+> 과거 실험의 환경변수 명령은 [설정 변환 도구](../tools/spec_search/README.md#실험-설정)로 JSON으로 옮긴 뒤 실행한다.
+> 최신 프로필과 하한은 [Spec 탐색](spec_search.md)에서 확인할 수 있다.
+
+
 `docs/fast_optimal_roadmap.md` 3.4절 트랙 S의 세 번째 단계다. S0(`docs/search_proof_trees.md`)의 검사기와
 S1(`docs/exact_core_aeneas.md`)의 `exact-core` 전파 위에, SAT 없이 증명 트리를 내는 **탐색 드라이버**를 만들었다.
 드라이버는 검증하지 않는다. 내놓은 인증서를 Lean 검사기 `checkS2`(`checkS2_sound`)가 판정한다.

@@ -13,8 +13,7 @@ between the status markers of docs/fast_optimal_status.md.
 Besides the markdown table it writes docs/fast_optimal_status.json (same rows as
 JSON, schema "fast-opt-status/1"), which the /status page of the site reads.
 
-Environment passed through to the bench: FS_ONLY, FS_MODES, FS_MAX_VISITS, FS_UNCAPPED,
-FS_THREADS, FS_S_CAP, FS_S_THREADS, FS_SKIP_GEO, FS_SKIP_S, FS_CHECKER.
+The status section of the SPEC_EXPERIMENT JSON file selects cases and limits.
 FS_LOCK=<path> runs cargo under the shared CPU lock (flock.py next to it or
 FS_FLOCK=<flock.py>).
 
@@ -265,12 +264,15 @@ def main():
     static, geo, s3 = load(raw)
     rs = rows(static, geo, s3)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    cfg = {}
+    if path := os.environ.get("SPEC_EXPERIMENT"):
+        cfg = json.loads(pathlib.Path(path).read_text()).get("status", {})
     meta = dict(
         when=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         host=f"{platform.system()} {platform.machine()}, load {os.getloadavg()[0]:.1f}",
         commit=commit,
-        max_visits=os.environ.get("FS_MAX_VISITS", "30000000"),
-        s_cap=os.environ.get("FS_S_CAP", "2000000"),
+        max_visits=str(cfg.get("max_visits", 30_000_000)),
+        s_cap=str(cfg.get("s_cap", 2_000_000)),
     )
     md = markdown(rs, s3_rows(s3), meta)
     OUT.mkdir(parents=True, exist_ok=True)
