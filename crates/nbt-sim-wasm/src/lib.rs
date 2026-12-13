@@ -42,7 +42,12 @@ impl Limits {
 
     fn interactive(blocks: usize) -> Self {
         Self {
-            cycles: (blocks / 8).clamp(MAX_SIMULATION_CYCLES, 10_000),
+            // A dense ripple chain can exceed 256 event cycles even in
+            // a small box. Limit the extra allowance to 512, preserving
+            // the original scaling for larger layouts and all trace caps.
+            cycles: (blocks / 8)
+                .max((blocks / 2).min(512))
+                .clamp(MAX_SIMULATION_CYCLES, 10_000),
             events: blocks
                 .saturating_mul(48)
                 .clamp(MAX_SIMULATION_EVENTS, 5_000_000),
@@ -672,6 +677,8 @@ mod tests {
     fn interactive_limits_are_bounded() {
         let tiny = Limits::interactive(10);
         assert_eq!((tiny.cycles, tiny.events), (256, 10_000));
+        assert_eq!(Limits::interactive(1078).cycles, 512);
+        assert_eq!(Limits::interactive(8192).cycles, 1024);
         let large = Limits::interactive(usize::MAX);
         assert_eq!((large.cycles, large.events), (10_000, 5_000_000));
         assert_eq!((Limits::TRACE.cycles, Limits::TRACE.events), (256, 10_000));

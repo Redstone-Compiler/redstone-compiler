@@ -2,11 +2,16 @@
 import gzip
 import json
 import os
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools"))
+from carry import check as carry_check
+
 BIN = ROOT / os.environ.get("CARGO_TARGET_DIR", "target") / "release/examples"
 LEAN = ROOT / "formal/.lake/build/bin/nor-check"
 CASES = ROOT / "test/auto"
@@ -36,7 +41,9 @@ def verify(rtl, out, name, storage=False):
         fixture = CASES / f"auto-{name}.{suffix}"
         decode = gzip.decompress if suffix == "nbt" else json.loads
         check(decode(path.read_bytes()) == decode(fixture.read_bytes()), fixture)
-    if not storage:
+    if name == "adder8":
+        carry_check.verify(out, report)
+    elif not storage:
         reference, mapped = out / "reference.json", out / "mapped.json"
         verdict = run(LEAN, reference, mapped)
         check(f"ACCEPTED {report['logic_cases']} assignments" in verdict, verdict)

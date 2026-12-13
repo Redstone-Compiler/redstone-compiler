@@ -1,6 +1,12 @@
 # Automatic Verilog to NBT mapping
 
-Give the mapper a combinational Verilog file. It reads the source, builds a
+The [carry mapper](spec_carry.md) recognizes full-width unsigned ripple sums
+on the existing a, b and sum interface. It combines a cold Spec search with
+physical library tiles and local repairs. Run it on the [byte adder](../test/auto/adder8.v)
+with `cargo auto-rtl test/auto/adder8.v target/byte`. Its files, pinned Lean
+checker and verification protocol are documented separately.
+
+For other combinational Verilog the general mapper reads the source, builds a
 logic graph, explores equivalent NOR networks, places and routes them, assigns
 repeater delays and simulates a saved structure. It has no circuit registry,
 gate library selected by module name, opcode input convention, seed NBT or
@@ -8,7 +14,7 @@ per-design configuration. The wall torches, crossing geometry and routing
 algorithm are implemented by hand. The selected logic, track assignments,
 pin positions and repeater settings are generated from the input.
 
-## Run
+## Run the NOR mapper
 
 Use a fresh output directory. The commands below use the ordinary ALU
 [RTL](../test/alu_display/alu8.v) with two additions and a conditional right
@@ -36,9 +42,9 @@ from their processes and allocates shared tracks by connectivity.
 
 ## Published runs
 
-| Viewer | Input | NOR gates before → after | Compiler X × Y × Z | Blocks | Default drives |
+| Viewer | Input | Mapping or NOR gates before → after | Compiler X × Y × Z | Blocks | Default drives |
 | --- | --- | ---: | --- | ---: | ---: |
-| [Adder](https://redstone-compiler.github.io/redstone-compiler/?example=auto-adder8.nbt) | [Unsigned sum](../test/auto/adder8.v) | 92 → 70 | 148 × 43 × 5 | 3,540 | 358 |
+| [Adder](https://redstone-compiler.github.io/redstone-compiler/?example=auto-adder8.nbt) | [Unsigned sum](../test/auto/adder8.v) | [Spec carry](spec_carry.md) | 17 × 16 × 10 | 1,078 | 289 + 65,536 static |
 | [Decoder](https://redstone-compiler.github.io/redstone-compiler/?example=auto-decoder.nbt) | [BCD case table](../test/alu_display/bcd_to_7seg.v) with [blank tied low](../test/alu_display/bcd_digit_to_7seg.v) | 76 → 21 | 48 × 29 × 5 | 1,271 | 512 |
 | [ALU](https://redstone-compiler.github.io/redstone-compiler/?example=auto-alu8.nbt) | [Original byte ALU](../test/alu_display/alu8.v) | 383 → 206 | 398 × 81 × 5 | 23,327 | 376 |
 | [Two registers](https://redstone-compiler.github.io/redstone-compiler/?example=auto-storage.nbt) | [Two enables, one shared byte](../examples/support/rtl/storage.v) | Latches | 26 × 7 × 4 | 310 | 4,096 |
@@ -47,7 +53,7 @@ Leave Trace off. For example, try A = 255, B = 1 and opcode 0 in the
 ALU. Y should read zero with C and Z high. The switch and output names
 come from the generated pin file.
 
-Block counts include all supports and switches. Pin locations are free,
+Block counts include all supports and switches. In the NOR mapper pin locations are free,
 including internal observations. The [earlier matrix](spec_large.md)
 used 9,048, 3,216 and 120,277 blocks respectively for the same three
 functions. Its sources used structural adder slices, minimized segment
@@ -57,7 +63,7 @@ still uses fewer blocks at 8,856, with a height of 73. The two-register
 example has separate enables and outputs. The [four-word register file](compact_registers.md)
 also includes address decode and a read multiplexer.
 
-## How the mapper chooses a circuit
+## How the NOR mapper chooses a circuit
 
 1. [Lowering](../src/ir/logical_lowering/bit_mapping.rs) produces the usual
    bit graph as a reference. A second pass can fuse an unsigned sum followed
@@ -87,7 +93,7 @@ also includes address decode and a read multiplexer.
    volume. Each candidate must survive physical replay before publication.
    The ALU uses a 206-gate network even though a 194-gate network was
    available. Gate count alone misses the wires needed to keep signals live.
-   All three published combinational runs use zero modeled skew.
+   Both published NOR runs use zero modeled skew.
 
 ## Validation boundary
 
@@ -105,7 +111,7 @@ the sequence covers all ordered pairs. Larger designs use boundary patterns,
 walking bits and deterministic complementary inputs. These checks sample
 physical transitions. There is no optimality bound or SAT run.
 
-The combinational path accepts the existing flat logic frontend's subset
+The NOR path accepts the existing flat logic frontend's subset
 with 1–20 primary input bits, at least one output and at most 127
 simultaneously live tracks. Live constant outputs are unsupported. Truth
 tables grow exponentially, and the bounded search can fail to find a
@@ -114,11 +120,12 @@ replayable layout. A failure provides no evidence of infeasibility.
 To run the publication checks after building Lean, run
 
 ```sh
-cargo build --locked --release --no-default-features --example auto_rtl --example auto_storage
+(cd formal && lake build nor-check anytime-check carry-check spec-at-check)
+cargo build --locked --release --no-default-features --example auto_rtl --example auto_storage --example spec_search --example adder_nbt
 python3 tools/auto_rtl/check.py
 ```
 
 The [check script](../tools/auto_rtl/check.py) reconstructs the decoder
 source by joining both modules, regenerates all four fixtures, compares
-them to the published files, runs Lean on each combinational pair and
+them to the published files, runs the corresponding Lean checks and
 exercises rejection of tampered plans, pin files and NBT.

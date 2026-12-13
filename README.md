@@ -11,6 +11,8 @@ This project explores Minecraft Redstone as a computational substrate for compil
 Build an NBT directly from Verilog with `cargo auto-rtl test/alu_display/alu8.v target/auto-byte`.
 The [mapping guide](docs/auto_rtl.md) explains the logic rewrites, physical
 search, delay scheduling and independent Lean equivalence check.
+For [unsigned addition](docs/spec_carry.md), `cargo auto-rtl test/auto/adder8.v target/byte`
+combines Spec search with saved carry cells and checks all 65,536 input pairs.
 For level-sensitive storage use `cargo auto-storage examples/support/rtl/storage.v target/slots`.
 
 Inspect the generated [ALU](https://redstone-compiler.github.io/redstone-compiler/?example=auto-alu8.nbt),
