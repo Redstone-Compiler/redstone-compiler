@@ -1,0 +1,255 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "position": [
+        1,
+        15,
+        12
+      ]
+    },
+    {
+      "name": "a_1",
+      "position": [
+        1,
+        15,
+        20
+      ]
+    },
+    {
+      "name": "a_2",
+      "position": [
+        1,
+        15,
+        28
+      ]
+    },
+    {
+      "name": "a_3",
+      "position": [
+        1,
+        15,
+        36
+      ]
+    },
+    {
+      "name": "a_4",
+      "position": [
+        1,
+        15,
+        44
+      ]
+    },
+    {
+      "name": "a_5",
+      "position": [
+        1,
+        15,
+        52
+      ]
+    },
+    {
+      "name": "a_6",
+      "position": [
+        1,
+        15,
+        60
+      ]
+    },
+    {
+      "name": "a_7",
+      "position": [
+        1,
+        15,
+        68
+      ]
+    },
+    {
+      "name": "b_0",
+      "position": [
+        1,
+        11,
+        12
+      ]
+    },
+    {
+      "name": "b_1",
+      "position": [
+        1,
+        11,
+        20
+      ]
+    },
+    {
+      "name": "b_2",
+      "position": [
+        1,
+        11,
+        28
+      ]
+    },
+    {
+      "name": "b_3",
+      "position": [
+        1,
+        11,
+        36
+      ]
+    },
+    {
+      "name": "b_4",
+      "position": [
+        1,
+        11,
+        44
+      ]
+    },
+    {
+      "name": "b_5",
+      "position": [
+        1,
+        11,
+        52
+      ]
+    },
+    {
+      "name": "b_6",
+      "position": [
+        1,
+        11,
+        60
+      ]
+    },
+    {
+      "name": "b_7",
+      "position": [
+        1,
+        11,
+        68
+      ]
+    },
+    {
+      "name": "op_0",
+      "position": [
+        0,
+        7,
+        1
+      ]
+    },
+    {
+      "name": "op_1",
+      "position": [
+        0,
+        11,
+        1
+      ]
+    },
+    {
+      "name": "op_2",
+      "position": [
+        0,
+        15,
+        1
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "c",
+      "position": [
+        49,
+        26,
+        71
+      ]
+    },
+    {
+      "name": "n",
+      "position": [
+        24,
+        24,
+        71
+      ]
+    },
+    {
+      "name": "v",
+      "position": [
+        63,
+        26,
+        71
+      ]
+    },
+    {
+      "name": "y_0",
+      "position": [
+        24,
+        24,
+        15
+      ]
+    },
+    {
+      "name": "y_1",
+      "position": [
+        24,
+        24,
+        23
+      ]
+    },
+    {
+      "name": "y_2",
+      "position": [
+        24,
+        24,
+        31
+      ]
+    },
+    {
+      "name": "y_3",
+      "position": [
+        24,
+        24,
+        39
+      ]
+    },
+    {
+      "name": "y_4",
+      "position": [
+        24,
+        24,
+        47
+      ]
+    },
+    {
+      "name": "y_5",
+      "position": [
+        24,
+        24,
+        55
+      ]
+    },
+    {
+      "name": "y_6",
+      "position": [
+        24,
+        24,
+        63
+      ]
+    },
+    {
+      "name": "y_7",
+      "position": [
+        24,
+        24,
+        71
+      ]
+    },
+    {
+      "name": "z",
+      "position": [
+        24,
+        26,
+        72
+      ]
+    }
+  ]
+}
