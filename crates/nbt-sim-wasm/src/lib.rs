@@ -26,6 +26,30 @@ const MAX_SIMULATION_CYCLES: usize = 256;
 const MAX_SIMULATION_EVENTS: usize = 10_000;
 const TRACE_LIMIT: usize = 12_000;
 
+// Large feed-forward matrices can enqueue an event per tap on many rails.
+// Scale untraced runs with occupied cells, keeping hard ceilings for loops.
+// Tracing retains entire worlds, so its original limits always apply.
+#[derive(Clone, Copy)]
+struct Limits {
+    cycles: usize,
+    events: usize,
+}
+impl Limits {
+    const TRACE: Self = Self {
+        cycles: MAX_SIMULATION_CYCLES,
+        events: MAX_SIMULATION_EVENTS,
+    };
+
+    fn interactive(blocks: usize) -> Self {
+        Self {
+            cycles: (blocks / 8).clamp(MAX_SIMULATION_CYCLES, 10_000),
+            events: blocks
+                .saturating_mul(48)
+                .clamp(MAX_SIMULATION_EVENTS, 5_000_000),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct SwitchInfo {
     pos: [usize; 3],
@@ -64,6 +88,8 @@ struct GraphDotInfo {
 #[wasm_bindgen]
 pub struct NbtSimulator {
     sim: Simulator,
+    interactive: Limits,
+    tracing: bool,
     last_trace: Vec<SimulationTraceEntry>,
     last_snapshots: Vec<SnapshotInfo>,
     last_waveform: SimulationWaveform,
@@ -76,10 +102,13 @@ impl NbtSimulator {
     fn new_with_trace_limit(nbt_bytes: &[u8], trace_limit: usize) -> Result<NbtSimulator, JsValue> {
         let nbt = NBTRoot::from_nbt_bytes(nbt_bytes).map_err(to_js_error)?;
         let world = nbt.to_world();
+        let interactive = Limits::interactive(world.blocks.len());
+        let tracing = trace_limit != 0;
+        let limits = if tracing { Limits::TRACE } else { interactive };
         let sim = Simulator::from_preserving_torch_states_with_limits_and_trace(
             &world,
-            MAX_SIMULATION_CYCLES,
-            MAX_SIMULATION_EVENTS,
+            limits.cycles,
+            limits.events,
             trace_limit,
         )
         .map_err(to_js_error)?;
@@ -92,6 +121,8 @@ impl NbtSimulator {
 
         Ok(Self {
             sim,
+            interactive,
+            tracing,
             last_trace,
             last_snapshots,
             last_waveform,
@@ -147,8 +178,13 @@ impl NbtSimulator {
     }
 
     fn change_switches(&mut self, states: Vec<(Position, bool)>) -> Result<(), String> {
+        let limits = if self.tracing {
+            Limits::TRACE
+        } else {
+            self.interactive
+        };
         self.sim
-            .change_state_with_limits(states, MAX_SIMULATION_CYCLES, MAX_SIMULATION_EVENTS)
+            .change_state_with_limits(states, limits.cycles, limits.events)
             .map_err(|error| error.to_string())?;
         self.sim
             .advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES)
@@ -326,6 +362,7 @@ impl NbtSimulator {
     }
 
     pub fn set_trace_enabled(&mut self, enabled: bool) {
+        self.tracing = enabled;
         self.sim
             .set_trace_limit(if enabled { TRACE_LIMIT } else { 0 });
         self.clear_trace_views();
@@ -630,6 +667,15 @@ mod tests {
     use redstone_compiler::logic::{Logic, LogicType};
 
     use super::*;
+
+    #[test]
+    fn interactive_limits_are_bounded() {
+        let tiny = Limits::interactive(10);
+        assert_eq!((tiny.cycles, tiny.events), (256, 10_000));
+        let large = Limits::interactive(usize::MAX);
+        assert_eq!((large.cycles, large.events), (10_000, 5_000_000));
+        assert_eq!((Limits::TRACE.cycles, Limits::TRACE.events), (256, 10_000));
+    }
 
     #[test]
     fn full_adder_manual_input_walk_does_not_burn_out_internal_torches() {

@@ -109,7 +109,16 @@ fn run(design: Design, dir: &Path, read_only: bool, custom: Option<&Path>) -> ey
         }
     }
     let build = document.build()?;
-    let nbt = build.world.to_nbt();
+    // The viewer preserves saved torch states when it loads the world.
+    // Export the settled all-inputs-low state, avoiding a power-on transient.
+    let nbt = Simulator::from_settled_with_limits_and_trace(
+        &World::from(&build.world),
+        CYCLES,
+        EVENTS,
+        0,
+    )?
+    .world()
+    .to_nbt();
     let interface = Interface {
         inputs: layout
             .inputs
@@ -122,6 +131,8 @@ fn run(design: Design, dir: &Path, read_only: bool, custom: Option<&Path>) -> ey
             .map(|(name, p)| OutputEndpoint::new(name.clone(), *p))
             .collect(),
     };
+    let mut metadata = json!(OutputMetadata::new(interface.outputs.clone()));
+    metadata["inputs"] = json!(interface.inputs);
     let (walk, protocol) = if let Some(path) = custom {
         let cases: Vec<usize> = serde_json::from_slice(&fs::read(path)?)?;
         ensure!(
@@ -154,7 +165,10 @@ fn run(design: Design, dir: &Path, read_only: bool, custom: Option<&Path>) -> ey
             dir.join("interface.json"),
             serde_json::to_vec_pretty(&interface)?,
         )?;
-        OutputMetadata::new(interface.outputs.clone()).save(dir.join("circuit.outputs.json"))?;
+        fs::write(
+            dir.join("circuit.outputs.json"),
+            serde_json::to_vec_pretty(&metadata)?,
+        )?;
     }
     ensure!(
         fs::read_to_string(dir.join("source.v"))? == source,
@@ -163,8 +177,9 @@ fn run(design: Design, dir: &Path, read_only: bool, custom: Option<&Path>) -> ey
     let pins: Interface = serde_json::from_slice(&fs::read(dir.join("interface.json"))?)?;
     ensure!(
         pins == interface
-            && OutputMetadata::load(dir.join("circuit.outputs.json"))?
-                == OutputMetadata::new(pins.outputs.clone()),
+            && serde_json::from_slice::<serde_json::Value>(&fs::read(
+                dir.join("circuit.outputs.json")
+            )?)? == metadata,
         "physical pin map changed"
     );
     let world = NBTRoot::from_nbt_bytes(&fs::read(dir.join("circuit.nbt"))?)?.to_world();

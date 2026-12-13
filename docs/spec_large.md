@@ -5,6 +5,17 @@ layouts, cell candidates, seed circuits or search results. The template
 chooses the box and pins. It runs without either search engine. There is no
 checked lower bound, Lean witness or claim of optimality here.
 
+## Try the examples
+
+Open the [8-bit adder](https://redstone-compiler.github.io/redstone-compiler/?example=matrix-adder8.nbt),
+[seven-segment decoder](https://redstone-compiler.github.io/redstone-compiler/?example=matrix-decoder.nbt)
+or [8-bit ALU](https://redstone-compiler.github.io/redstone-compiler/?example=matrix-alu8.nbt).
+Keep tracing off when switching inputs. Interactive event budgets scale with
+block count, while trace mode retains its smaller limits because it stores
+world snapshots. The NBT starts with every input low and torches settled.
+The sidecar lists both input and output positions. The CLI regression test
+replays the files under `test/spec_large` against a fresh build.
+
 ## Reproduce
 
 From the repository root with dependencies already cached, use a fresh

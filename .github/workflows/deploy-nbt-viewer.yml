@@ -14,6 +14,7 @@ on:
       - 'tests/**'
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
+      - 'test/spec_large/**'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
       - 'examples/support/large_*.rs'
@@ -42,6 +43,7 @@ on:
       - 'tests/**'
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
+      - 'test/spec_large/**'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
       - 'examples/support/large_*.rs'
@@ -208,7 +210,7 @@ jobs:
           VITE_BASE_PATH: /redstone-compiler/
 
       - name: Exercise adder and native examples in the WASM simulator
-        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs
+        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs scripts/test-matrix.mjs
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'

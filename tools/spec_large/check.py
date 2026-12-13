@@ -1,6 +1,7 @@
 """Run the public CLI in a fresh directory, then test saved-file replay."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -44,6 +45,11 @@ def test_design(root, name, count):
             check({case >> 16 for case in path} == set(range(8)), "missing operation")
         else:
             check(result["instances"] == 8, "missing adder slice")
+    # Replay the exact files shipped by the viewer. The CLI checks the
+    # decoded world and pin map against fresh construction before driving it.
+    for suffix in ["nbt", "outputs.json"]:
+        shutil.copyfile(ROOT / "test/spec_large" / f"matrix-{name}.{suffix}",
+                        folder / f"circuit.{suffix}")
     check(run(name, folder, "--replay")["physical"] == physical, "inconsistent second replay")
     print(f"{name} passed {count} logical cases and {len(path)} physical drives", flush=True)
 
