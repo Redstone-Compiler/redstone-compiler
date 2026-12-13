@@ -1,4 +1,4 @@
-import RedstoneFormal.SpecAtHints
+import CarryAt
 import Lean.Data.Json
 
 /-! JSON codec and untrusted hint generator for the pinned layout checker. -/
@@ -24,12 +24,21 @@ structure FileCert where
 
 def xyz (p : Pos) : Array Nat := #[p.x.toNat, p.y.toNat, p.z.toNat]
 
-def decode (l : Layout) : Except String (Target × Array Block) := do
+private def pinAt (pins : Array (Array Nat)) (i : Nat) : Pos :=
+  match pins.getD i #[] with
+  | #[x,y,z] => ⟨x,y,z⟩
+  | _ => ⟨0,0,0⟩
+
+def decode (l : Layout) (carry : Option Nat := none) : Except String (Target × Array Block) := do
   let #[x,y,z] := l.size | throw "invalid size"
   let b : Box := ⟨x,y,z⟩
   unless x > 0 && y > 0 && z > 0 && l.kinds.size == b.size &&
       l.kinds.all (· < numKinds) do throw "invalid layout"
-  let some t := target? l.name b | throw "unknown target"
+  -- A dynamic target is only available through the explicit carry command.
+  let target := match carry with
+    | none => target? l.name b
+    | some n => carryTarget b n (pinAt l.inputs) (pinAt l.outputs)
+  let some t := target | throw "unknown target"
   unless l.inputs == ((List.range t.I.n).map (xyz ∘ t.lev)).toArray &&
       l.outputs == ((List.range t.I.outs.length).map (xyz ∘ t.out)).toArray do
     throw "pin mismatch"
@@ -143,10 +152,11 @@ def profile (t : Target) (w : World) (nz : List Pos) (plan : Hints.Plan) : IO Un
     if !ok then break
   IO.println s!"sample={measured} hint_ns={gen/measured} row_ns={verifyNs/measured}"
 
-def stream (l : Layout) (workers part : Nat) (allParts : Bool := false) : IO UInt32 := do
+def stream (l : Layout) (workers part : Nat) (allParts : Bool := false)
+    (carry : Option Nat := none) : IO UInt32 := do
   let start ← IO.monoNanosNow
-  let .ok (t, ks) := decode l | do
-    let .error e := decode l | return 2
+  let .ok (t, ks) := decode l carry | do
+    let .error e := decode l carry | return 2
     IO.println s!"REJECT {e}"
     return 1
   let b := t.I.box
@@ -198,6 +208,12 @@ def stream (l : Layout) (workers part : Nat) (allParts : Bool := false) : IO UIn
 
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--carry", bits, workers] =>
+    let some n := bits.toNat? | return 2
+    let some k := workers.toNat? | return 2
+    unless 0 < n && n ≤ 8 && 0 < k && k ≤ 64 do return 2
+    let l : Layout ← IO.ofExcept <| (Json.parse (← (← IO.getStdin).readToEnd)) >>= fromJson?
+    stream l k 0 true (some n)
   | ["--parallel", workers] =>
     let some n := workers.toNat? | return 2
     unless 0 < n && n ≤ 64 do return 2
@@ -226,5 +242,5 @@ def main (args : List String) : IO UInt32 := do
     | .ok msg => IO.println s!"{msg} check_us={ns / 1000}"; return 0
     | .error e => IO.eprintln s!"{c.layout.name} REJECT {e}"; return 1
   | _ =>
-    IO.eprintln "usage: spec-at-check [--generate layout.json] cert.json | --stream layout.json | --parallel workers < layout.json | --part workers index < layout.json"
+    IO.eprintln "usage: spec-at-check [--generate layout.json] cert.json | --stream layout.json | --parallel workers < layout.json | --part workers index < layout.json | --carry bits workers < layout.json"
     return 2

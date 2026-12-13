@@ -79,3 +79,12 @@ root = "SpecAtMain"
 [[lean_exe]]
 name = "nor-check"
 root = "NorCheck"
+
+# Compose measured half/full adder truth tables against Spec.adderOuts.
+[[lean_exe]]
+name = "carry-check"
+root = "CarryCheck"
+
+# The pinned checker also accepts generated adder instances.
+[[lean_lib]]
+name = "CarryAt"
