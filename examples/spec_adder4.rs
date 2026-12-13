@@ -1,5 +1,5 @@
 //! Cold, whole-network placement for the unsigned four-bit addition contract.
-//! Run cargo spec-adder4 examples/support/rtl/adder4.v NEW_DIR [--replay].
+//! Run cargo spec-adder4 examples/support/rtl/adder4.v DIR [--opposite] [--replay].
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -58,7 +58,7 @@ fn verify_contract(plan: &Plan) -> Result<()> {
 
 // Specialize only after checking the entire RTL truth table. The arithmetic
 // rewrite shares carry terms with the sum. It supplies no geometry or timing.
-fn lower(source: &str) -> Result<(Plan, word::Network, Plan)> {
+fn lower(source: &str, opposite: bool) -> Result<(Plan, word::Network, Plan)> {
     let design = LogicalDesign::from_verilog_source_named(source, "adder4")?;
     let reference = Plan::from_netlist(&NorNetlist::from_logic_graph(
         &design.lower_flat_logic_graph()?,
@@ -93,6 +93,11 @@ fn lower(source: &str) -> Result<(Plan, word::Network, Plan)> {
         }
     }
     sums.push(carry_bar.unwrap());
+    // Export sum_0 through its own dust terminal so all five outputs
+    // can have identical mounting and drive an external repeater.
+    if opposite {
+        sums[0] = nor(&[sums[0]]);
+    }
     let network = word::Network {
         inputs: reference.inputs.clone(),
         rows,
@@ -102,7 +107,7 @@ fn lower(source: &str) -> Result<(Plan, word::Network, Plan)> {
             .zip(&sums)
             .map(|((name, _), &i)| (name.clone(), i))
             .collect(),
-        or_probes: sums[1..].to_vec(),
+        or_probes: if opposite { sums } else { sums[1..].to_vec() },
     };
     // Encode a terminal OR as NOT(NOR) for the independent Lean checker.
     let mut mapped = Plan {
@@ -133,11 +138,14 @@ fn check(cmd: &mut Command, expected: &str) -> Result<String> {
     Ok(stdout)
 }
 
-fn physical(dir: &Path, candidate: Option<&word::Candidate>) -> Result<Value> {
+fn physical(dir: &Path, candidate: Option<&word::Candidate>, opposite: bool) -> Result<Value> {
     let mut report = match candidate {
         Some(c) => joint_verify::export(&c.layout, dir)?,
         None => joint_verify::replay(dir)?,
     };
+    if opposite {
+        report["opposite_faces"] = joint_verify::check_opposite(dir)?;
+    }
     let log = check(
         Command::new("python3")
             .arg("-B")
@@ -162,8 +170,8 @@ fn physical(dir: &Path, candidate: Option<&word::Candidate>) -> Result<Value> {
     Ok(report)
 }
 
-fn run(input: &Path, dir: &Path, replay: bool) -> Result<Value> {
-    let (reference, network, mapped) = lower(&fs::read_to_string(input)?)?;
+fn run(input: &Path, dir: &Path, opposite: bool, replay: bool) -> Result<Value> {
+    let (reference, network, mapped) = lower(&fs::read_to_string(input)?, opposite)?;
     if !replay {
         if let Some(parent) = dir.parent() {
             fs::create_dir_all(parent)?;
@@ -186,20 +194,24 @@ fn run(input: &Path, dir: &Path, replay: bool) -> Result<Value> {
         "ACCEPTED 256 assignments, equal named NOR outputs",
     )?;
     if replay {
-        return physical(dir, None);
+        return physical(dir, None, opposite);
     }
-    let candidates = word::search(&network)?;
+    let candidates = if opposite {
+        word::search_opposite(&network)?
+    } else {
+        word::search(&network)?
+    };
     let mut rejected = vec![];
     for c in &candidates {
         let staging = dir.join(format!("lane-{}", c.lane));
-        match physical(&staging, Some(c)) {
+        match physical(&staging, Some(c), opposite) {
             Ok(verified) => {
                 for name in ["layout.rcell", "layout.outputs.json", "layout.nbt"] {
                     fs::rename(staging.join(name), dir.join(name))?;
                 }
                 fs::remove_dir(staging)?;
                 let report = json!({
-                    "mode":"cold joint placement", "physical_rows":network.rows.len(),
+                    "mode":"cold joint placement", "opposite":opposite, "physical_rows":network.rows.len(),
                     "lean_nor":nor.trim(), "routed_candidates":candidates.len(),
                     "lane":c.lane,"placements_in_lane":c.placements,
                     "routing_rounds":c.routing_rounds,"initial_blocks":c.initial_blocks,
@@ -216,18 +228,19 @@ fn run(input: &Path, dir: &Path, replay: bool) -> Result<Value> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    ensure!(
-        args.len() == 2 || (args.len() == 3 && args[2] == "--replay"),
-        "usage: cargo spec-adder4 INPUT.v DIR [--replay]"
-    );
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&run(
-            Path::new(&args[0]),
-            Path::new(&args[1]),
-            args.len() == 3
-        )?)?
-    );
+    let mut opposite = false;
+    let mut replay = false;
+    let usage = "usage: cargo spec-adder4 INPUT.v DIR [--opposite] [--replay]";
+    ensure!(args.len() >= 2, "{usage}");
+    for arg in &args[2..] {
+        match arg.as_str() {
+            "--opposite" if !opposite => opposite = true,
+            "--replay" if !replay => replay = true,
+            _ => bail!("{usage}"),
+        }
+    }
+    let report = run(Path::new(&args[0]), Path::new(&args[1]), opposite, replay)?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }
 
@@ -237,10 +250,10 @@ mod tests {
     #[test]
     fn specialization_checks_function_and_carry() -> Result<()> {
         let src = include_str!("support/rtl/adder4.v");
-        let (_, _, mut plan) = lower(src)?;
+        let (_, _, mut plan) = lower(src, false)?;
         plan.outputs[4].1 = plan.outputs[0].1;
         assert!(verify_contract(&plan).is_err());
-        assert!(lower(&src.replace("a + b", "a + a")).is_err());
+        assert!(lower(&src.replace("a + b", "a + a"), true).is_err());
         Ok(())
     }
 }

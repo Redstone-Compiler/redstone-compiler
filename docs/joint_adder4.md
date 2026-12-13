@@ -1,6 +1,7 @@
 # 4비트 가산기 전체 배치 탐색
 
-[뷰어에서 열기](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4.nbt)
+[양끝 정렬](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4-opposite.nbt)
+· [자유 배치](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4.nbt)
 · [입력 Verilog](../examples/support/rtl/adder4.v)
 · [탐색기](../src/transform/place_and_route/local_placer/spec_search/word.rs)
 · [검증기](../examples/support/joint_verify.rs)
@@ -8,6 +9,8 @@
 부호 없는 4비트 두 수를 더한다. 입력은 `a_0..3`, `b_0..3`이고 출력은
 `sum_0..4`다. 0번은 최하위 비트다. 외부 캐리 입력은 없고 4번 출력은 올림이다.
 뷰어에서 **All On**을 누르면 15 + 15 = 30을 확인할 수 있다.
+
+## 자유 배치
 
 | 측정 항목 | 결과 |
 | --- | --- |
@@ -22,7 +25,45 @@
 422개에서 212개로 49.8% 줄었다. 높이는 10에서 7로 낮아졌고 외접 상자
 부피는 1,440칸에서 1,575칸으로 9.4% 커졌다. 두 회로는 핀 위치가 다르다.
 
-## 재현
+## 양 끝면에 핀 정렬
+
+[양끝 정렬 회로 열기](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4-opposite.nbt)
+· [자유 배치 회로 열기](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4.nbt)
+
+`--opposite`를 지정하면 입력과 출력을 서로 반대쪽 끝면에 고정한 상태에서
+전체 회로를 처음부터 탐색한다. 입력은 두 줄, 출력은 한 줄이다. 같은 비트의
+A, B, 합은 같은 열에 놓이고 마지막 열은 올림이다. 아래는 공개 파일의
+컴파일러 좌표다. 뷰어에 표시되는 좌표 순서는 Y, Z, X다.
+
+| 핀 | X | Y | Z |
+| --- | ---: | --- | ---: |
+| a_0 … a_3 | 0 | 2, 7, 12, 17 | 2 |
+| b_0 … b_3 | 0 | 2, 7, 12, 17 | 6 |
+| sum_0 … sum_4 | 11 | 2, 7, 12, 17, 22 | 4 |
+
+입력면에는 안쪽 지지대에 달린 레버 8개, 출력면에는 가루 5개와 지지대 5개만
+있다. 탐색 중에는 양 끝면에 내부 배선과 게이트가 들어오지 못한다. 최하위 합도
+출력용 가루를 하나 거치므로 배치할 노드는 총 45개다. 입력 인버터는 레버
+지지대와 이웃한 가루에서 시작하고 압축 중에는 이동할 수 있다.
+12개 난수열별로 최대 60번 초기 배치를 시도해 후보 11개를 얻었다.
+채택한 배치는 19번째 시도에서 배선 21회 후 554블록이었고 압축 후
+**351블록**이다. 자유 배치보다 139블록 더 사용한다. 외접 상자는 12 × 23 × 11,
+비순환 구조는 9단계다. 같은 핀 좌표를 유지하는 S0 문제에서 Lean이 확인한
+구간은 36 ≤ 최적 블록 수 ≤ 351이다. 양 끝면 배치 전체의 최솟값은 열려 있다.
+
+두 모드에 동일한 논리 동치 검사, 고정 핀 S0 검사, 전환 전수검사 및 연속
+입력 검사를 적용한다. 양끝 모드에서는 검증기가 저장한 핀의 순서, 간격,
+레버 방향과 두 면의 여유 공간도 확인한다. 추가로 복사본에서 입력 레버를
+중계기로 교체하고 바깥쪽에 시험용 레버를 연결한다. 출력 5개도 바깥에 붙인
+중계기를 통해 읽어 입력 256개를 확인한다. 시험용 부품은 배포 파일에서 제외한다.
+
+```sh
+(cd formal && lake build nor-check spec-at-check)
+cargo spec-adder4 examples/support/rtl/adder4.v target/joint4-ports --opposite
+cargo spec-adder4 examples/support/rtl/adder4.v target/joint4-ports --opposite --replay
+```
+
+## 자유 배치 재현
 
 저장소 루트에서 실행한다. 새 탐색에는 존재하지 않는 출력 경로가 필요하다.
 
@@ -36,10 +77,10 @@ python3 -B tools/carry/check_joint.py
 첫 실행은 `reference.json`, `mapped.json`, `layout.rcell`, `layout.nbt`,
 `layout.outputs.json`, `result.json`을 남긴다. 재검증은 RTL에서 논리를 다시 만들고
 저장한 두 논리 그래프와 대조한 뒤 회로 검사를 다시 수행한다.
-`result.json`은 실행 기록으로만 쓴다. 마지막 명령은 임시 디렉터리에서 새로 합성한 뒤
+`result.json`은 실행 기록으로만 쓴다. 마지막 명령은 두 모드를 각각 임시 디렉터리에서 새로 합성한 뒤
 공개 파일과 대조하고 그래프, 핀, NBT 변조가 각각 거부되는지 검사한다.
 
-## 탐색 범위
+## 자유 배치의 탐색 범위
 
 [드라이버](../examples/spec_adder4.rs)는 Verilog를 NOR 그래프로 낮춰 입력 256개에서
 덧셈 계약을 확인한다. 이후 덧셈에 특화된 논리 변환을 사용한다. 비트별로

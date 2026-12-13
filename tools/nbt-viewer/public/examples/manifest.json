@@ -535,6 +535,14 @@
   },
   {
     "kind": "nbt",
+    "name": "native-adder4-opposite.nbt",
+    "file": "native-adder4-opposite.nbt",
+    "path": "examples/native-adder4-opposite.nbt",
+    "size": 1810,
+    "outputsPath": "examples/native-adder4-opposite.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "native-adder4.nbt",
     "file": "native-adder4.nbt",
     "path": "examples/native-adder4.nbt",

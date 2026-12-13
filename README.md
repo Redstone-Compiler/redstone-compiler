@@ -8,6 +8,11 @@ This project explores Minecraft Redstone as a computational substrate for compil
 
 ## Whole four-bit adder
 
+[Open the 351-block adder with aligned ports](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4-opposite.nbt).
+Add `--opposite` to the command below to place two rows of inputs on one end
+and one row of outputs on the other. The check also drives and reads the ports
+through external repeaters on a copy of the circuit.
+
 [Open the 212-block adder](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4.nbt).
 The [joint search](docs/joint_adder4.md) places all eight inputs and 36 logic nodes
 together from RTL, with free pins and no saved cells. Run
