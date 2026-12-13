@@ -32,7 +32,7 @@ test('compact 8-bit ALU handles all operations and simultaneous changes', () => 
     0, 524287, 21930, 207118, 48742,
     // Counterexamples from discarded compact layouts.
     194498, 129511, 358813, 203978, 371608, 136955,
-    359555, 226716, 187940, 299075, 507039, 47974,
+    359555, 226716, 187940, 299075, 507039, 47974, 392705, 511,
     // Carry, signed overflow, no borrow, signed overflow on subtraction.
     0x001ff, 0x0017f, 0x10000, 0x10180,
   ];

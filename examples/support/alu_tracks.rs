@@ -148,7 +148,11 @@ pub fn pack(c: &Circuit, mut seed: u32) -> Vec<Track> {
     best.1
 }
 
-pub fn layout(c: &Circuit, t: &[Track]) -> eyre::Result<(ExactLayout, Vec<Position>)> {
+pub fn layout(
+    c: &Circuit,
+    t: &[Track],
+    opcode_pitch: usize,
+) -> eyre::Result<(ExactLayout, Vec<Position>)> {
     use CellKind::*;
     use Direction::*;
     let mut cells = BTreeMap::new();
@@ -165,16 +169,28 @@ pub fn layout(c: &Circuit, t: &[Track]) -> eyre::Result<(ExactLayout, Vec<Positi
         );
         Ok(())
     };
+    // The ripple path and the shared opcode decoder can deliver several
+    // pulses to the overflow logic on a single simultaneous input change.
+    // Delay the two low opcode bits in hardware. The simulator still drives
+    // the complete input word in one operation.
+    let prefix = 2 * opcode_pitch;
+    let mut delay = vec![0; t.len()];
+    delay[c.inputs["op_0"]] = prefix;
+    delay[c.inputs["op_1"]] = opcode_pitch;
     let mut probes = vec![];
     for (i, p) in t.iter().enumerate() {
         // A tap takes three columns (repeater, side-mounted torch,
         // staircase) and needs four rows to clear the adjacent rail.
-        let (x, y) = (p.x * 3, p.y * 4);
+        let (x, y) = (prefix + p.x * 3, p.y * 4);
         let sources = &c.gates[i];
         if sources.is_empty() {
-            put(x, y, 1, Switch(East))?;
-            put(x + 1, y, 1, Solid)?;
-            put(x + 2, y, 1, Torch(West))?;
+            let at = x - delay[i];
+            put(at, y, 1, Switch(East))?;
+            put(at + 1, y, 1, Solid)?;
+            put(at + 2, y, 1, Torch(West))?;
+            for xx in at + 3..x + 3 {
+                put(xx, y, 1, Repeater(West))?;
+            }
         } else {
             let mut lo = y;
             let mut hi = y;
@@ -198,7 +214,7 @@ pub fn layout(c: &Circuit, t: &[Track]) -> eyre::Result<(ExactLayout, Vec<Positi
             }
             put(x + 2, y, 2, Dust)?;
         }
-        let end = p.end * 3;
+        let end = prefix + p.end * 3;
         for xx in x + 3..=end {
             put(
                 xx,
@@ -226,12 +242,23 @@ pub fn layout(c: &Circuit, t: &[Track]) -> eyre::Result<(ExactLayout, Vec<Positi
     let inputs = c
         .inputs
         .iter()
-        .map(|(name, &i)| (name.clone(), Position(t[i].x * 3, t[i].y * 4, 1), East))
+        .map(|(name, &i)| {
+            (
+                name.clone(),
+                Position(prefix + t[i].x * 3 - delay[i], t[i].y * 4, 1),
+                East,
+            )
+        })
         .collect();
     let outputs = c
         .outputs
         .iter()
-        .map(|(name, &i)| (name.clone(), Position(t[i].end * 3 + 3, t[i].y * 4, 1)))
+        .map(|(name, &i)| {
+            (
+                name.clone(),
+                Position(prefix + t[i].end * 3 + 3, t[i].y * 4, 1),
+            )
+        })
         .collect();
     Ok((
         ExactLayout {

@@ -78,6 +78,20 @@ fn vectors(width: usize) -> Vec<usize> {
             }
         }
     }
+    // Cross every ordered opcode change with complementary operands,
+    // including the PASS to ADD counterexample 392705 -> 511.
+    for from in 0..8 {
+        for to in 0..8 {
+            for a in [0, 1, 7, 15, 31, 63, 127, 128, 254, 255, 170, 85] {
+                for b in [1, 255, a ^ 255] {
+                    out.extend([
+                        a | (b << 8) | (from << 16),
+                        (a ^ 255) | ((b ^ 255) << 8) | (to << 16),
+                    ]);
+                }
+            }
+        }
+    }
     let mut seed = 9234u32;
     for _ in 0..512 {
         seed ^= seed << 13;
@@ -128,12 +142,13 @@ fn build(width: usize, dir: &Path, read_only: bool) -> eyre::Result<serde_json::
     // continuous switch replay. No saved layout is read by the placer.
     let seed = if width == 1 { 12 } else { 119 };
     let tracks = alu_tracks::pack(&c, seed);
-    let (layout, probes) = alu_tracks::layout(&c, &tracks)?;
+    let opcode_pitch = if width == 1 { 0 } else { 12 };
+    let (layout, probes) = alu_tracks::layout(&c, &tracks, opcode_pitch)?;
     let d = layout.dim;
     let (max_blocks, max_volume) = if width == 1 {
         (1941, 12_328)
     } else {
-        (24_467, 153_272)
+        (24_539, 164_696)
     };
     ensure!(
         layout.cells.len() <= max_blocks && d.0 * d.1 * d.2 <= max_volume,
@@ -244,6 +259,7 @@ fn build(width: usize, dir: &Path, read_only: bool) -> eyre::Result<serde_json::
         "torches": torches.len(),
         "repeaters": world.blocks.iter().filter(|(_,b)|b.kind.is_repeater()).count(),
         "layout_seed": seed,
+        "opcode_prefix_repeaters": [2*opcode_pitch,opcode_pitch,0],
         "logic_cases": cases,
         "probes": probes.len(),
         "idle_cycles": MANUAL_INPUT_IDLE_CYCLES,

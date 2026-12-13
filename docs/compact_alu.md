@@ -11,11 +11,11 @@ carry and zero flags set. Switch opcode bit zero on for 255 minus 1.
 | Word | NOR gates | Box X × Y × Z | Footprint | Volume | Non-air blocks | Torches | Repeaters |
 |---|---:|---|---:|---:|---:|---:|---:|
 | 1 bit | 21 | 46 × 67 × 4 | 3,082 | 12,328 | 1,941 | 68 | 146 |
-| 8 bits | 202 | 322 × 119 × 4 | 38,318 | 153,272 | 24,467 | 483 | 1,571 |
+| 8 bits | 202 | 346 × 119 × 4 | 41,174 | 164,696 | 24,539 | 483 | 1,607 |
 | [Earlier RTL matrix](spec_large.md) | 360 | 1004 × 381 × 4 | 382,524 | 1,530,096 | 120,277 | — | — |
 
 Counts include supports and input switches. Z is vertical in compiler
-coordinates. The new byte uses 79.7% fewer blocks and 90.0% less volume.
+coordinates. The new byte uses 79.6% fewer blocks and 89.2% less volume.
 The two byte layouts implement the same truth table with different pin
 positions. The earlier matrix takes inputs at one edge. The new placer
 allows internal levers and observations, which shortens data wires. The
@@ -60,6 +60,12 @@ track. Repeaters have delay four. The placer exchanges tracks, or groups
 of overlapping lifetimes within two tracks, for 150,000 iterations. It
 scores wire spans plus a footprint penalty. Deterministic PRNG seeds 12
 and 119 were selected by comparing candidate sizes and replay behavior.
+The byte staggers the opcode inputs with 24, 12 and 0 additional repeaters
+respectively on bits 0, 1 and 2. A 24,467-block version without this
+prefix burnt out an overflow torch when changing from PASS with A=1,
+B=254 to ADD with A=255, B=1. The extra 72 blocks increase latency.
+All changed levers still switch in the same drive.
+
 Construction reads no layout seed. This heuristic uses neither SAT nor
 the direct Spec search. There is no Lean certificate.
 
@@ -85,10 +91,11 @@ settles, with 61 idle cycles between input changes.
 | Word | Logical cases | NBT drives | Distinct inputs | Peak simulator event batches per drive |
 |---|---:|---:|---:|---:|
 | 1 bit | 32 | 2,048 | 32 | 160 |
-| 8 bits | 524,288 | 1,643 | 1,037 | 730 |
+| 8 bits | 524,288 | 6,251 | 1,229 | 806 |
 
 The one-bit walk covers all 1,024 ordered pairs. The byte walk includes
 simultaneous input changes that caused burnout in earlier layouts, arithmetic
-boundaries, complementary operands and 512 pseudorandom drives. It samples
+boundaries, all 64 ordered opcode pairs with complementary operands
+and 512 pseudorandom drives. It samples
 physical transitions. Event batches measure simulator work and do not give
 a Minecraft clock rate. The [memory](compact_memory.md) is a separate cell.
