@@ -86,10 +86,11 @@ The former general NOR mapping used 3,540 blocks in a 148 × 43 × 5 box.
   drives each. This samples transitions with 61 idle cycles between drives.
 - [Independent slice checks](../tools/carry/spec_slices.py) reproduce the
   half-adder certificate and cell, check the OR and majority relations and
-  compare the composed masks with the physical slices. A separate cold search in a 5 × 5 × 5 box
-  now finds the [38-block full adder](spec_search.md#전가산기) with a
-  checked lower bound of 18. Its interior carry input requires a new
-  connection design. The existing chain still uses the cells above.
+  compare the composed masks with the physical slices. Independent cold searches find
+  [three full adders](spec_search.md#전가산기) of 36, 38 and 45 blocks,
+  each with a checked lower bound of 18. Only the last places all input
+  levers on the horizontal boundary. All three require new seam checks.
+  The existing chain still uses the cells above.
   Bounds for individual boxes cannot be added together.
 
 Run the full publication suite using the [build instructions](auto_rtl.md).

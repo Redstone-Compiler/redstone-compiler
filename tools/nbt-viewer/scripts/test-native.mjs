@@ -8,6 +8,7 @@ const read = path => readFileSync(new URL(path, import.meta.url));
 const manifest = JSON.parse(read('../public/examples/manifest.json'));
 initSync({ module: read('../public/wasm/nbt-sim/nbt_sim_wasm_bg.wasm') });
 
+const add = (a, b, cin) => ({ sum: (a + b + cin) % 2, carry: (a + b + cin) >> 1 });
 const cells = [
   ['inverter', 3, ['a'], a => ({ y: 1 - a })],
   ['nor2', 4, ['a', 'b'], (a, b) => ({ y: 1 - (a | b) })],
@@ -16,8 +17,9 @@ const cells = [
   ['nand2', 8, ['a', 'b'], (a, b) => ({ y: 1 - (a & b) })],
   ['xor2', 14, ['a', 'b'], (a, b) => ({ y: a ^ b })],
   ['half-adder', 15, ['a', 'b'], (a, b) => ({ sum: (a + b) % 2, carry: (a + b) >> 1 })],
-  ['full-adder', 38, ['a', 'b', 'cin'], (a, b, cin) =>
-    ({ sum: (a + b + cin) % 2, carry: (a + b + cin) >> 1 })],
+  ['full-adder', 38, ['a', 'b', 'cin'], add],
+  ['full-adder-4x5x6', 45, ['a', 'b', 'cin'], add],
+  ['full-adder-6x4x5', 36, ['a', 'b', 'cin'], add],
   ['mux', 14, ['a', 'b', 's'], (a, b, s) => ({ y: s ? b : a })],
 ];
 

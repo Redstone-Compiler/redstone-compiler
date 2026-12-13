@@ -104,6 +104,8 @@ cargo spec-search xor2 target/geo-run --profile benchmark --geo-certificate targ
 ```sh
 (cd formal && lake build anytime-check)
 cargo spec-search full_adder target/fa --profile prove --time 60s
+cargo spec-search full_adder target/fa36 --box 6x4x5 --profile prove --time 60s
+cargo spec-search full_adder target/fa45 --box 4x5x6 --profile prove --time 60s
 formal/.lake/build/bin/anytime-check target/fa/certificate.json
 cargo spec-search examples/support/rtl/full_adder.v target/fa-serial --box 5x5x5 --profile benchmark --time 180s
 ```
@@ -125,10 +127,22 @@ cargo spec-search examples/support/rtl/full_adder.v target/fa-serial --box 5x5x5
   받침 15개, 토치 11개, 가루 7개, 리피터 2개, 레버 3개다. 점유 범위는 5×4×4이고 `cin`이 내부에 있어
   `anyPins`로 확인했다. 18~38 사이의 최적값과 다음 비트로의 물리 연결은 미해결이다.
 
+상자 모양이 달라지면 지지 조건과 배선 경로가 바뀐다. 동일한 Verilog에서 세 상자를 각각 처음부터 탐색하고
+단일 스레드로 다시 합성해 NBT와 핀을 비교한다. 모두 레버 세 개를 포함하며 개별 블록 수의 최소값은 열려 있다.
+
+| 뷰어 | 탐색 상자 | 실제 점유 범위 | 핀과 부품 |
+|---|---|---|---|
+| [36블록](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder-6x4x5.nbt) | 6×4×5 | 5×4×5 | 내부 입력 포함, 리피터 0개 |
+| [38블록](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder.nbt) | 5×5×5 | 5×4×4 | 내부 입력 포함, 리피터 2개 |
+| [45블록](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder-4x5x6.nbt) | 4×5×6 | 4×5×6 | 입력 세 개 모두 x=3, 올림 출력 x=0 |
+
+45블록의 `phi`는 레버의 수평 경계 조건을 뜻한다. 세 경우 모두 같은 `spec_search`로 탐색한다.
+각 출력은 관찰 지점이다. 다음 비트에 연결하려면 입력 레버를 대체하고 인접 배선의 간섭을 다시 검사해야 한다.
+
 ## 재현 결과
 
 `--profile benchmark`로 실행했다. 아래 하한은 이번 인증서의 값이며 [다른 증명](spec_relations.md)의 하한과 다를 수 있다.
-전가산기는 `--time 180s`로 재현했다. 나머지 여덟 배치는 레버가 모두 수평 경계에 있다. NBT 뷰어에서 `native-`로 검색하면 된다.
+전가산기 세 개는 `--time 180s`로 재현했다. 나머지 여덟 배치는 레버가 모두 수평 경계에 있다. NBT 뷰어에서 `native-`로 검색하면 된다.
 
 | 예제 | 상자 | Lean 하한 | 블록 수 | NBT 전이 |
 |---|---|---:|---:|---:|
@@ -141,6 +155,8 @@ cargo spec-search examples/support/rtl/full_adder.v target/fa-serial --box 5x5x5
 | half_adder | 3×6×4 | 12 | 15 | 16 |
 | mux | 3×6×4 | 12 | 14 | 64 |
 | full_adder | 5×5×5 | 18 | 38 | 64 |
+| full_adder | 6×4×5 | 18 | 36 | 64 |
+| full_adder | 4×5×6 | 18 | 45 | 64 |
 
 반가산기는 추가로 Lean 커널에서 `ha15_specWit`을 검사했다.
 `SpecIntervals.lean`의 `ha_spec_interval15`와 `ha_spec_any_interval15`는 각각 경계 핀과 자유 핀에 대해 [12, 15]를 증명한다.

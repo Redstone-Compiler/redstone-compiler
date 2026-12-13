@@ -26,7 +26,7 @@ endmodule
 """
 
 
-def search(root, name, source, box, inputs, outputs):
+def search(root, name, source, box, inputs, outputs, publication=None):
     """Invoke the checked CLI in a fresh directory. Bind every output by name."""
     if name == "majority":
         rtl = root / f"{name}.v"
@@ -34,7 +34,7 @@ def search(root, name, source, box, inputs, outputs):
         source = rtl
     case = dict(box=box, inputs=inputs, outputs=outputs, transitions=4 ** len(inputs))
     # Single-thread, all 256 restarts. The time cap is a safety limit.
-    budget = dict(nodes=1000, ms=180000 if name == "full" else 10000)
+    budget = dict(nodes=1000, ms=180000 if publication else 10000)
     out = root / name
     cmd = [BINARY, source, out, "--box", box_text(case), "--profile", "benchmark",
            "--nodes", str(budget["nodes"]), "--ms", str(budget["ms"]), "--check"]
@@ -42,24 +42,29 @@ def search(root, name, source, box, inputs, outputs):
     result = json.loads((out / "result.json").read_text())
     cert = json.loads((out / "certificate.json").read_text())
     evidence = validate(out, case, budget)
-    if name == "full":
-        check_full(out, box, result, evidence)
+    if publication:
+        check_full(out, box, result, evidence, *publication)
     print(f"{name} Spec {box_text(case)} L={evidence['lower']} U={evidence['upper']} "
           f"pins={evidence['pins']} transitions={evidence['transitions']}", flush=True)
     return dict(zip((key for key, _ in result["outputs"]), cert["outputs"]))
 
 
-def check_full(out, box, result, evidence):
+def check_full(out, box, result, evidence, suffix, upper, rule):
     """Compare publication artifacts only after the independent cold search."""
     joint = result["settings"]["joint"]
     require(result["cover_blocks"] is None and joint["batch"] == 1
             and joint["attempts"] == 256 and joint["accepted"] > 0
-            and joint["blocks"] == evidence["upper"] <= 38, "joint search regression")
+            and joint["blocks"] == evidence["upper"] <= upper and evidence["pins"] == rule,
+            "joint search regression")
     require(evidence["lower"] >= 18, "free-OR bound lost")
+    base = ROOT / "test" / f"native-full-adder{suffix}"
     require(nbt_cells(out / "layout.nbt", box)
-            == nbt_cells(ROOT / "test/native-full-adder.nbt", box), "published cells changed")
-    pins = json.loads((ROOT / "test/native-full-adder.outputs.json").read_text())
+            == nbt_cells(base.with_suffix(".nbt"), box), "published cells changed")
+    pins = json.loads(base.with_suffix(".outputs.json").read_text())
     require(pins == json.loads((out / "layout.outputs.json").read_text()), "published pins changed")
+
+    if suffix:
+        return
 
     # Reversing the outputs preserves the lower bound. Removing a lever
     # must still fail witness checking even when the lower bound is valid.
@@ -101,7 +106,12 @@ def build(root, width):
     half = search(root, "half", "half_adder", [2, 3, 4], ab, [["carry", 8], ["sum", 6]])
     combine = search(root, "combine", "or2", [2, 4, 3], ab, [["y", 14]])
     majority = search(root, "majority", MAJORITY, box, abc, [["carry", 232]])
-    full = search(root, "full", "full_adder", [5, 5, 5], abc, [["carry", 232], ["sum", 150]])
+    outputs = [["carry", 232], ["sum", 150]]
+    full = search(root, "full", "full_adder", [5, 5, 5], abc, outputs, ("", 38, "any"))
+    for shape, upper, pins in [([4, 5, 6], 45, "phi"), ([6, 4, 5], 36, "any")]:
+        suffix = "-" + "x".join(map(str, shape))
+        other = search(root, "full" + suffix, "full_adder", shape, abc, outputs, (suffix, upper, pins))
+        require(other == full, "box changed the full-adder relation")
     require(majority["carry"] == full["carry"] and compose(half, combine) == full,
             "Spec cell composition disagrees with full-adder relation")
     slices = [[cell["sum"], cell["carry"]]
