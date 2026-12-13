@@ -33,6 +33,10 @@ fn source(arg: &str) -> Result<(String, DimSize)> {
         "nor2" => (gate(two, "~(a | b)"), default),
         "or2" => (include_str!("support/rtl/or2.v").into(), default),
         "xor2" => (gate(two, "a ^ b"), DimSize(2, 6, 4)),
+        "full_adder" => (
+            include_str!("support/rtl/full_adder.v").into(),
+            DimSize(5, 5, 5),
+        ),
         "half_adder" => (
             include_str!("support/rtl/half_adder.v").into(),
             DimSize(3, 6, 4),

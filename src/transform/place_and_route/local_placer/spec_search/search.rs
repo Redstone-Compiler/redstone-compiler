@@ -129,7 +129,13 @@ fn transpose_cover(grid: super::survivor_embed::Grid) -> super::survivor_embed::
     out
 }
 
-fn cold_start(p: &Prob, start: Instant, limit: Duration) -> (Option<Layout>, u64) {
+enum CoverPass {
+    All,
+    Quick,
+    Deep,
+}
+
+fn cold_start(p: &Prob, start: Instant, limit: Duration, pass: CoverPass) -> (Option<Layout>, u64) {
     let (x, y, z) = p.size;
     // A declared input that is absent from every output still needs a
     // physical lever. Group such levers on a separate support.
@@ -229,9 +235,13 @@ fn cold_start(p: &Prob, start: Instant, limit: Duration) -> (Option<Layout>, u64
     } else {
         (1024, false, &profiles)
     };
-    for (max_visits, transpose, candidates) in
-        [quick, (2048, true, &profiles), (100_000, false, &profiles)]
-    {
+    let passes = [quick, (2048, true, &profiles), (100_000, false, &profiles)];
+    let selected = match pass {
+        CoverPass::All => &passes[..],
+        CoverPass::Quick => &passes[..2],
+        CoverPass::Deep => &passes[2..],
+    };
+    for &(max_visits, transpose, candidates) in selected {
         if transpose && (!multi || x == y) {
             continue;
         }
@@ -340,8 +350,36 @@ pub fn search_certified(
         p.static_lb = p.static_lb.max(*bound);
     }
     let start = Instant::now();
-    let (initial, cover_visits) = cold_start(&p, start, limit / 2);
-    let cover_blocks = initial.as_ref().map(|l| l.blocks);
+    // Keep both quick cover orders. On multi-output three-input problems
+    // try joint placement before committing to a deep embedding of one cover.
+    let joint_enabled = super::joint::eligible(&p);
+    let (initial, mut cover_visits) = cold_start(
+        &p,
+        start,
+        limit / 2,
+        if joint_enabled {
+            CoverPass::Quick
+        } else {
+            CoverPass::All
+        },
+    );
+    let mut cover_blocks = initial.as_ref().map(|l| l.blocks);
+    let (mut initial, joint) = if initial.is_none() && joint_enabled {
+        super::joint::run(
+            &p,
+            start,
+            limit.mul_f64(0.90),
+            config.profile == Profile::Benchmark,
+        )
+    } else {
+        (initial, None)
+    };
+    if initial.is_none() && joint_enabled && start.elapsed() < limit / 2 {
+        let (deep, visits) = cold_start(&p, start, limit / 2, CoverPass::Deep);
+        cover_blocks = deep.as_ref().map(|l| l.blocks);
+        cover_visits += visits;
+        initial = deep;
+    }
     let mut opts = Opts {
         limit: limit.saturating_sub(start.elapsed()),
         embed: initial.is_none(),
@@ -371,7 +409,7 @@ pub fn search_certified(
     p.static_lb = original;
     let (proof, _) = anytime::certificate(&p, &r, depth);
     let settings = serde_json::json!({
-        "config": config, "tree": opts, "depth": depth,
+        "config": config, "tree": opts, "depth": depth, "joint": joint,
         "fuel": anytime::emit_fuel(&p), "cover_ms": (limit / 2).as_millis(),
     });
     let result = SearchResult {
