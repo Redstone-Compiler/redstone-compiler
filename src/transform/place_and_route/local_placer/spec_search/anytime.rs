@@ -37,6 +37,7 @@ use super::experiment::settings;
 use std::cmp::Ordering as COrd;
 use std::collections::{BTreeSet, BinaryHeap, HashMap};
 use std::fmt::Write as _;
+#[cfg(test)]
 use std::path::Path;
 #[cfg(test)]
 use std::path::PathBuf;
@@ -561,7 +562,7 @@ fn cell_of_kind(k: u8) -> Option<Cell> {
     Some(Cell { ty, dir, c: 0, h: 0 })
 }
 
-fn cell_kind(k: u8) -> CellKind {
+pub(super) fn cell_kind(k: u8) -> CellKind {
     let d = |a: u8| [Direction::Bottom, Direction::East, Direction::West, Direction::South, Direction::North][a as usize];
     match k {
         0 => CellKind::Air,
@@ -1444,7 +1445,9 @@ pub(super) fn out_dir() -> PathBuf {
 
 #[cfg(test)]
 pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Option<u32> {
-    try_emit(p, r, path, max_depth).unwrap()
+    let (s, lower) = certificate(p, r, max_depth);
+    std::fs::write(path, s).unwrap();
+    lower
 }
 
 /// Write the tree as `anytime-search-tree/1` (Track A, `SearchAnytime.checkMin`):
@@ -1464,7 +1467,7 @@ pub(super) fn emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> Optio
 /// Lean `lb` (fuel 2) exact-core cannot reproduce (its `block_bound_supp` covers `n <= 2`).
 /// `max_depth`: expanded nodes at this depth are written as leaves (a truncation; the
 /// checker's `L` is then at most the full tree's, and still a valid lower bound).
-pub(super) fn try_emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> std::io::Result<Option<u32>> {
+pub(super) fn certificate(p: &Prob, r: &Report, max_depth: usize) -> (String, Option<u32>) {
     let (sx, sy, sz) = p.size;
     let mut nodes: Vec<String> = Vec::new();
     let mut root_masks = vec![ALL; p.cells()];
@@ -1502,8 +1505,7 @@ pub(super) fn try_emit(p: &Prob, r: &Report, path: &Path, max_depth: usize) -> s
         .unwrap();
     }
     s.push('}');
-    std::fs::write(path, s)?;
-    Ok((p.n <= 2).then_some(value))
+    (s, (p.n <= 2).then_some(value))
 }
 
 /// Two inputs use the Aeneas-backed depth. For three inputs the checker
