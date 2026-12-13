@@ -82,10 +82,14 @@
    "kind": "subset",
    "status": "proved",
    "evidence": [
-    "RedstoneFormal.Spec.Spec.realizes"
+    "RedstoneFormal.Spec.Spec.realizes",
+    "RedstoneFormal.Spec.pairFloor_sound",
+    "RedstoneFormal.Spec.checkSpecMinPar_sound",
+    "RedstoneFormal.Spec.unary_spec_roots",
+    "RedstoneFormal.Spec.unary_tree_reject"
    ],
    "hyps": [],
-   "note": "Every Spec member (any pin rule) realizes the S0 search instance."
+   "note": "Every Spec member (any pin rule) realizes the S0 search instance. Distinct input bits give a Spec-only floor of five blocks for any two-input output distinguishing 01 and 10. The checker applies it only at the accepted root."
   },
   {
    "id": "spec~spec-any",
@@ -210,7 +214,7 @@
     "RedstoneFormal.Search.bound_sound"
    ],
    "hyps": [],
-   "note": "Lower bound for every pin rule and every instance with `1 ≤ n` (`spec_static_bound` = `bound_sound ∘ Spec.realizes`). Values by kernel decide for 2 inputs; 3-input values only at fuel 2 (the Rust value is A-static-3input)."
+   "note": "The block bound holds for every pin rule and every instance with at least one input. For MUX the kernel computes 10 at fuel 2. The compiled Lean checker obtains 12 at fuel 3 (A-compiled-checker)."
   },
   {
    "id": "torch-bound~spec",
@@ -599,14 +603,15 @@
    },
    "alts": [
     {
-     "value": 9,
+     "value": 10,
      "status": "proved",
      "evidence": [
       "RedstoneFormal.Spec.xor2_spec_lower",
-      "RedstoneFormal.Spec.xor2_spec_interval"
+      "RedstoneFormal.Spec.xor2_spec_interval",
+      "RedstoneFormal.Search.xorFloor_sound"
      ],
      "hyps": [],
-     "title": "정적 9 (커널)",
+     "title": "최소 횃불 집합과 꺼진 출력선으로 증명한 10 (커널)",
      "id": "xor2.spec.lo.static",
      "side": "lower"
     },
@@ -742,17 +747,20 @@
      "value": 12,
      "status": "proved",
      "evidence": [
-      "RedstoneFormal.Spec.spec_static_bound"
+      "RedstoneFormal.Spec.checkSpecMinPar_sound",
+      "RedstoneFormal.Domain.expand_eq_cached",
+      "RedstoneFormal.Domain.expandWF_eq_cached"
      ],
      "hyps": [
-      "A-static-3input"
+      "A-compiled-checker"
      ],
-     "title": "정적 12 (Rust 3입력 값)",
+     "title": "애니타임 하한 12 (fuel 3, 컴파일된 Lean 검사기)",
      "id": "mux.spec.lo.static3",
      "side": "lower",
      "docs": [
-      "docs/block_lower_bound.md §2"
-     ]
+      "docs/spec_relations.md §4"
+     ],
+     "note": "입력 3개, 출력 마스크 202, 3×6×4, 열린 잎과 fix 한 번. 검사 3,381 ms, 증인 71 ms. 하한은 모든 핀 규칙에 적용된다."
     }
    ]
   },
@@ -800,17 +808,20 @@
      "value": 12,
      "status": "proved",
      "evidence": [
-      "RedstoneFormal.Spec.spec_static_bound"
+      "RedstoneFormal.Spec.checkSpecMinPar_sound",
+      "RedstoneFormal.Domain.expand_eq_cached",
+      "RedstoneFormal.Domain.expandWF_eq_cached"
      ],
      "hyps": [
-      "A-static-3input"
+      "A-compiled-checker"
      ],
-     "title": "정적 12 (Rust 3입력 값)",
+     "title": "애니타임 하한 12 (fuel 3, 컴파일된 Lean 검사기)",
      "id": "mux.spec-any.lo.static3",
      "side": "lower",
      "docs": [
-      "docs/block_lower_bound.md §2"
-     ]
+      "docs/spec_relations.md §4"
+     ],
+     "note": "입력 3개, 출력 마스크 202, 3×6×4, 열린 잎과 fix 한 번. 검사 3,381 ms, 증인 71 ms. 하한은 모든 핀 규칙에 적용된다."
     }
    ]
   },
@@ -819,14 +830,15 @@
    "box": "3x6x4",
    "mode": "spec",
    "lower": {
-    "value": 11,
+    "value": 12,
     "status": "proved",
     "evidence": [
      "RedstoneFormal.Spec.ha_spec_lower",
-     "RedstoneFormal.Spec.ha_spec_interval15"
+     "RedstoneFormal.Spec.ha_spec_interval15",
+     "RedstoneFormal.Search.xorFloor_sound"
     ],
     "hyps": [],
-    "title": "정적 11 (커널)"
+    "title": "합과 자리올림을 함께 요구할 때의 하한 12 (커널)"
    },
    "upper": {
     "value": 15,
@@ -844,14 +856,15 @@
    "box": "3x6x4",
    "mode": "spec-any",
    "lower": {
-    "value": 11,
+    "value": 12,
     "status": "proved",
     "evidence": [
      "RedstoneFormal.Spec.ha_spec_lower",
-     "RedstoneFormal.Spec.ha_spec_any_interval15"
+     "RedstoneFormal.Spec.ha_spec_any_interval15",
+     "RedstoneFormal.Search.xorFloor_sound"
     ],
     "hyps": [],
-    "title": "정적 11 (커널)"
+    "title": "합과 자리올림을 함께 요구할 때의 하한 12 (커널)"
    },
    "upper": {
     "value": 15,
@@ -920,7 +933,7 @@
    "box": "2x6x4",
    "mode": "phi-default",
    "lower": {
-    "value": 9,
+    "value": 10,
     "status": "proved",
     "evidence": [
      "RedstoneFormal.Spec.xor2_phi_lower",
@@ -930,7 +943,7 @@
      "A-gate-acyclic",
      "A-reach15-le15"
     ],
-    "title": "Spec 하한 9 → Φ (Φ ⊆ Spec)"
+    "title": "Spec 하한 10 → Φ (Φ ⊆ Spec)"
    }
   },
   {
@@ -938,7 +951,7 @@
    "box": "2x6x4",
    "mode": "phi-merged",
    "lower": {
-    "value": 9,
+    "value": 10,
     "status": "proved",
     "evidence": [
      "RedstoneFormal.Spec.xor2_phi_lower",
@@ -948,7 +961,7 @@
      "A-gate-acyclic",
      "A-reach15-le15"
     ],
-    "title": "Spec 하한 9 → Φ (Φ ⊆ Spec)"
+    "title": "Spec 하한 10 → Φ (Φ ⊆ Spec)"
    }
   }
  ]

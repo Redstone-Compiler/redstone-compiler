@@ -3692,6 +3692,15 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-! ## Anytime lower bounds: budget-free search trees (`SearchAnytime.lean`, `SpecAnytime.lean`, `docs/anytime_bounds.md`) -/
 
+/-- info: 'RedstoneFormal.Domain.expand_eq_cached' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.expand_eq_cached
+
+/-- info: 'RedstoneFormal.Domain.expandWF_eq_cached' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Domain.expandWF_eq_cached
+
+/-- info: 'RedstoneFormal.Search.xorFloor_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Search.xorFloor_sound
+
 /-- info: 'RedstoneFormal.Search.Anytime.LB.below_min_left' depends on axioms: [propext] -/
 #guard_msgs in #print axioms RedstoneFormal.Search.Anytime.LB.below_min_left
 
@@ -3838,6 +3847,36 @@ info: 'RedstoneFormal.Search.FastS5.phiOpt_default_of_checkFastS5_bin' depends o
 
 /-- info: 'RedstoneFormal.Spec.anytime_check_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.anytime_check_interval
+
+/-- info: 'RedstoneFormal.Spec.pairFloor_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.pairFloor_sound
+
+/-- info: 'RedstoneFormal.Spec.checkSpecMinPar_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.checkSpecMinPar_sound
+
+/-- info: 'RedstoneFormal.Spec.anytime_check_spec_interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.anytime_check_spec_interval
+
+/-- info: 'RedstoneFormal.Spec.unary_spec_roots' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.unary_spec_roots
+
+/-- info: 'RedstoneFormal.Spec.unary_tree_reject' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.unary_tree_reject
+
+/-- info: 'RedstoneFormal.Spec.xor_anytime_root' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor_anytime_root
+
+/-- info: 'RedstoneFormal.Spec.half_adder_anytime_root' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.half_adder_anytime_root
+
+/-- info: 'RedstoneFormal.Spec.half_subtractor_anytime_root' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.half_subtractor_anytime_root
+
+/-- info: 'RedstoneFormal.Spec.xor_anytime_reject' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor_anytime_reject
+
+/-- info: 'RedstoneFormal.Spec.xor_floor_three_inputs' depends on axioms: [propext] -/
+#guard_msgs in #print axioms RedstoneFormal.Spec.xor_floor_three_inputs
 
 /-- info: 'RedstoneFormal.Spec.nand_anytime_root' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms RedstoneFormal.Spec.nand_anytime_root

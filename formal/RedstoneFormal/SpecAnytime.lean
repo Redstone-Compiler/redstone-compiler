@@ -1,4 +1,5 @@
 import RedstoneFormal.SearchAnytime
+import RedstoneFormal.SpecPairFloor
 import RedstoneFormal.SpecWitness
 import RedstoneFormal.SearchTreeFormat
 
@@ -12,7 +13,7 @@ the same `L` bounds every `Spec P` member, for every pin rule `P`
 `Spec P` member with `U` blocks, so the `Spec` optimum exists and lies in `[L, U]`
 (`anytime_interval`).
 
-Examples (kernel `decide`): NAND2 2x4x3 at `L = 8` from the root bound and from a one-split
+Kernel examples include XOR2, half adder, half subtractor, NAND2 2x4x3 at `L = 8` from the root bound and from a one-split
 tree with a refuted and an open leaf, a lemma cited by `ref`, a fully decided `sem` lemma on
 the inverter, and the interval `[8, 8]` with the 8-block NAND.
 -/
@@ -41,6 +42,19 @@ theorem spec_lower_of_checkMinPar {I : Instance} {cert : Cert} {threads par L : 
 theorem spec_none_of_checkMin_top {I : Instance} {cert : Cert}
     (h : checkMin I cert = some .top) : ∀ (P : PinRule) (w : World), ¬ Spec P I w :=
   fun _ w hw => checkMin_top_sound h w hw.realizes
+
+/-- The executable checks the entire Realizes tree first. Only the accepted root can
+benefit from the distinct input bits promised by Spec. -/
+def checkSpecMinPar (I : Instance) (cert : Cert) (threads par : Nat) : Option LB :=
+  (checkMinPar I cert threads par).map fun v => v.max (.val (pairFloor I))
+
+/-- The combined result applies to every Spec member, with any choice of pins. -/
+theorem checkSpecMinPar_sound {I : Instance} {cert : Cert} {threads par : Nat} {v : LB}
+    (h : checkSpecMinPar I cert threads par = some v) {P : PinRule} {w : World}
+    (hw : Spec P I w) : v.Below (blocks w I.box.cells) := by
+  unfold checkSpecMinPar at h
+  obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 h
+  exact LB.below_max (checkMinPar_below hu w hw.realizes) (pairFloor_sound hw)
 
 /-! ## The optimum exists below any member -/
 
@@ -132,7 +146,7 @@ theorem maskInst_eq (bx : Box) (n : Nat) (masks : List Nat) :
   funext m
   exact maskFn_eq_ttFn n m
 
-/-- **What `lake exe anytime-check` establishes** when it prints `L` and `U`: the interval
+/-- Before the Spec-only floor, the Realizes tree and witness establish an interval
 for the parsed instance (`ttInst` of the file's box, inputs and output masks). -/
 theorem anytime_check_interval {P : PinRule} {bx : Box} {n : Nat} {masks : List Nat} {U : Nat}
     {cells : List (Pos × Nat)} {σ : List Nat} {cert : Cert} {threads par L : Nat}
@@ -143,7 +157,50 @@ theorem anytime_check_interval {P : PinRule} {bx : Box} {n : Nat} {masks : List 
   rw [maskInst_eq] at hw hc
   exact (anytime_interval_par (ttInst_periodic _ _ _) hw hc).2.2
 
+/-- The interval printed by `lake exe anytime-check`, including the Spec-only floor. -/
+theorem anytime_check_spec_interval {P : PinRule} {bx : Box} {n : Nat} {masks : List Nat} {U : Nat}
+    {cells : List (Pos × Nat)} {σ : List Nat} {cert : Cert} {threads par L : Nat}
+    (hw : specWitOk P ⟨bx, n, masks.map (SearchTreeFormat.maskFn n)⟩ U cells σ = true)
+    (hc : checkSpecMinPar ⟨bx, n, masks.map (SearchTreeFormat.maskFn n)⟩ cert threads par =
+      some (.val L)) :
+    ∃ c, SpecOpt P (ttInst bx n masks) c ∧ L ≤ c ∧ c ≤ U := by
+  rw [maskInst_eq] at hw hc
+  obtain ⟨hs, hb⟩ := specWitOk_sound (ttInst_periodic _ _ _) hw
+  obtain ⟨c, hopt, hcU⟩ := specOpt_exists U ⟨_, hs, Nat.le_of_eq hb⟩
+  refine ⟨c, hopt, ?_, hcU⟩
+  obtain ⟨⟨w, hwc, hwb⟩, -⟩ := hopt
+  rw [← hwb]
+  exact checkSpecMinPar_sound hc hwc
+
 /-! ## Examples (kernel evaluation) -/
+
+/-- Both projections and both complements distinguish the one-hot inputs. -/
+theorem unary_spec_roots :
+    [3, 5, 10, 12].map (fun m => checkSpecMinPar (ttInst ⟨2, 4, 3⟩ 2 [m]) ⟨6, #[], .lb⟩ 0 0) =
+      List.replicate 4 (some (.val 5)) := by decide +kernel
+
+/-- The Spec-only argument cannot validate a false claim inside a Realizes tree. -/
+theorem unary_tree_reject :
+    checkSpecMinPar (ttInst ⟨2, 4, 3⟩ 2 [10]) ⟨6, #[], .bound 5⟩ 0 0 = none := by decide +kernel
+
+/-- With no search fuel, the XOR floor still applies at an open root. -/
+theorem xor_anytime_root :
+    checkMin (ttInst ⟨2, 6, 4⟩ 2 [6]) ⟨0, #[], .lb⟩ = some (.val 10) := by decide +kernel
+
+/-- Carry can precede sum, as in the half-adder certificate. -/
+theorem half_adder_anytime_root :
+    checkMin (ttInst ⟨3, 6, 4⟩ 2 [8, 6]) ⟨0, #[], .lb⟩ = some (.val 12) := by decide +kernel
+
+/-- Additional outputs preserve the XOR bound without implying the carry bound. -/
+theorem half_subtractor_anytime_root :
+    checkMin (ttInst ⟨2, 4, 4⟩ 2 [4, 6]) ⟨6, #[], .lb⟩ = some (.val 10) := by decide +kernel
+
+/-- The extra wire counts once. A higher unsupported claim is rejected. -/
+theorem xor_anytime_reject :
+    checkMin (ttInst ⟨2, 6, 4⟩ 2 [6]) ⟨6, #[], .bound 11⟩ = none := by decide +kernel
+
+/-- Input count matters even when the low four rows match XOR and carry. -/
+theorem xor_floor_three_inputs : xorFloor (ttInst ⟨3, 6, 4⟩ 3 [6, 8]) = 0 := by decide +kernel
 
 /-- NAND2 in the 2x4x3 box. -/
 def nandI : Instance := ttInst nand8Box 2 [7]

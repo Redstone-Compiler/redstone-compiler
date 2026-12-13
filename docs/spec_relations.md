@@ -1,5 +1,9 @@
 # 기준 문제 `Spec`과 각 표현(IR)의 관계
 
+> 과거 실험의 환경변수 명령은 [설정 변환 도구](../tools/spec_search/README.md#실험-설정)로 JSON으로 옮긴 뒤 실행한다.
+> 최신 프로필과 하한은 [Spec 탐색](spec_search.md)에서 확인할 수 있다.
+
+
 프로젝트가 보고하는 숫자는 모두 어떤 배치 집합 위의 최솟값이다. 지금까지 "최적"은 말없이 "Φ(솔버 모델) 위의 최적"을
 뜻했다. 그런데 Φ는 물리 배치를 잃는다(`representation_loss.md`). 그래서 문서마다 암묵의 기준이 달랐고, 감사에서 틀린
 "닫힘" 주장이 나왔다. 이 문서는 기준 집합 `Spec`을 Lean에 명시하고(`formal/RedstoneFormal/Spec.lean`), 각 IR이 그
@@ -63,6 +67,7 @@ rsdsl 금지 규칙(스위치 옆 금지 `NoSwitchSide`, `NoLock`, 리피터 상
 | Φ 자유 핀 vs `anyPins` | Φ ⊆ `Spec phiPins` ⊊ `Spec anyPins` | **증명** | `mux17_spec_any` + `mux17_not_spec`, `haM18_spec_any` + `haM18_not_spec` | 없음 |
 | 증인 (3절) | ∈ `Spec` | **증명** | `SpecWitness.lean` | 없음 (Lean S0 사실. `xorAuto14`, `xnor15`, `and3_12`의 물리적 의미는 1절 끝 참고) |
 | 정적 하한 `blockBoundSupp` (`SupportBound`) | ⊇ `Spec` (하한) | **증명** | `spec_static_bound` (= `bound_sound ∘ Spec.realizes`) | `1 ≤ n`(인스턴스 조건). 3입력 값은 Rust 값이면 `A-static-3input`(가정) |
+| 두 입력의 XOR 출력 | 모든 핀 규칙에서 하한 10, 자리올림도 있으면 12 | **증명** | `xorFloor_sound`, `Spec.realizes` | 없음 |
 | `BlockBound.blockBound` | ⊇ `Spec` (하한) | **증명** | `blockBound ≤ blockBoundSupp`, 같은 경로 | `1 ≤ n` |
 | `TorchBound` (토치 수 하한) | ⊇ `Spec` | **논증** | 가정(`Staged`, `ImplementsAll`, `TorchList`)이 `Realizes` 필드에서 나온다. 블록 하한이 아니라 다시 적지 않았다 | — |
 | 탐색 트리 S0–S4, `checkFast` (`NoLayoutWithin`) | 반박이 `Spec`으로 옮겨 간다 | **증명** | `spec_none_of_noLayout`, `spec_lower_of_noLayout`. 트리 자체의 실행은 커널 `decide`(증명) 또는 컴파일된 검사기(측정) | 없음 |
@@ -121,12 +126,42 @@ Lean S0 ≡ 마인크래프트에만 기댄다(1절). XOR2의 14는 `xor14`로�
 | OR2 | 2x4x3 | = 4 (같은 경로, 측정) | = 4 | = 4 | = 4 |
 | AND2 | 2x4x3 | = 9 (같은 경로, 측정) | = 9 | = 9 | = 9 |
 | NAND2 | 2x4x3 | **= 8** (`nand8_specOpt`, 증명: 정적 8 + `nand8`) | = 8 | = 9 (하한: S5 인증서 `nand9_phiOpt_default`, 측정; 상한 증명) | = 8 (증명, `nand8_phiOpt_merged`) |
-| XOR2 | 2x6x4 | [9, 14] (정적 9 증명, `xorAuto14` 증명) | [12, 14] (전체 어휘 병합 증명서 12: Lean 사슬 증명 + 컴파일된 검사기 VERIFIED, 8절) | [9 증명 / 12 `Spec` 증명서, 20 측정]; 17과 20 닫힘(CaDiCaL 가정)은 넷리스트 어휘 상대 | [9 증명 / 12 `Spec` 증명서, **14 증명**(`xor14_phiAdm_merged`)]; 하한 14는 넷리스트 어휘 상대 |
+| XOR2 | 2x6x4 | [10, 14] (`xor2_spec_interval`, 커널) | [12, 14] (전체 어휘 병합 증명서 12: Lean 사슬 증명 + 컴파일된 검사기 VERIFIED, 8절) | [10 증명 / 12 `Spec` 증명서, 20 측정]; 17과 20 닫힘(CaDiCaL 가정)은 넷리스트 어휘 상대 | [10 증명 / 12 `Spec` 증명서, **14 증명**(`xor14_phiAdm_merged`)]; 하한 14는 넷리스트 어휘 상대 |
 | XNOR2 | 2x6x4 | [11, 15] (정적 11, `xnor15`) | [13, 15] (전체 어휘 병합 열거 13: 측정 + 논증) | 기록 없음 (하한 15는 넷리스트 어휘 상대 논증) | [11 증명 / 15 넷리스트 어휘 상대 논증, Lean 증인 없음(`xnor15`은 Φ 검사 실패)] |
-| MUX | 3x6x4 | [10, **14**] (정적 10 = fuel 2, `mux14`; `mux_spec_interval14`) | [12, 14] (정적 12는 Rust 3입력 값, 가정); `anyPins`도 [10, 14] | [10 증명 / 18 넷리스트 어휘 상대, 18 증명] | [10 증명, **14 증명**(`mux14_phiAdm_merged`)]; geo 17은 넷리스트 어휘 상대이고 Φ 하한으로는 **거짓** |
-| 반가산기 | 3x6x4 | [11, 15] (`ha_spec_interval15`) | [11, 15] (`anyPins`도 `ha_spec_any_interval15`) | [11 증명 / 18 넷리스트 어휘 상대, 37 측정] | [11 증명 / ≥ 15 넷리스트 어휘 상대, 40 측정] |
+| MUX | 3x6x4 | [10, **14**] (정적 10 = fuel 2, `mux14`; `mux_spec_interval14`) | [12, 14] (fuel 3, 컴파일된 `anytime-check`, `anyPins`도 동일) | [10 증명 / 18 넷리스트 어휘 상대, 18 증명] | [10 증명, **14 증명**(`mux14_phiAdm_merged`)]; geo 17은 넷리스트 어휘 상대이고 Φ 하한으로는 **거짓** |
+| 반가산기 | 3x6x4 | [12, 15] (`ha_spec_interval15`) | [12, 15] (`anyPins`도 `ha_spec_any_interval15`) | [12 증명 / 18 넷리스트 어휘 상대, 37 측정] | [12 증명 / ≥ 15 넷리스트 어휘 상대, 40 측정] |
 | AND3 | 3x6x4 | [—, 12] (3입력 정적 값은 커널 계산 안 함) | [12, 12] (정적 12는 Rust 3입력 값, `A-static-3input` 가정) | 하한 13 넷리스트 어휘 상대 논증 | [12 (정적 12 가정 = 넷리스트 어휘 geo), Lean 증인 없음(`and3_12`은 Φ 검사 실패)] |
 | maj3 | — | 모름 | 모름 | 하한 22 (SAT 가정, 넷리스트 어휘 상대) | 하한 18 (넷리스트 어휘 상대) |
+
+**XOR와 자리올림의 하한.** `SearchXorBound.lean`은 입력이 둘이고 출력 중에 XOR(마스크 6)가 있으면
+상자와 핀 규칙에 관계없이 블록 10개가 필요함을 증명한다. 자리올림(마스크 8)까지 있으면 12개다.
+최소 횃불 집합은 각각 {1, 2, 4}와 {1, 2, 4, 8}이다. XOR 출력은 횃불이 될 수 없으므로 가루나 리피터를 쓴다.
+입력이 모두 0이면 그 출력과 두 레버가 꺼지고, 마스크 2와 4의 횃불을 끄려면 서로 다른 두 받침에 전력이 필요하다.
+다른 배선이 없으면 각 받침 바로 아래에 켜진 횃불이 있어야 한다. 최소 집합에서 그때 켜지는 마스크는 1뿐이므로
+같은 신호의 횃불을 하나 더 두거나 배선을 늘려야 한다. `xorFloor_sound`는 이 한 칸을 세며, 기존 `blockBoundSupp`
+값 9와 11은 그대로다. `Search.Anytime.staticFloor`는 두 하한 중 큰 값을 고른다. 별도 대용량 인증서가 필요 없다.
+
+**두 입력을 구분하는 출력.** 두 입력에서 01과 10의 출력이 하나라도 다르면 `Spec` 하한은 5다.
+4칸으로는 레버 두 개와 출력 한 개가 받침 하나를 공유한다. 두 경우 모두 켜진 레버가 받침을 강하게 구동하므로
+가루는 켜지고 횃불은 꺼진다. 리피터는 그 받침 위에 서면 뒤쪽에 입력을 받을 칸이 없다.
+`pairFloor_sound`는 레버가 서로 다른 입력을 읽는다는 `Spec` 조건을 쓴다. `Realizes`는 같은 비트를
+중복해 읽을 수 있으므로 `checkSpecMinPar`는 트리 검사를 통과한 뒤 뿌리에만 이 하한을 적용한다.
+마스크 3, 5, 10, 12의 하한을 커널이 확인한다(`unary_spec_roots`).
+
+**MUX 측정.** 3×6×4 상자, 입력 3개, 출력 마스크 202에서 열린 잎에 `fix`를 한 번 적용한 같은 트리를
+`anytime-check`로 검사했다. fuel 2에서 하한 10(396 ms), fuel 3에서 하한 12(3,381 ms)였고,
+두 경우 모두 경계 핀 증인 14를 확인했다(각각 70 ms, 71 ms). 모든 핀 규칙에 적용되는 하한은
+`checkSpecMinPar_sound`에서 나온다. 12는 컴파일된 Lean 실행에 의존한다(`A-compiled-checker`).
+`Domain/BlockSearch.lean`의 `expand_eq_cached`와 `expandWF_eq_cached`가 같은 부모 집합의 OR 폐쇄를
+후보마다 다시 계산하지 않아도 됨을 증명한다. 커널이 직접 계산한 구간은 여전히 [10, 14]다.
+
+다음 명령으로 MUX 하한만 재현할 수 있다. 14칸 증인은 별도로 `mux14_spec`에서 증명한다.
+
+```sh
+cd formal
+~/.elan/bin/lake build anytime-check
+printf '%s\n' '{"format":"anytime-search-tree/1","box":[3,6,4],"inputs":3,"outputs":[202],"fuel":3,"nodes":[{"leaf":"open"},{"fix":0}],"lemmas":[],"root":1}' | .lake/build/bin/anytime-check /dev/stdin
+```
 
 읽는 법.
 
@@ -141,7 +176,7 @@ Lean S0 ≡ 마인크래프트에만 기댄다(1절). XOR2의 14는 `xor14`로�
 - **NAND2 2x4x3은 물리적으로 8에서 닫혔다(증명).** 하한은 `nand8_entry`의 `bound` 잎(`blockBoundSupp = 8`)이고
   `Spec` 하한으로 옮겨 간다. 상한은 `Spec phiPins` 원소 `nand8`이다. 상자 2x4x3에서 `x`는 0과 1뿐이라 모든 칸이
   수평 경계에 있으므로 핀 규칙이 아무것도 제한하지 않는다(`facePins`도 통과). 기본 Φ 최적 9는 `Spec` 최적이 아니다.
-- **XOR2 2x6x4는 `Spec`에서 닫히지 않았다.** 14칸 증인은 `Spec` 원소다(증명). Lean만으로 된 하한은 정적 9다.
+- **XOR2 2x6x4는 `Spec`에서 닫히지 않았다.** 14칸 증인은 `Spec` 원소다(증명). 커널에서 증명한 하한은 10이다.
   병합 클래스 네트워크 하한을 `Spec`으로 옮기는 정리는 있다(`spec_merged_interference_bound`, 증명). 그러나 그 정리가
   요구하는 것은 **전체 어휘**의 열거이고, 전체 어휘로 돌린 `geo_bound`는 14가 아니라 **12**를 낸다(측정, 35,012,485 방문,
   108 s, 끝까지 돎). 넷리스트 어휘의 14는 넷리스트 어휘로 제한한 Φ 병합의 하한이다(어휘 없는 Φ 하한은 아니다: 위). 그러므로 `Spec` XOR2는 [12, 14]이고(12는 처음에 열거 완전성 논증이었고, 8절에서 증명서로 바뀌었다),
@@ -341,6 +376,7 @@ cd formal && ~/.elan/bin/lake build geo-cert2-check && ~/.elan/bin/lake exe geo-
 ## 7. 파일
 
 - `formal/RedstoneFormal/Spec.lean`: 정의, `Spec.realizes`, 하한 전달, Φ ⊆ `Spec`.
+- `formal/RedstoneFormal/SearchXorBound.lean`, `SpecPairFloor.lean`, `SpecAnytime.lean`에서 두 입력 하한과 뿌리 검사를 증명한다.
 - `formal/RedstoneFormal/SpecWitness.lean`: `specWitOk`, 증인.
 - `formal/RedstoneFormal/SpecNetwork.lean`: `dustUniform_of_small`, `spec_merged_interference_bound`.
 - `formal/RedstoneFormal/SpecIntervals.lean`: 인스턴스별 구간, NAND의 `Spec`/Φ 비교.
