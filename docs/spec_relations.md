@@ -102,7 +102,7 @@ rsdsl 금지 규칙(스위치 옆 금지 `NoSwitchSide`, `NoLock`, 리피터 상
 | `muxD18b` | MUX, 3x6x4 | **18** | — | 18 | 기본 Φ 해(`muxD18b_phiAdm`), 병합 Φ 해(`muxD18b_phiAdm_merged`) |
 | `mux14` (애니타임 드라이버 LNS, `anytime_driver.md` 3.2) | MUX, 3x6x4 | **14** (`mux14_spec`; 13칸 검사는 거짓 `mux14_specWit_13`) | — | 14 (`mux_spec_any_interval14`) | **자유 핀 병합 Φ 해**(`mux14_phiAdm_merged`, 증명). 기본 Φ 해 아님: 병합 가루 OR이고 그 신호(0xfa, 0xcf, 0x05, 0x30)가 넷리스트 어휘 밖 |
 | `mux17` | MUX, 3x6x4 | **아님**: 레버 `(1,3,1)`이 안쪽(`mux17_not_spec`) | 아님 | **17** (`mux17_spec_any`) | 자유 핀 Φ 해 아님 |
-| `ha15` (native_exact) | 반가산기, 3x6x4 | **15** (`ha15_spec`) | — | **15** (`ha_spec_any_interval15`) | — |
+| `ha15` (spec_search) | 반가산기, 3x6x4 | **15** (`ha15_spec`) | — | **15** (`ha_spec_any_interval15`) | — |
 | `haM18` | 반가산기, 3x6x4 | **아님**: 레버 `(1,1,2)`가 안쪽(`haM18_not_spec`) | 아님 | **18** (`haM18_spec_any`) | 자유 핀 Φ 해 아님 |
 
 `—`는 확인하지 않음. `xorAuto14`, `xnor15`, `and3_12`는 스위치 옆 금지를 어기는 배치, 곧 레버 옆 블록의 약전원이 걸린
@@ -164,12 +164,12 @@ Lean S0 ≡ 마인크래프트에만 기댄다(1절). XOR2의 14는 `xor14`로�
 
 ## 5. 측정 기록
 
-전체 어휘 병합 `geo_bound`(`exact/geo_bound.rs`의 무시된 테스트 `geo_bound_full_vocab`, 옵션 `merged_rep_src` +
+전체 어휘 병합 `geo_bound`(`spec_search/geo_bound.rs`의 무시된 테스트 `geo_bound_full_vocab`, 옵션 `merged_rep_src` +
 `support` + `interference` + `torch_support`, `vocab = 0 ..= full`):
 
 ```bash
 GEO_ONLY=nand2,xor2 GEO_MAX_VISITS=40000000 \
-  cargo test --release --lib geo_bound_full_vocab -- --ignored --nocapture
+  cargo test --release --no-default-features --lib geo_bound_full_vocab -- --ignored --nocapture
 ```
 
 | 인스턴스 | 어휘 (넷리스트 어휘) | 옵션 없음 | 받침 + 간섭 + 토치 받침 | 방문 / 시간 | 비고 |
@@ -203,7 +203,7 @@ XOR2 전체 어휘의 12칸 네트워크: `T(0x1) T(0x2) T(0x4) S(0x6,0x0) S(0xb
 빠짐없다는 것(`A-enum-complete`)과 평가기가 Lean의 `ClassNetM`과 맞는다는 것(`A-evaluator-classnet`)은 논증이었다.
 이 절은 그 값을 Lean 검사기가 확인하는 증명서로 바꾼다. SAT은 쓰지 않았다. Lean
 `formal/RedstoneFormal/{Domain/GeoCertFit,Domain/GeoCertIv,SpecCert}.lean`, 실행 파일 `lake exe geo-cert2-check`(확장),
-Rust 방출기 `exact/geo_cert.rs`의 `geo_cert2_emit`(새 환경 변수). `sorry`·`native_decide` 없음, 공리 가드는 `Audit.lean` 끝
+Rust 방출기 `spec_search/geo_cert.rs`의 `geo_cert2_emit`(새 환경 변수). `sorry`·`native_decide` 없음, 공리 가드는 `Audit.lean` 끝
 "Track Spec-XOR" 절(19개, 표준 공리만).
 
 ### 8.1 G-cert2 형식은 그대로 쓸 수 없다 (측정)
@@ -331,7 +331,7 @@ S0만, 수작업 Lean), (2) 토치 `T1 T2 T4` 세 개가 `S(11,11)`, `S(13,13)`,
 
 ```bash
 GEO_CERT2_IV=1 GEO_CERT2_FIT=1 GEO_CERT2_FULL=1 GEO_CERT2_MERGED=1 GEO_CERT2_BOUND=12 GEO_CERT2_OUT=target/geo-cert-spec \
-  cargo test --release --lib geo_cert2_emit -- --ignored --nocapture
+  cargo test --release --no-default-features --lib geo_cert2_emit -- --ignored --nocapture
 cd formal && ~/.elan/bin/lake build geo-cert2-check && ~/.elan/bin/lake exe geo-cert2-check ../target/geo-cert-spec
 ```
 
@@ -346,6 +346,6 @@ cd formal && ~/.elan/bin/lake build geo-cert2-check && ~/.elan/bin/lake exe geo-
 - `formal/RedstoneFormal/SpecIntervals.lean`: 인스턴스별 구간, NAND의 `Spec`/Φ 비교.
 - `formal/RedstoneFormal/SpecCert.lean`: `spec_certIv_bound`, XOR2 증명서 사슬(8절).
 - `formal/RedstoneFormal/Domain/GeoCertFit.lean`, `Domain/GeoCertIv.lean`: 맞춤 절, 간섭 잎, 건전성(8절).
-- `src/transform/place_and_route/local_placer/exact/geo_cert.rs`: `geo_cert2_emit` (증명서 방출, 8.7절).
-- `src/transform/place_and_route/local_placer/exact/geo_bound.rs`: `geo_bound_full_vocab` (측정).
+- `src/transform/place_and_route/local_placer/spec_search/geo_cert.rs`: `geo_cert2_emit` (증명서 방출, 8.7절).
+- `src/transform/place_and_route/local_placer/spec_search/geo_bound.rs`: `geo_bound_full_vocab` (측정).
 - `docs/spec_relations.json`: 위 표의 기계 판독판.

@@ -25,7 +25,7 @@ use super::encode::CellKind;
 use super::geo_bound::{Kind, Nd};
 use super::netlist::NorNetlist;
 use super::verify::{build_world, verify, Decoded};
-use super::ExactTuning;
+use super::verify::SimulationLimits;
 #[cfg(test)]
 use crate::graph::logic::LogicGraph;
 use crate::world::block::Direction;
@@ -374,37 +374,32 @@ impl Grid {
 
     /// A `GateAcyclic` stage (Lean `FeedsStaged ∧ TorchStaged`): the longest path where a
     /// relation into a repeater or from a torch's support into the torch costs one.
-    pub(super) fn stages(&self) -> Option<Vec<u32>> {
-        let placed: Vec<usize> = (0..self.cells.len()).filter(|&i| self.cells[i].is_some()).collect();
+    /// Arc construction stays here. The relaxation itself is the Rust function
+    /// translated and verified in formal-aeneas/AeneasBridge/Stages.lean.
+    pub(super) fn stages(&self) -> Option<Vec<usize>> {
+        // Use dense vertex IDs so a strict cycle in a sparse world costs at
+        // most one relaxation round per placed block, independent of air.
+        let placed: Vec<_> = (0..self.cells.len()).filter(|&i| self.cells[i].is_some()).collect();
         let mut edges = Vec::new();
-        for &i in &placed {
-            for &j in &placed {
+        for (from, &i) in placed.iter().enumerate() {
+            for (to, &j) in placed.iter().enumerate() {
                 if i != j && self.feeds(self.pos(i), self.pos(j)) == Some(true) {
-                    edges.push((i, j, u32::from(self.cells[j].unwrap().ty == Ty::Rep)));
+                    edges.push(stage_relax::Arc { from, to, strict: self.cells[j]?.ty == Ty::Rep });
                 }
             }
-            let x = self.cells[i].unwrap();
+            let x = self.cells[i]?;
             if x.ty == Ty::Torch {
-                edges.push((self.idx(step(self.pos(i), x.dir))?, i, 1));
+                let support = self.idx(step(self.pos(i), x.dir))?;
+                let source = placed.binary_search(&support).ok()?;
+                edges.push(stage_relax::Arc { from: source, to: from, strict: true });
             }
         }
-        let mut stage = vec![0u32; self.cells.len()];
-        for round in 0..=placed.len() + 1 {
-            let mut changed = false;
-            for &(a, b, w) in &edges {
-                if stage[a] + w > stage[b] {
-                    stage[b] = stage[a] + w;
-                    changed = true;
-                }
-            }
-            if !changed {
-                return Some(stage);
-            }
-            if round > placed.len() {
-                break;
-            }
+        let dense = stage_relax::stages(placed.len(), &edges)?;
+        let mut stages = vec![0; self.cells.len()];
+        for (i, stage) in placed.into_iter().zip(dense) {
+            stages[i] = stage;
         }
-        None
+        Some(stages)
     }
 
     /// Dust that feeds dust has the same class (Lean `Wit.noDecayCheck`).
@@ -559,10 +554,9 @@ impl Instance {
             inputs,
             outputs,
             observed: self.outputs.clone(),
-            kind_lits: Vec::new(),
         };
         let world = build_world(dim, &kinds);
-        verify(&self.netlist, &decoded, &world, &ExactTuning::default())
+        verify(&self.netlist, &decoded, &world, &SimulationLimits::default())
             .map_err(|e| format!("{} at {:?}", e.message, e.position))
     }
 }
@@ -1280,7 +1274,7 @@ pub(super) fn lean_phi_cells(g: &Grid, inputs: &[u64]) -> (String, String) {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::transform::place_and_route::local_placer::exact::{class_bound, geo_bound};
+    use crate::transform::place_and_route::local_placer::spec_search::{class_bound, geo_bound};
     use rayon::prelude::*;
 
     pub(super) fn instances() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
@@ -1291,6 +1285,33 @@ pub(super) mod tests {
             ("mux", vec![("out", "(a&~s)|(b&s)")]),
             ("and3", vec![("out", "a&b&c")]),
         ]
+    }
+
+    #[test]
+    fn sparse_stages_follow_physical_positions() {
+        let mut g = Grid::new([3, 3, 3]);
+        let cell = |ty| Some(Cell { ty, dir: DOWN, c: 0, h: 0 });
+        g.cells[4] = cell(Ty::Solid);
+        g.cells[13] = cell(Ty::Torch);
+        g.cells[22] = cell(Ty::Solid);
+        let stages = g.stages().unwrap();
+        assert_eq!((stages[0], stages[4], stages[13], stages[22]), (0, 0, 1, 1));
+        // A missing support must not alias a different dense vertex.
+        g.cells[4] = None;
+        assert!(g.stages().is_none());
+    }
+
+    #[test]
+    fn stages_reject_feedback_through_torch_support() {
+        let mut g = Grid::new([2, 1, 2]);
+        let cell = |ty, dir| Some(Cell { ty, dir, c: 0, h: 0 });
+        g.cells[0] = cell(Ty::Torch, EAST);
+        g.cells[1] = cell(Ty::Solid, DOWN);
+        g.cells[2] = cell(Ty::Solid, DOWN);
+        assert!(g.stages().is_some());
+        // The powered block above the torch feeds dust on the torch's support.
+        g.cells[3] = cell(Ty::Dust, DOWN);
+        assert!(g.stages().is_none());
     }
 
     fn assignments(name: &str) -> Vec<(&'static str, &'static str)> {
@@ -1330,7 +1351,7 @@ pub(super) mod tests {
     }
 
     /// A grid from `(x, y, z, kind, class)` rows; blocks get the strong mask they show.
-    pub(in crate::transform::place_and_route::local_placer::exact) fn grid_of(dim: [i32; 3], rows: &[(usize, usize, usize, CellKind, u64)]) -> Grid {
+    pub(in crate::transform::place_and_route::local_placer::spec_search) fn grid_of(dim: [i32; 3], rows: &[(usize, usize, usize, CellKind, u64)]) -> Grid {
         let mut g = Grid::new(dim);
         let dir = |d: Direction| match d {
             Direction::East => EAST,
@@ -1367,7 +1388,7 @@ pub(super) mod tests {
     /// stated block count and passes the simulator (every case, every transition, torch
     /// burnout). The Lean twins are `SurvivorWitness.{xnor15, and3_12, mux17, muxD18,
     /// haM18}` and `SurvivorWitnessPhi.muxD18b` (the second 18-block MUX, Φ box rules on).
-    pub(in crate::transform::place_and_route::local_placer::exact) fn witnesses() -> Vec<(&'static str, [i32; 3], usize, Vec<(usize, usize, usize, CellKind, u64)>)> {
+    pub(in crate::transform::place_and_route::local_placer::spec_search) fn witnesses() -> Vec<(&'static str, [i32; 3], usize, Vec<(usize, usize, usize, CellKind, u64)>)> {
         use CellKind::*;
         use Direction::*;
         vec![

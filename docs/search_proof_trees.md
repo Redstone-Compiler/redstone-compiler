@@ -9,7 +9,7 @@ LRAT과 같은 구조를 절(clause) 대신 도메인 수준(칸 종류, 받침,
 | `formal/RedstoneFormal/SearchSpec.lean` | 종류 번호, 상자, 부분 배정 `Dom`, 확장 `Ext`, 명세 `Realizes`/`NoLayoutWithin` |
 | `formal/RedstoneFormal/SearchCheck.lean` | 전파기 등록부, 트리 문법 `Tree`, 검사기 `check`, `check_sound`, 커널 예제 |
 | `formal/SearchTreeCheck.lean` | `lake exe search-check`: JSON 트리 → `VERIFIED`/`REJECTED` |
-| `src/.../exact/fast_opt_s0.rs` | 시험 전용 Rust 방출기(검증되지 않은 탐색), `target/search-trees/*.json`을 쓴다 |
+| `src/.../spec_search/fast_opt_s0.rs` | 시험 전용 Rust 방출기(검증되지 않은 탐색), `target/search-trees/*.json`을 쓴다 |
 
 ## 1. 명세: 트리가 반박하는 것
 
@@ -140,7 +140,7 @@ CNF 생성과 CNF ↔ Φ 대응은 들어가지 않는다.
 `search` 모드는 `bound` 잎을 쓰지 않는다.
 
 ```bash
-cargo test --release --lib local_placer::exact::fast_opt_s0 -- --nocapture
+cargo test --release --no-default-features --lib local_placer::spec_search::fast_opt_s0 -- --nocapture
 ```
 
 측정(16코어 Mac, 단일 스레드, 2026-12-06). 예산은 모두 최적 − 1이다.

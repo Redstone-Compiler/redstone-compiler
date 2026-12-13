@@ -1,6 +1,5 @@
-//! Exact local placement. See [`native`] for direct block search without SAT.
-//!
-//! The original CaDiCaL backend works as follows.
+//! SAT placement under the encoded Φ model (CaDiCaL, feature `sat`).
+//! For direct block search and Lean-checkable bounds see [`super::spec_search`].
 //!
 //! The beam-search placer commits one route at a time, so early routes can
 //! seal off later fan-out branches. This placer instead encodes every block,
@@ -89,36 +88,13 @@ mod fast_opt_library;
 #[cfg(test)]
 mod fast_opt_l0;
 #[cfg(test)]
-mod fast_opt_s0;
-mod geo_bound;
-#[cfg(test)]
-mod geo_cert;
-#[cfg(test)]
 mod mirror_closure;
 #[cfg(test)]
-mod merged_xor14;
-mod survivor_embed;
-mod anytime;
-pub mod native;
-#[cfg(test)]
-mod fast_opt_s1;
-#[cfg(test)]
-mod fast_opt_s2;
-mod s3_sem;
-mod s4_comp;
-#[cfg(test)]
-mod s5_exact;
-#[cfg(test)]
-mod real_lns;
-#[cfg(test)]
-mod s5_bin;
-#[cfg(test)]
 mod cnf_grounding;
-mod s3_bin;
-#[cfg(test)]
-mod fast_opt_status;
 #[cfg(test)]
 mod fast_opt_l2;
+#[cfg(test)]
+mod geo_compare;
 mod tiling;
 mod timing;
 mod verify;
@@ -590,6 +566,7 @@ pub struct ExactTuning {
 
 impl Default for ExactTuning {
     fn default() -> Self {
+        let limits = super::shared::verify::SimulationLimits::default();
         Self {
             worker_seed_stride: 7919,
             logical_stage_budget: None,
@@ -701,8 +678,8 @@ impl Default for ExactTuning {
             prefer_logical_order: None,
             physical_cut_rounds: 0,
             solver_options: BTreeMap::new(),
-            sim_max_cycles: 256,
-            sim_max_events: 50_000,
+            sim_max_cycles: limits.sim_max_cycles,
+            sim_max_events: limits.sim_max_events,
             torch_bound_max_states: 200_000,
             max_objective_weight: 100_000,
         }

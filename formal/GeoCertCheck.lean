@@ -5,7 +5,7 @@ import RedstoneFormal.Domain.GeoCert
 # `lake exe geo-cert-check`: judge class-network bound certificates (track G-cert)
 
 Reads `geo-cert/1` files written by `geo_cert.rs`
-(`cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored`, into
+(`cargo test --release --no-default-features --lib geo_cert::tests::geo_cert_emit -- --ignored`, into
 `target/geo-cert/*.json`), builds an `Inst` and a `Tree` and runs
 `GeoCert.checkCertFast` (equal to `checkCert` by `checkCertFast_eq`; it shares work
 and looks obligations up in a table built from the file's atom list). By
@@ -119,7 +119,7 @@ def main (args : List String) : IO UInt32 := do
     else files := files.push path
   files := files.qsort (·.toString < ·.toString)
   if files.isEmpty then
-    IO.eprintln "no certificates; run `cargo test --release --lib geo_cert::tests::geo_cert_emit -- --ignored` first"
+    IO.eprintln "no certificates; run `cargo test --release --no-default-features --lib geo_cert::tests::geo_cert_emit -- --ignored` first"
     return 2
   let mut bad := 0
   for f in files do

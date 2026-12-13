@@ -32,7 +32,7 @@
 //! `FS_SKIP_GEO`, `FS_SKIP_S`.
 //!
 //! ```bash
-//! cargo test --release --lib fast_opt_status_bench -- --ignored --nocapture
+//! cargo test --release --no-default-features --lib fast_opt_status_bench -- --ignored --nocapture
 //! ```
 
 use std::path::PathBuf;

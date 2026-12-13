@@ -1,4 +1,4 @@
-//! cargo run --release --example native_exact -- xor2 target/xor --check
+//! cargo spec-search xor2 target/xor --check
 //! Or supply a combinational .v file, with e.g. --box 3x4x4.
 #[path = "support/native_verify.rs"]
 mod native_verify;
@@ -11,8 +11,8 @@ use std::time::Duration;
 use eyre::{ensure, eyre, Result, WrapErr};
 use redstone_compiler::ir::LogicalDesign;
 use redstone_compiler::nbt::ToNBT;
-use redstone_compiler::transform::place_and_route::local_placer::exact::{
-    native, ExactLayout, NorNetlist,
+use redstone_compiler::transform::place_and_route::local_placer::spec_search::{
+    self, ExactLayout, NorNetlist,
 };
 use redstone_compiler::world::position::DimSize;
 use redstone_compiler::world::simulator::Simulator;
@@ -110,7 +110,7 @@ fn export(
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     const USAGE: &str =
-        "native_exact EXAMPLE_OR_FILE NEW_DIR [--box XxYxZ] [--ms N] [--nodes N] [--check]";
+        "spec_search EXAMPLE_OR_FILE NEW_DIR [--box XxYxZ] [--ms N] [--nodes N] [--check]";
     let name = args.next().ok_or_else(|| eyre!("usage: {USAGE}"))?;
     let dir = PathBuf::from(
         args.next()
@@ -143,7 +143,7 @@ fn main() -> Result<()> {
         "use an empty output directory"
     );
     let cert = dir.canonicalize()?.join("certificate.json");
-    let r = native::search(&netlist, dim, Duration::from_millis(ms), nodes, &cert)?;
+    let r = spec_search::search(&netlist, dim, Duration::from_millis(ms), nodes, &cert)?;
     if let Some(layout) = &r.layout {
         let (bytes, pins, rcell) = export(layout, &inputs, &r.outputs)?;
         fs::write(dir.join("layout.nbt"), bytes)?;
@@ -178,6 +178,9 @@ fn main() -> Result<()> {
         _ => "unknown",
     };
     let report = json!({
+        "engine": "spec_search",
+        "model": "Spec",
+        "seeded": false,
         "status": status,
         "box": [dim.0, dim.1, dim.2],
         "inputs": inputs,
@@ -231,7 +234,7 @@ mod tests {
             (&small, DimSize(0, 1, 1)),
             (&small, DimSize(1, 1, 129)),
         ] {
-            assert!(native::search(net, size, Duration::ZERO, 1, Path::new("")).is_err());
+            assert!(spec_search::search(net, size, Duration::ZERO, 1, Path::new("")).is_err());
         }
         Ok(())
     }
@@ -241,7 +244,7 @@ mod tests {
         let (text, dim) = source("half_adder")?;
         let net = lower(&text, "test.v")?;
         let path = std::env::temp_dir().join(format!("native-ha-{}.json", std::process::id()));
-        let result = native::search(&net, dim, Duration::from_secs(30), 1000, &path)?;
+        let result = spec_search::search(&net, dim, Duration::from_secs(30), 1000, &path)?;
         let cert: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
         fs::remove_file(path)?;
         assert_eq!(result.cover_blocks, Some(15));

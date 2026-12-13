@@ -10,7 +10,7 @@ FS_LOCK="<공유 노트>/cpu.lock" FS_FLOCK=<flock.py> python3 tools/fast_opt_st
 
 `FS_LOCK`이 없으면 잠금 없이 돈다. 명령은 다음 일을 한다.
 
-1. ignored 테스트 `fast_opt_status_bench`(`exact/fast_opt_status.rs`)를 release로 돌린다.
+1. ignored 테스트 `fast_opt_status_bench`(`spec_search/fast_opt_status.rs`)를 release로 돌린다.
 2. 아래 `status:begin`과 `status:end` 사이를 새 표로 바꾼다.
 3. 원자료를 `target/fast-opt-status/{raw.jsonl,status.json,status.md}`에 남긴다.
 4. `git checkout -- test/`로 테스트가 고친 픽스처를 되돌린다.
@@ -187,7 +187,7 @@ catalog의 값이 어긋나면 빌드를 멈춘다.
 
 ## 5. 하니스와 공개 API
 
-`exact/fast_opt_status.rs`는 `#[cfg(test)]` 모듈이다(`mod.rs`에 두 줄을 더했다). 다른 파일은 고치지 않았다.
+`spec_search/fast_opt_status.rs`는 `#[cfg(test)]` 모듈이다(`mod.rs`에 두 줄을 더했다). 다른 파일은 고치지 않았다.
 `pub(super)`로 이미 열려 있는 것만 쓴다.
 
 - `geo_bound::{geo_bound, of_class_problem, Options}`

@@ -26,42 +26,9 @@
 //! doc; it is not a Lean theorem.
 use std::sync::atomic::AtomicBool;
 
+pub(super) use super::super::shared::class_bound::ClassProblem;
 use super::cnf::Lit;
-use super::encode::SignalClass;
 use super::solver::{SatSolver, SolveResult, StopSignal};
-
-/// The abstract problem: class truth tables (index 0 is unpowered), each
-/// class's complement, the input classes and the observed output classes.
-#[derive(Debug, Clone)]
-pub(super) struct ClassProblem {
-    pub(super) functions: Vec<u64>,
-    pub(super) complement: Vec<Option<usize>>,
-    pub(super) inputs: Vec<usize>,
-    pub(super) outputs: Vec<usize>,
-    /// Number of input cases (bits of each function).
-    pub(super) cases: usize,
-    /// `merged_dust()`: dust is the OR of its sources instead of a copy.
-    pub(super) merged: bool,
-}
-
-impl ClassProblem {
-    pub(super) fn new(
-        classes: &[SignalClass],
-        inputs: &[usize],
-        outputs: &[usize],
-        cases: usize,
-        merged: bool,
-    ) -> Self {
-        Self {
-            functions: classes.iter().map(|c| c.function).collect(),
-            complement: classes.iter().map(|c| c.complement).collect(),
-            inputs: inputs.to_vec(),
-            outputs: outputs.to_vec(),
-            cases,
-            merged,
-        }
-    }
-}
 
 /// Minimum of the class-network relaxation and a witness, searching costs
 /// `0..=limit`. `None` when no network up to `limit` exists.
@@ -287,28 +254,6 @@ pub(super) fn network_mode(
         && !truthy("graph_mask_power")
         && !truthy("bus_label_equality");
     applies.then_some(merged)
-}
-
-impl ClassProblem {
-    /// The netlist's own vocabulary (`encode::vocabulary`); `None` when an
-    /// output is constant (the encoder then adds a class this one lacks).
-    pub(super) fn of_netlist(netlist: &super::NorNetlist, merged: bool) -> Option<Self> {
-        let classes = super::encode::vocabulary(netlist);
-        let inputs: Vec<usize> = (0..classes.len()).filter(|&i| classes[i].input.is_some()).collect();
-        let values = netlist.net_values();
-        let mut outputs = Vec::new();
-        for (_, net) in &netlist.outputs {
-            let f = values[*net]
-                .iter()
-                .enumerate()
-                .fold(0u64, |m, (k, &on)| m | (u64::from(on) << k));
-            outputs.push(classes.iter().position(|c| c.function == f && f != 0)?);
-        }
-        if inputs.is_empty() || outputs.is_empty() {
-            return None;
-        }
-        Some(Self::new(&classes, &inputs, &outputs, 1 << netlist.case_bits(), merged))
-    }
 }
 
 /// Where the network's clauses go: a stand-alone solver (`class_bound`) or

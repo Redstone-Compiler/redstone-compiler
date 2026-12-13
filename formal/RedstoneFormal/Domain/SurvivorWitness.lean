@@ -4,7 +4,7 @@ import RedstoneFormal.Domain.GeoTightMerged
 # Witness layouts from enumerator survivors (track W, `docs/survivor_witness.md`)
 
 A generic checker for concrete witness layouts, so that each witness the Rust embedder
-(`exact/survivor_embed.rs`) finds is one short block. A witness `Wit` lists its cells with
+(`spec_search/survivor_embed.rs`) finds is one short block. A witness `Wit` lists its cells with
 their block, class mask (bit `k` = case `k`) and `GateAcyclic` stage. The state of case `q`
 is read off the classes: a torch, repeater or lever is lit, and a dust is at level 15, when
 its class has bit `q mod cases`.
@@ -190,7 +190,7 @@ theorem xor14_certified :
     xor14.Certified [(⟨0, 0, 1⟩, 6), (⟨1, 2, 2⟩, 10), (⟨0, 0, 3⟩, 12)] 14 :=
   xor14.certified_of_check (by decide)
 
-/-! ## Witnesses found by the survivor embedder (`exact/survivor_embed.rs`)
+/-! ## Witnesses found by the survivor embedder (`spec_search/survivor_embed.rs`)
 
 Each layout is the first hit of the embedder on a survivor of `geo_bound` at the
 instance's lower bound (`docs/survivor_witness.md`). The shown list is the output cell

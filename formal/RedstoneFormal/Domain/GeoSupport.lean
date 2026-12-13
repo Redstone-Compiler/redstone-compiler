@@ -28,7 +28,7 @@ node's representative (a witness cell); the others are new non-air cells, at lea
 `overload` of them.
 
 The minimum over networks and plans (`class_support_bound_sound`) is what the evaluator
-(`exact/geo_bound.rs`) computes; for a fixed network the least overload is
+(`spec_search/geo_bound.rs`) computes; for a fixed network the least overload is
 `demand - (maximum matching of units to distinct block nodes)`.
 -/
 
@@ -366,7 +366,7 @@ theorem supportPlan_compress {N : Nat} {net : Net} {sup : List Node}
 **The supported class-network bound is a block lower bound.** If every `ClassNet` of the
 projected instance with ranks in `1..cost` and every support plan of it give
 `levers + cost + overload ≥ L`, the layout has at least `L` blocks. This is the claim the
-evaluator `exact/geo_bound.rs` checks by enumeration.
+evaluator `spec_search/geo_bound.rs` checks by enumeration.
 -/
 theorem class_support_bound_sound (hfin : FiniteWorld w cells) (hS : Support w)
     (hga : GateAcyclic w stage) (hsel : ∀ k, k < N → Settled w (sel k) (enc k))

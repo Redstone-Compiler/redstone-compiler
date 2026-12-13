@@ -31,34 +31,14 @@ use crate::world::simulator::Simulator;
 use crate::world::{World, World3D};
 
 mod clustering;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "sat", not(target_arch = "wasm32")))]
 mod exact;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "sat", not(target_arch = "wasm32")))]
 mod exact_adapter;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "sat", not(target_arch = "wasm32")))]
 mod exact_validation;
 mod io_diodes;
 
-/// The Exact SAT placer (`local_placer::exact`) is native-only, so the WASM viewer build
-/// can only run Global PnR without Exact candidates.
-#[cfg(target_arch = "wasm32")]
-mod exact {
-    use super::*;
-
-    pub(super) fn generate(
-        _module_name: &str,
-        _graph: &Graph,
-        _ports: &[CandidatePort],
-        config: &UnitCandidateConfig,
-        _input_mode: CandidateInputMode,
-    ) -> eyre::Result<Vec<LayoutCandidate>> {
-        eyre::ensure!(
-            config.exact.is_none(),
-            "Exact candidates require a native build"
-        );
-        Ok(Vec::new())
-    }
-}
 #[cfg(test)]
 mod local_diagnostic;
 pub mod nary;
@@ -84,6 +64,22 @@ pub struct UnitCandidateConfig {
     pub adaptive_search: LocalAdaptiveSearchConfig,
     pub clustering: ClusteringSpec,
     pub local_cell_contract: LocalCellContractSpec,
+}
+
+impl UnitCandidateConfig {
+    pub(super) fn check_exact_support(&self) -> eyre::Result<()> {
+        if self.exact.is_some() {
+            eyre::ensure!(
+                !cfg!(target_arch = "wasm32"),
+                "Exact candidates require a native build"
+            );
+            eyre::ensure!(
+                cfg!(feature = "sat"),
+                "Exact candidates require the `sat` feature. Rebuild with --features sat"
+            );
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -249,6 +245,7 @@ fn generate_routable_module_candidates(
     progress_label: Option<&str>,
     input_mode: CandidateInputMode,
 ) -> eyre::Result<Vec<LayoutCandidate>> {
+    config.check_exact_support()?;
     let graph = graph_from_routable_leaf(module)?;
     let ports: Vec<_> = module
         .ports
@@ -264,7 +261,10 @@ fn generate_routable_module_candidates(
             )
         })
         .collect();
+    #[cfg(all(feature = "sat", not(target_arch = "wasm32")))]
     let mut exact_candidates = exact::generate(&module.name, &graph, &ports, config, input_mode)?;
+    #[cfg(any(not(feature = "sat"), target_arch = "wasm32"))]
+    let mut exact_candidates = Vec::new();
     if config.verified_nary_cells
         && config.max_candidates > 0
         && input_mode == CandidateInputMode::ExternalPorts

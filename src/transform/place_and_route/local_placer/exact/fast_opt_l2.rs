@@ -9,9 +9,9 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use super::fast_opt_s2::{self, Config, Leaves, Order};
+use super::super::spec_search::fast_opt_s2::{self, Config, Leaves, Order};
 use super::library::{self, Certificate};
-use super::s3_sem;
+use super::super::spec_search::s3_sem;
 use super::*;
 use crate::graph::logic::LogicGraph;
 use crate::world::position::Position as P;

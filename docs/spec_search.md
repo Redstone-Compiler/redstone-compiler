@@ -1,18 +1,35 @@
 # 작은 회로를 빈 상자에서 합성하기
 
-`native_exact`는 조합 Verilog를 읽어 고정 크기 상자에서 레버를 포함한 비공기 블록 수를 최소화한다.
+`spec_search`는 조합 Verilog를 읽어 고정 크기 상자에서 레버를 포함한 비공기 블록 수를 최소화한다.
 입력 1~3비트, 서로 다른 출력 함수, 1~128칸 상자를 지원한다. 저장된 배치나 SAT 호출은 없다.
-기존 배치기가 쓰는 CaDiCaL은 네이티브 크레이트의 빌드 의존성으로 남아 있다.
+저장소 루트에서 `cargo spec-search`를 쓰면 `--release --no-default-features --example spec_search`로 실행되어 CaDiCaL과 rsdsl이 의존성에서도 빠진다.
+기존 API `exact::native::search`는 `spec_search::search`로 옮겼다. 기존 NBT 뷰어 링크의 `native-*` 파일명은 유지한다.
 
 ```sh
 (cd formal && lake build anytime-check)
-cargo run --release --example native_exact -- half_adder target/ha --nodes 1000 --check
-cargo run --release --example native_exact -- my.v target/custom --box 3x4x4 --ms 2500 --check
+cargo spec-search half_adder target/ha --nodes 1000 --check
+cargo spec-search my.v target/custom --box 3x4x4 --ms 2500 --check
 ```
 
 결과 디렉터리는 비어 있어야 한다. 파일 입력은 프로젝트 Verilog 파서의 문법을 따른다.
 예를 들어 `module g(a,b,y); input a,b; output y; assign y=a & ~b; endmodule`을 쓸 수 있다.
 입력 이름을 정렬한 순서대로 첫 번째가 경우 번호의 최하위 비트다. 출력 마스크의 q번째 비트가 경우 q의 값이다.
+
+## 엔진과 검증 범위
+
+| 모듈 | 역할 |
+|---|---|
+| `spec_search` | 진리표에서 후보를 만들고 `Spec` 탐색 트리를 생성한다. `cargo test-spec`으로 검사한다. |
+| `shared` | 넷리스트, 배치, 블록 종류, 시뮬레이션과 비용 계산을 공유한다. |
+| `exact` | 기존 Φ SAT 배치기다. 기존 호출자 호환을 위해 기본 Cargo 기능에 `sat`가 포함된다. |
+
+`tools/spec_search/check.sh`는 의존성 분리와 두 빌드를 확인하고 SAT 없이 테스트한다.
+`result.json`은 CLI의 엔진(`spec_search`), 모델(`Spec`), 저장 배치 사용 여부(`seeded: false`)를 기록한다.
+연구용 LNS의 초기 배치나 매트릭스 디코더의 고정 배치는 이 CLI의 결과와 구분한다.
+
+[Aeneas](aeneas_evaluation.md)는 [exact-core](exact_core_aeneas.md)의 전파와 1~2입력 정적 하한, `stage-relax`의 단계 계산을 Lean에 연결한다.
+배치 후보에서 의존 간선을 만드는 코드와 3입력 하한, 탐색기 전체는 이 증명 범위에 포함되지 않는다.
+각 실행의 하한은 별도로 `--check`로 검증하고 NBT는 시뮬레이터에서 재생한다.
 
 ## 알고리즘
 

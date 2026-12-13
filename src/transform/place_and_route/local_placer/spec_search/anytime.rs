@@ -55,7 +55,8 @@ use super::s3_sem;
 use super::s4_comp::{self, CompLeaf, Geo};
 use super::survivor_embed::{self, Cell, Embedder, Grid, Ty};
 use super::verify::{build_world, verify, Decoded};
-use super::{ExactLayout, ExactTuning, NorNetlist};
+use super::verify::SimulationLimits;
+use super::{ExactLayout, NorNetlist};
 use crate::world::block::Direction;
 use crate::world::position::{DimSize, Position};
 
@@ -668,10 +669,9 @@ fn verified_decode(p: &Prob, kinds: &[u8], sigma: &[usize], rows: &[Vec<bool>]) 
         inputs,
         outputs,
         observed: p.sw.outputs.clone(),
-        kind_lits: Vec::new(),
     };
     let world = build_world(DimSize(sx, sy, sz), &vkinds);
-    verify(&p.sw.netlist, &decoded, &world, &ExactTuning::default()).ok()?;
+    verify(&p.sw.netlist, &decoded, &world, &SimulationLimits::default()).ok()?;
     let phi_pins = sw.iter().all(|&i| {
         let (x, y) = (i / (sy * sz), i / sz % sy);
         x == 0 || y == 0 || x + 1 == sx || y + 1 == sy

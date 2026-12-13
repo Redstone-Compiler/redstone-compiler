@@ -6,7 +6,7 @@
 use super::encode::CellKind;
 use super::netlist::NorNetlist;
 use super::verify::{build_world, verify, Decoded};
-use super::ExactTuning;
+use super::verify::SimulationLimits;
 use crate::graph::logic::LogicGraph;
 use crate::world::block::Direction;
 use crate::world::position::{DimSize, Position};
@@ -60,12 +60,11 @@ fn check(dim: DimSize) {
         inputs,
         outputs: vec![("out".to_owned(), Position(0, 0, 1))],
         observed: vec![("out".to_owned(), 0x6)],
-        kind_lits: Vec::new(),
     };
     let blocks = kinds.iter().filter(|k| **k != CellKind::Air).count();
     assert_eq!(blocks, 14);
     let world = build_world(dim, &kinds);
-    verify(&netlist, &decoded, &world, &ExactTuning::default())
+    verify(&netlist, &decoded, &world, &SimulationLimits::default())
         .unwrap_or_else(|e| panic!("{dim:?}: {} at {:?}", e.message, e.position));
 }
 

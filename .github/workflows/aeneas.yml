@@ -1,0 +1,78 @@
+name: Aeneas bridge
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/aeneas.yml'
+      - 'crates/exact-core/**'
+      - 'crates/stage-relax/**'
+      - 'formal-aeneas/**'
+      - 'formal/RedstoneFormal/**'
+      - 'formal/lean-toolchain'
+      - 'src/transform/place_and_route/local_placer/spec_search/**'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/aeneas.yml'
+      - 'crates/exact-core/**'
+      - 'crates/stage-relax/**'
+      - 'formal-aeneas/**'
+      - 'formal/RedstoneFormal/**'
+      - 'formal/lean-toolchain'
+      - 'src/transform/place_and_route/local_placer/spec_search/**'
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Charon driver and Aeneas backend
+        env:
+          RELEASE: nightly-2026.12.05-7d2dc39
+          SHA256: e63208fe535af2a568cef630b5afb1943ad2ad46660ccb256a41edffa0ac49f4
+        run: |
+          rustup toolchain install nightly-2026-11-25 --profile minimal -c rustc-dev,llvm-tools,rust-src
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 "https://github.com/AeneasVerif/aeneas/releases/download/$RELEASE/aeneas-linux-x86_64.tar.gz" -o aeneas.tar.gz
+          echo "$SHA256  aeneas.tar.gz" | sha256sum --check -
+          mkdir aeneas
+          tar xzf aeneas.tar.gz -C aeneas
+          echo "AENEAS_DIR=$PWD/aeneas" >> "$GITHUB_ENV"
+      - name: Compare both Rust translations with the committed Lean files
+        run: formal-aeneas/extract.sh --check
+
+  bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: formal-aeneas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            ~/.cache/mathlib
+          key: aeneas-${{ runner.os }}-${{ hashFiles('formal-aeneas/lean-toolchain', 'formal-aeneas/lake-manifest.json') }}
+      - name: Set up Lean
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+              | sh -s -- -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch just the Mathlib imports of the pinned Aeneas version
+        env:
+          MATHLIB_NO_CACHE_ON_UPDATE: '1'
+        run: |
+          lake env true
+          mapfile -t modules < <(grep -rhE '^(public )?import (all )?Mathlib\.' .lake/packages/aeneas/backends/lean/Aeneas --include='*.lean' \
+            | grep -oE 'Mathlib\.[[:alnum:]_.]+' | sort -u)
+          test "${#modules[@]}" -gt 0
+          lake exe cache get "${modules[@]}"
+      - name: Rebuild the Rust soundness proofs and audit their axioms
+        run: lake build AeneasBridge

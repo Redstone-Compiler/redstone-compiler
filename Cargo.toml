@@ -13,7 +13,9 @@ members = [
 ]
 resolver = "2"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[features]
+default = ["sat"]
+sat = ["dep:cadical", "dep:rsdsl"]
 
 [dependencies]
 derive_more = { version = "1.0.0", features = ["deref"] }
@@ -41,10 +43,42 @@ zip = { version = "2.2", default-features = false, features = ["deflate"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 mimalloc = "0.1.43"
 # Bundled CaDiCaL SAT solver for the exact local placer (C++ build, not for wasm).
-cadical = "0.1.16"
+cadical = { version = "0.1.16", optional = true }
 # Constraint modeling DSL that grounds the exact placer's model to CNF.
-rsdsl = { path = "crates/rsdsl" }
-# Gate-cycle acceptance (stage relaxation), translated to Lean by Aeneas (formal-aeneas/).
+rsdsl = { path = "crates/rsdsl", optional = true }
+# Shared gate-cycle acceptance (stage relaxation), translated to Lean by Aeneas (formal-aeneas/).
 stage-relax = { path = "crates/stage-relax" }
 # Search core of track S1 (propagators, static bound), translated to Lean by Aeneas (formal-aeneas/).
 exact-core = { path = "crates/exact-core" }
+
+[[example]]
+name = "decoder_rectangle_synthesis"
+required-features = ["sat"]
+
+[[example]]
+name = "exact_cell_probe"
+required-features = ["sat"]
+
+[[example]]
+name = "whole_decoder_construct"
+required-features = ["sat"]
+
+[[example]]
+name = "whole_decoder_coordinates"
+required-features = ["sat"]
+
+[[example]]
+name = "whole_decoder_exact"
+required-features = ["sat"]
+
+[[example]]
+name = "whole_decoder_resynthesize"
+required-features = ["sat"]
+
+[[example]]
+name = "whole_decoder_shared_box"
+required-features = ["sat"]
+
+[[example]]
+name = "whole_decoder_voxels"
+required-features = ["sat"]

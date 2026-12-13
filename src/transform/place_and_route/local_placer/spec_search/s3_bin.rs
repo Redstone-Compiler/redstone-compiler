@@ -175,7 +175,7 @@ mod tests {
 
     /// Convert every `target/search-trees/*.json` S3 certificate to `.s3b` and, when
     /// the binary exists, check both forms with `search-check-fast`.
-    /// `cargo test --release --lib s3_bin -- --ignored --nocapture`
+    /// `cargo test --release --no-default-features --lib s3_bin -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn s3_bin_convert_and_check() {

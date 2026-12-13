@@ -539,7 +539,7 @@ theorem phys_projects_merged_interference (hfin : FiniteWorld w cells) (hS : Sup
 **The merged interference bound is a block lower bound.** If every `ClassNetM` of the
 projected merged instance with `ContribStrong`, ranks in `1..cost`, a support plan and a
 torch plan gives `levers + cost + overload + clash ≥ L`, the layout has at least `L` blocks.
-This is what `exact/geo_bound.rs` checks with `merged_rep_src` and every term on.
+This is what `spec_search/geo_bound.rs` checks with `merged_rep_src` and every term on.
 -/
 theorem merged_interference_bound_sound (hfin : FiniteWorld w cells) (hS : Support w)
     (hga : GateAcyclic w stage) (hsel : ∀ k, k < N → Settled w (sel k) (enc k))

@@ -48,7 +48,7 @@ const GROUPS: [u32; 6] = [AIR, SWITCH, TORCH, SOLID, DUST, REPEATER];
 const FUEL: u32 = 6;
 
 #[derive(Clone)]
-pub(super) struct Instance {
+pub(in super::super) struct Instance {
     pub size: (usize, usize, usize),
     pub n: usize,
     pub outs: Vec<u64>,
@@ -81,7 +81,7 @@ impl Instance {
 
 /// Which leaves the driver may use.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Leaves {
+pub(in super::super) enum Leaves {
     /// S1's counting leaves only (`budget`, `levers`, `noOut`, `noTorch`, `dead`).
     Count,
     /// Counting leaves, the quota leaf, and the static bound at the root.
@@ -117,7 +117,7 @@ impl Leaves {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Order {
+pub(in super::super) enum Order {
     /// The first cell with more than one group (S0/S1).
     First,
     /// Fewest groups first.
@@ -131,7 +131,7 @@ pub(super) enum Order {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Config {
+pub(in super::super) struct Config {
     pub leaves: Leaves,
     pub order: Order,
     /// Subtrees with at least this many nodes become lemmas (`usize::MAX`: none).
@@ -673,14 +673,14 @@ impl<'a, 'b> Emitter<'a, 'b> {
     }
 }
 
-pub(super) struct Cert {
+pub(in super::super) struct Cert {
     pub(super) nodes: Vec<Node>,
     pub(super) lemmas: Vec<(Vec<u32>, u32)>,
     pub(super) hints: Vec<Hint>,
     pub(super) drives: Vec<XDrv>,
     pub(super) exact: bool,
     pub(super) root: u32,
-    pub stats: Stats,
+    pub(super) stats: Stats,
     pub depth: usize,
     pub tasks: usize,
 }
@@ -696,7 +696,7 @@ impl Cert {
 
 /// Why the search gave up.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Fail {
+pub(in super::super) enum Fail {
     /// More than `cap` nodes.
     Cap,
     /// A complete assignment that no leaf closes: no certificate exists with these leaves.
@@ -704,7 +704,7 @@ pub(super) enum Fail {
 }
 
 /// Search for a certificate that `inst` has no layout within `budget`.
-pub(super) fn search(inst: &Instance, budget: usize, cfg: Config) -> Result<Cert, Fail> {
+pub(in super::super) fn search(inst: &Instance, budget: usize, cfg: Config) -> Result<Cert, Fail> {
     let mut open = false;
     let r = search_inner(inst, budget, cfg, &mut open);
     r.ok_or(if open { Fail::Open } else { Fail::Cap })
@@ -864,7 +864,7 @@ fn shift(n: Node, no: u32, lo: u32, ho: u32, dro: u32) -> Node {
 }
 
 /// Write the certificate as `s2-search-tree/1`.
-pub(super) fn write(inst: &Instance, budget: usize, cert: &Cert, path: &Path) {
+pub(in super::super) fn write(inst: &Instance, budget: usize, cert: &Cert, path: &Path) {
     let mut s = String::with_capacity(cert.nodes.len() * 48);
     let (sx, sy, sz) = inst.size;
     let outs: Vec<String> = inst.outs.iter().map(|o| o.to_string()).collect();

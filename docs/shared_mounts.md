@@ -62,7 +62,7 @@ NBT는 그대로 둔다. 수리 과정에서 쌍을 만들지 못하거나 점�
 
 ```sh
 RL_VERIFY="$(python3 -c 'import json; print(",".join(r["circuit"]+":"+r["nbt"] for r in json.load(open("target/spec-at/shared.json"))["rows"]))')" \
-  RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 cargo test --release --lib real_lns_verify -- --ignored --nocapture
+  RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 cargo test --release --no-default-features --lib real_lns_verify -- --ignored --nocapture
 ```
 
 교체한 8비트 배치의 수리 방식 두 가지를 비교하려면 위의 `shared.py --check`로
@@ -72,7 +72,7 @@ RL_VERIFY="$(python3 -c 'import json; print(",".join(r["circuit"]+":"+r["nbt"] f
 ```sh
 python3 tools/wire_bound/intervals.py --check
 RL_VERIFY=adder8:target/spec-at/mounted/pins-fixed/adder8-2767.nbt,adder8:target/spec-at/shared/pins-fixed/adder8-2767.nbt \
-  RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 cargo test --release --lib real_lns_verify -- --ignored --nocapture
+  RL_EXHAUSTIVE=1 RL_WALK_STEPS=5000 cargo test --release --no-default-features --lib real_lns_verify -- --ignored --nocapture
 ```
 
 `shared.py --check`는 Lean 검사 결과와 수리 산출물을 재검증한다. Rust 명령은

@@ -84,7 +84,7 @@ fn sticks(k: u8) -> bool {
 }
 
 /// A determined world in a box with a candidate state.
-pub(super) struct World<'a> {
+pub(in super::super) struct World<'a> {
     pub size: (usize, usize, usize),
     pub kinds: &'a [u8],
 }

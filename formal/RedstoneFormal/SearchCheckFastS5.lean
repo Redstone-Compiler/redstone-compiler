@@ -12,7 +12,7 @@ import RedstoneFormal.SearchTreeFormat
 `checkFastS5_sound : checkFastS5 I b bs offs root threads par = true → NoExactLayoutWithin I b`.
 
 **No tree is built.** The certificate (`s5-search-tree-bin/1`, written by Rust
-`exact/s5_bin.rs`) stores the tree in **pre-order**, and `chkB` interprets the
+`spec_search/s5_bin.rs`) stores the tree in **pre-order**, and `chkB` interprets the
 bytes directly: at position `p` it reads a node tag and the node's fields
 (`SearchTreeFormat.vget`/`vnext`), and a `split` carries the byte offset of its `no`
 child (its `yes` child follows the fields). The lemma table is a list of byte

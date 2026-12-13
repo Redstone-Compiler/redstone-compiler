@@ -1,11 +1,11 @@
 # 트랙 W: 생존 네트워크에서 상한 증인 만들기 (SAT 없음)
 
-2026-12-06. 하한 열거기(`exact/geo_bound.rs`)가 예산 `B`에서 남긴 노드 집합(생존 네트워크)마다, 그 노드만으로
+2026-12-06. 하한 열거기(`spec_search/geo_bound.rs`)가 예산 `B`에서 남긴 노드 집합(생존 네트워크)마다, 그 노드만으로
 상자 안에 `B`칸 이하 배치를 찾는다. 찾으면 상한이 하한과 같아져 최적이 닫힌다. SAT은 쓰지 않았다(CaDiCaL 실행도,
 SAT 인코딩도 없음). 표기: **증명됨**(Lean 정리, `Audit.lean` 공리 가드), **측정**(실행 결과), **논증**(이 문서의 손 논증),
 **가정**(검증 안 한 전제).
 
-코드: Rust `src/transform/place_and_route/local_placer/exact/survivor_embed.rs`, Lean
+코드: Rust `src/transform/place_and_route/local_placer/spec_search/survivor_embed.rs`, Lean
 `formal/RedstoneFormal/Domain/SurvivorWitness.lean`. `geo_bound.rs`는 고치지 않았다(공개 API `node_sets_within`,
 `of_class_problem`만 부른다).
 

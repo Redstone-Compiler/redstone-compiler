@@ -1291,13 +1291,13 @@ pub(super) fn of_class_problem(p: &super::class_bound::ClassProblem) -> GeoProbl
 }
 
 #[cfg(test)]
-mod tests {
+pub(in super::super) mod tests {
     use super::*;
     use crate::graph::logic::LogicGraph;
-    use crate::transform::place_and_route::local_placer::exact::class_bound;
-    use crate::transform::place_and_route::local_placer::exact::netlist::NorNetlist;
+    use crate::transform::place_and_route::local_placer::spec_search::class_bound;
+    use crate::transform::place_and_route::local_placer::spec_search::netlist::NorNetlist;
 
-    fn problem(assignments: &[(&str, &str)], merged: bool) -> class_bound::ClassProblem {
+    pub(in super::super::super) fn problem(assignments: &[(&str, &str)], merged: bool) -> class_bound::ClassProblem {
         let logic = LogicGraph::from_assignments(
             assignments.iter().map(|(n, e)| (n.to_string(), e.to_string())),
         )
@@ -1320,7 +1320,7 @@ mod tests {
             .join(" ")
     }
 
-    fn instances() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+    pub(in super::super::super) fn instances() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
         vec![
             ("not", vec![("out", "~a")]),
             ("nor2", vec![("out", "~(a|b)")]),
@@ -1334,20 +1334,6 @@ mod tests {
             ("and3", vec![("out", "a&b&c")]),
             ("maj3", vec![("out", "(a&b)|(a&c)|(b&c)")]),
         ]
-    }
-
-    /// The support-free enumeration equals the SAT class bound on the small instances.
-    #[test]
-    fn enumeration_matches_sat_class_bound_small() {
-        for (name, a) in instances().into_iter().take(5) {
-            for merged in [false, true] {
-                let cp = problem(&a, merged);
-                let sat = class_bound::class_bound(&cp, 40).map(|x| x.0);
-                let p = of_class_problem(&cp);
-                let en = geo_bound(&p, Options::default(), 41).exact;
-                assert_eq!(en, sat, "{name} merged={merged}");
-            }
-        }
     }
 
     /// Soundness smoke test of the interference terms: on the A-tier instances the bound
@@ -1461,13 +1447,20 @@ mod tests {
     #[test]
     #[ignore = "measurement"]
     fn geo_bound_values() {
+        measure(|_| "-".into());
+    }
+
+    pub(in super::super::super) fn plain_bound(cp: &class_bound::ClassProblem) -> Option<usize> {
+        geo_bound(&of_class_problem(cp), Options::default(), 41).exact
+    }
+
+    pub(in super::super::super) fn measure(reference: impl Fn(&class_bound::ClassProblem) -> String) {
         let only = std::env::var("GEO_ONLY").ok();
         let modes: Vec<bool> = match std::env::var("GEO_MERGED").ok().as_deref() {
             Some("0") => vec![false],
             Some("1") => vec![true],
             _ => vec![false, true],
         };
-        let sat_on = std::env::var("GEO_SAT").map(|v| v == "1").unwrap_or(false);
         let merged_rep_src = std::env::var("GEO_MERGED_REP").map(|v| v == "1").unwrap_or(false);
         for (name, a) in instances() {
             if only.as_deref().is_some_and(|o| !o.split(',').any(|x| x == name)) {
@@ -1476,13 +1469,7 @@ mod tests {
             for &merged in &modes {
                 let cp = problem(&a, merged);
                 let p = of_class_problem(&cp);
-                let sat = if sat_on {
-                    let t = std::time::Instant::now();
-                    let v = class_bound::class_bound(&cp, 40).map(|x| x.0);
-                    format!("{v:?} ({:.3}s)", t.elapsed().as_secs_f64())
-                } else {
-                    "-".to_string()
-                };
+                let reference = reference(&cp);
                 let cap: u64 = std::env::var("GEO_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
                 // (support, contributor interference, torch support interference)
                 // (support, contributor interference, torch support interference, xor tight)
@@ -1504,7 +1491,7 @@ mod tests {
                     let r = geo_bound(&p, Options { support, interference, torch_support, xor_tight, xor_tight4, xor_tight5r, xor_slack_b, xor_slack_a, merged_rep_src, max_visits: cap, xor_slack_gen: flag("GEO_XOR_SLACK_GEN"), ..Options::default() }, 41);
                     let secs = t.elapsed().as_secs_f64();
                     println!(
-                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} slack_b={xor_slack_b} slack_a={xor_slack_a} slack_gen={} exact={:?} lower={} sat={sat} time={secs:.3}s visits={} [{}]",
+                        "GEOBOUND {name} merged={merged} rep_src={merged_rep_src} support={support} contrib={interference} torch={torch_support} xor_tight={xor_tight} xor_tight4={xor_tight4} xor_tight5r={xor_tight5r} slack_b={xor_slack_b} slack_a={xor_slack_a} slack_gen={} exact={:?} lower={} sat={reference} time={secs:.3}s visits={} [{}]",
                         flag("GEO_XOR_SLACK_GEN"),
                         r.exact,
                         r.lower,

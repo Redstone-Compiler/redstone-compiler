@@ -359,7 +359,7 @@ SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). 측정�
 
 ### 9.4 측정 (병합 모드, `geo_bound`, SAT 없음)
 
-명령: `GEO_MERGED=1 GEO_MERGED_REP=1 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
+명령: `GEO_MERGED=1 GEO_MERGED_REP=1 GEO_MAX_VISITS=30000000 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture`
 (`GEO_MERGED_REP=0`으로 비교, A 등급은 `GEO_CONFIGS=i`). 단일 스레드, CPU 잠금 안, load average 8–10(다른 세션).
 "한도"는 3천만 방문에서 멈춘 것(그때까지 빈 예산 + 1).
 
@@ -401,6 +401,6 @@ SAT은 쓰지 않았다(CaDiCaL 실행도, 새 SAT 인코딩도 없음). 측정�
 
 ```bash
 cd formal && ~/.elan/bin/lake build
-cargo test --release --lib geo_bound
-GEO_MERGED=1 GEO_MERGED_REP=1 GEO_MAX_VISITS=30000000 cargo test --release --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
+cargo test --release --no-default-features --lib geo_bound
+GEO_MERGED=1 GEO_MERGED_REP=1 GEO_MAX_VISITS=30000000 cargo test --release --no-default-features --lib geo_bound::tests::geo_bound_values -- --ignored --nocapture
 ```

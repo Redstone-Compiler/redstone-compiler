@@ -1109,9 +1109,9 @@ impl<'a> CertSearch<'a> {
 mod tests {
     use super::*;
     use crate::graph::logic::LogicGraph;
-    use crate::transform::place_and_route::local_placer::exact::class_bound;
-    use crate::transform::place_and_route::local_placer::exact::geo_bound;
-    use crate::transform::place_and_route::local_placer::exact::netlist::NorNetlist;
+    use crate::transform::place_and_route::local_placer::spec_search::class_bound;
+    use crate::transform::place_and_route::local_placer::spec_search::geo_bound;
+    use crate::transform::place_and_route::local_placer::spec_search::netlist::NorNetlist;
 
     fn problem(assignments: &[(&str, &str)], merged: bool) -> GeoProblem {
         let logic = LogicGraph::from_assignments(assignments.iter().map(|(n, e)| (n.to_string(), e.to_string())))

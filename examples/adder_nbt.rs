@@ -244,6 +244,12 @@ fn candidate_verifier(placed: &PlacedWorld) -> eyre::Result<()> {
     Ok(())
 }
 
+#[cfg(not(feature = "sat"))]
+fn compile_chain(_: &LogicalDesign, _: &Path) -> eyre::Result<()> {
+    eyre::bail!("--exact-chain requires the sat feature")
+}
+
+#[cfg(feature = "sat")]
 fn compile_chain(logical: &LogicalDesign, dir: &Path) -> eyre::Result<()> {
     use redstone_compiler::transform::place_and_route::local_placer::exact::adder::AdderTiles;
     use redstone_compiler::transform::place_and_route::local_placer::exact::ExactPlacerStats;
@@ -618,6 +624,7 @@ fn main() -> eyre::Result<()> {
     let first = args.next().unwrap_or("2".into());
     let recheck = first == "--verify-only";
     let chain = first == "--exact-chain";
+    ensure!(!chain || cfg!(feature = "sat"), "--exact-chain requires the sat feature");
     let arg = if recheck || chain {
         args.next().context("missing adder width")?
     } else {

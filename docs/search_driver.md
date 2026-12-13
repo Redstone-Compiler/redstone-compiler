@@ -9,7 +9,7 @@ S1(`docs/exact_core_aeneas.md`)의 `exact-core` 전파 위에, SAT 없이 증명
 | `formal/RedstoneFormal/SearchQuota.lean` | `block_parts`(`block_bound_sound`의 무리를 세기 전 단계로 꺼냄), `quota_alt`, 할당량 잎 `quotaOk`와 `quota_sound` |
 | `formal/RedstoneFormal/SearchCheckS2.lean` | 트리 `T2`, 보조정리 목록 검사 `runLemmas`, 검사기 `checkS2`, `checkS2_sound`, 커널 예제 |
 | `formal/SearchTreeCheck.lean` | `format: "s2-search-tree/1"`이면 `checkS2`로 검사 |
-| `src/.../exact/fast_opt_s2.rs` | 시험 전용 드라이버(분기 순서, 전파, 잎, 보조정리, rayon 병렬), 측정 시험 |
+| `src/.../spec_search/fast_opt_s2.rs` | 시험 전용 드라이버(분기 순서, 전파, 잎, 보조정리, rayon 병렬), 측정 시험 |
 
 ## 1. 새 잎: 할당량(quota)
 
@@ -76,7 +76,7 @@ theorem checkS2_sound {I b lemmas root} (h : checkS2 I b lemmas root = true) : N
 - **실패 구분**: 노드 상한(`Cap`)과, 어떤 잎도 닫지 못하는 **완전 배정**(`Open`)을 구분한다. `Open`이면 지금 잎 규칙으로는 인증서가 없다(4절).
 
 ```bash
-cargo test --release --lib local_placer::exact::fast_opt_s2 -- --nocapture --test-threads 1
+cargo test --release --no-default-features --lib local_placer::spec_search::fast_opt_s2 -- --nocapture --test-threads 1
 #   S2_CAP(노드 상한, 기본 5백만), S2_THREADS(기본 4), S2_XOR_BUDGETS(기본 8,9), S2_BIG=1(OR/AND/NAND 셈 탐색)
 cd formal && ~/.elan/bin/lake build search-check && .lake/build/bin/search-check ../target/search-trees/s2-*.json
 ```
@@ -185,8 +185,8 @@ S2 트리는 그대로 `checkS2`로 검사된다(형식 문자열로 분기). �
 | `formal/RedstoneFormal/SearchCheckS3.lean` | 결정된 세계 `detWorld`, 시뮬레이터, `worldRefuted`, `noSettled`, `semOk`, 트리 `T3`, `checkS3`, 커널 예제 |
 | `formal/RedstoneFormal/SearchMirror.lean` | 상자 x 거울(`OptCert.mirrorWorld`)에 대한 `Staged`·정착·`Realizes`·블록 수 불변, `mirrorList`, `ExtA.mirror` |
 | `formal/SearchTreeCheck.lean` | `"sem"` 잎(선택적 `"states"` 힌트)과 `{"mref": i}` 구문 분석, `s3-search-tree/1` 분기 |
-| `src/.../exact/s3_sem.rs` | Lean 물리의 Rust 쌍둥이(시뮬레이션, 반박, 힌트 JSON, `no_settled`) |
-| `src/.../exact/fast_opt_s2.rs` | `Leaves::Sem`, `Leaves::QuotaSem`, `Node::Sem`, `Node::MRef`, `Config.mirror`, 시험 `fast_opt_s3_*` |
+| `src/.../spec_search/s3_sem.rs` | Lean 물리의 Rust 쌍둥이(시뮬레이션, 반박, 힌트 JSON, `no_settled`) |
+| `src/.../spec_search/fast_opt_s2.rs` | `Leaves::Sem`, `Leaves::QuotaSem`, `Node::Sem`, `Node::MRef`, `Config.mirror`, 시험 `fast_opt_s3_*` |
 
 ### 7.1 의미 잎 (`sem`)
 
@@ -284,8 +284,8 @@ S2/S3 트리는 형식 문자열에 따라 기존 검사기로 검사된다. 모
 |---|---|
 | `formal/RedstoneFormal/SearchCheckS4.lean` | 닫힌 집합·제한·병합의 국소성, 의존 비트 하계, `compOk`, 퍼텐셜 `potOk`/`reachOk`, 트리 `T4`, `checkS4`, 커널 예제 |
 | `formal/SearchTreeCheck.lean` | `"comp"`(`cells`, 선택적 `states`)와 `"reach"` 잎 구문 분석, `s4-search-tree/1` 분기 |
-| `src/.../exact/s4_comp.rs` | 시험 전용 Rust 쌍둥이: 성분, 닫힘, `comp_leaf`, `reach_pot`/`reach_leaf`, 경계(frontier) |
-| `src/.../exact/fast_opt_s2.rs` | `Leaves::Comp`/`QuotaComp`, `Order::Grow`, `Node::Comp`/`Node::Reach`, 시험 `fast_opt_s4_xor`, `fast_opt_s4_a_tier` |
+| `src/.../spec_search/s4_comp.rs` | 시험 전용 Rust 쌍둥이: 성분, 닫힘, `comp_leaf`, `reach_pot`/`reach_leaf`, 경계(frontier) |
+| `src/.../spec_search/fast_opt_s2.rs` | `Leaves::Comp`/`QuotaComp`, `Order::Grow`, `Node::Comp`/`Node::Reach`, 시험 `fast_opt_s4_xor`, `fast_opt_s4_a_tier` |
 
 ### 8.1 국소성: 닫힌 집합 (증명함)
 
@@ -418,10 +418,10 @@ S5는 **정확한 배치**만 반박한다. 인증서 형식은 `s5-search-tree/
 |---|---|
 | `formal/RedstoneFormal/SearchCheckS5.lean` | `ExactLayout`, 위반 `violAt`, 잎 `xsemOk`/`xcompOk`/`xdrvOk`, 트리 `T5`, `checkS5`, `checkS5_sound`, `phiOpt_default_of_checkS5`, 커널 예제 |
 | `formal/SearchTreeCheck.lean` | `s5-search-tree/1` 분기, `"xsem"`/`"xcomp"`/`"xdrv"` 잎 구문 분석 |
-| `src/.../exact/s3_sem.rs` | `feeds_dust`, `delivers`, `exact_viol`, `exact_refute`, `exact_hint_json` (Lean `feeds`/`physDelivers`/`violAt`의 쌍둥이) |
-| `src/.../exact/s4_comp.rs` | `xcomp_leaf` |
-| `src/.../exact/s5_exact.rs` | 구동 잎 `xdrv`, `all_rel` |
-| `src/.../exact/fast_opt_s2.rs` | `Leaves::Exact`/`QuotaExact`, `Node::XSem`/`XComp`/`XDrv`, 시험 `fast_opt_s5_a_tier`, `fast_opt_s5_xor`, `fast_opt_s5_or132` |
+| `src/.../spec_search/s3_sem.rs` | `feeds_dust`, `delivers`, `exact_viol`, `exact_refute`, `exact_hint_json` (Lean `feeds`/`physDelivers`/`violAt`의 쌍둥이) |
+| `src/.../spec_search/s4_comp.rs` | `xcomp_leaf` |
+| `src/.../spec_search/s5_exact.rs` | 구동 잎 `xdrv`, `all_rel` |
+| `src/.../spec_search/fast_opt_s2.rs` | `Leaves::Exact`/`QuotaExact`, `Node::XSem`/`XComp`/`XDrv`, 시험 `fast_opt_s5_a_tier`, `fast_opt_s5_xor`, `fast_opt_s5_or132` |
 
 ### 9.1 명세 (증명함)
 
@@ -557,7 +557,7 @@ S3 인증서 검사를 1초 목표 안으로 넣는 작업이다. 같은 인증�
 | `formal/RedstoneFormal/SearchTreeFormat.lean` | JSON과 이진 형식 읽기(신뢰 기반, `search-check`의 읽기와 같은 지위) |
 | `formal/SearchFastCheck.lean` | `lake exe search-check-fast [-t 스레드] [-p 깊이] 파일...`(`.s3b`는 이진, 그 밖은 JSON) |
 | `formal/SearchProfile.lean` | `lake exe search-profile`: S3 검사기의 노드 종류별 시간(측정 도구, 신뢰 기반 아님) |
-| `src/.../exact/s3_bin.rs` | JSON → 이진 변환기 `s3-search-tree-bin/1`, 시험 `s3_bin_convert_and_check`(무시됨) |
+| `src/.../spec_search/s3_bin.rs` | JSON → 이진 변환기 `s3-search-tree-bin/1`, 시험 `s3_bin_convert_and_check`(무시됨) |
 
 ### 8.1 시간이 어디로 갔나 (측정함)
 
@@ -657,9 +657,9 @@ NAND2 2x4x3 예산 7, `QuotaSem` 트리. 모두 VERIFIED.
 | `formal/RedstoneFormal/SearchCheckFastS5.lean` | 배열 쌍둥이 잎, 바이트 해석기 `chkB`, `checkFastS5`, `checkFastS5_sound`, `phiOpt_default_of_checkFastS5(_bin)`, 9블록 증인, `nand9_phiOpt_default` |
 | `formal/RedstoneFormal/SearchTreeFormat.lean` | `parseBinS5`: `.s5b` 머리(상자, 입력 수, 출력 마스크, 예산, 오프셋)만 읽음 |
 | `formal/SearchFastCheck.lean` | `search-check-fast`가 `.s5b`를 `checkFastS5`로 보냄 |
-| `src/.../exact/s5_bin.rs` | `s5-search-tree-bin/1` 쓰기(문법은 머리 주석) |
-| `src/.../exact/fast_opt_s2.rs` | 힌트를 문자열 대신 자료(`Hint`)로 보관, `S6_LOOK_SEM`, 시험 `fast_opt_s6_small`, `fast_opt_s6_nand`(무시됨) |
-| `src/.../exact/s3_sem.rs` | `hints_bin`, `exact_hint_bin`(JSON 판은 이것으로 만듦) |
+| `src/.../spec_search/s5_bin.rs` | `s5-search-tree-bin/1` 쓰기(문법은 머리 주석) |
+| `src/.../spec_search/fast_opt_s2.rs` | 힌트를 문자열 대신 자료(`Hint`)로 보관, `S6_LOOK_SEM`, 시험 `fast_opt_s6_small`, `fast_opt_s6_nand`(무시됨) |
+| `src/.../spec_search/s3_sem.rs` | `hints_bin`, `exact_hint_bin`(JSON 판은 이것으로 만듦) |
 
 ### 10.1 검사기: 트리를 만들지 않는다 (증명함)
 

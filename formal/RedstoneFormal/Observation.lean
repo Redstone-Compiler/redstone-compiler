@@ -21,7 +21,7 @@ powered.
   every firing order. Dust outputs arrive once the gates they read have
   (`DustTimed`, `arrives_dust`).
 * `s2_by_delay` is the same bound in the units of static timing
-  (`exact/timing.rs`): levers at 0, each torch or repeater adds its delay. If
+  (`shared/timing.rs`): levers at 0, each torch or repeater adds its delay. If
   output `o` arrives by `d` there, the S2 run reads the settled value from tick
   `d + 2` on (one tick to schedule the changed lever, one for the lever).
 * On the inverter the bound is exact: the torch arrives at tick 3 and is still
@@ -383,7 +383,7 @@ theorem s2_arrives {b : Pos → Bool} {arr : Pos → Nat} (htm : Timed w b rep a
     rw [arrives_dust htm hrun hd0 hp0 hsb hdt t ht]
 
 /--
-Static-timing form (`exact/timing.rs` units: levers at tick 0, a torch or repeater
+Static-timing form (`shared/timing.rs` units: levers at tick 0, a torch or repeater
 adds its delay, dust and blocks add nothing). If `tarr` satisfies those
 constraints and gate output `o` arrives by `d`, the S2 run reads it correctly from
 tick `d + 2` on: one tick schedules the changed lever, one fires it.

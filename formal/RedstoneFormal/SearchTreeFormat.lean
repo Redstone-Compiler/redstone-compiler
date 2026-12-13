@@ -6,7 +6,7 @@ import RedstoneFormal.SearchCheckS3
 
 `s3-search-tree/1` and `s2-search-tree/1` certificates as JSON (the format of
 `docs/search_proof_trees.md` / `docs/search_driver.md`), and the compact binary form
-`s3-search-tree-bin/1` written by Rust `exact/s3_bin.rs` (LEB128 varints, zigzag
+`s3-search-tree-bin/1` written by Rust `spec_search/s3_bin.rs` (LEB128 varints, zigzag
 coordinates; layout in that file and `docs/search_driver.md` §8). Both produce the
 instance, the budget, the lemma table and the root as `Core.T3`. Like the readers of
 `search-check`, this translation is part of the trusted base.
@@ -92,7 +92,7 @@ def parseAll (j : Json) : Except String (Instance × Nat × Nat × Array (List N
   return (⟨box, n, outs⟩, b, nodes.size, lemmas, built[← nat j "root"]!)
 
 
-/-! ## The binary form (`s3-search-tree-bin/1`, written by Rust `exact/s3_bin.rs`) -/
+/-! ## The binary form (`s3-search-tree-bin/1`, written by Rust `spec_search/s3_bin.rs`) -/
 
 /-- An unsigned LEB128 varint at `p`: the value and the next position. -/
 def varint (bs : ByteArray) (p : Nat) : Except String (Nat × Nat) := Id.run do
@@ -226,7 +226,7 @@ def parseBin (bs : ByteArray) : Except String (Instance × Nat × Nat × Array (
   if p != bs.size then return .error s!"trailing or truncated data at {p} of {bs.size}"
   return .ok (⟨⟨sx, sy, sz⟩, n, outs.toList.map (maskFn n)⟩, budget, nn, lemmas, built[r]!)
 
-/-! ## The S5 pre-order binary form (`s5-search-tree-bin/1`, Rust `exact/s5_bin.rs`)
+/-! ## The S5 pre-order binary form (`s5-search-tree-bin/1`, Rust `spec_search/s5_bin.rs`)
 
 Only the header is read here: the instance, the budget, the byte positions of the
 lemmas and of the root. `Search.FastS5.checkFastS5` reads the trees in place and is
