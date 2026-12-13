@@ -11,6 +11,7 @@
 - Research-only settings come from one typed `SPEC_EXPERIMENT` JSON file. Convert historical experiment commands using [the migration guide](tools/spec_search/README.md). Keep new CLI settings out of the environment.
 
 - Use `cargo compact-alu --replay test/compact` and `cargo compact-memory --replay test/compact` for datapath cells. The [ALU](docs/compact_alu.md) uses deterministic seeded track placement. The [memory](docs/compact_memory.md) is a level-sensitive locked repeater array. Both are measured designs without optimality claims.
+- For the small-footprint [stacked ALU](docs/stacked_alu.md) run `cargo stacked-alu --replay test/compact`. For [four 8-bit registers](docs/compact_registers.md) run `cargo compact-registers --replay test/compact`. These deterministic examples use the simulator. Keep write address stable while enabled.
 
 ## Documentation
 
