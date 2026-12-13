@@ -203,6 +203,86 @@ pub fn export(layout: &ExactLayout, dir: &Path) -> Result<Value> {
     replay(dir)
 }
 
+/// Reconstruct the ports by name from the saved placement, independently
+/// of the placer. Constrain the entire end planes, including spare cells.
+fn check_faces(layout: &ExactLayout, pins: &Pins) -> Result<()> {
+    use redstone_compiler::world::block::Direction;
+    let DimSize(width, _, _) = layout.dim;
+    ensure!(width >= 3, "no interior");
+    let Position(_, y, z) = pins.switches[0];
+    ensure!(z > 0, "no room for input repeater supports");
+    let mut expected = std::collections::BTreeMap::new();
+    for (i, &p) in pins.switches.iter().enumerate() {
+        ensure!(
+            p == Position(0, y + 5 * (i % 4), z + 4 * (i / 4)),
+            "misaligned input {i}"
+        );
+        expected.insert(p, CellKind::Switch(Direction::East));
+    }
+    for (i, &p) in pins.probes.iter().enumerate() {
+        ensure!(
+            p == Position(width - 1, y + 5 * i, z + 2),
+            "misaligned sum_{i}"
+        );
+        expected.insert(p, CellKind::Dust);
+        expected.insert(Position(p.0, p.1, p.2 - 1), CellKind::Solid);
+    }
+    let actual = layout
+        .cells
+        .iter()
+        .filter(|(p, _)| p.0 == 0 || p.0 == width - 1)
+        .map(|(&p, &c)| (p, c))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    ensure!(
+        actual == expected,
+        "unexpected block or orientation on port faces"
+    );
+    Ok(())
+}
+
+/// Test a copy with repeaters driving all input mounts and reading every
+/// output. The harness and its switches are excluded from the published NBT.
+pub fn check_opposite(dir: &Path) -> Result<Value> {
+    use redstone_compiler::world::block::Direction;
+    let doc: PhysicalCellDocument = fs::read_to_string(dir.join("layout.rcell"))?.parse()?;
+    let layout = ExactLayout::from_rcell(&doc)?;
+    check_faces(&layout, &Pins::resolve(&layout)?)?;
+    let DimSize(width, height, depth) = layout.dim;
+    let mut wired = layout.clone();
+    wired.dim = DimSize(width + 3, height, depth);
+    wired.cells = layout
+        .cells
+        .iter()
+        .filter(|(p, _)| p.0 > 0)
+        .map(|(&Position(x, y, z), &k)| (Position(x + 2, y, z), k))
+        .collect();
+    for (_, p, _) in &wired.inputs {
+        let Position(_, y, z) = *p;
+        wired.cells.insert(*p, CellKind::Switch(Direction::East));
+        wired.cells.insert(Position(1, y, z), CellKind::Solid);
+        wired.cells.insert(Position(2, y, z - 1), CellKind::Solid);
+        wired
+            .cells
+            .insert(Position(2, y, z), CellKind::Repeater(Direction::West));
+    }
+    for (_, p) in &mut wired.outputs {
+        p.0 += 3;
+        wired
+            .cells
+            .insert(Position(p.0, p.1, p.2 - 1), CellKind::Solid);
+        wired.cells.insert(*p, CellKind::Repeater(Direction::West));
+    }
+    tiles::check_structure(&wired)?;
+    let pins = Pins::resolve(&wired)?;
+    let world = saved_world(&wired.to_rcell("bus_test"))?.to_world();
+    let initial = settled(&world)?;
+    for row in 0..ROWS {
+        pins.drive(&mut initial.clone(), row)
+            .wrap_err("repeater interface")?;
+    }
+    Ok(json!({"input_x":0,"output_x":width-1,"pitch":5,"repeater_cases":ROWS}))
+}
+
 #[cfg(test)]
 mod tests {
     use redstone_compiler::world::block::Direction;
@@ -246,6 +326,51 @@ mod tests {
             .contains("0 + 1 produced 16"));
         layout.outputs[1].1 = layout.outputs[0].1;
         assert!(Pins::resolve(&layout).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn opposite_faces_require_ordered_clear_ports() -> Result<()> {
+        let mut layout = ExactLayout {
+            dim: DimSize(12, 21, 7),
+            cells: Default::default(),
+            inputs: vec![],
+            outputs: vec![],
+            signals: Default::default(),
+            delays: Default::default(),
+        };
+        for (offset, port) in ["a", "b"].iter().enumerate() {
+            for i in 0..4 {
+                let p = Position(0, i * 5, 1 + 4 * offset);
+                layout
+                    .inputs
+                    .push((format!("{port}_{i}"), p, Direction::East));
+                layout.cells.insert(p, CellKind::Switch(Direction::East));
+            }
+        }
+        for i in 0..5 {
+            let p = Position(11, i * 5, 3);
+            layout.outputs.push((format!("sum_{i}"), p));
+            layout.cells.insert(p, CellKind::Dust);
+            layout.cells.insert(Position(11, p.1, 2), CellKind::Solid);
+        }
+        layout.inputs.reverse();
+        layout.outputs.reverse();
+        let mut pins = Pins::resolve(&layout)?;
+        check_faces(&layout, &pins)?;
+        pins.probes.swap(0, 4);
+        assert!(check_faces(&layout, &pins).is_err());
+        pins.probes.swap(0, 4);
+        pins.switches.swap(0, 4);
+        assert!(check_faces(&layout, &pins).is_err());
+        pins.switches.swap(0, 4);
+        layout.cells.insert(Position(0, 1, 1), CellKind::Solid);
+        assert!(check_faces(&layout, &pins).is_err());
+        layout.cells.remove(&Position(0, 1, 1));
+        layout
+            .cells
+            .insert(pins.switches[0], CellKind::Switch(Direction::West));
+        assert!(check_faces(&layout, &pins).is_err());
         Ok(())
     }
 }

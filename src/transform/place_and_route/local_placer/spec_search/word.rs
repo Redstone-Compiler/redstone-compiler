@@ -1,5 +1,5 @@
 //! Joint placement and negotiated routing for small NOR networks.
-//! No stored placements, word boundaries, fixed pins or bit slices.
+//! No stored placements, word boundaries or bit slices.
 //! Candidates are untrusted until checked against the target function.
 use std::collections::{BTreeMap, BinaryHeap};
 
@@ -60,6 +60,8 @@ pub struct Candidate {
 // A padded 32 x 32 x 16 grid permits signed neighbour offsets.
 // Zero is a sentinel. Mounts stay inside x,y = 3..=25 and z = 3..=11.
 // Dust can extend one more step and needs two vertical clearance cells.
+const FACE: i32 = 13;
+const PITCH: i32 = 5;
 const U: i32 = Y * Y;
 const Y: i32 = 32;
 const H: [i32; 4] = [1, -1, Y, -Y];
@@ -136,10 +138,11 @@ struct Placement {
     consumers: Vec<Vec<usize>>,
     gates: Vec<Gate>,
     size: [i32; 3],
+    opposite: bool,
 }
 
 impl Placement {
-    fn new(network: &Network, r: &mut Rng, s: i32, w: i32, h: i32, d: i32) -> Self {
+    fn new(network: &Network, r: &mut Rng, id: usize, opposite: bool) -> Option<Self> {
         let rows = network.rows.clone();
         let n = rows.len();
         let mut consumers = vec![vec![]; n];
@@ -148,45 +151,98 @@ impl Placement {
                 consumers[j].push(i);
             }
         }
-        let mut g = Vec::with_capacity(n);
-        let size = [(w - 1) * s + 7, (h - 1) * s + 7, d];
-        for i in 0..n {
-            g.push(Gate {
-                mount: pos(5 + (i as i32 % w) * s, 5 + (i as i32 / w) * s, 2 + d / 2),
-                offset: H[r.n(4)],
-                lever: rows[i].is_empty(),
-                dual: consumers[i].len() >= 3 && !rows[i].is_empty(),
-            });
+        let mut gates = Vec::with_capacity(n);
+        let mut movable = Vec::new();
+        let mut vacant = Vec::new();
+        let size;
+        if opposite {
+            // Two ordered operand rows on x=2 (mounts on x=3).
+            // One ordered row of terminal dust on the far face.
+            size = [FACE, 25, 11];
+            for y in (4..=24).step_by(3) {
+                for x in [7, 10] {
+                    for z in [4 + (id % 2) as i32, 9] {
+                        vacant.push(pos(x, y, z));
+                    }
+                }
+            }
+            let input = |i: usize| pos(3, 5 + (i % 4) as i32 * PITCH, if i < 4 { 4 } else { 8 });
+            for (i, row) in rows.iter().enumerate() {
+                let lever = row.is_empty();
+                let (mount, offset) = if lever {
+                    (input(i), -1)
+                } else if let Some(bit) = network.outputs.iter().position(|o| o.1 == i) {
+                    (pos(FACE, 5 + PITCH * bit as i32, 5), 0)
+                } else if row.len() == 1 && rows[row[0]].is_empty() {
+                    // Start each input inverter with dust next to its lever
+                    // support. It remains movable during routed refinement.
+                    (input(row[0]) + 1 - U, 1)
+                } else {
+                    movable.push(i);
+                    (vacant.pop()?, H[r.n(4)])
+                };
+                gates.push(Gate {
+                    mount,
+                    offset,
+                    dual: !lever && consumers[i].len() >= 3,
+                    lever,
+                });
+            }
+        } else {
+            let d = 9 + (id % 3) as i32;
+            size = [25, 25, d];
+            for i in 0..n {
+                movable.push(i);
+                gates.push(Gate {
+                    mount: pos(5 + (i as i32 % 7) * 3, 5 + (i as i32 / 7) * 3, 2 + d / 2),
+                    offset: H[r.n(4)],
+                    lever: rows[i].is_empty(),
+                    dual: consumers[i].len() >= 3 && !rows[i].is_empty(),
+                });
+            }
         }
         let mut p = Self {
-            gates: g,
+            gates,
             rows,
             consumers,
             size,
+            opposite,
         };
+        let temperature = if opposite { 18. } else { 24. };
+        if movable.is_empty() {
+            return Some(p);
+        }
         // Anneal across the whole graph. The regular starting grid only
         // spaces mounts far enough apart to make the first routing feasible.
         for k in 0..30_000 {
-            let i = r.n(n);
-            let j = r.n(n);
+            let i = movable[r.n(movable.len())];
+            let j = movable[r.n(movable.len())];
+            let mut vacancy = None;
             let a = p.gates[i];
             let b = p.gates[j];
             let old = p.cost(i) + p.cost(j);
             if r.n(4) == 0 {
                 p.gates[i].offset = H[r.n(4)];
+            } else if !vacant.is_empty() && r.n(3) == 0 {
+                let v = r.n(vacant.len());
+                p.gates[i].mount = vacant[v];
+                vacancy = Some(v);
             } else {
                 p.gates[i].mount = b.mount;
                 p.gates[j].mount = a.mount;
             }
             let delta = p.cost(i) + p.cost(j) - old;
             if delta > 0
-                && (-(delta as f64) / (24. * (1. - k as f64 / 30_000.) + 0.02)).exp() < r.uniform()
+                && (-(delta as f64) / (temperature * (1. - k as f64 / 30_000.) + 0.02)).exp()
+                    < r.uniform()
             {
                 p.gates[i] = a;
                 p.gates[j] = b;
+            } else if let Some(v) = vacancy {
+                vacant[v] = a.mount;
             }
         }
-        p
+        Some(p)
     }
     // A lever and its inverter may share a solid mount, removing one net.
     fn fused(&self, i: usize) -> bool {
@@ -378,7 +434,10 @@ impl<'a> Router<'a> {
                     // to mark the border is unnecessary on small reroutes.
                     let [a, b, z] = xyz(j);
                     let [width, height, depth] = self.p.size;
-                    if a < 2
+                    // For fixed ports only the pre-placed roots may occupy
+                    // the two faces. Grow every route strictly inside them.
+                    if (self.p.opposite && (a <= 2 || a >= FACE))
+                        || a < 2
                         || a >= 2 + width
                         || b < 2
                         || b >= 2 + height
@@ -519,6 +578,9 @@ fn refine(
     for turn in 0..n {
         let i = r.n(p.gates.len());
         let old = p.gates[i];
+        if p.opposite && (old.lever || old.offset == 0) {
+            continue;
+        }
         let mut g = old;
 
         if g.offset != 0 && r.n(5) == 0 {
@@ -528,7 +590,12 @@ fn refine(
             }
         }
         let t = r.n(14);
-        if t > 9 && g.offset != 0 && p.rows[i].len() == 1 && p.gates[p.rows[i][0]].lever {
+        if !p.opposite
+            && t > 9
+            && g.offset != 0
+            && p.rows[i].len() == 1
+            && p.gates[p.rows[i][0]].lever
+        {
             g.mount = p.gates[p.rows[i][0]].mount;
             g.offset = H[r.n(4)];
         } else if t == 0 && !w[i].is_empty() {
@@ -576,6 +643,20 @@ fn refine(
             .any(|(&x, e)| x < 3 || x > e)
         {
             continue;
+        }
+        if p.opposite {
+            // Reserve the lever mounts for the input buses. Sharing them
+            // with an inverter risks back-power from a second branch.
+            let touches_face = [
+                g.mount,
+                g.mount + g.offset,
+                if g.dual { g.mount - g.offset } else { g.mount },
+            ]
+            .iter()
+            .any(|&v| !(3..FACE).contains(&xyz(v)[0]));
+            if touches_face || p.gates.iter().any(|q| q.lever && q.mount == g.mount) {
+                continue;
+            }
         }
         p.gates[i] = g;
         let Some(mut router) = Router::new(&p) else {
@@ -722,10 +803,11 @@ fn render(logic: &Network, gates: &[Gate], wires: &[Vec<i32>]) -> Result<ExactLa
     })
 }
 
-fn lane(network: &Network, id: usize) -> Option<Candidate> {
+fn lane(network: &Network, id: usize, opposite: bool) -> Option<Candidate> {
     let mut rng = Rng((id as u64 + 1).wrapping_mul(0x9e3779b97f4a7c15));
-    for placements in 1..=48 {
-        let mut p = Placement::new(network, &mut rng, 3, 7, 7, 9 + (id % 3) as i32);
+    let attempts = if opposite { 60 } else { 48 };
+    for placements in 1..=attempts {
+        let mut p = Placement::new(network, &mut rng, id, opposite)?;
         for &i in &network.or_probes {
             p.gates[i].offset = 0;
         }
@@ -758,10 +840,29 @@ fn lane(network: &Network, id: usize) -> Option<Candidate> {
 /// Search independent starts in parallel. Return the smallest candidates
 /// first, with deterministic tie breaks regardless of worker completion order.
 pub fn search(network: &Network) -> Result<Vec<Candidate>> {
+    search_lanes(network, false)
+}
+
+/// Opposing end faces for an ordered pair of four-bit buses. Inputs are
+/// A then B in LSB-first order. All five outputs must be terminal ORs.
+pub fn search_opposite(network: &Network) -> Result<Vec<Candidate>> {
+    ensure!(
+        network.inputs.len() == 8
+            && network.outputs.len() == 5
+            && network
+                .outputs
+                .iter()
+                .all(|(_, i)| network.or_probes.contains(i)),
+        "expected eight inputs and five terminal dust probes"
+    );
+    search_lanes(network, true)
+}
+
+fn search_lanes(network: &Network, opposite: bool) -> Result<Vec<Candidate>> {
     network.validate()?;
     let mut results: Vec<_> = (0..12usize)
         .into_par_iter()
-        .filter_map(|id| lane(network, id))
+        .filter_map(|id| lane(network, id, opposite))
         .collect();
     results.sort_by_key(|c| {
         let DimSize(x, y, z) = c.layout.dim;

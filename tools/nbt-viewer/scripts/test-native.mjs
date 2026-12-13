@@ -18,6 +18,7 @@ function addWord(...bits) {
 
 const cells = [
   ['adder4', 212, wordInputs, addWord],
+  ['adder4-opposite', 351, wordInputs, addWord],
   ['inverter', 3, ['a'], a => ({ y: 1 - a })],
   ['nor2', 4, ['a', 'b'], (a, b) => ({ y: 1 - (a | b) })],
   ['or2', 4, ['a', 'b'], (a, b) => ({ y: a | b })],

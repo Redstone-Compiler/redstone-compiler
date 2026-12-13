@@ -22,8 +22,10 @@ def run(work, *args, reject=None):
     return json.loads(result.stdout)
 
 
-def check(work):
-    report = run(work)
+def check(work, opposite):
+    flags = ["--opposite"] if opposite else []
+    name = "native-adder4-opposite" if opposite else "native-adder4"
+    report = run(work, *flags)
     out = work / "out"
     if json.loads((out / "result.json").read_text()) != report:
         raise RuntimeError("saved report mismatch")
@@ -32,12 +34,17 @@ def check(work):
                 "nbt_transitions": 65536, "continuous_drives": 100000}
     if any(checked.get(k) != v for k, v in coverage.items()):
         raise RuntimeError("incomplete coverage")
-    if run(work, "--replay") != checked:
+    if opposite and checked.get("opposite_faces") != {
+            "input_x": 0, "output_x": 11, "pitch": 5, "repeater_cases": 256}:
+        raise RuntimeError("missing opposite-face or external connection checks")
+    if run(work, *flags, "--replay") != checked:
         raise RuntimeError("replay mismatch")
-    run(work, reject="fresh output directory")
+    run(work, *flags, reject="fresh output directory")
+    other = [] if opposite else ["--opposite"]
+    run(work, *other, "--replay", reject="changed mapped.json")
     for ext in ("outputs.json", "nbt"):
         actual = (out / f"layout.{ext}").read_bytes()
-        published = (ROOT / f"test/native-adder4.{ext}").read_bytes()
+        published = (ROOT / f"test/{name}.{ext}").read_bytes()
         decode = gzip.decompress if ext == "nbt" else json.loads
         if decode(actual) != decode(published):
             raise RuntimeError(f"changed {ext}")
@@ -49,11 +56,12 @@ def check(work):
         # Substitute another valid NBT to exercise the semantic comparison.
         path.write_bytes((ROOT / "test/native-xor2.nbt").read_bytes()
                          if name.endswith(".nbt") else b"{}")
-        run(work, "--replay", reject=reason)
+        run(work, *flags, "--replay", reject=reason)
         path.write_bytes(original)
     print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp))
+    for fixed in (False, True):
+        with tempfile.TemporaryDirectory() as tmp:
+            check(Path(tmp), fixed)
