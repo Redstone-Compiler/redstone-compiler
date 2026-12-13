@@ -16,7 +16,12 @@ on:
       - 'test/native-*'
       - 'test/spec_large/**'
       - 'test/compact/**'
-      - '.cargo/config.toml'
+      - 'test/auto/**'
+      - 'tools/auto_rtl/**'
+      - 'examples/auto_*.rs'
+      - 'examples/support/auto_*.rs'
+      - 'examples/support/nor_*.rs'
+      - 'examples/support/storage_*.rs'
       - 'examples/compact_*.rs'
       - 'examples/stacked_alu.rs'
       - 'examples/support/alu_*.rs'
@@ -50,7 +55,12 @@ on:
       - 'test/native-*'
       - 'test/spec_large/**'
       - 'test/compact/**'
-      - '.cargo/config.toml'
+      - 'test/auto/**'
+      - 'tools/auto_rtl/**'
+      - 'examples/auto_*.rs'
+      - 'examples/support/auto_*.rs'
+      - 'examples/support/nor_*.rs'
+      - 'examples/support/storage_*.rs'
       - 'examples/compact_*.rs'
       - 'examples/stacked_alu.rs'
       - 'examples/support/alu_*.rs'
@@ -101,9 +111,15 @@ jobs:
             curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
               | sh -s -- -y --default-toolchain none
           fi
-          ~/.elan/bin/lake build anytime-check
+          ~/.elan/bin/lake build anytime-check nor-check
       - name: Check backend isolation, synthesis and NBT replay
         run: tools/spec_search/check.sh
+      - name: Regenerate RTL fixtures and check NOR equivalence
+        run: |
+          cargo test --locked --release --no-default-features --lib ir::logical_lowering::bit_mapping::tests
+          cargo test --locked --release --no-default-features --example auto_rtl --example auto_storage
+          cargo build --locked --release --no-default-features --example auto_rtl --example auto_storage
+          python3 tools/auto_rtl/check.py
       - name: Replay 27 cold searches and the three large circuits
         run: |
           cargo build --locked --release --no-default-features --example spec_search --example spec_large
@@ -243,7 +259,7 @@ jobs:
           VITE_BASE_PATH: /redstone-compiler/
 
       - name: Exercise circuit examples in the WASM simulator
-        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs scripts/test-matrix.mjs scripts/test-compact.mjs
+        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs scripts/test-matrix.mjs scripts/test-compact.mjs scripts/test-auto.mjs
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'

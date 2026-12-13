@@ -7,6 +7,7 @@ const sourceRoots = [
   join(repoRoot, 'test', 'alu_display', 'nbt'),
   join(repoRoot, 'test', 'spec_large'),
   join(repoRoot, 'test', 'compact'),
+  join(repoRoot, 'test', 'auto'),
 ];
 const targetRoot = join(process.cwd(), 'public', 'examples');
 

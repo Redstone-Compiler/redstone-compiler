@@ -166,6 +166,38 @@
   },
   {
     "kind": "nbt",
+    "name": "auto-adder8.nbt",
+    "file": "auto-adder8.nbt",
+    "path": "examples/auto-adder8.nbt",
+    "size": 11528,
+    "outputsPath": "examples/auto-adder8.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "auto-alu8.nbt",
+    "file": "auto-alu8.nbt",
+    "path": "examples/auto-alu8.nbt",
+    "size": 69128,
+    "outputsPath": "examples/auto-alu8.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "auto-decoder.nbt",
+    "file": "auto-decoder.nbt",
+    "path": "examples/auto-decoder.nbt",
+    "size": 4417,
+    "outputsPath": "examples/auto-decoder.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "auto-storage.nbt",
+    "file": "auto-storage.nbt",
+    "path": "examples/auto-storage.nbt",
+    "size": 1274,
+    "outputsPath": "examples/auto-storage.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "boundary-dust-compare.nbt",
     "file": "boundary-dust-compare.nbt",
     "path": "examples/boundary-dust-compare.nbt",
