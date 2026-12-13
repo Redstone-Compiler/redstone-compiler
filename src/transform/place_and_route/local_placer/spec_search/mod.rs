@@ -26,6 +26,7 @@ mod s4_comp;
 mod search;
 mod survivor_embed;
 pub mod tiles;
+pub mod word;
 
 // Research drivers. The mixed library builder in the SAT backend can
 // consume S2 certificates in tests. No reverse imports are allowed.

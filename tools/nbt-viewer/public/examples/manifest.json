@@ -535,6 +535,14 @@
   },
   {
     "kind": "nbt",
+    "name": "native-adder4.nbt",
+    "file": "native-adder4.nbt",
+    "path": "examples/native-adder4.nbt",
+    "size": 1309,
+    "outputsPath": "examples/native-adder4.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "native-and2.nbt",
     "file": "native-and2.nbt",
     "path": "examples/native-and2.nbt",

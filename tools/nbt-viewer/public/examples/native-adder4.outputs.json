@@ -1,0 +1,111 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "position": [
+        3,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "a_1",
+      "position": [
+        13,
+        2,
+        6
+      ]
+    },
+    {
+      "name": "a_2",
+      "position": [
+        14,
+        12,
+        5
+      ]
+    },
+    {
+      "name": "a_3",
+      "position": [
+        2,
+        11,
+        5
+      ]
+    },
+    {
+      "name": "b_0",
+      "position": [
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "b_1",
+      "position": [
+        12,
+        3,
+        6
+      ]
+    },
+    {
+      "name": "b_2",
+      "position": [
+        14,
+        13,
+        5
+      ]
+    },
+    {
+      "name": "b_3",
+      "position": [
+        2,
+        12,
+        6
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum_0",
+      "position": [
+        6,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "sum_1",
+      "position": [
+        11,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "sum_2",
+      "position": [
+        11,
+        10,
+        1
+      ]
+    },
+    {
+      "name": "sum_3",
+      "position": [
+        5,
+        12,
+        1
+      ]
+    },
+    {
+      "name": "sum_4",
+      "position": [
+        2,
+        14,
+        3
+      ]
+    }
+  ]
+}

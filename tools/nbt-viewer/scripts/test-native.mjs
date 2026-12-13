@@ -9,7 +9,15 @@ const manifest = JSON.parse(read('../public/examples/manifest.json'));
 initSync({ module: read('../public/wasm/nbt-sim/nbt_sim_wasm_bg.wasm') });
 
 const add = (a, b, cin) => ({ sum: (a + b + cin) % 2, carry: (a + b + cin) >> 1 });
+const wordInputs = ['a', 'b'].flatMap(p => Array.from({ length: 4 }, (_, i) => p + '_' + i));
+function addWord(...bits) {
+  const operand = offset => bits.slice(offset, offset + 4).reduce((n, b, i) => n + (b << i), 0);
+  const sum = operand(0) + operand(4);
+  return Object.fromEntries(Array.from({ length: 5 }, (_, i) => ['sum_' + i, (sum >> i) & 1]));
+}
+
 const cells = [
+  ['adder4', 215, wordInputs, addWord],
   ['inverter', 3, ['a'], a => ({ y: 1 - a })],
   ['nor2', 4, ['a', 'b'], (a, b) => ({ y: 1 - (a | b) })],
   ['or2', 4, ['a', 'b'], (a, b) => ({ y: a | b })],
