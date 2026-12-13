@@ -6,6 +6,13 @@ This project explores Minecraft Redstone as a computational substrate for compil
 
 [Explore the Formalization](https://redstone-compiler.github.io/redstone-compiler/formal/)
 
+## Whole four-bit adder
+
+[Open the 212-block adder](https://redstone-compiler.github.io/redstone-compiler/?example=native-adder4.nbt).
+The [joint search](docs/joint_adder4.md) places all eight inputs and 36 logic nodes
+together from RTL, with free pins and no saved cells. Run
+`cargo spec-adder4 examples/support/rtl/adder4.v target/joint4` after building the two Lean checkers.
+
 ## Automatic RTL mapping
 
 Build an NBT directly from Verilog with `cargo auto-rtl test/alu_display/alu8.v target/auto-byte`.

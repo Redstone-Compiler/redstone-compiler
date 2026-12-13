@@ -9,3 +9,4 @@ stacked-alu = "run --locked --release --no-default-features --example stacked_al
 compact-registers = "run --locked --release --no-default-features --example compact_registers --"
 auto-rtl = "run --locked --release --no-default-features --example auto_rtl --"
 auto-storage = "run --locked --release --no-default-features --example auto_storage --"
+spec-adder4 = "run --locked --release --no-default-features --example spec_adder4 --"

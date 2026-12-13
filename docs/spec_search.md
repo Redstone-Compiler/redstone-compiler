@@ -5,6 +5,9 @@
 저장소 루트에서 `cargo spec-search`를 쓰면 `--release --no-default-features --example spec_search`로 실행되어 CaDiCaL과 rsdsl이 의존성에서도 빠진다.
 기존 API `exact::native::search`는 `spec_search::search`로 옮겼다. 기존 NBT 뷰어 링크의 `native-*` 파일명은 유지한다.
 
+4비트 덧셈 전체를 배치하려면 [4비트 가산기 탐색](joint_adder4.md)을 사용한다.
+`cargo spec-adder4`는 8개 입력을 함께 배치하고 고정 핀 S0 검사를 수행한다.
+
 ```sh
 (cd formal && lake build anytime-check)
 cargo spec-search half_adder --profile prove --time 60s

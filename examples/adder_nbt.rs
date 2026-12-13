@@ -10,8 +10,6 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use eyre::{ensure, ContextCompat, WrapErr};
-use rand::rngs::StdRng;
-use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 use redstone_compiler::ir::LogicalDesign;
 use redstone_compiler::nbt::{NBTRoot, ToNBT};
@@ -37,9 +35,9 @@ use tracing_subscriber::prelude::*;
 mod adder_oracle;
 pub(crate) use self::adder_oracle::static_cases;
 use self::adder_oracle::*;
-// Match the saved-file regression protocol in real_lns.rs (test-only).
-const WALK_SEED: u64 = 0xadda_8f00_deca_2026;
-const WALKS: usize = 20;
+#[path = "support/adder_walk.rs"]
+mod adder_walk;
+use self::adder_walk::{sampled_walks, WALKS, WALK_SEED};
 #[derive(Default, Clone, Copy)]
 struct VerifyOptions {
     exhaustive: bool,
@@ -299,39 +297,6 @@ fn archive_evidence(dir: &Path) -> eyre::Result<Option<String>> {
     Ok(Some(relative))
 }
 
-fn sampled_walks(
-    world: &World,
-    placed: &PlacedWorld,
-    torches: &[Position],
-    width: usize,
-    steps: usize,
-) -> eyre::Result<()> {
-    // Each worker owns a simulator for an entire input sequence. Select the
-    // first error by seed order, independent of Rayon's scheduling.
-    let run = |walk: usize| -> eyre::Result<()> {
-        let seed = WALK_SEED + walk as u64;
-        let mut rng = StdRng::seed_from_u64(seed);
-        let mut sim =
-            Simulator::from_settled_with_limits_and_trace(world, MAX_CYCLES, MAX_EVENTS, 0)?;
-        let mut previous = None;
-        for step in 0..steps {
-            let a = rng.gen_range(0..1usize << width);
-            let b = rng.gen_range(0..1usize << width);
-            sim.advance_idle_cycles(61)
-                .and_then(|_| drive_and_check(&mut sim, placed, torches, width, a, b))
-                .wrap_err_with(|| {
-                    format!("walk {walk} seed {seed:#x} step {step}: {previous:?} -> ({a},{b})")
-                })?;
-            previous = Some((a, b));
-        }
-        Ok(())
-    };
-    if let Some(err) = (0..WALKS).into_par_iter().find_map_first(|i| run(i).err()) {
-        return Err(err);
-    }
-    Ok(())
-}
-
 fn verify_saved(
     width: usize,
     dir: &Path,
@@ -424,7 +389,11 @@ fn verify_saved(
         }
     }
     if let Some(steps) = options.walk_steps {
-        sampled_walks(&world, &placed, &torches, width, steps)?;
+        let initial =
+            Simulator::from_settled_with_limits_and_trace(&world, MAX_CYCLES, MAX_EVENTS, 0)?;
+        sampled_walks(&initial, width, steps, |sim, a, b| {
+            drive_and_check(sim, &placed, &torches, width, a, b)
+        })?;
     }
     ensure!(
         std::fs::read(dir.join("adder.nbt"))? == nbt_bytes,

@@ -23,6 +23,7 @@ on:
       - 'test/full-adder-exact-optimized-2x8x8.rcell'
       - 'examples/adder_nbt.rs'
       - 'examples/support/adder_oracle.rs'
+      - 'examples/support/adder_walk.rs'
       - 'examples/support/carry_map.rs'
       - 'examples/auto_*.rs'
       - 'examples/support/auto_*.rs'
@@ -33,6 +34,8 @@ on:
       - 'examples/support/alu_*.rs'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
+      - 'examples/spec_adder4.rs'
+      - 'examples/support/joint_verify.rs'
       - 'examples/support/large_*.rs'
       - 'examples/support/rtl/**'
       - 'test/alu_display/*.v'
@@ -68,6 +71,7 @@ on:
       - 'test/full-adder-exact-optimized-2x8x8.rcell'
       - 'examples/adder_nbt.rs'
       - 'examples/support/adder_oracle.rs'
+      - 'examples/support/adder_walk.rs'
       - 'examples/support/carry_map.rs'
       - 'examples/auto_*.rs'
       - 'examples/support/auto_*.rs'
@@ -78,6 +82,8 @@ on:
       - 'examples/support/alu_*.rs'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
+      - 'examples/spec_adder4.rs'
+      - 'examples/support/joint_verify.rs'
       - 'examples/support/large_*.rs'
       - 'examples/support/rtl/**'
       - 'test/alu_display/*.v'
@@ -132,6 +138,12 @@ jobs:
           cargo test --locked --release --no-default-features --example auto_rtl --example auto_storage
           cargo build --locked --release --no-default-features --example auto_rtl --example auto_storage --example adder_nbt --example spec_search
           python3 tools/auto_rtl/check.py
+      - name: Place the whole four-bit adder from RTL and replay all transitions
+        run: |
+          cargo test --release --locked --no-default-features --lib spec_search::word::
+          cargo test --release --locked --no-default-features --example spec_adder4
+          cargo build --release --locked --no-default-features --example spec_adder4
+          python3 -B tools/carry/check_joint.py
       - name: Replay 27 cold searches and the three large circuits
         run: |
           cargo build --locked --release --no-default-features --example spec_search --example spec_large
