@@ -16,6 +16,8 @@ const cells = [
   ['nand2', 8, ['a', 'b'], (a, b) => ({ y: 1 - (a & b) })],
   ['xor2', 14, ['a', 'b'], (a, b) => ({ y: a ^ b })],
   ['half-adder', 15, ['a', 'b'], (a, b) => ({ sum: (a + b) % 2, carry: (a + b) >> 1 })],
+  ['full-adder', 38, ['a', 'b', 'cin'], (a, b, cin) =>
+    ({ sum: (a + b + cin) % 2, carry: (a + b + cin) >> 1 })],
   ['mux', 14, ['a', 'b', 's'], (a, b, s) => ({ y: s ? b : a })],
 ];
 

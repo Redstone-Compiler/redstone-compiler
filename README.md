@@ -39,6 +39,7 @@ From the repository root, use a new output directory for each run.
 ```sh
 (cd formal && lake build anytime-check)
 cargo spec-search half_adder --profile prove --time 60s
+cargo spec-search full_adder --profile prove --time 60s
 ```
 
 [Spec search](docs/spec_search.md) synthesizes small circuits from truth tables, checks the resulting NBT by simulation and emits a certificate for Lean. The alias disables default features, excluding CaDiCaL and rsdsl. Use `cargo test-spec` for this engine's tests. The legacy `exact` placer is the Φ SAT backend and remains enabled in default builds for existing callers.

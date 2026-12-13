@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/spec_search"))
-from bench import BINARY, box_text, require, validate
+from bench import BINARY, CHECKER, box_text, nbt_cells, require, validate
 
 
 MAJORITY = """module majority(a,b,cin,carry);
@@ -24,53 +24,56 @@ MAJORITY = """module majority(a,b,cin,carry);
   assign carry = (a & b) | (a & cin) | (b & cin);
 endmodule
 """
-FULL = """module full_adder(a,b,cin,sum,carry);
-  input a,b,cin;
-  output sum,carry;
-  assign sum = a ^ b ^ cin;
-  assign carry = (a & b) | ((a ^ b) & cin);
-endmodule
-"""
 
 
 def search(root, name, source, box, inputs, outputs):
     """Invoke the checked CLI in a fresh directory. Bind every output by name."""
-    if name in ("majority", "full"):
+    if name == "majority":
         rtl = root / f"{name}.v"
         rtl.write_text(source)
         source = rtl
     case = dict(box=box, inputs=inputs, outputs=outputs, transitions=4 ** len(inputs))
-    # The full joint search may end with an open root and no placement.
-    budget = dict(nodes=1000, ms=2000 if name == "full" else 10000)
+    # Single-thread, all 256 restarts. The time cap is a safety limit.
+    budget = dict(nodes=1000, ms=180000 if name == "full" else 10000)
     out = root / name
     cmd = [BINARY, source, out, "--box", box_text(case), "--profile", "benchmark",
            "--nodes", str(budget["nodes"]), "--ms", str(budget["ms"]), "--check"]
     subprocess.run(cmd, cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     result = json.loads((out / "result.json").read_text())
     cert = json.loads((out / "certificate.json").read_text())
-    if name == "full" and result["blocks_including_levers"] is None:
-        require(result["status"] == "unknown" and result["check"] is True
-                and result["engine"] == "spec_search" and result["model"] == "Spec"
-                and result["seeded"] is False and result["inputs"] == inputs
-                and result["outputs"] == outputs and result["box"] == box,
-                "unexpected joint Spec result")
-        masks = [mask for _, mask in outputs]
-        require(cert["box"] == box and cert["inputs"] == len(inputs)
-                and cert["outputs"] == masks and "witness" not in cert,
-                "unexpected joint certificate")
-        lower = int(result["checked_lower"])
-        log = (out / "checker.log").read_text().splitlines()
-        expected = f"ACCEPTED, instance box {box_text(case)}, n={len(inputs)}, outputs={masks},"
-        require(len(log) == 2 and log[0] == f"L={lower}" and expected in log[1],
-                "joint Spec result disagrees with checker")
-        evidence = dict(lower=lower, upper=None, pins=None, transitions=0)
-    else:
-        # This also compares the physical witness, input permutation, RCELL
-        # interface and exported NBT with the Lean-checked certificate.
-        evidence = validate(out, case, budget)
+    evidence = validate(out, case, budget)
+    if name == "full":
+        check_full(out, box, result, evidence)
     print(f"{name} Spec {box_text(case)} L={evidence['lower']} U={evidence['upper']} "
           f"pins={evidence['pins']} transitions={evidence['transitions']}", flush=True)
     return dict(zip((key for key, _ in result["outputs"]), cert["outputs"]))
+
+
+def check_full(out, box, result, evidence):
+    """Compare publication artifacts only after the independent cold search."""
+    joint = result["settings"]["joint"]
+    require(result["cover_blocks"] is None and joint["batch"] == 1
+            and joint["attempts"] == 256 and joint["accepted"] > 0
+            and joint["blocks"] == evidence["upper"] <= 38, "joint search regression")
+    require(evidence["lower"] >= 18, "free-OR bound lost")
+    require(nbt_cells(out / "layout.nbt", box)
+            == nbt_cells(ROOT / "test/native-full-adder.nbt", box), "published cells changed")
+    pins = json.loads((ROOT / "test/native-full-adder.outputs.json").read_text())
+    require(pins == json.loads((out / "layout.outputs.json").read_text()), "published pins changed")
+
+    # Reversing the outputs preserves the lower bound. Removing a lever
+    # must still fail witness checking even when the lower bound is valid.
+    cert = json.loads((out / "certificate.json").read_text())
+    cert["outputs"].reverse()
+    cert["fuel"] = 0
+    cells = cert["witness"]["cells"]
+    cells.remove(next(c for c in cells if c[3] >= 12))
+    cert["witness"]["blocks"] = len(cells)
+    bad = out / "missing-lever.json"
+    bad.write_text(json.dumps(cert))
+    replay = subprocess.run([CHECKER, bad], capture_output=True, text=True)
+    require(replay.returncode == 1 and replay.stdout.splitlines()[:2] == ["L=18", "U=rejected"],
+            "invalid full-adder witness or reversed bound mishandled")
 
 
 def compose(half, combine):
@@ -98,7 +101,7 @@ def build(root, width):
     half = search(root, "half", "half_adder", [2, 3, 4], ab, [["carry", 8], ["sum", 6]])
     combine = search(root, "combine", "or2", [2, 4, 3], ab, [["y", 14]])
     majority = search(root, "majority", MAJORITY, box, abc, [["carry", 232]])
-    full = search(root, "full", FULL, box, abc, [["carry", 232], ["sum", 150]])
+    full = search(root, "full", "full_adder", [5, 5, 5], abc, [["carry", 232], ["sum", 150]])
     require(majority["carry"] == full["carry"] and compose(half, combine) == full,
             "Spec cell composition disagrees with full-adder relation")
     slices = [[cell["sum"], cell["carry"]]

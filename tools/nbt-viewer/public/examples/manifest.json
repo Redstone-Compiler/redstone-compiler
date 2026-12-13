@@ -543,6 +543,14 @@
   },
   {
     "kind": "nbt",
+    "name": "native-full-adder.nbt",
+    "file": "native-full-adder.nbt",
+    "path": "examples/native-full-adder.nbt",
+    "size": 516,
+    "outputsPath": "examples/native-full-adder.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "native-half-adder.nbt",
     "file": "native-half-adder.nbt",
     "path": "examples/native-half-adder.nbt",
