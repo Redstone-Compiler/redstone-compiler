@@ -20,6 +20,7 @@ mod anytime;
 mod config;
 pub(super) mod geo_bound;
 mod geo_floor;
+mod joint;
 pub(super) mod s3_sem;
 mod s4_comp;
 mod search;

@@ -1,5 +1,6 @@
+import RedstoneFormal.SpecWitnessCache
 import Lean.Data.Json
-import RedstoneFormal.SpecAnytime
+import RedstoneFormal.FullAdderBound
 import RedstoneFormal.SearchTreeFormat
 
 /-!
@@ -9,12 +10,12 @@ An empty `"outputs"` list is rejected: it would make every layout with `n` lever
 instance. The `ACCEPTED` line names the instance (box, `n`, output masks) the bounds are about.
 
 Reads `anytime-search-tree/1` certificates (JSON; format in `docs/anytime_bounds.md` §4) and
-runs `Spec.checkSpecMinPar` on the instance `⟨box, inputs, outputs.map maskFn⟩`
+runs `Spec.FullAdderBound.replay` on the instance `⟨box, inputs, outputs.map maskFn⟩`
 (`= ttInst box inputs outputs`, `Spec.maskInst_eq`). An accepted tree prints `L=…` (`inf`
-for `∞`). By `checkSpecMinPar_sound` every `Spec` member under any pin rule has at least `L`
-blocks. The distinct-bit floor applies only after the Realizes tree passes. With a
+for `∞`). By `Spec.FullAdderBound.replay_sound` every `Spec` member under any pin rule has at least `L`
+blocks. Each Spec-only floor applies only after the Realizes tree passes. With a
 `"witness"` that `Spec.specWitOk` accepts it also prints `U=…`, and
-`Spec.anytime_check_spec_interval` puts the `Spec` optimum in `[L, U]`.
+`Spec.FullAdderBound.interval` puts the `Spec` optimum in `[L, U]`.
 
 The JSON → tree translation is part of the trusted base, as in `search-check`.
 
@@ -155,7 +156,7 @@ def main (args : List String) : IO UInt32 := do
     | .ok F =>
       let I : Instance := ⟨F.box, F.n, F.masks.map (maskFn F.n)⟩
       let t1 ← IO.monoMsNow
-      let r := Spec.checkSpecMinPar I F.cert (threads - 1) par
+      let r := Spec.FullAdderBound.replay F.box F.n F.masks F.cert (threads - 1) par
       let t2 ← IO.monoMsNow
       match r with
       | none =>

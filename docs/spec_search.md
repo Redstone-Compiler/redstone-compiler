@@ -60,10 +60,12 @@ RTL을 평탄화한 뒤 새로운 매트릭스에 배치하므로 소형 셀의 
    다중 출력은 짧은 후보 탐색과 수평 두 축을 바꾼 탐색을 먼저 시도한다. 좌표와 부착 방향을 원래 상자로 돌린 후 검증한다.
    단일 출력은 1,024회, 다중 출력은 256회부터 시도하고 필요하면 100,000회로 늘린다. 사용하지 않는 입력에도 레버와 받침을 배치한다.
    이 단계의 후보 필터는 하한 증명에 영향을 주지 않는다.
-3. [분기 한정 탐색](anytime_driver.md)은 독립적으로 모든 블록 종류에서 시작한다. 기본 한도는 저장 노드 50,000개,
+3. 3입력 다중 출력에서 짧은 탐색으로 후보를 못 찾으면 [공동 탐색기](../src/transform/place_and_route/local_placer/spec_search/joint.rs)가
+   레버 세 개와 받침부터 시작한다. 시간 여유가 있고 해가 없으면 깊은 곱항 배치도 시도한다.
+4. [분기 한정 탐색](anytime_driver.md)은 독립적으로 모든 블록 종류에서 시작한다. 기본 한도는 저장 노드 50,000개,
    탐색 시간 2,500ms다. 시간 한도는 후보 탐색과 트리 탐색에 적용하며 진행 중인 작업, 준비, 내보내기와 Lean 검사는 더 걸릴 수 있다.
    트리의 일부만 출력할 때는 잘린 부분을 열린 잎으로 남긴다. 3입력은 검사 비용 때문에 루트만, 1~2입력에서 50,000노드를 넘으면 깊이 8까지만 출력한다.
-4. 해가 있으면 RCELL을 만들고 추가 받침이 없는지 확인한다. 안정화한 NBT를 다시 읽어서 핀, 블록 수, 모든 입력 조합과 순서 있는 전이, 토치 번아웃을 검사한다.
+5. 해가 있으면 RCELL을 만들고 추가 받침이 없는지 확인한다. 안정화한 NBT를 다시 읽어서 핀, 블록 수, 모든 입력 조합과 순서 있는 전이, 토치 번아웃을 검사한다.
    전이는 출발 상태를 안정화하고 대기한 뒤 하나씩 독립적으로 검사한다.
 
 항상 `result.json`과 `certificate.json`을 생성한다. 해가 있으면 `layout.rcell`, `layout.nbt`, `layout.outputs.json`도 생성한다.
@@ -94,10 +96,53 @@ cargo spec-search xor2 target/geo-run --profile benchmark --geo-certificate targ
 `xor2_spec_certIvFast_bound` 판정을 내야 탐색에 반영한다. Φ 전용 인증서와 숫자만 주어진 하한은 받지 않는다.
 검사 기록은 `geo-checker.log`와 `checker.log`로 구분된다. 12 하한 파일은 약 449 MB로, 기본 회귀 검사에서는 제외한다.
 
+## 전가산기
+
+[입력 Verilog](../examples/support/rtl/full_adder.v)에서 두 출력의 진리표를 구한다.
+`a + 2b + 4cin` 순서로 합은 150, 올림은 232다. 실행마다 빈 디렉터리를 사용한다.
+
+```sh
+(cd formal && lake build anytime-check)
+cargo spec-search full_adder target/fa --profile prove --time 60s
+cargo spec-search full_adder target/fa36 --box 6x4x5 --profile prove --time 60s
+cargo spec-search full_adder target/fa45 --box 4x5x6 --profile prove --time 60s
+formal/.lake/build/bin/anytime-check target/fa/certificate.json
+cargo spec-search examples/support/rtl/full_adder.v target/fa-serial --box 5x5x5 --profile benchmark --time 180s
+```
+
+- 공동 탐색은 입력 하나를 0으로 고정해 얻은 부분 함수, 덮지 못한 행과 보수를 보조 점수로 사용한다.
+  스위치와 부품의 위치·종류·부착 방향을 바꾸며 두 출력의 해밍 거리와 블록 수를 함께 줄인다.
+  매번 8개 입력을 한 바이트로 계산하고, 답이 맞으면 신호를 보존하며 부품과 받침을 덜어낸다.
+  가루의 신호 감쇠를 생략한 근사 평가는 후보 순위에만 쓴다. 실제 채택에는 지지 조건, 모든 안정 상태,
+  단계 제약, Rust 시뮬레이션을 확인한다. NBT를 다시 읽어 64가지 순서쌍도 검사한다.
+- `settings.joint`에 탐색 횟수와 채택 수를 별도로 남긴다. 256회 재시작에서 축소 전 유효 평가 15,969,254회,
+  물리 검증 통과 3회였다. 같은 5×5×5, 60초, 250,000 노드 조건에서 이전 버전 `9c64ccd`는 해를 찾지 못했다.
+  현재 병렬 실행과 단일 스레드 재현에서 같은 38블록 NBT를 얻었다. 시간 한도에 먼저 도달하면 결과가 달라질 수 있다.
+- [Lean 하한 증명](../formal/RedstoneFormal/FullAdderBound.lean)은 입력 신호만으로 시작해 OR을 무료로 허용하고
+  서로 다른 토치 함수 여섯 개까지 열거한다. 토치 일곱 개와 서로 다른 받침 일곱 개가 필요하고 배선 없이
+  패리티를 만들 수 없어 레버 세 개를 포함한 하한은 18이다. 컴파일된 Lean이 열거를 실행하고,
+  커널은 그 판정으로부터 하한이 따라오는 정리를 검사한다. 이 하한은 트리가 통과한 후에만 적용한다.
+  [배치 검사 캐시](../formal/RedstoneFormal/SpecWitnessCache.lean)는 기존 판정과의 동치 증명을 포함한다.
+- [뷰어](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder.nbt)의 배치는
+  받침 15개, 토치 11개, 가루 7개, 리피터 2개, 레버 3개다. 점유 범위는 5×4×4이고 `cin`이 내부에 있어
+  `anyPins`로 확인했다. 18~38 사이의 최적값과 다음 비트로의 물리 연결은 미해결이다.
+
+상자 모양이 달라지면 지지 조건과 배선 경로가 바뀐다. 동일한 Verilog에서 세 상자를 각각 처음부터 탐색하고
+단일 스레드로 다시 합성해 NBT와 핀을 비교한다. 모두 레버 세 개를 포함하며 개별 블록 수의 최소값은 열려 있다.
+
+| 뷰어 | 탐색 상자 | 실제 점유 범위 | 핀과 부품 |
+|---|---|---|---|
+| [36블록](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder-6x4x5.nbt) | 6×4×5 | 5×4×5 | 내부 입력 포함, 리피터 0개 |
+| [38블록](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder.nbt) | 5×5×5 | 5×4×4 | 내부 입력 포함, 리피터 2개 |
+| [45블록](https://redstone-compiler.github.io/redstone-compiler/?example=native-full-adder-4x5x6.nbt) | 4×5×6 | 4×5×6 | 입력 세 개 모두 x=3, 올림 출력 x=0 |
+
+45블록의 `phi`는 레버의 수평 경계 조건을 뜻한다. 세 경우 모두 같은 `spec_search`로 탐색한다.
+각 출력은 관찰 지점이다. 다음 비트에 연결하려면 입력 레버를 대체하고 인접 배선의 간섭을 다시 검사해야 한다.
+
 ## 재현 결과
 
 `--profile benchmark`로 실행했다. 아래 하한은 이번 인증서의 값이며 [다른 증명](spec_relations.md)의 하한과 다를 수 있다.
-여덟 배치 모두 레버가 수평 경계에 있다. NBT 뷰어에서 `native-`로 검색하면 된다.
+전가산기 세 개는 `--time 180s`로 재현했다. 나머지 여덟 배치는 레버가 모두 수평 경계에 있다. NBT 뷰어에서 `native-`로 검색하면 된다.
 
 | 예제 | 상자 | Lean 하한 | 블록 수 | NBT 전이 |
 |---|---|---:|---:|---:|
@@ -109,6 +154,9 @@ cargo spec-search xor2 target/geo-run --profile benchmark --geo-certificate targ
 | xor2 | 2×6×4 | 10 | 14 | 16 |
 | half_adder | 3×6×4 | 12 | 15 | 16 |
 | mux | 3×6×4 | 12 | 14 | 64 |
+| full_adder | 5×5×5 | 18 | 38 | 64 |
+| full_adder | 6×4×5 | 18 | 36 | 64 |
+| full_adder | 4×5×6 | 18 | 45 | 64 |
 
 반가산기는 추가로 Lean 커널에서 `ha15_specWit`을 검사했다.
 `SpecIntervals.lean`의 `ha_spec_interval15`와 `ha_spec_any_interval15`는 각각 경계 핀과 자유 핀에 대해 [12, 15]를 증명한다.

@@ -543,6 +543,30 @@
   },
   {
     "kind": "nbt",
+    "name": "native-full-adder-6x4x5.nbt",
+    "file": "native-full-adder-6x4x5.nbt",
+    "path": "examples/native-full-adder-6x4x5.nbt",
+    "size": 468,
+    "outputsPath": "examples/native-full-adder-6x4x5.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-full-adder-4x5x6.nbt",
+    "file": "native-full-adder-4x5x6.nbt",
+    "path": "examples/native-full-adder-4x5x6.nbt",
+    "size": 528,
+    "outputsPath": "examples/native-full-adder-4x5x6.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "native-full-adder.nbt",
+    "file": "native-full-adder.nbt",
+    "path": "examples/native-full-adder.nbt",
+    "size": 516,
+    "outputsPath": "examples/native-full-adder.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "native-half-adder.nbt",
     "file": "native-half-adder.nbt",
     "path": "examples/native-half-adder.nbt",
