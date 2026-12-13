@@ -15,6 +15,7 @@ done
 cargo check --release --locked --no-default-features --all-targets
 cargo test --locked --no-default-features --release --example spec_search
 cargo test --locked --no-default-features --release --lib -- \
+    spec_search::experiment:: spec_search::geo_floor:: \
     spec_search::anytime:: spec_search::survivor_embed:: exact_candidates_require_sat
 cargo test --locked --release -p exact-core -p stage-relax
 cargo check --release --locked --all-targets --features sat

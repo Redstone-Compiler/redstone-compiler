@@ -8,7 +8,8 @@
 //! This module and its tests build without the SAT backend. Comparisons
 //! that invoke a solver live on the other side of the feature boundary.
 
-pub use search::{search, SearchResult};
+pub use config::{Profile, SearchConfig};
+pub use search::{search, search_with_config, SearchResult};
 
 use super::shared::{block_bound, class_bound, encode, netlist, verify};
 pub use super::shared::{
@@ -16,7 +17,9 @@ pub use super::shared::{
 };
 
 mod anytime;
+mod config;
 pub(super) mod geo_bound;
+mod geo_floor;
 pub(super) mod s3_sem;
 mod s4_comp;
 mod search;
@@ -24,6 +27,8 @@ mod survivor_embed;
 
 // Research drivers. The mixed library builder in the SAT backend can
 // consume S2 certificates in tests. No reverse imports are allowed.
+#[cfg(test)]
+mod experiment;
 #[cfg(test)]
 mod fast_opt_s0;
 #[cfg(test)]

@@ -19,6 +19,8 @@
 //! run through the Rust simulator (`verify::verify`: every case, every transition,
 //! torch burnout). No SAT is used.
 #[cfg(test)]
+use super::experiment::settings;
+#[cfg(test)]
 use std::time::Instant;
 
 use super::encode::CellKind;
@@ -610,6 +612,7 @@ pub(super) struct Embedder<'a> {
     phi: bool,
     /// The output placed first (on every cell of a mirror quadrant).
     first: usize,
+    detached_inputs: u64,
 }
 
 impl<'a> Embedder<'a> {
@@ -627,7 +630,13 @@ impl<'a> Embedder<'a> {
             res: EmbedResult::default(),
             phi: false,
             first: 0,
+            detached_inputs: 0,
         }
+    }
+
+    pub(super) fn with_detached_inputs(mut self, mask: u64) -> Self {
+        self.detached_inputs = mask;
+        self
     }
 
     /// Start from output `first` instead of output 0.
@@ -1098,6 +1107,19 @@ impl<'a> Embedder<'a> {
                 best = Some(self.candidates(Demand::Output(o)));
             }
         }
+        // A disconnected input support has no consumer to demand it.
+        // Place the support first, then StrongBit will attach its levers.
+        let h = self.detached_inputs;
+        if best.is_none() && h != 0 {
+            if let Some(k) = self.nodes.iter().enumerate().position(|(i, n)| {
+                self.uses[i] == 0 && n.kind == Kind::S && n.h == h && n.c == h
+            }) {
+                let cell = Cell { ty: Ty::Solid, dir: DOWN, c: h, h };
+                best = Some(self.grid.cells.iter().enumerate().filter_map(|(j, old)| {
+                    old.is_none().then_some((j, cell, Item::Node(k)))
+                }).collect());
+            }
+        }
         let Some(cands) = best else {
             self.complete();
             return;
@@ -1441,16 +1463,12 @@ pub(super) mod tests {
         }
     }
 
-    fn env_flag(n: &str) -> bool {
-        std::env::var(n).map(|v| v == "1").unwrap_or(false)
-    }
-
     /// Survivors at a budget, cached under `target/sw/` (one node set per line).
     fn survivors(name: &str, merged: bool, budget: usize) -> Vec<(Vec<Nd>, usize)> {
         let opt = geo_bound::Options {
-            support: !env_flag("SW_NO_SUPPORT"),
-            interference: !env_flag("SW_NO_SUPPORT"),
-            torch_support: !env_flag("SW_NO_SUPPORT"),
+            support: settings().survivor.support,
+            interference: settings().survivor.support,
+            torch_support: settings().survivor.support,
             xor_tight: !merged && name == "xor2",
             merged_rep_src: merged,
             ..geo_bound::Options::default()
@@ -1458,7 +1476,7 @@ pub(super) mod tests {
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
             "target/sw/{name}-{}-{budget}{}.txt",
             if merged { "merged" } else { "default" },
-            if env_flag("SW_NO_SUPPORT") { "-nosupp" } else { "" }
+            if !settings().survivor.support { "-nosupp" } else { "" }
         ));
         if let Ok(text) = std::fs::read_to_string(&path) {
             return text
@@ -1491,35 +1509,27 @@ pub(super) mod tests {
         sets
     }
 
-    /// Measurement: `SW_ONLY=xor2 SW_MERGED=1 SW_BUDGET=14 SW_BOX=2x6x4` embeds every
-    /// survivor at the budget (`SW_MAX_VISITS` per survivor, 0 = no limit).
+    /// Measurement: `survivor.only=xor2 survivor.merged=1 survivor.budget=14 survivor.dim=2x6x4` embeds every
+    /// survivor at the budget (`survivor.max_visits` per survivor, 0 = no limit).
     #[test]
     #[ignore = "measurement"]
     fn survivor_witness_search() {
-        let name = std::env::var("SW_ONLY").unwrap_or_else(|_| "xor2".into());
-        let merged = env_flag("SW_MERGED");
-        let budget: usize = std::env::var("SW_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(14);
-        let dim: Vec<i32> = std::env::var("SW_BOX")
-            .unwrap_or_else(|_| "2x6x4".into())
-            .split('x')
-            .map(|v| v.parse().unwrap())
-            .collect();
-        let max_visits: u64 = std::env::var("SW_MAX_VISITS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000_000);
-        // `SW_EXTRA=k`: embed the budget-`B` survivors within `B + k` blocks (copies of
-        // nodes, dust wires). `SW_PHI=1`: the free-pin Φ box rules. `SW_SETS=a,b`: only
-        // these survivor indices.
-        let extra: usize = std::env::var("SW_EXTRA").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-        let phi = env_flag("SW_PHI");
-        // `SW_FIRST=k`: place output `k` first (`NorNetlist` order; the half adder's
-        // outputs are `c` then `s`, so `SW_FIRST=1` starts from the sum).
-        let first: usize = std::env::var("SW_FIRST").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-        let only: Option<Vec<usize>> = std::env::var("SW_SETS").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect());
+        let cfg = &settings().survivor;
+        let name = cfg.only.clone();
+        let merged = cfg.merged;
+        let budget = cfg.budget;
+        let dim = cfg.dim;
+        let max_visits = cfg.max_visits;
+        let extra = cfg.extra;
+        let phi = cfg.phi;
+        let first = cfg.first;
+        let only = &cfg.sets;
         let inst = Instance::new(&assignments(&name));
-        // `SW_SURV=xor2 SW_ADD="T(0x8) S(0x7,0x0) D(0x7)"`: embed another instance's
+        // `survivor.surv=xor2 survivor.add="T(0x8) S(0x7,0x0) D(0x7)"`: embed another instance's
         // survivors (same inputs) with extra nodes added to every set, a heuristic node
         // set for a composite circuit (no lower-bound meaning).
-        let surv = std::env::var("SW_SURV").unwrap_or_else(|_| name.clone());
-        let add = parse_nodes(&std::env::var("SW_ADD").unwrap_or_default());
+        let surv = cfg.surv.clone().unwrap_or_else(|| name.clone());
+        let add = parse_nodes(&cfg.add);
         let sets: Vec<(Vec<Nd>, usize)> = survivors(&surv, merged, budget)
             .into_iter()
             .map(|(mut s, v)| {

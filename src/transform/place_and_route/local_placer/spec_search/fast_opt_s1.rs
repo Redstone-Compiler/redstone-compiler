@@ -20,6 +20,8 @@
 //! `lake exe search-check` with `Search.Core.checkS1` (`checkS1_sound`).
 //! The search itself (split order, leaves tried) is the unverified driver.
 
+#[cfg(test)]
+use super::experiment::settings;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -238,8 +240,8 @@ fn out_dir() -> PathBuf {
 }
 
 /// The S0 instances (inverter 1x3x2, NOR2 1x4x2 and 2x5x3) at budget opt − 1,
-/// in both modes, with exact-core propagation. `S1_BIG=1` adds OR/AND/NAND
-/// 2x4x3 in search mode (node cap `S1_CAP`, default 20M).
+/// in both modes, with exact-core propagation. `tree.s1_big=1` adds OR/AND/NAND
+/// 2x4x3 in search mode (node cap `tree.s1_cap`, default 20M).
 #[test]
 fn fast_opt_s1_emit_trees() {
     let inverter = Instance { size: (1, 3, 2), n: 1, outs: vec![0b01] };
@@ -259,12 +261,12 @@ fn fast_opt_s1_emit_trees() {
         ("and2-2x4x3", &and, 8, Mode::Bound),
         ("nand2-2x4x3", &nand, 7, Mode::Bound),
     ];
-    if std::env::var("S1_BIG").is_ok() {
+    if settings().tree.s1_big {
         cases.push(("or2-2x4x3", &or, 3, Mode::Search));
         cases.push(("nand2-2x4x3", &nand, 7, Mode::Search));
         cases.push(("and2-2x4x3", &and, 8, Mode::Search));
     }
-    let cap: usize = std::env::var("S1_CAP").ok().and_then(|s| s.parse().ok()).unwrap_or(20_000_000);
+    let cap: usize = settings().tree.s1_cap;
     let dir = out_dir();
     std::fs::create_dir_all(&dir).unwrap();
     for (name, inst, budget, mode) in cases {

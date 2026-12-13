@@ -21,6 +21,8 @@
 //!   tasks, rayon solves the tasks, and the results are renumbered into one
 //!   certificate (task lemmas first, then the top lemmas, then the root).
 
+#[cfg(test)]
+use super::experiment::settings;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -243,7 +245,7 @@ impl Stats {
     }
 }
 
-/// Semantic-leaf profile (process-wide, for `S3_PROGRESS`).
+/// Semantic-leaf profile (process-wide, for `tree.progress`).
 static SEM_CALLS: AtomicUsize = AtomicUsize::new(0);
 static SEM_OPEN: AtomicUsize = AtomicUsize::new(0);
 static SEM_NS: AtomicUsize = AtomicUsize::new(0);
@@ -291,11 +293,11 @@ struct Shared<'a> {
     /// A branch reached a complete assignment no leaf closes.
     open: AtomicBool,
     geo: Geo,
-    /// S4: use the reach leaf (`S4_REACH`, default on).
+    /// S4: use the reach leaf (`tree.reach`, default on).
     reach: bool,
     /// S5: every input bit is relevant (the drive leaf's lever end).
     all_rel: bool,
-    /// S6: the lookahead also tries the semantic leaves (`S6_LOOK_SEM=1`).
+    /// S6: the lookahead also tries the semantic leaves (`tree.look_sem=1`).
     look_sem: bool,
 }
 
@@ -522,7 +524,7 @@ impl<'a, 'b> Emitter<'a, 'b> {
         }
         self.nodes.push(n);
         let t = self.sh.total.fetch_add(1, Ordering::Relaxed);
-        if t % 100_000 == 0 && t > 0 && std::env::var_os("S3_PROGRESS").is_some() {
+        if t % 100_000 == 0 && t > 0 && settings().tree.progress {
             eprintln!(
                 "progress: {t} nodes at {:?}, sem calls {} ({} open, {:.1} s)",
                 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() % 100000,
@@ -617,7 +619,7 @@ impl<'a, 'b> Emitter<'a, 'b> {
         }
         let start = self.nodes.len();
         let Some((i, groups)) = self.sh.pick(&masks) else {
-            if std::env::var_os("S3_PROGRESS").is_some() {
+            if settings().tree.progress {
                 eprintln!("open assignment: {masks:?}");
                 if let Some(k) = s3_sem::det_world(&masks, self.sh.budget) {
                     eprintln!("{}", s3_sem::World { size: self.sh.inst.size, kinds: &k }.debug(self.sh.inst.n));
@@ -729,9 +731,9 @@ fn search_inner(inst: &Instance, budget: usize, cfg: Config, open: &mut bool) ->
         abort: AtomicBool::new(false),
         open: AtomicBool::new(false),
         geo: Geo::new(inst.size),
-        reach: env_usize("S4_REACH", 1) == 1,
+        reach: settings().tree.reach,
         all_rel: s5_exact::all_rel(inst.n, &inst.outs),
-        look_sem: env_usize("S6_LOOK_SEM", 0) == 1,
+        look_sem: settings().tree.look_sem,
     };
     if full && block_bound_supp(n, &fs, FUEL) as usize > budget {
         return Some(Cert {
@@ -953,7 +955,7 @@ fn checker() -> PathBuf {
 /// Run the Lean checker on `path`: (verified, wall seconds, its report line).
 fn check(path: &Path) -> Option<(bool, f64, String)> {
     let bin = checker();
-    if !bin.exists() || std::env::var_os("S3_NOCHECK").is_some() {
+    if !bin.exists() || !settings().tree.check {
         return None;
     }
     let t0 = Instant::now();
@@ -972,10 +974,6 @@ fn a_tier() -> Vec<(&'static str, Instance, usize)> {
         ("and2-2x4x3", Instance { size: (2, 4, 3), n: 2, outs: vec![0b1000] }, 8),
         ("nand2-2x4x3", Instance { size: (2, 4, 3), n: 2, outs: vec![0b0111] }, 7),
     ]
-}
-
-fn env_usize(k: &str, d: usize) -> usize {
-    std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d)
 }
 
 fn run_case(name: &str, tag: &str, inst: &Instance, budget: usize, cfg: Config) -> serde_json::Value {
@@ -1008,12 +1006,12 @@ fn run_case(name: &str, tag: &str, inst: &Instance, budget: usize, cfg: Config) 
 
 /// A tier at budget opt − 1 with every leaf (`Full`): the root `bound` leaf.
 /// Then the counting-leaf search (`Count`, the S1 leaf set) under the driver's
-/// orders, lemmas and threads. `S2_SKIP_CHECK` is not needed: without the
+/// orders, lemmas and threads. `tree.check=false` is not needed: without the
 /// `search-check` binary the checker columns are null.
 #[test]
 fn fast_opt_s2_a_tier() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let threads = env_usize("S2_THREADS", 4);
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let threads = settings().tree.threads.unwrap_or(4);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
         for (name, inst, budget) in a_tier() {
@@ -1023,7 +1021,7 @@ fn fast_opt_s2_a_tier() {
             println!("{}", run_case(name, "quota", &inst, budget, cfg));
         }
         let mut count_cases: Vec<_> = a_tier().into_iter().take(3).collect();
-        if std::env::var("S2_BIG").is_ok() {
+        if settings().tree.big {
             count_cases.extend(a_tier().into_iter().skip(3));
         }
         for (name, inst, budget) in count_cases {
@@ -1041,17 +1039,13 @@ fn fast_opt_s2_a_tier() {
     });
 }
 
-/// XOR2 2x6x4: how far the counting and quota leaves reach (`S2_XOR_BUDGETS`,
+/// XOR2 2x6x4: how far the counting and quota leaves reach (`tree.xor_budgets`,
 /// default `8,9`; the static bound is 9).
 #[test]
 fn fast_opt_s2_xor() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let threads = env_usize("S2_THREADS", 4);
-    let budgets: Vec<usize> = std::env::var("S2_XOR_BUDGETS")
-        .unwrap_or_else(|_| "8,9".into())
-        .split(',')
-        .filter_map(|s| s.trim().parse().ok())
-        .collect();
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let threads = settings().tree.threads.unwrap_or(4);
+    let budgets: Vec<usize> = settings().tree.xor_budgets.clone().unwrap_or_else(|| vec![8,9]);
     let xor = Instance { size: (2, 6, 4), n: 2, outs: vec![0b0110] };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
@@ -1146,17 +1140,13 @@ fn fast_opt_s3_sem_closes_witness() {
     assert!(s3_sem::det_world(&p, 9).is_none());
 }
 
-/// Track S3: XOR2 2x6x4 with the semantic leaf (`S2_XOR_BUDGETS`, default 9).
+/// Track S3: XOR2 2x6x4 with the semantic leaf (`tree.xor_budgets`, default 9).
 #[test]
 fn fast_opt_s3_xor() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let threads = env_usize("S2_THREADS", 4);
-    let task_depth = env_usize("S3_TASK_DEPTH", 6);
-    let budgets: Vec<usize> = std::env::var("S2_XOR_BUDGETS")
-        .unwrap_or_else(|_| "9".into())
-        .split(',')
-        .filter_map(|s| s.trim().parse().ok())
-        .collect();
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let threads = settings().tree.threads.unwrap_or(4);
+    let task_depth = settings().tree.task_depth;
+    let budgets: Vec<usize> = settings().tree.xor_budgets.clone().unwrap_or_else(|| vec![9]);
     let xor = Instance { size: (2, 6, 4), n: 2, outs: vec![0b0110] };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
@@ -1171,8 +1161,8 @@ fn fast_opt_s3_xor() {
 /// still closes; NAND's quota-only search can now end in semantic leaves).
 #[test]
 fn fast_opt_s3_a_tier() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let only = std::env::var("S3_CASE").unwrap_or_default();
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let only = settings().tree.case.clone();
     for (name, inst, budget) in a_tier() {
         if !name.contains(only.as_str()) {
             continue;
@@ -1185,17 +1175,13 @@ fn fast_opt_s3_a_tier() {
 }
 
 /// Track S4: XOR2 2x6x4 with the closed-component leaf and frontier-first
-/// branching (`S2_XOR_BUDGETS`, default 9; `S4_ORDER=look` for plain lookahead).
+/// branching (`tree.xor_budgets`, default 9; `tree.order=look` for plain lookahead).
 #[test]
 fn fast_opt_s4_xor() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let threads = env_usize("S2_THREADS", 4);
-    let task_depth = env_usize("S3_TASK_DEPTH", 6);
-    let budgets: Vec<usize> = std::env::var("S2_XOR_BUDGETS")
-        .unwrap_or_else(|_| "9".into())
-        .split(',')
-        .filter_map(|s| s.trim().parse().ok())
-        .collect();
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let threads = settings().tree.threads.unwrap_or(4);
+    let task_depth = settings().tree.task_depth;
+    let budgets: Vec<usize> = settings().tree.xor_budgets.clone().unwrap_or_else(|| vec![9]);
     let xor = Instance { size: (2, 6, 4), n: 2, outs: vec![0b0110] };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
@@ -1207,12 +1193,12 @@ fn fast_opt_s4_xor() {
 }
 
 /// Track S4: the A tier (`Comp`, static bound at the root) and every A-tier
-/// case again without the static bound (`QuotaComp`); `S4_CASE` filters by name.
+/// case again without the static bound (`QuotaComp`); `tree.case` filters by name.
 #[test]
 fn fast_opt_s4_a_tier() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let only = std::env::var("S4_CASE").unwrap_or_default();
-    let threads = env_usize("S2_THREADS", 4);
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let only = settings().tree.case.clone();
+    let threads = settings().tree.threads.unwrap_or(4);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
         for (name, inst, budget) in a_tier() {
@@ -1225,7 +1211,7 @@ fn fast_opt_s4_a_tier() {
                 leaves: Leaves::QuotaComp,
                 order: s4_order(),
                 lemma_min: s3_lemma_min(),
-                task_depth: env_usize("S3_TASK_DEPTH", 6),
+                task_depth: settings().tree.task_depth,
                 cap,
                 mirror: s3_mirror(),
             };
@@ -1235,42 +1221,42 @@ fn fast_opt_s4_a_tier() {
 }
 
 fn s4_order() -> Order {
-    match std::env::var("S4_ORDER").as_deref() {
-        Ok("look") => Order::Lookahead,
+    match settings().tree.order.as_deref() {
+        Some("look") => Order::Lookahead,
         _ => Order::Grow,
     }
 }
 
 fn s3_lemma_min() -> usize {
-    env_usize("S3_LEMMA_MIN", 64)
+    settings().tree.lemma_min
 }
 
 fn s3_mirror() -> bool {
-    env_usize("S3_MIRROR", 1) == 1
+    settings().tree.mirror
 }
 
 /// Track S5: the A tier refuted over `DustExact` layouts, at the default-Φ
 /// optimum minus one (NAND2 2x4x3 at 8: the physical optimum is 8, default Φ 9).
-/// `S5_CASE` filters by name; `S5_QUOTA=1` drops the static bound (`QuotaExact`);
-/// `S5_NAND_BUDGET` overrides the NAND budget.
+/// `tree.case` filters by name; `tree.quota=1` drops the static bound (`QuotaExact`);
+/// `tree.nand_budget` overrides the NAND budget.
 #[test]
 fn fast_opt_s5_a_tier() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let only = std::env::var("S5_CASE").unwrap_or_default();
-    let threads = env_usize("S2_THREADS", 4);
-    let leaves = if env_usize("S5_QUOTA", 0) == 1 { Leaves::QuotaExact } else { Leaves::Exact };
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let only = settings().tree.case.clone();
+    let threads = settings().tree.threads.unwrap_or(4);
+    let leaves = if settings().tree.quota { Leaves::QuotaExact } else { Leaves::Exact };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
         for (name, inst, budget) in a_tier() {
             if !name.contains(only.as_str()) {
                 continue;
             }
-            let budget = if name.starts_with("nand2") { env_usize("S5_NAND_BUDGET", 8) } else { budget };
+            let budget = if name.starts_with("nand2") { settings().tree.nand_budget } else { budget };
             let cfg = Config {
                 leaves,
                 order: s5_order(),
                 lemma_min: s3_lemma_min(),
-                task_depth: env_usize("S3_TASK_DEPTH", 6),
+                task_depth: settings().tree.task_depth,
                 cap,
                 mirror: false,
             };
@@ -1279,17 +1265,13 @@ fn fast_opt_s5_a_tier() {
     });
 }
 
-/// Track S5: XOR2 2x6x4 over `DustExact` layouts (`S2_XOR_BUDGETS`, default 15).
+/// Track S5: XOR2 2x6x4 over `DustExact` layouts (`tree.xor_budgets`, default 15).
 #[test]
 fn fast_opt_s5_xor() {
-    let cap = env_usize("S2_CAP", 5_000_000);
-    let threads = env_usize("S2_THREADS", 4);
-    let task_depth = env_usize("S3_TASK_DEPTH", 6);
-    let budgets: Vec<usize> = std::env::var("S2_XOR_BUDGETS")
-        .unwrap_or_else(|_| "15".into())
-        .split(',')
-        .filter_map(|s| s.trim().parse().ok())
-        .collect();
+    let cap = settings().tree.cap.unwrap_or(5_000_000);
+    let threads = settings().tree.threads.unwrap_or(4);
+    let task_depth = settings().tree.task_depth;
+    let budgets: Vec<usize> = settings().tree.xor_budgets.clone().unwrap_or_else(|| vec![15]);
     let xor = Instance { size: (2, 6, 4), n: 2, outs: vec![0b0110] };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
@@ -1301,8 +1283,8 @@ fn fast_opt_s5_xor() {
 }
 
 fn s5_order() -> Order {
-    match std::env::var("S5_ORDER").as_deref() {
-        Ok("grow") => Order::Grow,
+    match settings().tree.order.as_deref() {
+        Some("grow") => Order::Grow,
         _ => Order::Lookahead,
     }
 }
@@ -1330,7 +1312,7 @@ fn fast_checker() -> PathBuf {
 }
 
 /// Search, write `s5-search-tree-bin/1` and run `search-check-fast` (Lean
-/// `checkFastS5`) on it. `S6_KEEP=1` keeps the file.
+/// `checkFastS5`) on it. `tree.keep=1` keeps the file.
 fn run_case_s6(name: &str, inst: &Instance, budget: usize, cfg: Config) -> serde_json::Value {
     let t0 = Instant::now();
     let cert = search(inst, budget, cfg);
@@ -1348,8 +1330,8 @@ fn run_case_s6(name: &str, inst: &Instance, budget: usize, cfg: Config) -> serde
     let t1 = Instant::now();
     let bytes = super::s5_bin::write(inst, budget, &cert, &path).unwrap();
     let write_s = t1.elapsed().as_secs_f64();
-    let threads = env_usize("S6_CHECK_THREADS", 12);
-    let checked = (fast_checker().exists() && std::env::var_os("S3_NOCHECK").is_none()).then(|| {
+    let threads = settings().tree.check_threads;
+    let checked = (fast_checker().exists() && settings().tree.check).then(|| {
         let t2 = Instant::now();
         let out = std::process::Command::new(fast_checker())
             .args(["-t", &threads.to_string(), path.to_str().unwrap()])
@@ -1358,7 +1340,7 @@ fn run_case_s6(name: &str, inst: &Instance, budget: usize, cfg: Config) -> serde
         let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
         (line.starts_with("VERIFIED"), t2.elapsed().as_secs_f64(), line)
     });
-    if std::env::var_os("S6_KEEP").is_none() {
+    if !settings().tree.keep {
         let _ = std::fs::remove_file(&path);
     }
     json!({
@@ -1374,7 +1356,7 @@ fn run_case_s6(name: &str, inst: &Instance, budget: usize, cfg: Config) -> serde
 /// every one must be accepted by the Lean fast checker when it is built.
 #[test]
 fn fast_opt_s6_small() {
-    let threads = env_usize("S2_THREADS", 4);
+    let threads = settings().tree.threads.unwrap_or(4);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
         let mut cases: Vec<(String, Instance, usize, Leaves)> = a_tier()
@@ -1396,24 +1378,24 @@ fn fast_opt_s6_small() {
 }
 
 /// Track S6: the default-Φ NAND2 2x4x3 optimum 9. Refutes exact layouts with 8
-/// blocks (`S5_NAND_BUDGET`), writes the tree straight to `s5-search-tree-bin/1`
-/// and checks it with `search-check-fast`. `S2_CAP`, `S2_THREADS`, `S3_LEMMA_MIN`,
-/// `S3_TASK_DEPTH`, `S5_ORDER`, `S5_QUOTA` as in `fast_opt_s5_a_tier`.
+/// blocks (`tree.nand_budget`), writes the tree straight to `s5-search-tree-bin/1`
+/// and checks it with `search-check-fast`. `tree.cap`, `tree.threads`, `tree.lemma_min`,
+/// `tree.task_depth`, `tree.order`, `tree.quota` as in `fast_opt_s5_a_tier`.
 #[test]
 #[ignore]
 fn fast_opt_s6_nand() {
-    let cap = env_usize("S2_CAP", 600_000_000);
-    let threads = env_usize("S2_THREADS", 12);
-    let leaves = if env_usize("S5_QUOTA", 0) == 1 { Leaves::QuotaExact } else { Leaves::Exact };
+    let cap = settings().tree.cap.unwrap_or(600_000_000);
+    let threads = settings().tree.threads.unwrap_or(12);
+    let leaves = if settings().tree.quota { Leaves::QuotaExact } else { Leaves::Exact };
     let inst = Instance { size: (2, 4, 3), n: 2, outs: vec![0b0111] };
-    let budget = env_usize("S5_NAND_BUDGET", 8);
+    let budget = settings().tree.nand_budget;
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
         let cfg = Config {
             leaves,
             order: s5_order(),
             lemma_min: s3_lemma_min(),
-            task_depth: env_usize("S3_TASK_DEPTH", 6),
+            task_depth: settings().tree.task_depth,
             cap,
             mirror: false,
         };

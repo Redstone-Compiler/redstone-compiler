@@ -10,7 +10,7 @@ use eyre::{ensure, Result};
 use super::anytime::{self, Layout, Opts, Prob};
 use super::geo_bound::{Kind, Nd};
 use super::survivor_embed::Embedder;
-use super::{ExactLayout, NorNetlist};
+use super::{ExactLayout, NorNetlist, Profile, SearchConfig};
 use crate::world::position::DimSize;
 
 pub struct SearchResult {
@@ -22,6 +22,8 @@ pub struct SearchResult {
     pub expanded: usize,
     pub cover_visits: u64,
     pub cover_blocks: Option<usize>,
+    pub settings: serde_json::Value,
+    pub geo_replay: Option<(u32, String)>,
 }
 
 // Cover the selected rows by cubes, preferring those that cover the most
@@ -77,7 +79,10 @@ fn cover(p: &Prob, mask: u64, nodes: &mut BTreeSet<Nd>, direct: bool) {
             h: 0,
         });
         let drive = full ^ c;
-        let strong = pos == 0 && (direct || neg.is_power_of_two());
+        // One inverter can power the solid above it while negative
+        // literals attach directly. No dust is needed for that product.
+        let strong = (pos == 0 && (direct || neg.is_power_of_two()))
+            || (direct && p.outs.len() == 1 && pos.is_power_of_two() && c == mask && neg != 0);
         nodes.insert(Nd {
             kind: Kind::S,
             c: drive,
@@ -105,8 +110,39 @@ fn cover(p: &Prob, mask: u64, nodes: &mut BTreeSet<Nd>, direct: bool) {
     }
 }
 
+// The embedder tries x first. Searching the other horizontal orientation
+// can change the cost of finding shared signals without changing the box.
+fn transpose_cover(grid: super::survivor_embed::Grid) -> super::survivor_embed::Grid {
+    let [x, y, z] = grid.dim;
+    let mut out = super::survivor_embed::Grid::new([y, x, z]);
+    let (x, y) = (x as usize, y as usize);
+    for (i, mut cell) in grid.cells.into_iter().enumerate() {
+        if let Some(c) = &mut cell {
+            // Embedder directions 0..3 are east, west, north, south.
+            if c.dir < 4 {
+                c.dir ^= 2;
+            }
+        }
+        let (u, v, w) = (i % x, i / x % y, i / (x * y));
+        out.cells[v + y * (u + x * w)] = cell;
+    }
+    out
+}
+
 fn cold_start(p: &Prob, start: Instant, limit: Duration) -> (Option<Layout>, u64) {
     let (x, y, z) = p.size;
+    // A declared input that is absent from every output still needs a
+    // physical lever. Group such levers on a separate support.
+    let unused = p.sw.inputs.iter().enumerate().fold(0u64, |acc, (i, &bit)| {
+        if p.outs
+            .iter()
+            .all(|&o| (o & bit) == ((o & !bit) << (1 << i)))
+        {
+            acc | bit
+        } else {
+            acc
+        }
+    });
     let mut profiles = Vec::new();
     for inverted in [false, true] {
         for direct in [true, false] {
@@ -135,6 +171,13 @@ fn cold_start(p: &Prob, start: Instant, limit: Duration) -> (Option<Layout>, u64
             // An input can attach to the support under merged dust while
             // the dust adds other cases to its weak power. A lever already
             // needed by an inverter cannot power another support directly.
+            if unused != 0 {
+                nodes.insert(Nd {
+                    kind: Kind::S,
+                    c: unused,
+                    h: unused,
+                });
+            }
             let profile: Vec<_> = nodes.into_iter().collect();
             let mut mixed = profile.clone();
             for &x in &p.sw.inputs {
@@ -152,34 +195,68 @@ fn cold_start(p: &Prob, start: Instant, limit: Duration) -> (Option<Layout>, u64
             }
         }
     }
+    // A torch can give strong power only to the single block above it.
+    // These covers have no repeaters, so every strong support without a
+    // matching torch class needs its own lever, even with extra copies.
+    profiles.retain(|nodes| {
+        let needs_lever = |s: &&Nd| {
+            s.kind == Kind::S && s.h != 0 && !nodes.iter().any(|t| t.kind == Kind::T && t.c == s.h)
+        };
+        nodes.iter().filter(needs_lever).count() <= p.n
+    });
     profiles.sort_by_key(Vec::len);
+    // Anchor the output that best splits the truth table. Break ties by
+    // preferring more required positive literals (more inverter sites).
+    let mut anchors: Vec<_> = (0..p.outs.len()).collect();
+    anchors.sort_by_key(|&i| {
+        let f = p.outs[i];
+        let balanced = f.count_ones().min((p.sw.full ^ f).count_ones());
+        let positive = p.sw.inputs.iter().filter(|&&x| f & x == f).count();
+        std::cmp::Reverse((balanced, positive))
+    });
     let mut visits = 0;
-    // A shared function can require multiple physical copies. Vary the
-    // anchor as well: the rarer output can constrain the geometry much sooner.
-    // Probe each alternative briefly before spending the larger budget.
-    for max_visits in [1024, 100_000] {
+    let dim = [x as i32, y as i32, z as i32];
+    // With multiple outputs, try sparse sources and both horizontal
+    // traversal orders before returning to the original, deeper search.
+    let multi = p.outs.len() > 1;
+    let mut sparse;
+    let quick = if multi {
+        sparse = profiles.clone();
+        for nodes in &mut sparse {
+            nodes.sort_by_key(|n| (n.kind, n.c.count_ones(), std::cmp::Reverse(n.c)));
+        }
+        (256, false, &sparse)
+    } else {
+        (1024, false, &profiles)
+    };
+    for (max_visits, transpose, candidates) in
+        [quick, (2048, true, &profiles), (100_000, false, &profiles)]
+    {
+        if transpose && (!multi || x == y) {
+            continue;
+        }
+        let mut shape = dim;
+        if transpose {
+            shape.swap(0, 1);
+        }
         for slack in 0..=1 {
-            for nodes in &profiles {
+            for nodes in candidates {
                 let budget = p.n + nodes.len() + slack;
                 if budget > p.cells() {
                     continue;
                 }
-                for first in 0..p.outs.len() {
+                for &first in &anchors {
                     if start.elapsed() >= limit {
                         return (None, visits);
                     }
-                    let r = Embedder::new(
-                        &p.sw,
-                        true,
-                        nodes,
-                        [x as i32, y as i32, z as i32],
-                        budget,
-                        max_visits,
-                    )
-                    .with_first_output(first)
-                    .run();
+                    let r = Embedder::new(&p.sw, true, nodes, shape, budget, max_visits)
+                        .with_detached_inputs(unused)
+                        .with_phi(unused != 0)
+                        .with_first_output(first)
+                        .run();
                     visits += r.visits;
                     if let Some(g) = r.witness {
+                        let g = if transpose { transpose_cover(g) } else { g };
                         if let Some(l) = anytime::validate(p, &anytime::kinds_of_grid(p.size, &g)) {
                             return (Some(l), visits);
                         }
@@ -201,25 +278,71 @@ pub fn search(
     max_nodes: usize,
     certificate: &Path,
 ) -> Result<SearchResult> {
+    let config = SearchConfig {
+        time_ms: limit.as_millis().try_into()?,
+        max_nodes,
+        ..SearchConfig::default()
+    };
+    search_with_config(netlist, dim, &config, certificate)
+}
+
+/// Synthesize a cold layout. Checker runtime is outside the search budget.
+/// For a geometric floor keep both proofs: the tree alone may certify less.
+pub fn search_with_config(
+    netlist: &NorNetlist,
+    dim: DimSize,
+    config: &SearchConfig,
+    certificate: &Path,
+) -> Result<SearchResult> {
+    let limit = Duration::from_millis(config.time_ms);
+    let max_nodes = config.max_nodes;
+    ensure!(
+        max_nodes <= u32::MAX as usize,
+        "too many nodes for u32 tree indices"
+    );
     ensure!(
         (1..=3).contains(&netlist.case_bits()),
         "expected 1..=3 input bits"
     );
     ensure!(max_nodes > 0, "node limit must include the root");
-    let p = Prob::from_netlist(netlist, dim)?;
+    let mut p = Prob::from_netlist(netlist, dim)?;
     ensure!(
         p.outs.iter().copied().collect::<BTreeSet<_>>().len() == p.outs.len(),
         "expected distinct output functions for independent probes"
     );
+    if config.profile != Profile::Fast {
+        p.three_input_fuel = 3;
+    }
+    let geo_replay = config
+        .geo_certificate
+        .as_deref()
+        .map(|path| super::geo_floor::replay(&p, path))
+        .transpose()?;
+    let original = p.static_lb;
+    // Spec requires distinct input bits. This bound applies to the whole
+    // Spec instance, never to an individual Realizes leaf in the exported tree.
+    if p.n == 2 && p.outs.iter().any(|&m| ((m >> 1) ^ (m >> 2)) & 1 != 0) {
+        p.static_lb = p.static_lb.max(5);
+    }
+    if let Some((bound, _)) = &geo_replay {
+        p.static_lb = p.static_lb.max(*bound);
+    }
     let start = Instant::now();
     let (initial, cover_visits) = cold_start(&p, start, limit / 2);
     let cover_blocks = initial.as_ref().map(|l| l.blocks);
-    let opts = Opts {
+    let mut opts = Opts {
         limit: limit.saturating_sub(start.elapsed()),
         embed: initial.is_none(),
         max_cached: max_nodes.min(50_000),
         ..Opts::default()
     };
+    // Benchmark work is limited by nodes, with a time safety limit.
+    // Competing incumbent threads can otherwise give different witnesses.
+    if config.profile == Profile::Benchmark {
+        opts.threads = 1;
+        opts.lns = false;
+        opts.embed = false;
+    }
     let r = anytime::run_bounded(&p, &opts, &mut std::io::sink(), initial, max_nodes);
     let layout = r.best.as_ref().map(|b| b.to_exact_layout(&p)).transpose()?;
     // Keep larger proofs cheap to replay. Truncated leaves are open,
@@ -231,7 +354,14 @@ pub fn search(
     } else {
         p.cells()
     };
+    // Restore the bound available to the tree itself. Spec requirements
+    // and the optional geometry proof apply only at the root.
+    p.static_lb = original;
     anytime::try_emit(&p, &r, certificate, depth)?;
+    let settings = serde_json::json!({
+        "config": config, "tree": opts, "depth": depth,
+        "fuel": anytime::emit_fuel(&p), "cover_ms": (limit / 2).as_millis(),
+    });
     Ok(SearchResult {
         layout,
         blocks: r.u,
@@ -240,5 +370,7 @@ pub fn search(
         expanded: r.expanded,
         cover_visits,
         cover_blocks,
+        settings,
+        geo_replay,
     })
 }
