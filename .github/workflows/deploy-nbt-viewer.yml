@@ -15,6 +15,9 @@ on:
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
       - 'test/spec_large/**'
+      - 'test/compact/**'
+      - 'examples/compact_*.rs'
+      - 'examples/support/alu_*.rs'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
       - 'examples/support/large_*.rs'
@@ -44,6 +47,9 @@ on:
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
       - 'test/spec_large/**'
+      - 'test/compact/**'
+      - 'examples/compact_*.rs'
+      - 'examples/support/alu_*.rs'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
       - 'examples/support/large_*.rs'
@@ -101,6 +107,11 @@ jobs:
           # The Rust cache can restore old benchmark directories under target/.
           python3 tools/spec_search/bench.py --repeat 2 --output "$RUNNER_TEMP/spec-bench-ci"
           python3 tools/spec_large/check.py
+      - name: Verify compact ALUs and shared-write memory against published structures
+        run: |
+          cargo test --release --locked --no-default-features --example compact_alu --example compact_memory
+          cargo compact-memory --replay test/compact
+          cargo compact-alu --replay test/compact
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -210,8 +221,8 @@ jobs:
         env:
           VITE_BASE_PATH: /redstone-compiler/
 
-      - name: Exercise adder and native examples in the WASM simulator
-        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs scripts/test-matrix.mjs
+      - name: Exercise circuit examples in the WASM simulator
+        run: node --test scripts/test-exact-chain.mjs scripts/test-native.mjs scripts/test-matrix.mjs scripts/test-compact.mjs
 
       - name: Setup Pages
         if: github.event_name != 'pull_request'

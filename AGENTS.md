@@ -10,6 +10,8 @@
 - Choose `cargo spec-search <example> --profile prove --time 60s` for checked direct runs. For comparisons run `python3 tools/spec_search/bench.py --repeat 2` after building the release example and checker. Use `cargo spec-large` for deterministic matrix construction and report physical coverage separately.
 - Research-only settings come from one typed `SPEC_EXPERIMENT` JSON file. Convert historical experiment commands using [the migration guide](tools/spec_search/README.md). Keep new CLI settings out of the environment.
 
+- Use `cargo compact-alu --replay test/compact` and `cargo compact-memory --replay test/compact` for datapath cells. The [ALU](docs/compact_alu.md) uses deterministic seeded track placement. The [memory](docs/compact_memory.md) is a level-sensitive locked repeater array. Both are measured designs without optimality claims.
+
 ## Documentation
 
 - Native Exact public waveform and partial truth-row experiments, including independent NBT transition replay: `docs/whole_decoder_public_rows.md`

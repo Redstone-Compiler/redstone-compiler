@@ -206,6 +206,38 @@
   },
   {
     "kind": "nbt",
+    "name": "compact-alu1.nbt",
+    "file": "compact-alu1.nbt",
+    "path": "examples/compact-alu1.nbt",
+    "size": 6892,
+    "outputsPath": "examples/compact-alu1.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "compact-alu8.nbt",
+    "file": "compact-alu8.nbt",
+    "path": "examples/compact-alu8.nbt",
+    "size": 72430,
+    "outputsPath": "examples/compact-alu8.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "compact-memory1.nbt",
+    "file": "compact-memory1.nbt",
+    "path": "examples/compact-memory1.nbt",
+    "size": 276,
+    "outputsPath": "examples/compact-memory1.outputs.json"
+  },
+  {
+    "kind": "nbt",
+    "name": "compact-memory8.nbt",
+    "file": "compact-memory8.nbt",
+    "path": "examples/compact-memory8.nbt",
+    "size": 585,
+    "outputsPath": "examples/compact-memory8.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "counter-global-placement-bbox.nbt",
     "file": "counter-global-placement-bbox.nbt",
     "path": "examples/counter-global-placement-bbox.nbt",
