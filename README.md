@@ -6,7 +6,20 @@ This project explores Minecraft Redstone as a computational substrate for compil
 
 [Explore the Formalization](https://redstone-compiler.github.io/redstone-compiler/formal/)
 
-## Compact datapath examples
+## Automatic RTL mapping
+
+Build an NBT directly from Verilog with `cargo auto-rtl test/alu_display/alu8.v target/auto-byte`.
+The [mapping guide](docs/auto_rtl.md) explains the logic rewrites, physical
+search, delay scheduling and independent Lean equivalence check.
+For level-sensitive storage use `cargo auto-storage examples/support/rtl/storage.v target/slots`.
+
+Inspect the generated [ALU](https://redstone-compiler.github.io/redstone-compiler/?example=auto-alu8.nbt),
+[adder](https://redstone-compiler.github.io/redstone-compiler/?example=auto-adder8.nbt),
+[decoder](https://redstone-compiler.github.io/redstone-compiler/?example=auto-decoder.nbt)
+and [registers](https://redstone-compiler.github.io/redstone-compiler/?example=auto-storage.nbt)
+in the NBT viewer.
+
+## Hand-designed datapath examples
 
 Open a structure in the viewer or replay its saved NBT and pins from the repository root. Each example is a separate circuit.
 

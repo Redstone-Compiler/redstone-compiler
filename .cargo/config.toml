@@ -7,3 +7,5 @@ compact-alu = "run --locked --release --no-default-features --example compact_al
 compact-memory = "run --locked --release --no-default-features --example compact_memory --"
 stacked-alu = "run --locked --release --no-default-features --example stacked_alu --"
 compact-registers = "run --locked --release --no-default-features --example compact_registers --"
+auto-rtl = "run --locked --release --no-default-features --example auto_rtl --"
+auto-storage = "run --locked --release --no-default-features --example auto_storage --"
