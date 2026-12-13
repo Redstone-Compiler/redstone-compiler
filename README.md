@@ -12,10 +12,12 @@ From the repository root, use a new output directory for each run.
 
 ```sh
 (cd formal && lake build anytime-check)
-cargo spec-search half_adder target/ha --nodes 1000 --check
+cargo spec-search half_adder --profile prove --time 60s
 ```
 
 [Spec search](docs/spec_search.md) synthesizes small circuits from truth tables, checks the resulting NBT by simulation and emits a certificate for Lean. The alias disables default features, excluding CaDiCaL and rsdsl. Use `cargo test-spec` for this engine's tests. The legacy `exact` placer is the Φ SAT backend and remains enabled in default builds for existing callers.
+
+The [27-case benchmark](tools/spec_search/README.md) checks bounds, pin contracts and exported worlds. For [larger RTL designs](docs/spec_large.md), run `cargo spec-large adder8 target/adder8`, `cargo spec-large decoder target/decoder` or `cargo spec-large alu8 target/alu8`. These use a deterministic matrix and report functional coverage separately from optimality.
 
 ## Compiler Architecture
 

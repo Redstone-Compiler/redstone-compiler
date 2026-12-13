@@ -15,6 +15,13 @@ on:
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
       - 'examples/spec_search.rs'
+      - 'examples/spec_large.rs'
+      - 'examples/support/large_*.rs'
+      - 'examples/support/rtl/**'
+      - 'test/alu_display/*.v'
+      - 'test/alu_display/oracle.rs'
+      - 'tools/spec_large/**'
+      - 'tools/wire_bound/**'
       - 'crates/exact-core/**'
       - 'crates/stage-relax/**'
       - '.cargo/config.toml'
@@ -36,6 +43,13 @@ on:
       - 'test/alu_display/nbt/*-exact-chain.*'
       - 'test/native-*'
       - 'examples/spec_search.rs'
+      - 'examples/spec_large.rs'
+      - 'examples/support/large_*.rs'
+      - 'examples/support/rtl/**'
+      - 'test/alu_display/*.v'
+      - 'test/alu_display/oracle.rs'
+      - 'tools/spec_large/**'
+      - 'tools/wire_bound/**'
       - 'crates/exact-core/**'
       - 'crates/stage-relax/**'
       - '.cargo/config.toml'
@@ -64,8 +78,32 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: spec-search
+      - uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain') }}
+      - name: Build the independent Lean checker
+        working-directory: formal
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+              | sh -s -- -y --default-toolchain none
+          fi
+          ~/.elan/bin/lake build anytime-check
       - name: Check backend isolation, synthesis and NBT replay
         run: tools/spec_search/check.sh
+      - name: Replay 27 cold searches and the three large circuits
+        run: |
+          cargo build --locked --release --no-default-features --example spec_search --example spec_large
+          python3 -B tools/spec_search/test_bench.py
+          python3 tools/spec_search/bench.py --repeat 2 --output target/spec-bench-ci
+          python3 tools/spec_large/check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spec-bench
+          path: target/spec-bench-ci/
+          if-no-files-found: ignore
 
   # Lean build + `lake exe site-export`: the data of the /formal page
   # (docs/formal_site_design.md). A failed Lean build, Audit drift, a catalog name that

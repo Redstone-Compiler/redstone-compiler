@@ -7,13 +7,33 @@
 
 ```sh
 (cd formal && lake build anytime-check)
-cargo spec-search half_adder target/ha --nodes 1000 --check
+cargo spec-search half_adder --profile prove --time 60s
 cargo spec-search my.v target/custom --box 3x4x4 --ms 2500 --check
 ```
 
-결과 디렉터리는 비어 있어야 한다. 파일 입력은 프로젝트 Verilog 파서의 문법을 따른다.
+출력 경로를 생략하면 `target/spec-search/` 아래 새 디렉터리를 만들고 경로를 출력한다.
+직접 지정한 결과 디렉터리는 비어 있어야 한다. 파일 입력은 프로젝트 Verilog 파서의 문법을 따른다.
 예를 들어 `module g(a,b,y); input a,b; output y; assign y=a & ~b; endmodule`을 쓸 수 있다.
 입력 이름을 정렬한 순서대로 첫 번째가 경우 번호의 최하위 비트다. 출력 마스크의 q번째 비트가 경우 q의 값이다.
+
+## 실행 프로필
+
+| `--profile` | 탐색 시간 | 저장 노드 | Lean 검사 | 용도 |
+|---|---:|---:|---|---|
+| `default` | 2.5초 | 50,000 | `--check`로 선택 | 일반 합성 |
+| `fast` | 1초 | 1,000 | `--check`로 선택 | 빠른 후보 확인, 3입력 검사 연료 2 |
+| `prove` | 60초 | 250,000 | 항상 | 큰 탐색과 하한 확인 |
+| `benchmark` | 10초 | 1,000 | 항상 | 단일 탐색 스레드, 비동기 후보 탐색과 LNS 비활성화 |
+
+`--nodes`와 `--time`으로 한도를 바꿀 수 있다. 시간은 정수에 `s` 또는 `ms`를 붙인다. 기존 `--ms`도 쓸 수 있다.
+시간은 탐색용이며 Lean 재검사와 NBT 기록은 별도다. `prove`에서도 상한과 하한이 다르면 최적성은 미해결이다.
+`result.json`의 `settings`가 실행에 사용한 한도, 스레드, 난수 시드, 증명 깊이와 연료를 기록한다.
+`fast` 외에는 3입력 연료가 3이다. MUX의 연료 3 하한 12는 컴파일한 Lean 검사기 결과이며, 커널의 직접 계산은 연료 2에서 10이다.
+
+[27개 회귀 검사와 실험 설정](../tools/spec_search/README.md)에서 입력·출력 마스크와 NBT를 비교할 수 있다.
+[대형 회로](spec_large.md)는 `cargo spec-large adder8 target/adder8` 등으로 만든다.
+8비트 가산기는 소형 예제와 같은 반가산기 두 개와 OR 한 개를 한 비트 단위로 조합한다.
+RTL을 평탄화한 뒤 새로운 매트릭스에 배치하므로 소형 셀의 비용과 최적성은 전파되지 않는다.
 
 ## 엔진과 검증 범위
 
@@ -37,7 +57,9 @@ cargo spec-search my.v target/custom --box 3x4x4 --ms 2500 --check
    레버, 반전 토치, 받침, 가루의 신호를 계산하고 여러 출력이 공유하는 신호를 합친다.
    가루 아래 받침에 레버를 붙여 일부 경우에는 강전원, 나머지 경우에는 약전원을 공급하는 후보도 만든다.
 2. 신호 종류가 적은 후보부터 실제 좌표와 방향을 탐색한다. 출력 시작점과 물리적 복제 여유를 바꾸며
-   먼저 1,024회씩 시도하고 필요하면 100,000회로 늘린다. 이 단계는 상한만 제안한다.
+   다중 출력은 짧은 후보 탐색과 수평 두 축을 바꾼 탐색을 먼저 시도한다. 좌표와 부착 방향을 원래 상자로 돌린 후 검증한다.
+   단일 출력은 1,024회, 다중 출력은 256회부터 시도하고 필요하면 100,000회로 늘린다. 사용하지 않는 입력에도 레버와 받침을 배치한다.
+   이 단계의 후보 필터는 하한 증명에 영향을 주지 않는다.
 3. [분기 한정 탐색](anytime_driver.md)은 독립적으로 모든 블록 종류에서 시작한다. 기본 한도는 저장 노드 50,000개,
    탐색 시간 2,500ms다. 시간 한도는 후보 탐색과 트리 탐색에 적용하며 진행 중인 작업, 준비, 내보내기와 Lean 검사는 더 걸릴 수 있다.
    트리의 일부만 출력할 때는 잘린 부분을 열린 잎으로 남긴다. 3입력은 검사 비용 때문에 루트만, 1~2입력에서 50,000노드를 넘으면 깊이 8까지만 출력한다.
@@ -49,9 +71,32 @@ cargo spec-search my.v target/custom --box 3x4x4 --ms 2500 --check
 `optimal`은 검사기가 인정한 하한과 검증된 배치 비용이 같을 때만, `infeasible`은 하한이 무한일 때만 쓴다.
 그 외에는 배치가 있으면 `feasible`, 없으면 `unknown`이다. 개별 인증서의 핀 규칙은 `witness.pins`에서 확인한다.
 
+## 하한의 출처
+
+- 두 입력에서 XOR(마스크 6)이 출력이면 `xorFloor_sound`가 10을 보장하고, AND(8)도 함께 출력이면 12를 보장한다.
+- 두 입력의 01과 10을 구별하는 출력이 있으면 `Spec.pairFloor_sound`가 5를 보장한다. 서로 다른 레버 입력이 필요하다는
+  가정 때문에 `checkSpecMinPar`에서만 이 하한을 적용한다. 개별 `Realizes` 잎을 산정할 때는 사용할 수 없다.
+- `tree_lower`는 `anytime-check`의 최종 Spec 판정이고 `geo_lower`는 아래 별도 증명의 판정이다.
+  둘을 모두 검사한 경우 `checked_lower`는 더 강한 값이다. 두 파일을 함께 보관해야 재현할 수 있다.
+
+### 선택적 XOR2 전체 어휘 증명
+
+[기하 증명](spec_relations.md)의 큰 파일을 한 번 생성한다. 직접 생성한 파일이나 이전 파일 하나를 지정한다.
+`--geo-certificate`는 검사 시간이 길어 기본 프로필에서 자동으로 찾지 않는다.
+
+```sh
+(cd formal && lake build anytime-check geo-cert2-check)
+SPEC_EXPERIMENT=tools/spec_search/xor2.json cargo test --release --no-default-features --lib geo_cert2_emit -- --ignored --nocapture
+cargo spec-search xor2 target/geo-run --profile benchmark --geo-certificate target/geo-cert-spec/xor2-merged-full-b12.txt
+```
+
+이 옵션은 입력 두 개, 출력 마스크 6 하나, 상자 2×6×4에만 쓴다. `geo-cert2-check`가 전체 어휘와 정리의 전제까지 확인한
+`xor2_spec_certIvFast_bound` 판정을 내야 탐색에 반영한다. Φ 전용 인증서와 숫자만 주어진 하한은 받지 않는다.
+검사 기록은 `geo-checker.log`와 `checker.log`로 구분된다. 12 하한 파일은 약 449 MB로, 기본 회귀 검사에서는 제외한다.
+
 ## 재현 결과
 
-`--nodes 1000 --check`로 실행했다. 아래 하한은 이번 인증서의 값이며 [다른 증명](spec_relations.md)의 하한과 다를 수 있다.
+`--profile benchmark`로 실행했다. 아래 하한은 이번 인증서의 값이며 [다른 증명](spec_relations.md)의 하한과 다를 수 있다.
 여덟 배치 모두 레버가 수평 경계에 있다. NBT 뷰어에서 `native-`로 검색하면 된다.
 
 | 예제 | 상자 | Lean 하한 | 블록 수 | NBT 전이 |
@@ -61,11 +106,11 @@ cargo spec-search my.v target/custom --box 3x4x4 --ms 2500 --check
 | or2 | 2×4×3 | 4 | 4 | 16 |
 | and2 | 2×4×3 | 9 | 9 | 16 |
 | nand2 | 2×4×3 | 8 | 8 | 16 |
-| xor2 | 2×6×4 | 9 | 14 | 16 |
-| half_adder | 3×6×4 | 11 | 15 | 16 |
-| mux | 3×6×4 | 10 | 14 | 64 |
+| xor2 | 2×6×4 | 10 | 14 | 16 |
+| half_adder | 3×6×4 | 12 | 15 | 16 |
+| mux | 3×6×4 | 12 | 14 | 64 |
 
 반가산기는 추가로 Lean 커널에서 `ha15_specWit`을 검사했다.
-`SpecIntervals.lean`의 `ha_spec_interval15`와 `ha_spec_any_interval15`는 각각 경계 핀과 자유 핀에 대해 [11, 15]를 증명한다.
+`SpecIntervals.lean`의 `ha_spec_interval15`와 `ha_spec_any_interval15`는 각각 경계 핀과 자유 핀에 대해 [12, 15]를 증명한다.
 CLI는 출력 이름순으로 carry, sum을 기록한다. 정리에서는 같은 배치에 벤치마크 순서인 sum, carry를 적용한다.
 이 결과는 해당 상자의 `Spec`에만 적용된다. 더 큰 가산기의 최적성은 별도로 검증해야 한다.
