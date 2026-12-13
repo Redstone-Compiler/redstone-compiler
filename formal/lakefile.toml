@@ -74,3 +74,8 @@ root = "AnytimeCheck"
 [[lean_exe]]
 name = "spec-at-check"
 root = "SpecAtMain"
+
+# Exhaustive logical equivalence for automatically mapped NOR graphs.
+[[lean_exe]]
+name = "nor-check"
+root = "NorCheck"

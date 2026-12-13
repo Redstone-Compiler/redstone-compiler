@@ -11,7 +11,6 @@ use redstone_compiler::nbt::{NBTRoot, ToNBT};
 use redstone_compiler::output::{OutputEndpoint, OutputMetadata};
 use redstone_compiler::physical_cell::CellGlyph;
 use redstone_compiler::transform::place_and_route::local_placer::shared::{CellKind, NorNetlist};
-use redstone_compiler::world::position::Position;
 use redstone_compiler::world::simulator::{Simulator, MANUAL_INPUT_IDLE_CYCLES};
 use redstone_compiler::world::World;
 use serde_json::json;
@@ -21,64 +20,13 @@ mod large_cases;
 #[path = "support/large_matrix.rs"]
 mod large_matrix;
 use large_cases::Design;
-use large_matrix::Plan;
+#[path = "support/nor_plan.rs"]
+mod nor_plan;
+use nor_plan::Plan;
 
-const CYCLES: usize = 10_000;
-const EVENTS: usize = 5_000_000;
-
-#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq)]
-struct Interface {
-    inputs: Vec<OutputEndpoint>,
-    outputs: Vec<OutputEndpoint>,
-}
-
-fn replay(
-    world: &World,
-    interface: &Interface,
-    plan: &Plan,
-    probes: &[Position],
-    walk: &[usize],
-) -> eyre::Result<()> {
-    let torches = world
-        .blocks
-        .iter()
-        .filter_map(|(p, b)| b.kind.is_torch().then_some(*p))
-        .collect::<Vec<_>>();
-    let mut sim = Simulator::from_settled_with_limits_and_trace(world, CYCLES, EVENTS, 0)?;
-    let mut values = vec![0; plan.rows.len()];
-    for (step, &case) in walk.iter().enumerate() {
-        sim.advance_idle_cycles(MANUAL_INPUT_IDLE_CYCLES)?;
-        let switches = interface
-            .inputs
-            .iter()
-            .enumerate()
-            .map(|(bit, p)| {
-                values[bit] = ((case >> bit) & 1) as u64;
-                (p.position(), values[bit] != 0)
-            })
-            .collect();
-        sim.drive_inputs_with_limits(switches, CYCLES, EVENTS)
-            .wrap_err_with(|| format!("drive {step}, input {case:#x}"))?;
-        if let Some(pos) = torches.iter().find(|&&p| sim.is_torch_burned_out(p)) {
-            eyre::bail!("burnout at {pos:?}, drive {step}, input {case:#x}");
-        }
-        plan.evaluate(&mut values);
-        for (row, &pos) in probes.iter().enumerate() {
-            ensure!(
-                sim.world()[pos].kind.is_powered() == (values[row] & 1 == 0),
-                "inverted rail {row} at {pos:?} mismatch, drive {step}, input {case:#x}"
-            );
-        }
-        for ((name, row), port) in plan.outputs.iter().zip(&interface.outputs) {
-            ensure!(
-                *name == port.name
-                    && sim.world()[port.position()].kind.is_powered() == (values[*row] & 1 != 0),
-                "output {name} mismatch, drive {step}, input {case:#x}"
-            );
-        }
-    }
-    Ok(())
-}
+#[path = "support/nor_replay.rs"]
+mod nor_replay;
+use nor_replay::{replay, Interface, CYCLES, EVENTS};
 
 fn lower(source: &str) -> eyre::Result<(LogicalDesign, Plan)> {
     let logical = LogicalDesign::from_verilog_source(source)?;
@@ -189,7 +137,8 @@ fn run(design: Design, dir: &Path, read_only: bool, custom: Option<&Path>) -> ey
         "NBT differs from generated layout"
     );
     let built_ms = start.elapsed().as_millis();
-    replay(&world, &pins, &plan, &probes, &walk)?;
+    let sim = Simulator::from_settled_with_limits_and_trace(&world, CYCLES, EVENTS, 0)?;
+    replay(&world, sim, &pins, &plan, &probes, &walk)?;
     let instances = logical
         .module(&logical.top)
         .context("missing top module")?

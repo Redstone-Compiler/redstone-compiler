@@ -370,6 +370,7 @@ impl Builder {
         design: &LogicalDesign,
         module: &LogicalModule,
         mut nets: HashMap<String, Vec<usize>>,
+        fold_carry: bool,
     ) -> eyre::Result<HashMap<String, Vec<usize>>> {
         // Flatten hierarchy before scheduling cells. Requiring every child
         // input first invents dependencies between independent child outputs.
@@ -433,6 +434,10 @@ impl Builder {
         let mut used = names.values().cloned().collect::<HashSet<_>>();
         let mut cells = Vec::new();
         flatten(design, module, &names, &mut used, &mut 0, &mut cells);
+        // The key is the entire ordered vector of interned bit IDs. Thus
+        // wiring aliases match, while extending a previously truncated sum
+        // cannot silently reintroduce its discarded overflow.
+        let mut sums = HashMap::<Vec<usize>, [Vec<usize>; 2]>::new();
         while !cells.is_empty() {
             let before = cells.len();
             let mut remaining = Vec::new();
@@ -447,7 +452,40 @@ impl Builder {
                     continue;
                 };
                 let output = cell.output("result")?;
-                let value = self.cell(&cell, &inputs, width)?;
+                let value = if fold_carry
+                    && matches!(cell.kind, LogicalCellKind::Add | LogicalCellKind::Inc)
+                {
+                    let a = self.resize(inputs[0].clone(), width);
+                    let b = if cell.kind == LogicalCellKind::Inc {
+                        vec![self.constant(true)]
+                    } else {
+                        inputs[1].clone()
+                    };
+                    let b = self.resize(b, width);
+                    let fused = [(&a, &b), (&b, &a)].into_iter().find_map(|(sum, cin)| {
+                        let parts = sums.get(sum)?;
+                        cin[1..]
+                            .iter()
+                            .all(|&i| self.bits[i] == Bit::Constant(false))
+                            .then_some((parts, cin[0]))
+                    });
+                    let result = if let Some(([x, y], mut carry)) = fused {
+                        x.iter()
+                            .zip(y)
+                            .map(|(&x, &y)| {
+                                let (bit, next) = self.add_bit(x, y, carry);
+                                carry = next;
+                                bit
+                            })
+                            .collect()
+                    } else {
+                        self.cell(&cell, &inputs, width)?
+                    };
+                    sums.insert(result.clone(), [a, b]);
+                    result
+                } else {
+                    self.cell(&cell, &inputs, width)?
+                };
                 nets.insert(output.clone(), value);
             }
             cells = remaining;
@@ -533,6 +571,7 @@ pub(super) fn lower_with_literal_associative_cells(
 
 fn build_flat_bits(
     design: &LogicalDesign,
+    fold_carry: bool,
 ) -> eyre::Result<(Builder, Vec<(String, usize)>, Vec<RoutablePort>)> {
     let top = design.module(&design.top).unwrap();
     // Preserve ordinary bus_0 naming, but reserve all declared port names
@@ -582,7 +621,7 @@ fn build_flat_bits(
             .collect();
         inputs.insert(port.net.clone(), bits);
     }
-    let values = builder.module(design, top, inputs)?;
+    let values = builder.module(design, top, inputs, fold_carry)?;
     let ports: Vec<RoutablePort> = top
         .ports
         .iter()
@@ -611,6 +650,13 @@ fn build_flat_bits(
 }
 
 impl LogicalDesign {
+    /// Lower unsigned (x + y) + cin with a single ripple chain when cin
+    /// is provably zero-extended from one bit. Other cells use the normal
+    /// flat mapping. Other consumers may still need the intermediate sum.
+    pub fn lower_flat_logic_graph_with_carry(&self) -> eyre::Result<LogicGraph> {
+        flat_graph(self, true)
+    }
+
     /// Recognize the full unsigned ripple sum of two 2-, 4-, or 8-bit buses.
     /// Matching the interned output bits is conservative: other equivalent
     /// adder topologies may fall back to general lowering.
@@ -633,7 +679,7 @@ impl LogicalDesign {
                 && width_of("sum", LogicalPortDirection::Output)? == width + 1,
             "expected equal 2-, 4- or 8-bit operands and a full-width sum"
         );
-        let (mut builder, outputs, _) = build_flat_bits(self)?;
+        let (mut builder, outputs, _) = build_flat_bits(self, false)?;
         let mut carry = builder.constant(false);
         let mut expected = Vec::with_capacity(width + 1);
         for i in 0..width {
@@ -650,6 +696,10 @@ impl LogicalDesign {
 }
 
 pub(super) fn lower_flat_logic_graph(design: &LogicalDesign) -> eyre::Result<LogicGraph> {
+    flat_graph(design, false)
+}
+
+fn flat_graph(design: &LogicalDesign, fold_carry: bool) -> eyre::Result<LogicGraph> {
     design.validate()?;
     eyre::ensure!(
         !design
@@ -658,7 +708,7 @@ pub(super) fn lower_flat_logic_graph(design: &LogicalDesign) -> eyre::Result<Log
             .any(|m| m.cells.iter().any(|c| c.kind.is_sequential())),
         "flat logic graph only supports combinational designs"
     );
-    let (builder, outputs, _) = build_flat_bits(design)?;
+    let (builder, outputs, _) = build_flat_bits(design, fold_carry)?;
     let live = live_bits(&builder.bits, &outputs);
     let mut nodes = Vec::new();
     for (id, bit) in builder.bits.iter().enumerate() {
@@ -728,7 +778,7 @@ fn lower_options(
         max_gates >= 1 && max_inputs >= 2,
         "bit mapping needs at least one gate and two input ports"
     );
-    let (mut builder, mut outputs, ports) = build_flat_bits(design)?;
+    let (mut builder, mut outputs, ports) = build_flat_bits(design, false)?;
     let top = design.module(&design.top).unwrap();
     if balance {
         (builder, outputs) = builder.balanced(&outputs);
@@ -1054,6 +1104,46 @@ fn lower_options(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn carry_fusion_handles_aliases_reversed_operands_and_increments() -> eyre::Result<()> {
+        for rhs in [
+            "partial + {3'b0,flag}",
+            "(flag ? 4'd1 : 4'd0) + partial",
+            "partial + 4'd1",
+        ] {
+            let rtl = format!(
+                "module count(u,v,flag,z); input [2:0] u,v; input flag; output [3:0] z; \
+                 wire [3:0] partial; assign partial={{1'b0,u}}+{{1'b0,v}}; \
+                 assign z={rhs}; endmodule"
+            );
+            let design = LogicalDesign::from_verilog_source(&rtl)?;
+            let reference = design.lower_flat_logic_graph()?;
+            let fused = design.lower_flat_logic_graph_with_carry()?;
+            assert_eq!(reference.truth_table()?, fused.truth_table()?, "{rhs}");
+            assert!(fused.nodes.len() < reference.nodes.len(), "{rhs}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn carry_fusion_preserves_truncation_and_noncarry_addends() -> eyre::Result<()> {
+        for body in [
+            "wire [1:0] t; assign t=u+v; assign z={1'b0,t}+{2'b0,k};",
+            "wire [2:0] t; assign t={1'b0,u}+{1'b0,v}; assign z=t+{1'b0,k,k};",
+            "wire [2:0] t; assign t={1'b0,u}-{1'b0,v}; assign z=t+{2'b0,k};",
+            "wire [2:0] t; assign t={1'b0,u}+{1'b0,v}; assign z=t+3'd0;",
+        ] {
+            let rtl = format!(
+                "module sum(u,v,k,z); input [1:0] u,v; input k; output [2:0] z; {body} endmodule"
+            );
+            let design = LogicalDesign::from_verilog_source(&rtl)?;
+            let reference = design.lower_flat_logic_graph()?;
+            let fused = design.lower_flat_logic_graph_with_carry()?;
+            assert_eq!(reference.truth_table()?, fused.truth_table()?, "{body}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn unsigned_adder_width_recognizes_full_ripple_sum() -> eyre::Result<()> {

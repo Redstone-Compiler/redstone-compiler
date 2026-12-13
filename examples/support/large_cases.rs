@@ -3,7 +3,7 @@ use std::fmt::Write;
 
 use eyre::ensure;
 
-use super::large_matrix::Plan;
+use super::nor_plan::Plan;
 #[path = "../../test/alu_display/oracle.rs"]
 mod oracle;
 
