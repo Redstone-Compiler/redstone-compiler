@@ -16,7 +16,9 @@ on:
       - 'test/native-*'
       - 'test/spec_large/**'
       - 'test/compact/**'
+      - '.cargo/config.toml'
       - 'examples/compact_*.rs'
+      - 'examples/stacked_alu.rs'
       - 'examples/support/alu_*.rs'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
@@ -48,7 +50,9 @@ on:
       - 'test/native-*'
       - 'test/spec_large/**'
       - 'test/compact/**'
+      - '.cargo/config.toml'
       - 'examples/compact_*.rs'
+      - 'examples/stacked_alu.rs'
       - 'examples/support/alu_*.rs'
       - 'examples/spec_search.rs'
       - 'examples/spec_large.rs'
@@ -107,17 +111,34 @@ jobs:
           # The Rust cache can restore old benchmark directories under target/.
           python3 tools/spec_search/bench.py --repeat 2 --output "$RUNNER_TEMP/spec-bench-ci"
           python3 tools/spec_large/check.py
-      - name: Verify compact ALUs and shared-write memory against published structures
-        run: |
-          cargo test --release --locked --no-default-features --example compact_alu --example compact_memory
-          cargo compact-memory --replay test/compact
-          cargo compact-alu --replay test/compact
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: spec-bench
           path: ${{ runner.temp }}/spec-bench-ci/
           if-no-files-found: ignore
+
+  datapath:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2025-02-08
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: datapath
+      - name: Check ALU logic and physical storage
+        run: |
+          cargo test --release --locked --no-default-features \
+            --example compact_alu --example stacked_alu \
+            --example compact_memory --example compact_registers
+      - name: Verify published structures and pin maps
+        run: |
+          cargo compact-memory --replay test/compact
+          cargo compact-registers --replay test/compact
+          cargo stacked-alu --replay test/compact
+          cargo compact-alu --replay test/compact
 
   # Lean build + `lake exe site-export`: the data of the /formal page
   # (docs/formal_site_design.md). A failed Lean build, Audit drift, a catalog name that
@@ -159,7 +180,7 @@ jobs:
           path: formal/site-data/
 
   build:
-    needs: [formal-data, spec-search]
+    needs: [formal-data, spec-search, datapath]
     runs-on: ubuntu-latest
     defaults:
       run:

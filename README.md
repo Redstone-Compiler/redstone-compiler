@@ -8,7 +8,14 @@ This project explores Minecraft Redstone as a computational substrate for compil
 
 ## Compact datapath examples
 
-Open the [8-bit ALU](https://redstone-compiler.github.io/redstone-compiler/?example=compact-alu8.nbt) or [8-bit memory](https://redstone-compiler.github.io/redstone-compiler/?example=compact-memory8.nbt) in the viewer. Use `cargo compact-alu --replay test/compact` and `cargo compact-memory --replay test/compact` to check the published files. The [ALU design](docs/compact_alu.md) shares arithmetic and logic signals. The [memory design](docs/compact_memory.md) shares one write enable across eight latches.
+Open a structure in the viewer or replay its saved NBT and pins from the repository root. Each example is a separate circuit.
+
+| Viewer | Non-air blocks | Layout | Check |
+| --- | ---: | --- | --- |
+| [Stacked 8-bit ALU](https://redstone-compiler.github.io/redstone-compiler/?example=stacked-alu8.nbt) | 8,856 | [Shared opcode towers](docs/stacked_alu.md) | `cargo stacked-alu --replay test/compact` |
+| [Flat 8-bit ALU](https://redstone-compiler.github.io/redstone-compiler/?example=compact-alu8.nbt) | 24,539 | [Shared arithmetic and logic](docs/compact_alu.md) | `cargo compact-alu --replay test/compact` |
+| [Four 8-bit registers](https://redstone-compiler.github.io/redstone-compiler/?example=compact-registers.nbt) | 1,770 | [Independent read and write addresses](docs/compact_registers.md) | `cargo compact-registers --replay test/compact` |
+| [8-bit memory](https://redstone-compiler.github.io/redstone-compiler/?example=compact-memory8.nbt) | 73 | [Shared write enable](docs/compact_memory.md) | `cargo compact-memory --replay test/compact` |
 
 ## Direct synthesis with Lean certificates
 

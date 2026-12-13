@@ -238,6 +238,14 @@
   },
   {
     "kind": "nbt",
+    "name": "compact-registers.nbt",
+    "file": "compact-registers.nbt",
+    "path": "examples/compact-registers.nbt",
+    "size": 6080,
+    "outputsPath": "examples/compact-registers.outputs.json"
+  },
+  {
+    "kind": "nbt",
     "name": "counter-global-placement-bbox.nbt",
     "file": "counter-global-placement-bbox.nbt",
     "path": "examples/counter-global-placement-bbox.nbt",
@@ -606,6 +614,14 @@
     "file": "rs-latch.nbt",
     "path": "examples/rs-latch.nbt",
     "size": 368
+  },
+  {
+    "kind": "nbt",
+    "name": "stacked-alu8.nbt",
+    "file": "stacked-alu8.nbt",
+    "path": "examples/stacked-alu8.nbt",
+    "size": 27429,
+    "outputsPath": "examples/stacked-alu8.outputs.json"
   },
   {
     "kind": "nbt",
