@@ -1,0 +1,87 @@
+{
+  "format": "redstone-compiler.outputs.v1",
+  "inputs": [
+    {
+      "name": "a_0",
+      "position": [
+        0,
+        12,
+        1
+      ]
+    },
+    {
+      "name": "b_0",
+      "position": [
+        3,
+        44,
+        1
+      ]
+    },
+    {
+      "name": "op_0",
+      "position": [
+        3,
+        8,
+        1
+      ]
+    },
+    {
+      "name": "op_1",
+      "position": [
+        0,
+        40,
+        1
+      ]
+    },
+    {
+      "name": "op_2",
+      "position": [
+        3,
+        28,
+        1
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "c",
+      "position": [
+        45,
+        56,
+        1
+      ]
+    },
+    {
+      "name": "n",
+      "position": [
+        33,
+        60,
+        1
+      ]
+    },
+    {
+      "name": "v",
+      "position": [
+        45,
+        20,
+        1
+      ]
+    },
+    {
+      "name": "y_0",
+      "position": [
+        33,
+        60,
+        1
+      ]
+    },
+    {
+      "name": "z",
+      "position": [
+        30,
+        56,
+        1
+      ]
+    }
+  ]
+}

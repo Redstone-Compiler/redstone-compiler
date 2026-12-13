@@ -3,3 +3,5 @@
 spec-search = "run --release --no-default-features --example spec_search --"
 test-spec = "test --release --no-default-features --lib spec_search::"
 spec-large = "run --release --no-default-features --example spec_large --"
+compact-alu = "run --locked --release --no-default-features --example compact_alu --"
+compact-memory = "run --locked --release --no-default-features --example compact_memory --"

@@ -6,6 +6,10 @@ This project explores Minecraft Redstone as a computational substrate for compil
 
 [Explore the Formalization](https://redstone-compiler.github.io/redstone-compiler/formal/)
 
+## Compact datapath examples
+
+Open the [8-bit ALU](https://redstone-compiler.github.io/redstone-compiler/?example=compact-alu8.nbt) or [8-bit memory](https://redstone-compiler.github.io/redstone-compiler/?example=compact-memory8.nbt) in the viewer. Use `cargo compact-alu --replay test/compact` and `cargo compact-memory --replay test/compact` to check the published files. The [ALU design](docs/compact_alu.md) shares arithmetic and logic signals. The [memory design](docs/compact_memory.md) shares one write enable across eight latches.
+
 ## Direct synthesis with Lean certificates
 
 From the repository root, use a new output directory for each run.
