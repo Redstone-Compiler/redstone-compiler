@@ -27,7 +27,12 @@ def check(work):
     out = work / "out"
     if json.loads((out / "result.json").read_text()) != report:
         raise RuntimeError("saved report mismatch")
-    if run(work, "--replay") != report["verified"]:
+    checked = report["verified"]
+    coverage = {"static_cases": 256, "lean_pinned_cases": 256,
+                "nbt_transitions": 65536, "continuous_drives": 100000}
+    if any(checked.get(k) != v for k, v in coverage.items()):
+        raise RuntimeError("incomplete coverage")
+    if run(work, "--replay") != checked:
         raise RuntimeError("replay mismatch")
     run(work, reject="fresh output directory")
     for ext in ("outputs.json", "nbt"):

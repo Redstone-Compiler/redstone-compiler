@@ -472,7 +472,7 @@ impl<'a> Router<'a> {
 
 // Charge two blocks per dust point (dust and support). Fused
 // inverters use the existing lever mount. Also price empty box volume.
-fn score(p: &Placement, w: &[Vec<i32>]) -> (i32, i32) {
+fn score(p: &Placement, w: &[Vec<i32>], volume_price: i32) -> (i32, i32) {
     let mut lo = [i32::MAX; 3];
     let mut hi = [0; 3];
     let mut measure = |x| {
@@ -496,7 +496,10 @@ fn score(p: &Placement, w: &[Vec<i32>]) -> (i32, i32) {
         }
     }
     let span: [i32; 3] = std::array::from_fn(|i| hi[i] - lo[i] + 1);
-    (count * 100 + span.iter().product::<i32>() * 4, count)
+    (
+        count * 100 + span.iter().product::<i32>() * volume_price,
+        count,
+    )
 }
 
 // Move or rotate a gate, attach it directly to a driver or move it
@@ -507,8 +510,9 @@ fn refine(
     mut p: Placement,
     mut w: Vec<Vec<i32>>,
     n: usize,
+    volume_price: i32,
 ) -> (Placement, Vec<Vec<i32>>) {
-    let mut cost = score(&p, &w).0;
+    let mut cost = score(&p, &w, volume_price).0;
     let mut best = cost;
     let mut saved = (p.gates.clone(), w.clone());
 
@@ -614,7 +618,7 @@ fn refine(
             p.gates[i] = old;
             continue;
         }
-        let trial = score(&p, &router.wires).0;
+        let trial = score(&p, &router.wires, volume_price).0;
         let temp = (0.3 + 0.7 * (1. - turn as f64 / n as f64))
             * (if turn < n * 8 / 10 {
                 185. * (1. - (turn % 4000) as f64 / 4_000.) + 40.
@@ -731,10 +735,13 @@ fn lane(network: &Network, id: usize) -> Option<Candidate> {
         let Some(routing_rounds) = router.solve(&mut rng, 50) else {
             continue;
         };
-        let initial_blocks = score(&p, &router.wires).1 as usize;
-        let wires = router.wires;
-        let (p, wires) = refine(&mut rng, p, wires, 68_000);
-        let (p, wires) = refine(&mut rng, p, wires, 82_000);
+        let initial_blocks = score(&p, &router.wires, 4).1 as usize;
+        let mut wires = router.wires;
+        // Keep the layout compact at first, then gradually relax the
+        // volume penalty to allow shortcuts that need temporary space.
+        for (steps, price) in [(68_000, 4), (82_000, 4), (90_000, 2), (50_000, 1)] {
+            (p, wires) = refine(&mut rng, p, wires, steps, price);
+        }
         if let Ok(layout) = render(network, &p.gates, &wires) {
             return Some(Candidate {
                 layout,

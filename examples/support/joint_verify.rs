@@ -17,6 +17,9 @@ use redstone_compiler::world::simulator::{Simulator, MANUAL_INPUT_IDLE_CYCLES};
 use redstone_compiler::world::World;
 use serde_json::{json, Value};
 
+use super::adder_walk::{sampled_walks, WALKS};
+
+const STEPS: usize = 5_000;
 const BITS: usize = 4;
 const ROWS: usize = 1 << (2 * BITS);
 const MAX_CYCLES: usize = 4096;
@@ -161,6 +164,11 @@ pub fn replay(dir: &Path) -> Result<Value> {
             }
             Ok(())
         })?;
+    // A settled input reached through a long sequence may behave differently
+    // from the same value reached directly from the initial world.
+    sampled_walks(&initial, BITS, STEPS, |sim, a, b| {
+        pins.drive(sim, a | (b << BITS))
+    })?;
     let DimSize(x, y, z) = layout.dim;
     Ok(json!({
         "box": [x, y, z],
@@ -169,6 +177,9 @@ pub fn replay(dir: &Path) -> Result<Value> {
         "static_cases": ROWS,
         "nbt_transitions": ROWS * ROWS,
         "idle_cycles": MANUAL_INPUT_IDLE_CYCLES,
+        "continuous_walks": WALKS,
+        "steps_per_walk": STEPS,
+        "continuous_drives": WALKS * STEPS,
     }))
 }
 

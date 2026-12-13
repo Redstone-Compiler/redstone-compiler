@@ -9,6 +9,8 @@ use redstone_compiler::ir::LogicalDesign;
 use redstone_compiler::transform::place_and_route::local_placer::spec_search::{word, NorNetlist};
 use serde_json::{json, Value};
 
+#[path = "support/adder_walk.rs"]
+mod adder_walk;
 #[path = "support/joint_verify.rs"]
 mod joint_verify;
 #[path = "support/nor_plan.rs"]
